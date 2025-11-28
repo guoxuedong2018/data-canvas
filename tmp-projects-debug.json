@@ -1,0 +1,97 @@
+[
+  {
+    "id": "project-1764099143795",
+    "name": "自动化测试项目",
+    "fields": [
+      {
+        "id": "field-1",
+        "name": "Field 1",
+        "type": "text",
+        "componentType": "input",
+        "config": {
+          "tool": "GPT-5",
+          "reasoningEffort": "Low"
+        }
+      }
+    ],
+    "data": [],
+    "views": [],
+    "currentView": "default"
+  },
+  {
+    "id": "project-1764099150329",
+    "name": "自动化测试项目",
+    "fields": [
+      {
+        "id": "field-1",
+        "name": "Field 1",
+        "type": "text",
+        "componentType": "input",
+        "config": {
+          "tool": "GPT-5",
+          "reasoningEffort": "Low"
+        }
+      }
+    ],
+    "data": [],
+    "views": [],
+    "currentView": "default"
+  },
+  {
+    "id": "project-1764099156334",
+    "name": "自动化测试项目",
+    "fields": [
+      {
+        "id": "field-1",
+        "name": "Field 1",
+        "type": "text",
+        "componentType": "input",
+        "config": {
+          "tool": "GPT-5",
+          "reasoningEffort": "Low"
+        }
+      }
+    ],
+    "data": [],
+    "views": [],
+    "currentView": "default"
+  },
+  {
+    "id": "project-1764099285800",
+    "name": "UI 操作模拟项目",
+    "fields": [
+      {
+        "id": "field-1",
+        "name": "Field 1",
+        "type": "text",
+        "componentType": "input",
+        "config": {
+          "tool": "GPT-5",
+          "reasoningEffort": "Low"
+        }
+      }
+    ],
+    "data": [],
+    "views": [],
+    "currentView": "default"
+  },
+  {
+    "id": "project-1764099361217",
+    "name": "UI 操作模拟项目",
+    "fields": [
+      {
+        "id": "field-1",
+        "name": "Field 1",
+        "type": "text",
+        "componentType": "input",
+        "config": {
+          "tool": "GPT-5",
+          "reasoningEffort": "Low"
+        }
+      }
+    ],
+    "data": [],
+    "views": [],
+    "currentView": "default"
+  }
+]

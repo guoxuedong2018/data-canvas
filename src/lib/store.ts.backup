@@ -1,0 +1,1169 @@
+/**
+ * Store - 使用 SQLite 数据库持久化
+ * 所有数据操作通过 API 与数据库交互
+ */
+
+import { create } from 'zustand'
+import type { Project, ViewMode, DataRow, FieldDefinition, User, HistoryEntry, HistoryActionType } from '../types'
+import { projectApi, userApi, historyApi, memberApi, initApi } from './api'
+
+// ============= 防抖历史记录机制 =============
+
+// 用于批量编辑时的防抖历史记录
+let cellEditTimer: ReturnType<typeof setTimeout> | null = null
+let pendingCellEdits = 0
+const CELL_EDIT_DEBOUNCE_MS = 3000 // 3秒内无新编辑则保存快照
+
+// 创建防抖的历史记录保存函数
+const createDebouncedHistorySave = (saveFunc: () => void) => {
+  if (cellEditTimer) {
+    clearTimeout(cellEditTimer)
+  }
+  pendingCellEdits++
+  
+  cellEditTimer = setTimeout(() => {
+    if (pendingCellEdits > 0) {
+      saveFunc()
+      pendingCellEdits = 0
+    }
+  }, CELL_EDIT_DEBOUNCE_MS)
+}
+
+// ============= 用户会话管理 =============
+const USER_SESSION_KEY = 'data-canvas-user-session'
+
+const saveUserSession = (user: User | null) => {
+  if (typeof window === 'undefined') return
+  if (user) {
+    localStorage.setItem(USER_SESSION_KEY, JSON.stringify(user))
+  } else {
+    localStorage.removeItem(USER_SESSION_KEY)
+  }
+}
+
+const loadUserSession = (): User | null => {
+  if (typeof window === 'undefined') return null
+  try {
+    const stored = localStorage.getItem(USER_SESSION_KEY)
+    return stored ? JSON.parse(stored) : null
+  } catch {
+    return null
+  }
+}
+
+// ============= 扩展的 Store 接口 =============
+
+interface AppStateWithTableBuilder {
+  // 现有状态（保持不变）
+  projects: Project[]
+  currentProjectId: string | null
+  currentProject: Project | null
+  viewMode: ViewMode
+  selectedRowId: string | null
+  selectedFieldId: string | null
+  currentUser: User | null
+  registeredUsers: User[]
+
+  // 新增：TableBuilder 实例
+  tableBuilder: any | null // TEMPORARY: using 'any' instead of TableBuilder
+
+  // 现有操作（保持不变）
+  setViewMode: (mode: ViewMode) => void
+  setSelectedRow: (rowId: string | null) => void
+  setSelectedField: (fieldId: string | null) => void
+  switchProject: (projectId: string) => void
+
+  // 新增：项目管理
+  createProject: (name: string) => void
+  deleteProject: (projectId: string) => void
+  initializeProject: (project: Project) => void
+
+  // 认证相关
+  setCurrentUser: (user: User | null) => void
+  registerUser: (email: string, name: string) => User
+  loginUser: (email: string) => User | null
+  logout: () => void
+  restoreSession: () => void  // 新增：恢复会话
+
+  // 新增：初始化 TableBuilder
+  initializeTableBuilder: (project: Project) => void
+
+  // 改进的操作（委托给 TableBuilder）
+  addField: (field: FieldDefinition) => void
+  updateFieldDefinition: (fieldId: string, updates: Partial<FieldDefinition>) => void
+  deleteField: (fieldId: string) => void
+  updateRowData: (rowId: string, fieldId: string, value: unknown) => void
+  addRow: () => void
+  deleteRow: (rowId: string) => void
+  reorderRows: (startIndex: number, endIndex: number) => void
+  reorderFields: (startIndex: number, endIndex: number) => void
+  toggleFieldVisibility: (fieldId: string) => void
+  importData: (data: { fields: FieldDefinition[]; rows: DataRow[] }) => void
+  navigateRow: (direction: 'prev' | 'next') => void
+
+  // 新增：TableBuilder 特定操作
+  getTableBuilderStats: () => any // TEMPORARY: ReturnType<TableBuilder['getStats']>
+  exportTableData: () => { fields: FieldDefinition[]; rows: DataRow[] }
+
+  // 新增：历史记录操作
+  addHistoryEntry: (actionType: HistoryActionType, actionLabel: string) => void
+  getProjectHistory: () => HistoryEntry[]
+  rollbackToHistory: (historyId: string) => void
+
+  // 新增：项目成员管理
+  addProjectMember: (userId: string, role: 'editor' | 'viewer') => boolean
+  removeProjectMember: (userId: string) => boolean
+  
+  // 新增：加载共享项目
+  loadSharedProjects: () => void
+}
+
+// ============= 共享项目存储 =============
+
+const SHARED_PROJECTS_KEY = 'data-canvas-shared-projects'
+
+// 获取共享项目存储
+const getSharedProjects = (): Record<string, Project> => {
+  if (typeof window === 'undefined') return {}
+  try {
+    const stored = localStorage.getItem(SHARED_PROJECTS_KEY)
+    return stored ? JSON.parse(stored) : {}
+  } catch {
+    return {}
+  }
+}
+
+// 保存项目到共享存储
+const saveToSharedStorage = (project: Project) => {
+  if (typeof window === 'undefined') return
+  try {
+    const shared = getSharedProjects()
+    shared[project.id] = project
+    localStorage.setItem(SHARED_PROJECTS_KEY, JSON.stringify(shared))
+  } catch (e) {
+    console.warn('Failed to save to shared storage:', e)
+  }
+}
+
+// 从共享存储加载用户可访问的项目
+const loadAccessibleProjects = (userId: string, currentProjects: Project[]): Project[] => {
+  if (typeof window === 'undefined') return currentProjects
+  
+  const shared = getSharedProjects()
+  const projectMap = new Map<string, Project>()
+  
+  // 先添加当前用户已有的项目
+  currentProjects.forEach(p => projectMap.set(p.id, p))
+  
+  // 检查共享存储中是否有该用户被邀请的项目
+  Object.values(shared).forEach(sharedProject => {
+    const isMember = sharedProject.members?.some(m => m.userId === userId)
+    if (isMember) {
+      // 如果用户是成员，使用共享存储中的最新版本
+      projectMap.set(sharedProject.id, sharedProject)
+    }
+  })
+  
+  return Array.from(projectMap.values())
+}
+
+// ============= 广播同步 =============
+
+const channel = typeof window !== 'undefined' ? new BroadcastChannel('data-canvas-sync') : null
+
+const broadcastChange = (state: AppStateWithTableBuilder) => {
+  if (!channel || !state.currentProject) return
+
+  // 如果是协作项目，同步到共享存储
+  if (state.currentProject.isCollaborative || (state.currentProject.members && state.currentProject.members.length > 1)) {
+    saveToSharedStorage(state.currentProject)
+  }
+
+  channel.postMessage({
+    type: 'SYNC_STATE',
+    payload: {
+      projects: state.projects,
+      currentProject: state.currentProject
+    }
+  })
+}
+
+// 广播单个项目的更新（用于成员变更等跨用户同步）
+const broadcastProjectUpdate = (project: Project) => {
+  if (!channel) return
+
+  // 同时保存到共享存储，确保其他用户也能获取
+  saveToSharedStorage(project)
+
+  channel.postMessage({
+    type: 'PROJECT_UPDATED',
+    payload: {
+      project
+    }
+  })
+}
+
+// ============= Store 创建 =============
+
+export const useAppStoreWithBuilder = create<AppStateWithTableBuilder>()(
+  persist(
+    (set, get) => {
+      // 设置跨标签页同步
+      if (channel) {
+        channel.onmessage = (event) => {
+          const { type, payload } = event.data
+          if (type === 'SYNC_STATE') {
+            set({
+              projects: payload.projects,
+              currentProject: payload.currentProject || get().currentProject
+            })
+          } else if (type === 'PROJECT_UPDATED') {
+            // 处理单个项目的更新（成员变更等）
+            const updatedProject = payload.project as Project
+            set((state) => {
+              const existingIndex = state.projects.findIndex(p => p.id === updatedProject.id)
+              let newProjects: Project[]
+              
+              if (existingIndex >= 0) {
+                // 更新已有项目
+                newProjects = state.projects.map(p => 
+                  p.id === updatedProject.id ? updatedProject : p
+                )
+              } else {
+                // 添加新项目（被邀请加入的项目）
+                newProjects = [...state.projects, updatedProject]
+              }
+              
+              return {
+                projects: newProjects,
+                // 如果当前正在查看这个项目，也更新它
+                currentProject: state.currentProject?.id === updatedProject.id 
+                  ? updatedProject 
+                  : state.currentProject
+              }
+            })
+          }
+        }
+      }
+
+      return {
+        // ========== 初始状态 ==========
+        projects: [],
+        currentProjectId: null,
+        currentProject: null,
+        viewMode: 'build',
+        selectedRowId: null,
+        selectedFieldId: null,
+        currentUser: null,
+        registeredUsers: [],
+        tableBuilder: null,
+
+        // ========== 现有操作（保持兼容） ==========
+
+        setViewMode: (mode) => set({ viewMode: mode }),
+        setCurrentUser: (user) => {
+          set({ currentUser: user })
+          // 持久化登录态
+          UserManager.saveCurrentUser(user)
+          
+          // 如果用户登录，加载共享项目
+          if (user) {
+            setTimeout(() => {
+              get().loadSharedProjects()
+            }, 0)
+          }
+        },
+
+        registerUser: (email, name) => {
+          const newUser: User = {
+            id: `user-${Date.now()}`,
+            email,
+            name,
+            avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${email}`
+          }
+
+          set((state) => ({
+            registeredUsers: [...state.registeredUsers, newUser],
+            currentUser: newUser
+          }))
+
+          // 持久化登录态
+          UserManager.saveCurrentUser(newUser)
+
+          return newUser
+        },
+
+        loginUser: (email) => {
+          const user = get().registeredUsers.find(u => u.email === email) || null
+          if (user) {
+            set({ currentUser: user })
+            // 持久化登录态
+            UserManager.saveCurrentUser(user)
+            
+            // 加载用户可访问的共享项目
+            const state = get()
+            const accessibleProjects = loadAccessibleProjects(user.id, state.projects)
+            if (accessibleProjects.length !== state.projects.length) {
+              set({ projects: accessibleProjects })
+            }
+          }
+          return user
+        },
+
+        logout: () => {
+          set({ currentUser: null })
+          // 清除持久化的登录态
+          UserManager.saveCurrentUser(null)
+        },
+
+        // 恢复会话（从持久化存储）
+        restoreSession: () => {
+          // 初始化测试账号
+          UserManager.initTestAccounts()
+          // 恢复登录态
+          const savedUser = UserManager.getCurrentUser()
+          if (savedUser) {
+            set({ currentUser: savedUser })
+            
+            // 加载用户可访问的共享项目
+            const state = get()
+            const accessibleProjects = loadAccessibleProjects(savedUser.id, state.projects)
+            if (accessibleProjects.length > state.projects.length) {
+              set({ projects: accessibleProjects })
+            }
+          }
+        },
+
+
+        setSelectedRow: (rowId) => set({ selectedRowId: rowId }),
+
+        setSelectedField: (fieldId) => set({ selectedFieldId: fieldId }),
+
+        initializeProject: (project) => {
+          set((state) => {
+            const existing = state.projects.find(p => p.id === project.id)
+            const projects = existing
+              ? state.projects.map(p => (p.id === project.id ? project : p))
+              : [...state.projects, project]
+
+            return {
+              projects,
+              currentProjectId: project.id,
+              currentProject: project,
+              viewMode: 'build',
+              selectedRowId: null,
+              selectedFieldId: null,
+              tableBuilder: null
+            }
+          })
+
+          setTimeout(() => {
+            const state = get()
+            if (state.currentProject) {
+              state.initializeTableBuilder(state.currentProject)
+            }
+          }, 0)
+        },
+
+        createProject: (name) => {
+          const state = get()
+          const projectName = name?.trim() || 'New Project'
+          const newProject: Project = {
+            id: `project-${Date.now()}`,
+            name: projectName,
+            owner: state.currentUser?.id, // 设置项目所有者
+            members: state.currentUser ? [{
+              userId: state.currentUser.id,
+              role: 'owner',
+              joinedAt: new Date().toISOString(),
+            }] : [],
+            fields: [
+              {
+                id: 'field-1',
+                name: 'Field 1',
+                type: 'text',
+                componentType: 'input',
+                config: {
+                  tool: 'GPT-5',
+                  reasoningEffort: 'Low',
+                  aiCitations: false,
+                  prompt: ''
+                },
+                layout: { x: 0, y: 0, w: 4, h: 4 }
+              }
+            ],
+            data: [],
+            views: [
+              {
+                id: 'main',
+                name: 'Main',
+                visibleFields: ['field-1']
+              }
+            ],
+            currentView: 'main'
+          }
+
+          get().initializeProject(newProject)
+        },
+
+        deleteProject: (projectId) => {
+          set((state) => {
+            const updatedProjects = state.projects.filter(p => p.id !== projectId)
+            const nextProject = updatedProjects[0] || null
+
+            return {
+              projects: updatedProjects,
+              currentProjectId: nextProject?.id || null,
+              currentProject: nextProject,
+              viewMode: 'build',
+              selectedRowId: null,
+              selectedFieldId: null,
+              tableBuilder: null
+            }
+          })
+
+          setTimeout(() => {
+            const state = get()
+            if (state.currentProject) {
+              state.initializeTableBuilder(state.currentProject)
+            }
+          }, 0)
+        },
+
+        switchProject: (projectId) => {
+          const state = get()
+          const project = state.projects.find(p => p.id === projectId)
+
+          if (!project) return
+
+          set({
+            currentProjectId: projectId,
+            currentProject: project,
+            tableBuilder: null, // 重置 builder
+            selectedRowId: null,
+            selectedFieldId: null
+          })
+
+          // 新项目时初始化 TableBuilder
+          setTimeout(() => {
+            const newState = get()
+            if (newState.currentProject) {
+              newState.initializeTableBuilder(newState.currentProject)
+            }
+          }, 0)
+        },
+
+        // ========== TableBuilder 初始化 ==========
+
+        initializeTableBuilder: (project) => {
+          // TEMPORARY: TableBuilder disabled
+          const builder: any = null // new TableBuilder()
+          // builder.initialize(project)
+
+          // 订阅 builder 变更，更新 store
+          const unsubscribe = builder?.subscribe?.((event: any) => {
+            if (
+              ['table-rebuilt', 'field-changed', 'data-changed'].includes(
+                event.type
+              )
+            ) {
+              // 从 builder 导出数据并更新 store
+              set((state) => {
+                if (!state.currentProject || !builder) return state
+
+                const { fields, rows } = builder.exportData()
+
+                const updatedProject: Project = {
+                  ...state.currentProject,
+                  fields,
+                  data: rows
+                }
+
+                const updatedProjects = state.projects.map(p =>
+                  p.id === state.currentProjectId ? updatedProject : p
+                )
+
+                return {
+                  currentProject: updatedProject,
+                  projects: updatedProjects
+                }
+              })
+
+              // 广播变更
+              const state = get()
+              broadcastChange(state)
+            }
+          })
+
+          set({ tableBuilder: builder })
+
+          // 返回 unsubscribe 函数供清理使用
+          return unsubscribe
+        },
+
+        // ========== 字段操作（委托给 TableBuilder） ==========
+
+        addField: (field) => {
+          const state = get()
+          const builder = state.tableBuilder
+
+          if (!builder) {
+            // Fallback: 直接操作 store
+            console.warn('TableBuilder not initialized, using fallback')
+            set((s) => {
+              if (!s.currentProject) return s
+
+              const updatedData = s.currentProject.data.map(row => ({
+                ...row,
+                [field.id]: ''
+              }))
+
+              const updatedViews = s.currentProject.views.map(view => ({
+                ...view,
+                visibleFields: [...view.visibleFields, field.id]
+              }))
+
+              const updatedProject: Project = {
+                ...s.currentProject,
+                fields: [...s.currentProject.fields, field],
+                data: updatedData,
+                views: updatedViews
+              }
+
+              const updatedProjects = s.projects.map(p =>
+                p.id === s.currentProjectId ? updatedProject : p
+              )
+
+              return {
+                currentProject: updatedProject,
+                projects: updatedProjects
+              }
+            })
+            
+            // 添加历史记录
+            get().addHistoryEntry('add_field', `添加字段: ${field.name}`)
+            // 广播变更
+            broadcastChange(get())
+            return
+          }
+
+          // 使用 TableBuilder 添加
+          builder.addColumn(field)
+        },
+
+        updateFieldDefinition: (fieldId, updates) => {
+          const state = get()
+          const builder = state.tableBuilder
+          const fieldName = state.currentProject?.fields.find(f => f.id === fieldId)?.name || fieldId
+
+          if (!builder) {
+            // Fallback
+            console.warn('TableBuilder not initialized, using fallback')
+            set((s) => {
+              if (!s.currentProject) return s
+
+              const updatedFields = s.currentProject.fields.map(field =>
+                field.id === fieldId ? { ...field, ...updates } : field
+              )
+
+              const updatedProject: Project = {
+                ...s.currentProject,
+                fields: updatedFields
+              }
+
+              const updatedProjects = s.projects.map(p =>
+                p.id === s.currentProjectId ? updatedProject : p
+              )
+
+              return {
+                currentProject: updatedProject,
+                projects: updatedProjects
+              }
+            })
+            
+            // 添加历史记录（仅记录重要配置变更）
+            const importantUpdates = ['name', 'type', 'componentType', 'config']
+            const hasImportantUpdate = Object.keys(updates).some(k => importantUpdates.includes(k))
+            if (hasImportantUpdate) {
+              get().addHistoryEntry('update_field', `更新字段配置: ${updates.name || fieldName}`)
+            }
+            // 广播变更
+            broadcastChange(get())
+            return
+          }
+
+          // 使用 TableBuilder 更新
+          const field = builder.buildColumn(fieldId)
+          if (field) {
+            builder.deleteColumn(fieldId)
+            const updatedField = {
+              ...field,
+              ...updates
+            } as FieldDefinition
+            builder.addColumn(updatedField)
+          }
+        },
+
+        deleteField: (fieldId) => {
+          const state = get()
+          const builder = state.tableBuilder
+          const fieldName = state.currentProject?.fields.find(f => f.id === fieldId)?.name || fieldId
+
+          // 删除字段前先保存历史记录（包含被删除字段的数据）
+          get().addHistoryEntry('delete_field', `删除字段: ${fieldName}`)
+
+          if (!builder) {
+            // Fallback
+            console.warn('TableBuilder not initialized, using fallback')
+            set((s) => {
+              if (!s.currentProject) return s
+
+              const updatedData = s.currentProject.data.map(row => {
+                const { [fieldId]: _, ...rest } = row
+                return rest as DataRow
+              })
+
+              // 从所有视图中移除该字段
+              const updatedViews = s.currentProject.views.map(view => ({
+                ...view,
+                visibleFields: view.visibleFields.filter(id => id !== fieldId)
+              }))
+
+              const updatedProject: Project = {
+                ...s.currentProject,
+                fields: s.currentProject.fields.filter(f => f.id !== fieldId),
+                data: updatedData,
+                views: updatedViews
+              }
+
+              const updatedProjects = s.projects.map(p =>
+                p.id === s.currentProjectId ? updatedProject : p
+              )
+
+              return {
+                currentProject: updatedProject,
+                projects: updatedProjects
+              }
+            })
+            
+            // 广播变更
+            broadcastChange(get())
+            return
+          }
+
+          // 使用 TableBuilder 删除
+          builder.deleteColumn(fieldId)
+        },
+
+        updateRowData: (rowId, fieldId, value) => {
+          const state = get()
+          const builder = state.tableBuilder
+
+          if (!builder) {
+            // Fallback
+            console.warn('TableBuilder not initialized, using fallback')
+            set((s) => {
+              if (!s.currentProject) return s
+
+              const updatedData = s.currentProject.data.map(row =>
+                row.id === rowId ? { ...row, [fieldId]: value } : row
+              )
+
+              const updatedProject: Project = {
+                ...s.currentProject,
+                data: updatedData
+              }
+
+              const updatedProjects = s.projects.map(p =>
+                p.id === s.currentProjectId ? updatedProject : p
+              )
+
+              return {
+                currentProject: updatedProject,
+                projects: updatedProjects
+              }
+            })
+            
+            // 使用防抖机制保存历史记录（避免每次编辑都保存）
+            createDebouncedHistorySave(() => {
+              const currentState = get()
+              if (currentState.currentUser && currentState.currentProject) {
+                get().addHistoryEntry('batch_update', `批量编辑单元格 (${pendingCellEdits} 次修改)`)
+              }
+            })
+            
+            // 广播变更（实时同步）
+            broadcastChange(get())
+            return
+          }
+
+          // 使用 TableBuilder 更新
+          builder.updateCell(rowId, fieldId, value)
+        },
+
+        addRow: () => {
+          const state = get()
+          const builder = state.tableBuilder
+
+          if (!builder) {
+            // Fallback
+            console.warn('TableBuilder not initialized, using fallback')
+            set((s) => {
+              if (!s.currentProject) return s
+
+              const newRow: DataRow = {
+                id: `row-${Date.now()}`
+              }
+
+              s.currentProject.fields.forEach(field => {
+                newRow[field.id] = ''
+              })
+
+              const updatedProject: Project = {
+                ...s.currentProject,
+                data: [...s.currentProject.data, newRow]
+              }
+
+              const updatedProjects = s.projects.map(p =>
+                p.id === s.currentProjectId ? updatedProject : p
+              )
+
+              return {
+                currentProject: updatedProject,
+                projects: updatedProjects
+              }
+            })
+            
+            // 广播变更
+            broadcastChange(get())
+            return
+          }
+
+          // 使用 TableBuilder 添加
+          builder.addRow()
+        },
+
+        deleteRow: (rowId) => {
+          const state = get()
+          const builder = state.tableBuilder
+
+          if (!builder) {
+            // Fallback
+            console.warn('TableBuilder not initialized, using fallback')
+            set((s) => {
+              if (!s.currentProject) return s
+
+              const updatedProject: Project = {
+                ...s.currentProject,
+                data: s.currentProject.data.filter(row => row.id !== rowId)
+              }
+
+              const updatedProjects = s.projects.map(p =>
+                p.id === s.currentProjectId ? updatedProject : p
+              )
+
+              return {
+                currentProject: updatedProject,
+                projects: updatedProjects,
+                selectedRowId: state.selectedRowId === rowId ? null : state.selectedRowId
+              }
+            })
+            
+            // 广播变更
+            broadcastChange(get())
+            return
+          }
+
+          // 使用 TableBuilder 删除
+          builder.deleteRow(rowId)
+        },
+
+        navigateRow: (direction) => {
+          set((state) => {
+            if (!state.currentProject || state.currentProject.data.length === 0) return state
+
+            const currentIndex = state.selectedRowId
+              ? state.currentProject.data.findIndex(row => row.id === state.selectedRowId)
+              : 0
+
+            let newIndex = currentIndex
+            if (direction === 'prev') {
+              newIndex = currentIndex > 0 ? currentIndex - 1 : state.currentProject.data.length - 1
+            } else {
+              newIndex = currentIndex < state.currentProject.data.length - 1 ? currentIndex + 1 : 0
+            }
+
+            return {
+              selectedRowId: state.currentProject.data[newIndex].id
+            }
+          })
+        },
+
+        reorderRows: (startIndex, endIndex) => {
+          const state = get()
+          const builder = state.tableBuilder
+
+          if (!builder) {
+            console.warn('TableBuilder not initialized, using fallback')
+            return
+          }
+
+          builder.reorderRows(startIndex, endIndex)
+        },
+
+        reorderFields: (startIndex, endIndex) => {
+          const state = get()
+          const builder = state.tableBuilder
+
+          if (!builder) {
+            console.warn('TableBuilder not initialized, using fallback')
+            return
+          }
+
+          builder.reorderColumns(startIndex, endIndex)
+        },
+
+        importData: (data) => {
+          const state = get()
+          const builder = state.tableBuilder
+
+          // 导入数据前先保存历史记录
+          get().addHistoryEntry('batch_update', `导入数据: ${data.rows.length} 行, ${data.fields.length} 列`)
+
+          if (!builder) {
+            // Fallback: 直接更新 store
+            console.warn('TableBuilder not initialized, using fallback')
+            set((s) => {
+              if (!s.currentProject) return s
+
+              const { fields, rows } = data
+
+              // 更新当前项目的字段和数据
+              const updatedProject: Project = {
+                ...s.currentProject,
+                fields: fields,
+                data: rows
+              }
+
+              // 更新 views 以包含所有导入的字段
+              const updatedViews = s.currentProject.views.map(view => ({
+                ...view,
+                visibleFields: fields.map(f => f.id)
+              }))
+
+              updatedProject.views = updatedViews
+
+              const updatedProjects = s.projects.map(p =>
+                p.id === s.currentProjectId ? updatedProject : p
+              )
+
+              return {
+                currentProject: updatedProject,
+                projects: updatedProjects
+              }
+            })
+            
+            // 广播变更
+            broadcastChange(get())
+            return
+          }
+
+          builder.importData(data)
+        },
+
+        toggleFieldVisibility: (fieldId) => {
+          set((s) => {
+            if (!s.currentProject) return s
+
+            const currentView = s.currentProject.views.find(
+              v => v.id === s.currentProject?.currentView
+            )
+
+            if (!currentView) return s
+
+            const isVisible = currentView.visibleFields.includes(fieldId)
+            const updatedVisibleFields = isVisible
+              ? currentView.visibleFields.filter(id => id !== fieldId)
+              : [...currentView.visibleFields, fieldId]
+
+            const updatedViews = s.currentProject.views.map(view =>
+              view.id === currentView.id
+                ? { ...view, visibleFields: updatedVisibleFields }
+                : view
+            )
+
+            const updatedProject: Project = {
+              ...s.currentProject,
+              views: updatedViews
+            }
+
+            const updatedProjects = s.projects.map(p =>
+              p.id === s.currentProjectId ? updatedProject : p
+            )
+
+            return {
+              currentProject: updatedProject,
+              projects: updatedProjects
+            }
+          })
+          
+          // 广播变更
+          broadcastChange(get())
+        },
+
+        // ========== 新增操作 ==========
+
+        getTableBuilderStats: () => {
+          const builder = get().tableBuilder
+          if (!builder) {
+            const emptyFieldsByType: Record<string, number> = {}
+            return { columnCount: 0, rowCount: 0, cellCount: 0, totalFields: 0, visibleFields: 0, fieldsByType: emptyFieldsByType as any }
+          }
+          return builder.getStats()
+        },
+
+        exportTableData: () => {
+          const builder = get().tableBuilder
+          if (!builder) {
+            return { fields: [], rows: [] }
+          }
+          return builder.exportData()
+        },
+
+        // ========== 历史记录操作 ==========
+
+        addHistoryEntry: (actionType, actionLabel) => {
+          const state = get()
+          if (!state.currentProject || !state.currentUser) return
+
+          // 限制快照大小：只对200行以下的数据保存完整快照
+          const shouldSaveFullSnapshot = state.currentProject.data.length <= 200
+          
+          const historyEntry: HistoryEntry = {
+            id: `history-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+            timestamp: new Date().toISOString(),
+            actionType,
+            actionLabel,
+            userId: state.currentUser.id,
+            userName: state.currentUser.name,
+            snapshot: shouldSaveFullSnapshot ? {
+              fields: JSON.parse(JSON.stringify(state.currentProject.fields)),
+              data: JSON.parse(JSON.stringify(state.currentProject.data)),
+            } : {
+              // 大数据量时只保存字段结构，不保存数据
+              fields: JSON.parse(JSON.stringify(state.currentProject.fields)),
+              data: [], // 空数据表示不可回滚数据
+            },
+          }
+
+          set((s) => {
+            if (!s.currentProject) return s
+
+            const history = s.currentProject.history || []
+            // 保留最近20条记录（减少存储压力）
+            const updatedHistory = [historyEntry, ...history].slice(0, 20)
+
+            const updatedProject: Project = {
+              ...s.currentProject,
+              history: updatedHistory,
+            }
+
+            const updatedProjects = s.projects.map(p =>
+              p.id === s.currentProjectId ? updatedProject : p
+            )
+
+            return {
+              currentProject: updatedProject,
+              projects: updatedProjects,
+            }
+          })
+        },
+
+        getProjectHistory: () => {
+          const state = get()
+          return state.currentProject?.history || []
+        },
+
+        rollbackToHistory: (historyId) => {
+          const state = get()
+          if (!state.currentProject || !state.currentUser) return
+
+          const history = state.currentProject.history || []
+          const targetEntry = history.find(h => h.id === historyId)
+          
+          if (!targetEntry) return
+          
+          // 检查快照是否包含数据
+          if (targetEntry.snapshot.data.length === 0 && state.currentProject.data.length > 0) {
+            // 快照不包含数据，只能回滚字段结构
+            alert('此快照不包含数据（数据量过大时不保存），只能回滚字段结构。')
+          }
+
+          // 先保存当前状态作为回滚前的记录
+          const rollbackEntry: HistoryEntry = {
+            id: `history-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+            timestamp: new Date().toISOString(),
+            actionType: 'batch_update',
+            actionLabel: `回滚至: ${targetEntry.actionLabel}`,
+            userId: state.currentUser.id,
+            userName: state.currentUser.name,
+            snapshot: {
+              fields: JSON.parse(JSON.stringify(state.currentProject.fields)),
+              data: state.currentProject.data.length <= 200 
+                ? JSON.parse(JSON.stringify(state.currentProject.data))
+                : [],
+            },
+          }
+
+          let updatedProject: Project | null = null
+
+          set((s) => {
+            if (!s.currentProject) return s
+
+            const currentHistory = s.currentProject.history || []
+            const updatedHistory = [rollbackEntry, ...currentHistory].slice(0, 20)
+
+            // 更新视图以包含所有恢复的字段
+            const updatedViews = s.currentProject.views.map(view => ({
+              ...view,
+              visibleFields: targetEntry.snapshot.fields.map(f => f.id)
+            }))
+
+            // 如果快照有数据则回滚数据，否则保持当前数据
+            const newData = targetEntry.snapshot.data.length > 0
+              ? JSON.parse(JSON.stringify(targetEntry.snapshot.data))
+              : s.currentProject.data
+
+            updatedProject = {
+              ...s.currentProject,
+              fields: JSON.parse(JSON.stringify(targetEntry.snapshot.fields)),
+              data: newData,
+              views: updatedViews,
+              history: updatedHistory,
+            }
+
+            const updatedProjects = s.projects.map(p =>
+              p.id === s.currentProjectId ? updatedProject! : p
+            )
+
+            return {
+              currentProject: updatedProject,
+              projects: updatedProjects,
+            }
+          })
+
+          // 使用 broadcastProjectUpdate 确保跨用户同步
+          if (updatedProject) {
+            broadcastProjectUpdate(updatedProject)
+          }
+        },
+
+        // ========== 项目成员管理 ==========
+
+        addProjectMember: (userId, role) => {
+          const state = get()
+          if (!state.currentProject || !state.currentUser) return false
+
+          // 检查是否已经是成员
+          const existingMember = state.currentProject.members?.find(m => m.userId === userId)
+          if (existingMember) return false
+
+          const newMember = {
+            userId,
+            role,
+            joinedAt: new Date().toISOString(),
+          }
+
+          let updatedProject: Project | null = null
+
+          set((s) => {
+            if (!s.currentProject) return s
+
+            const updatedMembers = [...(s.currentProject.members || []), newMember]
+
+            updatedProject = {
+              ...s.currentProject,
+              members: updatedMembers,
+              isCollaborative: true,
+            }
+
+            const updatedProjects = s.projects.map(p =>
+              p.id === s.currentProjectId ? updatedProject! : p
+            )
+
+            return {
+              currentProject: updatedProject,
+              projects: updatedProjects,
+            }
+          })
+
+          // 广播项目更新（确保其他用户能收到）
+          if (updatedProject) {
+            broadcastProjectUpdate(updatedProject)
+          }
+          return true
+        },
+
+        removeProjectMember: (userId) => {
+          const state = get()
+          if (!state.currentProject) return false
+
+          set((s) => {
+            if (!s.currentProject) return s
+
+            const updatedMembers = (s.currentProject.members || []).filter(m => m.userId !== userId)
+
+            const updatedProject: Project = {
+              ...s.currentProject,
+              members: updatedMembers,
+              isCollaborative: updatedMembers.length > 0,
+            }
+
+            const updatedProjects = s.projects.map(p =>
+              p.id === s.currentProjectId ? updatedProject : p
+            )
+
+            return {
+              currentProject: updatedProject,
+              projects: updatedProjects,
+            }
+          })
+
+          // 广播变更
+          broadcastChange(get())
+          return true
+        },
+
+        // ========== 加载共享项目 ==========
+        loadSharedProjects: () => {
+          const state = get()
+          if (!state.currentUser) return
+          
+          const accessibleProjects = loadAccessibleProjects(state.currentUser.id, state.projects)
+          
+          // 检查是否有新的共享项目需要添加
+          const currentProjectIds = new Set(state.projects.map(p => p.id))
+          const hasNewProjects = accessibleProjects.some(p => !currentProjectIds.has(p.id))
+          
+          if (hasNewProjects || accessibleProjects.length !== state.projects.length) {
+            set({ projects: accessibleProjects })
+          }
+        },
+      }
+    },
+    {
+      name: 'app-store-with-builder',
+      partialize: (state) => ({
+        projects: state.projects,
+        currentProjectId: state.currentProjectId,
+        // 不持久化 tableBuilder（运行时实例）
+        // 不持久化 currentUser（会话相关）
+      })
+    }
+  )
+)
+
+// ============= 导出兼容接口 =============
+
+// 保持向后兼容性，可直接替换旧的 useAppStore
+export const useAppStore = useAppStoreWithBuilder

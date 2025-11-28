@@ -1,0 +1,261 @@
+import { NextRequest, NextResponse } from 'next/server'
+import prisma from '@/lib/prisma'
+import { projectEventBus } from '@/lib/serverEvents'
+
+interface FieldConfig {
+  options?: string[]
+  allowMultiple?: boolean
+  [key: string]: unknown
+}
+
+// 添加字段
+export async function POST(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id: projectId } = await params
+    const userId = request.headers.get('x-user-id')
+    
+    if (!userId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const body = await request.json()
+    const { fieldId, name, type, componentType, width, config, layout } = body
+
+    if (!fieldId || !name) {
+      return NextResponse.json({ error: 'fieldId and name are required' }, { status: 400 })
+    }
+
+    // 检查字段是否已存在
+    const existingField = await prisma.field.findUnique({
+      where: { id: fieldId }
+    })
+
+    if (existingField) {
+      // 字段已存在，静默返回成功
+      return NextResponse.json({ success: true, fieldId, skipped: true })
+    }
+
+    // 获取当前最大 order
+    const lastField = await prisma.field.findFirst({
+      where: { projectId },
+      orderBy: { order: 'desc' }
+    })
+    const newOrder = (lastField?.order ?? -1) + 1
+
+    // 创建字段
+    await prisma.field.create({
+      data: {
+        id: fieldId,
+        projectId,
+        name,
+        type: type || 'text',
+        componentType: componentType || 'input',
+        width: width || 200,
+        config: config ? JSON.stringify(config) : null,
+        layoutX: layout?.x || 0,
+        layoutY: layout?.y || 0,
+        layoutW: layout?.w || 4,
+        layoutH: layout?.h || 4,
+        order: newOrder
+      }
+    })
+
+    // 更新所有视图的 visibleFields，添加新字段
+    const views = await prisma.view.findMany({
+      where: { projectId }
+    })
+
+    for (const view of views) {
+      const visibleFields = JSON.parse(view.visibleFields) as string[]
+      if (!visibleFields.includes(fieldId)) {
+        await prisma.view.update({
+          where: { id: view.id },
+          data: {
+            visibleFields: JSON.stringify([...visibleFields, fieldId])
+          }
+        })
+      }
+    }
+
+    // 为所有现有行创建空单元格
+    const rows = await prisma.row.findMany({
+      where: { projectId },
+      select: { id: true }
+    })
+
+    if (rows.length > 0) {
+      // 检查已存在的单元格
+      const existingCells = await prisma.cellData.findMany({
+        where: {
+          fieldId,
+          rowId: { in: rows.map(r => r.id) }
+        },
+        select: { rowId: true }
+      })
+      const existingRowIds = new Set(existingCells.map(c => c.rowId))
+      const newRows = rows.filter(r => !existingRowIds.has(r.id))
+
+      if (newRows.length > 0) {
+        await prisma.cellData.createMany({
+          data: newRows.map(row => ({
+            rowId: row.id,
+            fieldId,
+            value: ''
+          }))
+        })
+      }
+    }
+
+    // 更新项目的 updatedAt
+    await prisma.project.update({
+      where: { id: projectId },
+      data: { updatedAt: new Date() }
+    })
+
+    // 广播字段添加事件
+    projectEventBus.emit(projectId, 'fields-added', { ids: [fieldId] })
+
+    return NextResponse.json({ success: true, fieldId })
+  } catch (error) {
+    console.error('Failed to add field:', error)
+    const errorMessage = error instanceof Error ? error.message : 'Failed to add field'
+    return NextResponse.json({ error: errorMessage }, { status: 500 })
+  }
+}
+
+// 删除字段
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id: projectId } = await params
+    const userId = request.headers.get('x-user-id')
+    
+    if (!userId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const { searchParams } = new URL(request.url)
+    const fieldId = searchParams.get('fieldId')
+
+    if (!fieldId) {
+      return NextResponse.json({ error: 'fieldId is required' }, { status: 400 })
+    }
+
+    // 检查字段是否存在
+    const field = await prisma.field.findUnique({
+      where: { id: fieldId }
+    })
+
+    if (!field) {
+      // 字段不存在，静默返回成功
+      return NextResponse.json({ success: true, skipped: true })
+    }
+
+    // 删除字段（级联删除关联的单元格数据）
+    await prisma.field.delete({
+      where: { id: fieldId }
+    })
+
+    // 从所有视图的 visibleFields 中移除该字段
+    const views = await prisma.view.findMany({
+      where: { projectId }
+    })
+
+    for (const view of views) {
+      const visibleFields = JSON.parse(view.visibleFields) as string[]
+      const updatedVisibleFields = visibleFields.filter(id => id !== fieldId)
+      await prisma.view.update({
+        where: { id: view.id },
+        data: {
+          visibleFields: JSON.stringify(updatedVisibleFields)
+        }
+      })
+    }
+
+    // 更新项目的 updatedAt
+    await prisma.project.update({
+      where: { id: projectId },
+      data: { updatedAt: new Date() }
+    })
+
+    // 广播字段删除事件
+    projectEventBus.emit(projectId, 'fields-removed', { ids: [fieldId] })
+
+    return NextResponse.json({ success: true })
+  } catch (error) {
+    console.error('Failed to delete field:', error)
+    const errorMessage = error instanceof Error ? error.message : 'Failed to delete field'
+    return NextResponse.json({ error: errorMessage }, { status: 500 })
+  }
+}
+
+// 更新字段
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id: projectId } = await params
+    const userId = request.headers.get('x-user-id')
+    
+    if (!userId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    const body = await request.json()
+    const { fieldId, name, type, componentType, width, config, layout } = body
+
+    if (!fieldId) {
+      return NextResponse.json({ error: 'fieldId is required' }, { status: 400 })
+    }
+
+    // 检查字段是否存在
+    const field = await prisma.field.findUnique({
+      where: { id: fieldId }
+    })
+
+    if (!field) {
+      return NextResponse.json({ error: 'Field not found' }, { status: 404 })
+    }
+
+    // 构建更新数据
+    const updateData: Record<string, unknown> = {}
+    if (name !== undefined) updateData.name = name
+    if (type !== undefined) updateData.type = type
+    if (componentType !== undefined) updateData.componentType = componentType
+    if (width !== undefined) updateData.width = width
+    if (config !== undefined) updateData.config = config ? JSON.stringify(config) : null
+    if (layout !== undefined) {
+      if (layout.x !== undefined) updateData.layoutX = layout.x
+      if (layout.y !== undefined) updateData.layoutY = layout.y
+      if (layout.w !== undefined) updateData.layoutW = layout.w
+      if (layout.h !== undefined) updateData.layoutH = layout.h
+    }
+
+    // 更新字段
+    await prisma.field.update({
+      where: { id: fieldId },
+      data: updateData
+    })
+
+    // 更新项目的 updatedAt
+    await prisma.project.update({
+      where: { id: projectId },
+      data: { updatedAt: new Date() }
+    })
+
+    // 广播字段更新事件
+    projectEventBus.emit(projectId, 'field-updated', { fieldId })
+
+    return NextResponse.json({ success: true })
+  } catch (error) {
+    console.error('Failed to update field:', error)
+    const errorMessage = error instanceof Error ? error.message : 'Failed to update field'
+    return NextResponse.json({ error: errorMessage }, { status: 500 })
+  }
+}
