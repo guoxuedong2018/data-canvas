@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { Search, Plus, RefreshCw, Users } from 'lucide-react';
+import { Search, Plus, RefreshCw, Users, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAppStore } from '@/lib/store';
@@ -13,11 +13,22 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
 
 export function Sidebar() {
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [newProjectName, setNewProjectName] = useState('');
-  const { projects, currentProjectId, createProject, switchProject, currentUser } = useAppStore();
+  const [renameDialogOpen, setRenameDialogOpen] = useState(false);
+  const [projectToRename, setProjectToRename] = useState<{ id: string; name: string } | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [projectToDelete, setProjectToDelete] = useState<{ id: string; name: string } | null>(null);
+  const [openPopoverId, setOpenPopoverId] = useState<string | null>(null);
+  const { projects, currentProjectId, createProject, switchProject, deleteProject, renameProject, currentUser } = useAppStore();
 
   // 过滤出当前用户可访问的项目（自己创建的 + 被邀请加入的）
   const accessibleProjects = useMemo(() => {
@@ -47,6 +58,36 @@ export function Sidebar() {
       createProject(newProjectName.trim());
       setNewProjectName('');
       setCreateDialogOpen(false);
+    }
+  };
+
+  const handleOpenRenameDialog = (project: { id: string; name: string }) => {
+    setProjectToRename(project);
+    setRenameValue(project.name);
+    setOpenPopoverId(null);
+    setRenameDialogOpen(true);
+  };
+
+  const handleRenameProject = async () => {
+    if (projectToRename && renameValue.trim() && renameValue.trim() !== projectToRename.name) {
+      await renameProject(projectToRename.id, renameValue.trim());
+      setRenameDialogOpen(false);
+      setProjectToRename(null);
+      setRenameValue('');
+    }
+  };
+
+  const handleOpenDeleteDialog = (project: { id: string; name: string }) => {
+    setProjectToDelete(project);
+    setOpenPopoverId(null);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleDeleteProject = async () => {
+    if (projectToDelete) {
+      await deleteProject(projectToDelete.id);
+      setDeleteDialogOpen(false);
+      setProjectToDelete(null);
     }
   };
 
@@ -94,23 +135,80 @@ export function Sidebar() {
           ) : (
             accessibleProjects.map(project => {
               const isShared = project.owner && project.owner !== currentUser?.id;
+              const isOwner = !project.owner || project.owner === currentUser?.id;
               return (
-                <Button
+                <div
                   key={project.id}
-                  variant="ghost"
-                  className={`w-full justify-start text-sm font-normal ${
+                  className={`group flex items-center w-full rounded-md text-sm font-normal ${
                     currentProjectId === project.id
-                      ? 'bg-gray-200 hover:bg-gray-200'
+                      ? 'bg-gray-200'
                       : 'hover:bg-gray-100'
                   }`}
-                  onClick={() => switchProject(project.id)}
                 >
-                  <span className="mr-2">{isShared ? '👥' : '📄'}</span>
-                  <span className="truncate flex-1 text-left">{project.name}</span>
-                  {project.isCollaborative && (
-                    <Users className="w-3 h-3 text-blue-500 ml-1 flex-shrink-0" />
-                  )}
-                </Button>
+                  <button
+                    type="button"
+                    className="flex-1 flex items-center px-3 py-2 text-left min-w-0"
+                    onClick={() => switchProject(project.id)}
+                  >
+                    <span className="mr-2 flex-shrink-0">{isShared ? '👥' : '📄'}</span>
+                    <span className="truncate flex-1">{project.name}</span>
+                    {project.isCollaborative && (
+                      <Users className="w-3 h-3 text-blue-500 ml-1 flex-shrink-0" />
+                    )}
+                  </button>
+                  
+                  {/* More Options Popover */}
+                  <Popover open={openPopoverId === project.id} onOpenChange={(open) => setOpenPopoverId(open ? project.id : null)}>
+                    <PopoverTrigger asChild>
+                      <button
+                        type="button"
+                        className="p-1.5 mr-1 rounded opacity-0 group-hover:opacity-100 hover:bg-gray-300 transition-opacity"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <MoreHorizontal className="w-4 h-4 text-gray-500" />
+                      </button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-48 p-1" align="start" side="bottom">
+                      <div className="flex flex-col">
+                        {/* Project Info */}
+                        <div className="px-3 py-2 border-b border-gray-100">
+                          <div className="flex items-center gap-2">
+                            <div className="w-6 h-6 bg-red-400 rounded-full flex items-center justify-center">
+                              <span className="text-white text-xs font-medium">
+                                {project.name.charAt(0).toUpperCase()}
+                              </span>
+                            </div>
+                            <div>
+                              <div className="text-sm font-medium truncate max-w-[120px]">{project.name}</div>
+                              <div className="text-xs text-gray-400">No description</div>
+                            </div>
+                          </div>
+                        </div>
+                        
+                        {/* Actions */}
+                        <button
+                          type="button"
+                          className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-sm"
+                          onClick={() => handleOpenRenameDialog(project)}
+                        >
+                          <Pencil className="w-4 h-4" />
+                          <span>Rename</span>
+                        </button>
+                        
+                        {isOwner && (
+                          <button
+                            type="button"
+                            className="flex items-center gap-2 px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded-sm"
+                            onClick={() => handleOpenDeleteDialog(project)}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                            <span>Delete</span>
+                          </button>
+                        )}
+                      </div>
+                    </PopoverContent>
+                  </Popover>
+                </div>
               );
             })
           )}
@@ -145,6 +243,62 @@ export function Sidebar() {
             </Button>
             <Button onClick={handleCreateProject} disabled={!newProjectName.trim()}>
               Create Project
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Rename Project Dialog */}
+      <Dialog open={renameDialogOpen} onOpenChange={setRenameDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Rename Project</DialogTitle>
+            <DialogDescription>
+              Enter a new name for &quot;{projectToRename?.name}&quot;.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4">
+            <Input
+              placeholder="New project name..."
+              value={renameValue}
+              onChange={(e) => setRenameValue(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  handleRenameProject();
+                }
+              }}
+              autoFocus
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setRenameDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button 
+              onClick={handleRenameProject} 
+              disabled={!renameValue.trim() || renameValue.trim() === projectToRename?.name}
+            >
+              Rename
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Project Dialog */}
+      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Delete Project</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete &quot;{projectToDelete?.name}&quot;? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={handleDeleteProject}>
+              Delete
             </Button>
           </DialogFooter>
         </DialogContent>
