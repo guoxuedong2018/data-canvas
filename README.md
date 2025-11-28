@@ -1,159 +1,183 @@
-# 数据画布应用 (Data Canvas App)
+# Data Canvas LabelStudio
 
-一个功能完整的数据管理应用，支持表格视图和画布视图的自由切换。
+一个支持多人实时协作的数据管理与可视化平台，提供表格编辑、画布视图和数据看板三种模式。
 
-## 🎯 核心功能
+![Version](https://img.shields.io/badge/version-0.2.9-blue)
+![Next.js](https://img.shields.io/badge/Next.js-15.3-black)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue)
+![License](https://img.shields.io/badge/license-Private-red)
 
-### 1. 表格视图 (Build模式)
-- ✅ 可编辑的数据表格
-- ✅ 支持多种字段类型（文本、URL、图片等）
-- ✅ 多视图支持（Main、check、A）
-- ✅ 添加新行功能
-- ✅ 排序和筛选功能
-- ✅ 字段统计显示
+## ✨ 核心特性
 
-### 2. 画布视图 (Review模式)
-- ✅ 左侧内容展示区
-- ✅ 右侧字段属性编辑面板
-- ✅ 字段类型配置
-- ✅ 工具选择（GPT-5、GPT-4、Claude）
-- ✅ 推理力度设置（Low、Mid、High）
-- ✅ AI引用开关
-- ✅ 提示词输入
+### 🔄 多人实时协作
+- **WebSocket 实时同步** - 跨浏览器、跨设备的实时数据同步
+- **在线用户显示** - 实时显示当前协作者及其编辑位置
+- **编辑冲突检测** - 智能检测并提示单元格编辑冲突
+- **协作者面板** - 查看项目成员、邀请新用户
 
-### 3. 数据管理
-- ✅ 实时数据编辑
-- ✅ 字段定义系统
-- ✅ 组件类型映射
-- ✅ Zustand状态管理
+### 📊 三种视图模式
 
-## 🚀 使用方法
+| 模式 | 功能 | 适用场景 |
+|------|------|----------|
+| **Build** | 表格编辑 | 数据录入、批量编辑 |
+| **Review** | 画布视图 | 单条数据详细查看、AI 配置 |
+| **Visualize** | 数据看板 | 数据分析、图表展示 |
 
-### 切换视图模式
+### 📝 丰富的字段类型
+- 文本、Markdown、数字
+- 单选、多选
+- URL、图片、视频
+- Iframe 嵌入、JSON
 
-1. **Build模式（表格视图）**
-   - 点击顶部导航栏的 "Build" 按钮
-   - 查看和编辑所有数据
-   - 可直接在单元格中输入内容
+### 📈 数据可视化
+- 柱状图、折线图、饼图
+- KPI 指标卡
+- 数据表格
+- 自定义 Widget（文本、图片、视频、Markdown、Iframe）
+- 拖拽式看板布局
 
-2. **Review模式（画布视图）**
-   - 在Build模式下，点击任意单元格
-   - 自动切换到Review模式
-   - 左侧显示内容，右侧显示字段属性
+## 🛠️ 技术栈
 
-3. **Visualize模式**
-   - 点击顶部导航栏的 "Visualize" 按钮
-   - （待开发）
+| 类别 | 技术 |
+|------|------|
+| **框架** | Next.js 15 (App Router) |
+| **语言** | TypeScript |
+| **样式** | Tailwind CSS |
+| **UI 组件** | Radix UI + shadcn/ui |
+| **状态管理** | Zustand |
+| **数据库** | SQLite + Prisma ORM |
+| **实时通信** | WebSocket (ws) |
+| **图表** | Recharts |
+| **拖拽** | dnd-kit, react-grid-layout |
+| **虚拟滚动** | @tanstack/react-virtual |
 
-### 编辑数据
+## 🚀 快速开始
 
-**在表格视图中：**
-- 直接点击单元格输入文本
-- URL字段显示为蓝色链接，可点击打开
-- 点击底部 "New entity" 添加新行
+### 环境要求
+- Node.js 18+
+- npm / yarn / pnpm / bun
 
-**在画布视图中：**
-- 左侧编辑内容
-- 右侧配置字段属性：
-  - 字段类型
-  - AI工具选择
-  - 推理力度
-  - 提示词
+### 安装
 
-### 字段配置
+```bash
+# 克隆仓库
+git clone git@gitlab.alibaba-inc.com:easyannotate/labelstudio.git
+cd labelstudio
 
-在Review模式的右侧面板中，可以配置：
+# 安装依赖
+npm install
 
-1. **Type（类型）**
-   - Text - 文本
-   - URL - 链接
-   - Image - 图片
-   - Number - 数字
-   - Date - 日期
+# 初始化数据库
+npx prisma generate
+npx prisma db push
 
-2. **Tool（工具）**
-   - GPT-5
-   - GPT-4
-   - Claude
+# 配置环境变量
+cp .env.local.example .env
+```
 
-3. **Reasoning Effort（推理力度）**
-   - Low - 快速响应
-   - Mid - 平衡
-   - High - 深度思考
+### 启动开发服务器
 
-4. **AI Citations（AI引用）**
-   - 开启/关闭AI引用功能
+```bash
+# 仅启动 Next.js（单人模式）
+npm run dev
 
-5. **Prompt（提示词）**
-   - 输入自定义提示词
-   - 使用 @ 提及输入
+# 同时启动 Next.js + WebSocket（多人协作模式）
+npm run dev:all
+```
+
+访问 http://localhost:3000
+
+### 生产构建
+
+```bash
+npm run build
+npm run start
+```
 
 ## 📁 项目结构
 
 ```
-src/
-├── app/              # Next.js应用
-│   ├── page.tsx      # 主页面
-│   └── layout.tsx    # 布局
-├── components/       # React组件
-│   ├── Sidebar.tsx   # 左侧导航栏
-│   ├── TopBar.tsx    # 顶部导航栏
-│   ├── TableView.tsx # 表格视图
-│   └── CanvasView.tsx # 画布视图
-├── lib/             # 工具和状态管理
-│   ├── store.ts     # Zustand状态管理
-│   ├── mockData.ts  # 示例数据
-│   └── utils.ts     # 工具函数
-└── types/           # TypeScript类型定义
-    └── index.ts     # 类型定义
+├── prisma/                 # 数据库
+│   └── schema.prisma       # 数据模型定义
+├── server/
+│   └── websocket-server.ts # WebSocket 服务器
+├── src/
+│   ├── app/                # Next.js App Router
+│   │   ├── api/            # REST API 路由
+│   │   └── page.tsx        # 主页面
+│   ├── components/
+│   │   ├── TableView.tsx   # 表格视图
+│   │   ├── CanvasView.tsx  # 画布视图
+│   │   ├── VisualizeView.tsx # 可视化视图
+│   │   ├── visualize/      # 图表组件
+│   │   ├── widgets/        # Widget 组件
+│   │   └── ui/             # 基础 UI 组件
+│   ├── lib/
+│   │   ├── store.ts        # Zustand 状态管理
+│   │   ├── collaborationManager.ts # 协作管理
+│   │   └── api.ts          # API 客户端
+│   └── types/              # TypeScript 类型定义
+└── docs/                   # 文档
+    ├── CHANGELOG.md        # 版本更新日志
+    └── WEBSOCKET_DEPLOYMENT.md # WebSocket 部署指南
 ```
 
-## 🛠️ 技术栈
+## 🔧 可用脚本
 
-- **框架**: Next.js 15 (App Router)
-- **UI库**: shadcn/ui + Tailwind CSS
-- **状态管理**: Zustand
-- **语言**: TypeScript
-- **包管理**: Bun
-- **图标**: Lucide React
+| 命令 | 说明 |
+|------|------|
+| `npm run dev` | 启动开发服务器 |
+| `npm run dev:ws` | 启动 WebSocket 服务器 |
+| `npm run dev:all` | 同时启动 Next.js 和 WebSocket |
+| `npm run build` | 生产构建 |
+| `npm run start` | 启动生产服务器 |
+| `npm run lint` | 代码检查 |
+| `npm run check` | 快速检查 (类型 + lint) |
 
-## 🎨 设计特点
+## 🌐 环境变量
 
-- 现代化的UI设计
-- 流畅的过渡动画
-- 响应式布局
-- 清晰的视觉层次
-- 专业的配色方案
+```env
+# 数据库
+DATABASE_URL="file:./dev.db"
 
-## 📝 开发说明
-
-### 安装依赖
-```bash
-cd data-canvas-app
-bun install
+# WebSocket (多人协作模式)
+NEXT_PUBLIC_WS_URL=ws://localhost:3001
+WS_PORT=3001
 ```
 
-### 启动开发服务器
-```bash
-bun run dev
-```
+## 📖 功能说明
 
-### 构建生产版本
-```bash
-bun run build
-```
+### 表格编辑 (Build 模式)
+- 单击选中单元格，双击进入编辑
+- 拖拽选择多个单元格，Delete 键批量清空
+- 右下角拖拽填充（类似 Excel）
+- 拖拽调整列宽、列排序
+- 添加/删除行和字段
 
-## 🔮 未来规划
+### 画布视图 (Review 模式)
+- 单条数据详细展示
+- 字段类型配置
+- AI 工具设置（GPT-4、Claude 等）
+- 推理力度调节
 
-- [ ] 添加拖拽排序功能
-- [ ] 实现Visualize模式
-- [ ] 支持批量操作
-- [ ] 添加数据导入/导出
-- [ ] 支持协作功能
-- [ ] 添加撤销/重做
-- [ ] 实现数据搜索和过滤
-- [ ] 支持自定义主题
+### 数据可视化 (Visualize 模式)
+- 拖拽式看板布局
+- 多种图表：柱状图、折线图、饼图、KPI 卡
+- 自定义 Widget：文本、图片、视频、Markdown、Iframe
+- 数据下钻查看
+
+### 协作功能
+- 实时显示在线用户
+- 单元格编辑状态指示
+- 编辑冲突提示
+- 项目成员管理与邀请
+
+## 📚 更多文档
+
+- [版本更新日志](./docs/CHANGELOG.md)
+- [WebSocket 部署指南](./docs/WEBSOCKET_DEPLOYMENT.md)
 
 ## 📄 License
 
-MIT
+Private - 仅供内部使用
+
