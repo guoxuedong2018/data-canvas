@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>清空本地存储</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      background: #f5f5f5;
+    }
+    .container {
+      background: white;
+      padding: 40px;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+      text-align: center;
+      max-width: 500px;
+    }
+    h1 { color: #333; margin-bottom: 20px; }
+    p { color: #666; line-height: 1.6; }
+    button {
+      background: #ef4444;
+      color: white;
+      border: none;
+      padding: 12px 32px;
+      font-size: 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-top: 20px;
+      margin-right: 10px;
+    }
+    button:hover { background: #dc2626; }
+    button.secondary {
+      background: #3b82f6;
+    }
+    button.secondary:hover { background: #2563eb; }
+    .success { color: #22c55e; }
+    .info { background: #f0f9ff; border: 1px solid #0ea5e9; padding: 16px; border-radius: 8px; margin-top: 20px; text-align: left; }
+    .storage-info { background: #fef3c7; border: 1px solid #f59e0b; padding: 16px; border-radius: 8px; margin-top: 20px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🗑️ 清空本地数据</h1>
+    <div id="storage-status" class="storage-info">
+      <strong>存储使用情况：</strong> 计算中...
+    </div>
+    <p>点击下方按钮将清空所有本地项目数据，包括：</p>
+    <ul style="text-align: left; color: #666;">
+      <li>所有项目数据</li>
+      <li>用户登录状态</li>
+      <li>共享项目存储</li>
+      <li>历史记录</li>
+    </ul>
+    <div>
+      <button onclick="clearAll()">清空所有数据</button>
+      <button class="secondary" onclick="clearHistoryOnly()">仅清空历史记录</button>
+    </div>
+    <div id="result"></div>
+    <div class="info">
+      <strong>测试账号：</strong><br>
+      a@test.com / 123456<br>
+      b@test.com / 123456<br>
+      c@test.com / 123456
+    </div>
+  </div>
+  <script>
+    function calculateStorageSize() {
+      let total = 0;
+      for (let key in localStorage) {
+        if (localStorage.hasOwnProperty(key)) {
+          total += localStorage[key].length * 2; // UTF-16 = 2 bytes per char
+        }
+      }
+      return (total / 1024 / 1024).toFixed(2) + ' MB';
+    }
+    
+    function updateStorageStatus() {
+      const size = calculateStorageSize();
+      document.getElementById('storage-status').innerHTML = 
+        '<strong>存储使用情况：</strong> ' + size + ' / 5 MB (localStorage 限制)';
+    }
+    
+    updateStorageStatus();
+    
+    function clearAll() {
+      try {
+        localStorage.clear();
+        sessionStorage.clear();
+        
+        document.getElementById('result').innerHTML = `
+          <h2 class="success">✅ 清空成功！</h2>
+          <p>所有本地数据已删除。</p>
+          <p><a href="/">点击返回应用</a></p>
+        `;
+        updateStorageStatus();
+      } catch (e) {
+        document.getElementById('result').innerHTML = `
+          <h2 style="color: red;">❌ 清空失败</h2>
+          <p>错误: ${e.message}</p>
+        `;
+      }
+    }
+    
+    function clearHistoryOnly() {
+      try {
+        // 只清理历史记录，保留其他数据
+        const storeKey = 'app-store-with-builder';
+        const stored = localStorage.getItem(storeKey);
+        if (stored) {
+          const data = JSON.parse(stored);
+          if (data.state && data.state.projects) {
+            data.state.projects = data.state.projects.map(p => ({
+              ...p,
+              history: [] // 清空历史记录
+            }));
+            localStorage.setItem(storeKey, JSON.stringify(data));
+          }
+        }
+        
+        // 清理共享存储中的历史记录
+        const sharedKey = 'data-canvas-shared-projects';
+        const shared = localStorage.getItem(sharedKey);
+        if (shared) {
+          const sharedData = JSON.parse(shared);
+          for (let key in sharedData) {
+            sharedData[key].history = [];
+          }
+          localStorage.setItem(sharedKey, JSON.stringify(sharedData));
+        }
+        
+        document.getElementById('result').innerHTML = `
+          <h2 class="success">✅ 历史记录已清空！</h2>
+          <p>项目数据保留，历史记录已删除。</p>
+          <p><a href="/">点击返回应用</a></p>
+        `;
+        updateStorageStatus();
+      } catch (e) {
+        document.getElementById('result').innerHTML = `
+          <h2 style="color: red;">❌ 清空失败</h2>
+          <p>错误: ${e.message}</p>
+        `;
+      }
+    }
+  </script>
+</body>
+</html>

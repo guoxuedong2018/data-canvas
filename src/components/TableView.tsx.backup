@@ -1,0 +1,620 @@
+import { useState, useEffect, useRef } from 'react';
+import { Plus, Filter, MoreHorizontal, ChevronDown, Settings2, GripVertical, ChevronLeft, ChevronRight, AlertTriangle } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import { useAppStore } from '@/lib/store';
+import { FieldConfigPanel } from '@/components/FieldConfigPanel';
+import { AddFieldDialog } from '@/components/AddFieldDialog';
+import { collaborationManager } from '@/lib/collaborationManager';
+import type { FieldDefinition } from '@/types';
+import type { ActiveUser } from '@/types';
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  DragEndEvent,
+  DragOverlay,
+  DragStartEvent,
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  horizontalListSortingStrategy,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+
+interface SortableHeaderProps {
+  field: FieldDefinition;
+  isNew: boolean;
+  onConfigClick: () => void;
+  onResizeColumn: (fieldId: string, newWidth: number) => void;
+}
+
+function SortableHeader({ field, isNew, onConfigClick, onResizeColumn }: SortableHeaderProps) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: field.id });
+
+  const [isResizing, setIsResizing] = useState(false);
+  const [startX, setStartX] = useState(0);
+  const [startWidth, setStartWidth] = useState(0);
+
+  const columnWidth = field.width || 200;
+
+  const handleResizeStart = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsResizing(true);
+    setStartX(e.clientX);
+    setStartWidth(columnWidth);
+  };
+
+  useEffect(() => {
+    if (!isResizing) return;
+
+    const handleMouseMove = (e: MouseEvent) => {
+      const diff = e.clientX - startX;
+      const newWidth = Math.max(100, Math.min(800, startWidth + diff));
+      onResizeColumn(field.id, newWidth);
+    };
+
+    const handleMouseUp = () => {
+      setIsResizing(false);
+    };
+
+    document.addEventListener('mousemove', handleMouseMove);
+    document.addEventListener('mouseup', handleMouseUp);
+
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove);
+      document.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isResizing, startX, startWidth, field.id, onResizeColumn]);
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+    zIndex: isDragging ? 50 : undefined,
+    background: isDragging ? 'rgba(59,130,246,0.1)' : undefined,
+    width: `${columnWidth}px`,
+    minWidth: `${columnWidth}px`,
+    maxWidth: `${columnWidth}px`,
+  };
+
+  return (
+    <th
+      ref={setNodeRef}
+      style={style}
+      className={`text-left px-2 py-3 font-semibold text-sm border-r border-l group relative ${isNew ? 'bg-blue-50 animate-pulse' : ''
+        }`}
+    >
+      <div className="flex items-center justify-between gap-1">
+        <div className="flex items-center gap-1 min-w-0 flex-1">
+          <button
+            className="cursor-grab active:cursor-grabbing p-1 hover:bg-gray-100 rounded opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
+            {...attributes}
+            {...listeners}
+            tabIndex={-1}
+            title="Drag to reorder column"
+          >
+            <GripVertical className="w-4 h-4 text-gray-400" />
+          </button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="truncate cursor-default">{field.name}</span>
+            </TooltipTrigger>
+            <TooltipContent>
+              <p>{field.name}</p>
+            </TooltipContent>
+          </Tooltip>
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
+          onClick={onConfigClick}
+        >
+          <Settings2 className="w-3 h-3" />
+        </Button>
+      </div>
+      {/* Resize Handle */}
+      <div
+        className="absolute right-0 top-0 bottom-0 w-1 cursor-col-resize hover:bg-blue-500 group-hover:bg-blue-300"
+        onMouseDown={handleResizeStart}
+        title="Drag to resize column"
+      />
+    </th>
+  );
+}
+
+interface TableCellProps {
+  row: import('@/types').DataRow;
+  field: FieldDefinition;
+  onCellClick: (rowId: string, fieldId: string) => void;
+  onCellFocus: (rowId: string, fieldId: string) => void;
+  onCellBlur: () => void;
+  updateRowData: (rowId: string, fieldId: string, value: unknown) => void;
+  activeUsers: ActiveUser[];
+  currentUserId: string | null;
+}
+
+function TableCell({ row, field, onCellClick, onCellFocus, onCellBlur, updateRowData, activeUsers, currentUserId }: TableCellProps) {
+  const [isFocused, setIsFocused] = useState(false);
+
+  // 检查是否有其他用户正在编辑这个单元格
+  const otherUser = activeUsers.find(
+    u => u.userId !== currentUserId &&
+      u.currentCell?.rowId === row.id &&
+      u.currentCell?.fieldId === field.id
+  );
+
+  const handleFocus = () => {
+    setIsFocused(true);
+    onCellFocus(row.id, field.id);
+  };
+
+  const handleBlur = () => {
+    setIsFocused(false);
+    onCellBlur();
+  };
+
+  // 单元格样式：根据是否有其他用户编辑来设置
+  const cellClassName = `p-2 border-r border-l cursor-pointer relative w-[200px] min-w-[200px] max-w-[200px] ${otherUser ? 'bg-yellow-50 border-yellow-300' : ''
+    } ${isFocused ? 'ring-2 ring-blue-400' : ''}`;
+
+  return (
+    <td className={cellClassName} onClick={() => onCellClick(row.id, field.id)}>
+      {otherUser && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div className="absolute top-1 right-1 z-10">
+              <div className="flex items-center gap-1 bg-yellow-400 text-yellow-900 rounded px-1 py-0.5 text-xs">
+                <AlertTriangle className="w-3 h-3" />
+                <span className="hidden sm:inline">{otherUser.userName}</span>
+              </div>
+            </div>
+          </TooltipTrigger>
+          <TooltipContent>
+            <p>{otherUser.userName} 正在编辑此单元格</p>
+          </TooltipContent>
+        </Tooltip>
+      )}
+      {field.type === 'url' && row[field.id] ? (
+        <a
+          href={String(row[field.id] || '')}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-blue-600 hover:underline"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {String(row[field.id] || '')}
+        </a>
+      ) : (
+        <Input
+          value={String(row[field.id] || '')}
+          onChange={(e) => updateRowData(row.id, field.id, e.target.value)}
+          onClick={(e) => e.stopPropagation()}
+          onFocus={handleFocus}
+          onBlur={handleBlur}
+          className="border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 px-0"
+        />
+      )}
+    </td>
+  );
+}
+
+interface SortableRowProps {
+  row: import('@/types').DataRow;
+  index: number;
+  visibleFields: FieldDefinition[];
+  onCellClick: (rowId: string, fieldId: string) => void;
+  onCellFocus: (rowId: string, fieldId: string) => void;
+  onCellBlur: () => void;
+  updateRowData: (rowId: string, fieldId: string, value: unknown) => void;
+  activeUsers: ActiveUser[];
+  currentUserId: string | null;
+}
+
+function SortableRow({ row, index, visibleFields, onCellClick, onCellFocus, onCellBlur, updateRowData, activeUsers, currentUserId }: SortableRowProps) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: row.id });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
+  return (
+    <tr
+      ref={setNodeRef}
+      style={style}
+      className="border-b hover:bg-muted/50 transition-colors duration-150"
+    >
+      <td className="p-2 text-sm text-muted-foreground border-r border-l w-24 min-w-[96px] max-w-[96px] sticky left-0 bg-background z-20">
+        <div className="flex items-center gap-2">
+          <button
+            {...attributes}
+            {...listeners}
+            className="cursor-grab active:cursor-grabbing hover:bg-gray-100 p-1 rounded"
+            title="Drag to reorder"
+          >
+            <GripVertical className="w-4 h-4 text-gray-400" />
+          </button>
+          <span>{index + 1}</span>
+        </div>
+      </td>
+      {visibleFields.map((field) => (
+        <TableCell
+          key={field.id}
+          row={row}
+          field={field}
+          onCellClick={onCellClick}
+          onCellFocus={onCellFocus}
+          onCellBlur={onCellBlur}
+          updateRowData={updateRowData}
+          activeUsers={activeUsers}
+          currentUserId={currentUserId}
+        />
+      ))}
+      <td className="p-2 border-r border-l sticky right-0 bg-background w-12 min-w-[48px] max-w-[48px]"></td>
+    </tr>
+  );
+}
+
+export default function TableView() {
+  const {
+    currentProject,
+    currentUser,
+    addRow,
+    addField,
+    updateRowData,
+    updateFieldDefinition,
+    setSelectedRow,
+    setViewMode,
+    setSelectedField,
+    reorderRows,
+    reorderFields,
+  } = useAppStore();
+
+  const [configPanelFieldId, setConfigPanelFieldId] = useState<string | null>(null);
+  const [newFieldId, setNewFieldId] = useState<string | null>(null);
+  const [activeFieldId, setActiveFieldId] = useState<string | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(50);
+  const [activeUsers, setActiveUsers] = useState<ActiveUser[]>([]);
+  const tableContainerRef = useRef<HTMLDivElement>(null);
+  const newFieldHeaderRef = useRef<HTMLTableCellElement>(null);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8,
+      },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
+
+  // 订阅活跃用户
+  useEffect(() => {
+    const unsubscribe = collaborationManager.subscribe((users) => {
+      setActiveUsers(users);
+    });
+
+    return () => {
+      unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (newFieldId && newFieldHeaderRef.current && tableContainerRef.current) {
+      newFieldHeaderRef.current.scrollIntoView({
+        behavior: 'smooth',
+        block: 'nearest',
+        inline: 'end'
+      });
+
+      const timer = setTimeout(() => {
+        setNewFieldId(null);
+      }, 2000);
+
+      return () => clearTimeout(timer);
+    }
+  }, [newFieldId]);
+
+  if (!currentProject) {
+    return null;
+  }
+
+  const currentView = currentProject.views.find(
+    (v) => v.id === currentProject.currentView
+  );
+
+  const visibleFields = currentView
+    ? currentProject.fields.filter((f) => currentView.visibleFields.includes(f.id))
+    : currentProject.fields;
+
+  const activeField = activeFieldId
+    ? visibleFields.find((f) => f.id === activeFieldId)
+    : null;
+
+  // Pagination
+  const totalRows = currentProject.data.length;
+  const totalPages = Math.ceil(totalRows / rowsPerPage);
+  const startIndex = (currentPage - 1) * rowsPerPage;
+  const endIndex = startIndex + rowsPerPage;
+  const paginatedData = currentProject.data.slice(startIndex, endIndex);
+
+  const handleCellFocus = (rowId: string, fieldId: string) => {
+    // 更新当前用户正在编辑的单元格
+    collaborationManager.updateCurrentCell(rowId, fieldId);
+  };
+
+  const handleCellBlur = () => {
+    // 清除当前用户正在编辑的单元格
+    collaborationManager.updateCurrentCell(null, null);
+  };
+
+  const handleCellClick = (rowId: string, fieldId: string) => {
+    // 检查是否有其他用户正在编辑这个单元格
+    const { isEditing, user } = collaborationManager.isCellBeingEdited(rowId, fieldId);
+
+    if (isEditing && user) {
+      // 显示冲突警告
+      const confirmSwitch = confirm(
+        `⚠️ 编辑冲突警告\n\n用户 "${user.userName}" 正在编辑此单元格。\n\n继续切换到 Review 模式可能会导致数据冲突。\n\n是否继续？`
+      );
+      if (!confirmSwitch) {
+        return;
+      }
+    }
+
+    setSelectedRow(rowId);
+    setSelectedField(fieldId);
+    setViewMode('review');
+  };
+
+  const handleAddField = (field: FieldDefinition) => {
+    addField(field);
+    setNewFieldId(field.id);
+  };
+
+  const handleQuickAddField = () => {
+    const newField: FieldDefinition = {
+      id: `field-${Date.now()}`,
+      name: 'New Field',
+      type: 'text',
+      componentType: 'input',
+      config: {
+        tool: 'GPT-5',
+        reasoningEffort: 'Low',
+        aiCitations: false,
+        prompt: ''
+      },
+      layout: {
+        x: (currentProject.fields.length * 4) % 12,
+        y: Math.floor(currentProject.fields.length * 4 / 12) * 4,
+        w: 4,
+        h: 4
+    const handleDragEnd = (event: DragEndEvent) => {
+          const { active, over } = event;
+          setActiveFieldId(null);
+
+          if (over && active.id !== over.id) {
+            const oldIndex = visibleFields.findIndex((f) => f.id === active.id);
+            const newIndex = visibleFields.findIndex((f) => f.id === over.id);
+
+            if (oldIndex !== -1 && newIndex !== -1) {
+              // Find the actual indices in the full fields array
+              const fullOldIndex = currentProject.fields.findIndex((f) => f.id === active.id);
+              const fullNewIndex = currentProject.fields.findIndex((f) => f.id === over.id);
+              reorderFields(fullOldIndex, fullNewIndex);
+            }
+          }
+        };
+
+        // Drag and drop for rows (optional, keep as before)
+        const handleRowDragEnd = (event: DragEndEvent) => {
+          const { active, over } = event;
+
+          if (over && active.id !== over.id) {
+            const oldIndex = currentProject.data.findIndex((row) => row.id === active.id);
+            const newIndex = currentProject.data.findIndex((row) => row.id === over.id);
+
+            if (oldIndex !== -1 && newIndex !== -1) {
+              reorderRows(oldIndex, newIndex);
+            }
+          }
+        };
+
+        return(
+      <TooltipProvider>
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragStart={handleDragStart}
+          onDragEnd={handleDragEnd}
+        >
+          <div className="flex-1 flex overflow-hidden flex-col">
+            {/* View badges - Fixed width container */}
+            <div className="flex items-center gap-2 p-4 border-b overflow-hidden">
+              {currentProject.views.map((view) => (
+                <Badge
+                  key={view.id}
+                  variant={view.id === currentProject.currentView ? 'default' : 'outline'}
+                  className="cursor-pointer"
+                >
+                  {view.name}
+                </Badge>
+              ))}
+            </div>
+
+            {/* Toolbar - Fixed width container */}
+            <div className="flex items-center justify-between p-4 border-b overflow-hidden">
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm">
+                  <Filter className="h-4 w-4 mr-2" />
+                  Filter
+                </Button>
+                <Button variant="outline" size="sm">
+                  <ChevronDown className="h-4 w-4 mr-2" />
+                  Sort
+                </Button>
+                <Button variant="outline" size="sm">
+                  <MoreHorizontal className="h-4 w-4" />
+                </Button>
+              </div>
+
+              {/* Pagination Info */}
+              <div className="flex items-center gap-4 flex-shrink-0">
+                <span className="text-sm text-gray-600">
+                  {totalRows} rows total
+                </span>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
+                    disabled={currentPage === 1}
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </Button>
+                  <span className="text-sm min-w-[100px] text-center">
+                    Page {currentPage} of {totalPages || 1}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setCurrentPage(Math.min(totalPages, currentPage + 1))}
+                    disabled={currentPage >= totalPages || totalPages === 0}
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            {/* Main table container */}
+            <div className="flex-1 flex flex-col overflow-hidden w-full max-w-full">
+              {/* Scrollable table area with horizontal scroll only */}
+              <div className="flex-1 min-h-0 w-full max-w-full">
+                <div
+                  ref={tableContainerRef}
+                  className="h-full w-full overflow-x-auto overflow-y-hidden"
+                >
+                  <div className="inline-block min-w-max">
+                    <table
+                      className="border-collapse"
+                      style={{ tableLayout: 'fixed', width: 'max-content' }}
+                    >
+                      <thead className="sticky top-0 bg-background z-20">
+                        <tr className="border-b">
+                          <th className="text-left px-2 py-3 font-semibold text-sm w-24 border-r border-l min-w-[96px] max-w-[96px] sticky left-0 bg-background z-30">#</th>
+                          onClick={handleQuickAddField}
+                          title="Add field"
+                            >
+                          <Plus className="w-4 h-4" />
+                        </Button>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <SortableContext
+                      items={paginatedData.map(row => row.id)}
+                      strategy={verticalListSortingStrategy}
+                    >
+                      {paginatedData.map((row, index) => (
+                        <SortableRow
+                          key={row.id}
+                          row={row}
+                          index={startIndex + index}
+                          visibleFields={visibleFields}
+                          onCellClick={handleCellClick}
+                          onCellFocus={handleCellFocus}
+                          onCellBlur={handleCellBlur}
+                          updateRowData={updateRowData}
+                          activeUsers={activeUsers}
+                          currentUserId={currentUser?.id || null}
+                        />
+                      ))}
+                    </SortableContext>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          {/* Fixed add new row button - Always visible at bottom */}
+          <div className="p-4 border-t bg-background">
+            <Button variant="outline" onClick={addRow} className="w-full">
+              <Plus className="h-4 w-4 mr-2" />
+              New entity
+            </Button>
+          </div>
+        </div>
+
+        {/* Field Config Panel */ }
+    {
+      configPanelFieldId && (
+        <>
+          {/* Backdrop */}
+          <div
+            className="fixed inset-0 bg-black/20 z-40"
+            onClick={() => setConfigPanelFieldId(null)}
+          />
+          {/* Panel */}
+          <div className="relative z-50">
+            <FieldConfigPanel
+              fieldId={configPanelFieldId}
+              onClose={() => setConfigPanelFieldId(null)}
+            />
+          </div>
+        </>
+      )
+    }
+      </div >
+
+    {/* Drag Overlay for columns */ }
+    <DragOverlay>
+  {
+    activeField ? (
+      <div className="bg-white border-2 border-blue-500 rounded px-4 py-2 shadow-lg">
+        <div className="flex items-center gap-2">
+          <GripVertical className="w-4 h-4 text-gray-400" />
+          <span className="font-semibold text-sm">{activeField.name}</span>
+        </div>
+      </div>
+    ) : null
+  }
+    </DragOverlay >
+        </DndContext >
+      </TooltipProvider >
+    );
+}

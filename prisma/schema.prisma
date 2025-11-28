@@ -1,0 +1,163 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// 用户表
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  password  String
+  avatar    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // 关系
+  ownedProjects   Project[]       @relation("ProjectOwner")
+  projectMembers  ProjectMember[]
+  historyEntries  HistoryEntry[]
+}
+
+// 项目表
+model Project {
+  id              String    @id @default(cuid())
+  name            String
+  isCollaborative Boolean   @default(false)
+  currentView     String    @default("main")
+  visualizeConfig String?   // JSON 存储看板配置
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // 关系
+  ownerId   String?
+  owner     User?           @relation("ProjectOwner", fields: [ownerId], references: [id])
+  members   ProjectMember[]
+  fields    Field[]
+  rows      Row[]
+  views     View[]
+  history   HistoryEntry[]
+}
+
+// 项目成员
+model ProjectMember {
+  id        String   @id @default(cuid())
+  role      String   @default("editor") // owner, editor, viewer
+  joinedAt  DateTime @default(now())
+
+  // 关系
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+}
+
+// 字段定义
+model Field {
+  id            String  @id @default(cuid())
+  name          String
+  type          String  @default("text")
+  componentType String  @default("input")
+  width         Int     @default(200)
+  config        String? // JSON 存储配置
+  layoutX       Int     @default(0)
+  layoutY       Int     @default(0)
+  layoutW       Int     @default(4)
+  layoutH       Int     @default(4)
+  order         Int     @default(0) // 字段排序
+
+  // 关系
+  projectId String
+  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  cells     CellData[]
+
+  // 索引优化：按项目查询字段并排序
+  @@index([projectId, order])
+}
+
+// 数据行
+model Row {
+  id        String   @id @default(cuid())
+  order     Int      @default(0) // 行排序
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // 关系
+  projectId String
+  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  cells     CellData[]
+
+  // 索引优化：按项目查询行并排序
+  @@index([projectId, order])
+}
+
+// 单元格数据
+model CellData {
+  id    String @id @default(cuid())
+  value String @default("")
+
+  // 关系
+  rowId   String
+  row     Row    @relation(fields: [rowId], references: [id], onDelete: Cascade)
+  fieldId String
+  field   Field  @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+
+  @@unique([rowId, fieldId])
+  // 索引优化：按行或字段快速查找单元格
+  @@index([rowId])
+  @@index([fieldId])
+}
+
+// 视图配置
+model View {
+  id            String  @id @default(cuid())
+  name          String
+  icon          String?
+  visibleFields String  // JSON 数组存储可见字段ID
+  sortBy        String?
+  filterBy      String? // JSON 存储过滤条件
+
+  // 关系
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+}
+
+// 历史记录
+model HistoryEntry {
+  id          String   @id @default(cuid())
+  timestamp   DateTime @default(now())
+  actionType  String
+  actionLabel String
+  snapshot    String   // JSON 存储快照数据
+
+  // 关系
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User    @relation(fields: [userId], references: [id])
+}
+
+// 活跃用户（用于实时协作）
+model ActiveSession {
+  id          String   @id @default(cuid())
+  userId      String
+  userName    String
+  userAvatar  String?
+  projectId   String
+  currentCell String?  // JSON: { rowId, fieldId } 当前编辑的单元格
+  lastActive  DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, projectId])
+  @@index([projectId])
+  @@index([lastActive])
+}

@@ -1,0 +1,10 @@
+87,89c
+            <InviteUserDialog trigger={
+              <Button variant="ghost" size="sm" className="h-7 px-2">
+                <UserPlus className="w-3 h-3 mr-1" />
+                Invite
+              </Button>
+            } />
+          </div>
+.
+wq
