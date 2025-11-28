@@ -112,6 +112,7 @@ interface AppState {
   loadProjects: () => Promise<void>
   createProject: (name: string, description?: string) => Promise<void>
   deleteProject: (projectId: string) => Promise<void>
+  renameProject: (projectId: string, newName: string) => Promise<void>
   reloadCurrentProject: () => Promise<void>
 
   // 字段操作
@@ -301,6 +302,26 @@ export const useAppStore = create<AppState>((set, get) => ({
       })
     } catch (error) {
       console.error('Failed to delete project:', error)
+    }
+  },
+
+  renameProject: async (projectId, newName) => {
+    const state = get()
+    if (!state.currentUser) return
+
+    try {
+      await projectApi.update(projectId, { name: newName }, state.currentUser.id)
+      
+      set((s) => ({
+        projects: s.projects.map(p => 
+          p.id === projectId ? { ...p, name: newName } : p
+        ),
+        currentProject: s.currentProject?.id === projectId 
+          ? { ...s.currentProject, name: newName }
+          : s.currentProject,
+      }))
+    } catch (error) {
+      console.error('Failed to rename project:', error)
     }
   },
 
