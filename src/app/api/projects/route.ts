@@ -106,18 +106,18 @@ export async function POST(request: NextRequest) {
             type: 'text',
             componentType: 'input',
             order: 0,
-            config: JSON.stringify({
+            config: { // PostgreSQL Json 类型直接存储对象
               tool: 'GPT-5',
               reasoningEffort: 'Low',
               aiCitations: false,
               prompt: ''
-            })
+            }
           }
         },
         views: {
           create: {
             name: 'Main',
-            visibleFields: '[]' // 会在后面更新
+            visibleFields: [] // PostgreSQL Json 类型直接存储数组
           }
         }
       },
@@ -137,7 +137,7 @@ export async function POST(request: NextRequest) {
       await prisma.view.update({
         where: { id: project.views[0].id },
         data: {
-          visibleFields: JSON.stringify(project.fields.map(f => f.id))
+          visibleFields: project.fields.map(f => f.id) // PostgreSQL Json 类型直接存储数组
         }
       })
       
@@ -186,7 +186,7 @@ function formatProject(project: any) {
     type: f.type,
     componentType: f.componentType,
     width: f.width,
-    config: f.config ? JSON.parse(f.config) : undefined,
+    config: f.config || undefined, // PostgreSQL Json 类型已是对象
     layout: {
       x: f.layoutX,
       y: f.layoutY,
@@ -208,9 +208,9 @@ function formatProject(project: any) {
     id: v.id,
     name: v.name,
     icon: v.icon,
-    visibleFields: v.visibleFields ? JSON.parse(v.visibleFields) : [],
+    visibleFields: v.visibleFields || [], // PostgreSQL Json 类型已是数组
     sortBy: v.sortBy,
-    filterBy: v.filterBy ? JSON.parse(v.filterBy) : undefined
+    filterBy: v.filterBy || undefined
   }))
 
   const members: ProjectMember[] = project.members.map((m: any) => ({
@@ -226,7 +226,7 @@ function formatProject(project: any) {
     actionLabel: h.actionLabel,
     userId: h.userId,
     userName: h.user?.name || 'Unknown',
-    snapshot: h.snapshot ? JSON.parse(h.snapshot) : { fields: [], data: [] }
+    snapshot: h.snapshot || { fields: [], data: [] } // PostgreSQL Json 类型已是对象
   }))
 
   return {

@@ -112,8 +112,32 @@ export function FilterPopover({ fields, rows, filters, onApply }: FilterPopoverP
             </div>
           ) : (
             localFilters.map((filter, index) => {
-              const uniqueValues = Array.from(new Set(rows.map(r => toLabel(r[filter.fieldId])))).sort();
               const field = fields.find(f => f.id === filter.fieldId);
+              // 提取唯一值，处理多选字段中的数组和逗号分隔字符串
+              const uniqueValues = Array.from(new Set(
+                rows.flatMap(r => {
+                  const cellValue = r[filter.fieldId];
+                  if (cellValue === null || cellValue === undefined) return [];
+                  if (Array.isArray(cellValue)) {
+                    return cellValue.map(v => String(v).trim()).filter(v => v !== '');
+                  }
+                  if (typeof cellValue === 'string') {
+                    // 尝试解析 JSON 数组
+                    try {
+                      const parsed = JSON.parse(cellValue);
+                      if (Array.isArray(parsed)) {
+                        return parsed.map(v => String(v).trim()).filter(v => v !== '');
+                      }
+                    } catch {
+                      // 检查是否是逗号分隔的字符串（针对多选字段）
+                      if (field?.type === 'multi-select' && cellValue.includes(',')) {
+                        return cellValue.split(',').map(v => v.trim()).filter(v => v !== '');
+                      }
+                    }
+                  }
+                  return [toLabel(cellValue)];
+                })
+              )).sort();
               const inputType = field ? getFilterInputType(field, rows) : 'text';
               const isMultiSelect = inputType === 'select' && (filter.operator === 'contains' || filter.operator === 'not_contains');
 

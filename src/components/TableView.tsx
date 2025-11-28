@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, memo, useMemo, useCallback } from 'react';
-import { Plus, Filter, ChevronDown, Settings2, GripVertical, AlertTriangle, Eye, Check, Search, X } from 'lucide-react';
+import { Plus, Filter, ChevronDown, Settings2, GripVertical, AlertTriangle, Eye, Check, Search, X, ChevronUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -47,8 +47,12 @@ import { CSS } from '@dnd-kit/utilities';
 interface SortableHeaderProps {
   field: FieldDefinition;
   isNew: boolean;
-  onConfigClick: () => void;
+  isConfigOpen: boolean;
+  onOpenConfig: () => void;
+  onCloseConfig: () => void;
+  onDuplicateField: () => void;
   onResizeColumn: (fieldId: string, newWidth: number) => void;
+  registerNewFieldRef?: (node: HTMLTableCellElement | null) => void;
 }
 
 function FieldVisibilityToggle({
@@ -115,7 +119,16 @@ function FieldVisibilityToggle({
   );
 }
 
-function SortableHeader({ field, isNew, onConfigClick, onResizeColumn }: SortableHeaderProps) {
+function SortableHeader({
+  field,
+  isNew,
+  isConfigOpen,
+  onOpenConfig,
+  onCloseConfig,
+  onDuplicateField,
+  onResizeColumn,
+  registerNewFieldRef,
+}: SortableHeaderProps) {
   const {
     attributes,
     listeners,
@@ -174,28 +187,31 @@ function SortableHeader({ field, isNew, onConfigClick, onResizeColumn }: Sortabl
 
   // 获取字段类型的显示文本
   const fieldTypeOptions = [
-    { value: 'auto', label: 'Auto', icon: '⚡' },
+    // 展示类
     { value: 'text', label: 'Text', icon: '📝' },
-    { value: 'markdown', label: 'Markdown', icon: '📄' },
-    { value: 'file', label: 'File', icon: '📁' },
-    { value: 'number', label: 'Number', icon: '#' },
-    { value: 'collection', label: 'Collection', icon: '📚' },
-    { value: 'single-select', label: 'Single Select', icon: '◎' },
-    { value: 'multi-select', label: 'Multi Select', icon: '☑' },
     { value: 'url', label: 'URL', icon: '🔗' },
     { value: 'image', label: 'Image', icon: '🖼️' },
     { value: 'video', label: 'Video', icon: '🎥' },
     { value: 'iframe', label: 'iFrame', icon: '📺' },
-    { value: 'reference', label: 'Reference', icon: '↗' },
+    // 输入类
+    { value: 'markdown', label: 'Markdown', icon: '📄' },
     { value: 'json', label: 'JSON', icon: '{}' },
-    { value: 'hub', label: 'Hub', icon: '⚙' },
-    { value: 'page-splitter', label: 'Page Splitter', icon: '📄' },
+    { value: 'single-select', label: 'Single Select', icon: '◎' },
+    { value: 'multi-select', label: 'Multi Select', icon: '☑' },
+    { value: 'number', label: 'Number', icon: '#' },
   ];
   const typeInfo = fieldTypeOptions.find(t => t.value === field.type);
 
+  const assignNodeRef = (node: HTMLTableCellElement | null) => {
+    setNodeRef(node);
+    if (isNew && registerNewFieldRef) {
+      registerNewFieldRef(node);
+    }
+  };
+
   return (
     <th
-      ref={setNodeRef}
+      ref={assignNodeRef}
       style={style}
       className={`text-left px-2 py-3 font-semibold text-sm border-r border-l group relative ${isNew ? 'bg-blue-50 animate-pulse' : ''
         }`}
@@ -228,14 +244,32 @@ function SortableHeader({ field, isNew, onConfigClick, onResizeColumn }: Sortabl
             </TooltipContent>
           </Tooltip>
         </div>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
-          onClick={onConfigClick}
+        <Popover
+          open={isConfigOpen}
+          onOpenChange={(isOpen) => {
+            if (!isOpen) {
+              onCloseConfig();
+            }
+          }}
         >
-          <Settings2 className="w-3 h-3" />
-        </Button>
+          <PopoverTrigger asChild>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
+              onClick={onOpenConfig}
+            >
+              <Settings2 className="w-3 h-3" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-96 p-0" align="end">
+            <FieldConfigPanel
+              fieldId={field.id}
+              onClose={onCloseConfig}
+              onDuplicate={() => onDuplicateField()}
+            />
+          </PopoverContent>
+        </Popover>
       </div>
       {/* Resize Handle */}
       <div
@@ -244,6 +278,158 @@ function SortableHeader({ field, isNew, onConfigClick, onResizeColumn }: Sortabl
         title="Drag to resize column"
       />
     </th>
+  );
+}
+
+// 单选/多选单元格选择组件
+interface SelectCellEditorProps {
+  field: FieldDefinition;
+  value: unknown;
+  isMulti: boolean;
+  onChange: (value: unknown) => void;
+  onClose: () => void;
+}
+
+function SelectCellEditor({ field, value, isMulti, onChange, onClose }: SelectCellEditorProps) {
+  const options = field.config?.options || [];
+  const [searchValue, setSearchValue] = useState('');
+  
+  // 解析当前值 - 使用 state 而非 useMemo 以确保正确响应 value 变化
+  const [currentValues, setCurrentValues] = useState<string[]>([]);
+  
+  // 同步外部 value 到内部 state
+  useEffect(() => {
+    const parseValue = (): string[] => {
+      let result: string[] = [];
+      if (value === null || value === undefined) return [];
+      if (Array.isArray(value)) {
+        // 数组中可能有数字或字符串，统一转为字符串并过滤空值
+        result = value
+          .map(v => String(v))
+          .filter(v => v.trim() !== '');
+      } else if (typeof value === 'number') {
+        result = [String(value)];
+      } else if (typeof value === 'string') {
+        if (value.trim() === '') return [];
+        // 尝试解析 JSON 数组
+        try {
+          const parsed = JSON.parse(value);
+          if (Array.isArray(parsed)) {
+            result = parsed
+              .map(v => String(v))
+              .filter(v => v.trim() !== '');
+          } else {
+            result = [value];
+          }
+        } catch {
+          // 不是 JSON，检查是否是逗号分隔的字符串
+          if (value.includes(',')) {
+            result = value.split(',').map(v => v.trim()).filter(v => v !== '');
+          } else {
+            result = [value];
+          }
+        }
+      }
+      // 去重
+      return [...new Set(result)];
+    };
+    setCurrentValues(parseValue());
+  }, [value]);
+
+  const filteredOptions = useMemo(() => {
+    if (!searchValue) return options;
+    return options.filter(opt => 
+      opt.toLowerCase().includes(searchValue.toLowerCase())
+    );
+  }, [options, searchValue]);
+
+  const handleSelect = (option: string) => {
+    if (isMulti) {
+      // 多选逻辑 - 先更新本地 state，再通知外部
+      const isSelected = currentValues.includes(option);
+      const newValues = isSelected
+        ? currentValues.filter(v => v !== option)
+        : [...currentValues, option];
+      setCurrentValues(newValues);
+      onChange(newValues);
+    } else {
+      // 单选逻辑
+      setCurrentValues([option]);
+      onChange(option);
+      onClose();
+    }
+  };
+
+  const handleClearAll = () => {
+    setCurrentValues([]);
+    onChange(isMulti ? [] : '');
+    if (!isMulti) onClose();
+  };
+
+  // 如果没有配置选项，显示提示
+  if (options.length === 0) {
+    return (
+      <div className="p-4 text-center text-sm text-gray-500">
+        <p>暂无选项</p>
+        <p className="text-xs mt-1">请在字段配置面板中添加选项</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="py-1">
+      {/* 搜索框 */}
+      <div className="px-2 pb-2">
+        <Input
+          placeholder="搜索选项..."
+          value={searchValue}
+          onChange={(e) => setSearchValue(e.target.value)}
+          className="h-8 text-sm"
+        />
+      </div>
+      
+      {/* 选项列表 */}
+      <div className="max-h-48 overflow-y-auto">
+        {filteredOptions.length === 0 ? (
+          <div className="px-2 py-4 text-center text-sm text-gray-500">
+            没有找到选项
+          </div>
+        ) : (
+          filteredOptions.map((option) => {
+            const isChecked = currentValues.includes(option);
+            return (
+              <div
+                key={option}
+                className="flex items-center px-2 py-1.5 hover:bg-accent cursor-pointer rounded-sm mx-1"
+                onClick={() => handleSelect(option)}
+              >
+                <div className={`mr-2 flex h-4 w-4 items-center justify-center rounded-sm border ${
+                  isChecked ? 'bg-primary border-primary' : 'border-gray-300'
+                }`}>
+                  {isChecked && <Check className="h-3 w-3 text-white" />}
+                </div>
+                <span className="text-sm">{option}</span>
+              </div>
+            );
+          })
+        )}
+      </div>
+      
+      {/* 清除按钮 */}
+      {currentValues.length > 0 && (
+        <div className="border-t mt-1 pt-1 px-1">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="w-full text-xs text-gray-500 h-7"
+            onClick={handleClearAll}
+          >
+            <X className="w-3 h-3 mr-1" />
+            清除{isMulti ? '全部' : ''}
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -295,21 +481,30 @@ const TableCell = memo(function TableCell({
   onDragSelectMove
 }: TableCellProps) {
   const [localValue, setLocalValue] = useState(String(row[field.id] || ''));
+  const [selectOpen, setSelectOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const cellRef = useRef<HTMLTableCellElement>(null);
+
+  // 判断是否是选择类型
+  const isSelectType = field.type === 'single-select' || field.type === 'multi-select';
+  const isMultiSelect = field.type === 'multi-select';
 
   // 当row数据变化时同步到localValue
   useEffect(() => {
     setLocalValue(String(row[field.id] || ''));
   }, [row, field.id]);
 
-  // 进入编辑模式时自动聚焦输入框
+  // 进入编辑模式时，如果是选择类型则打开选择器，否则聚焦输入框
   useEffect(() => {
-    if (isEditing && inputRef.current) {
-      inputRef.current.focus();
-      inputRef.current.select();
+    if (isEditing) {
+      if (isSelectType) {
+        setSelectOpen(true);
+      } else if (inputRef.current) {
+        inputRef.current.focus();
+        inputRef.current.select();
+      }
     }
-  }, [isEditing]);
+  }, [isEditing, isSelectType]);
 
   // 检查是否有其他用户正在编辑这个单元格
   const otherUser = activeUsers.find(
@@ -318,10 +513,21 @@ const TableCell = memo(function TableCell({
       u.currentCell?.fieldId === field.id
   );
 
+  // 处理选择类型的值变化
+  const handleSelectChange = (newValue: unknown) => {
+    updateRowData(row.id, field.id, newValue);
+  };
+
+  // 关闭选择器
+  const handleSelectClose = () => {
+    setSelectOpen(false);
+    onEditComplete();
+  };
+
   const handleBlur = () => {
     onCellBlur();
-    // 失焦时保存并退出编辑模式
-    if (isEditing) {
+    // 失焦时保存并退出编辑模式（非选择类型）
+    if (isEditing && !isSelectType) {
       updateRowData(row.id, field.id, localValue);
       onEditComplete();
     }
@@ -463,7 +669,116 @@ const TableCell = memo(function TableCell({
           </TooltipContent>
         </Tooltip>
       )}
-      {field.type === 'url' && row[field.id] && !isEditing ? (
+      
+      {/* Select 类型单元格 */}
+      {isSelectType ? (
+        <Popover open={selectOpen} onOpenChange={(open) => {
+          setSelectOpen(open);
+          if (!open) handleSelectClose();
+        }}>
+          <PopoverTrigger asChild>
+            <div 
+              className="flex items-center gap-1 w-full cursor-pointer min-h-[24px]"
+              onClick={(e) => {
+                e.stopPropagation();
+                setSelectOpen(true);
+              }}
+            >
+              {(() => {
+                const cellValue = row[field.id];
+                // 解析显示值
+                let displayValues: string[] = [];
+                if (cellValue !== null && cellValue !== undefined) {
+                  if (Array.isArray(cellValue)) {
+                    // 数组中可能有数字或字符串，统一转为字符串
+                    displayValues = cellValue.map(v => String(v)).filter(v => v.trim() !== '');
+                  } else if (typeof cellValue === 'number') {
+                    displayValues = [String(cellValue)];
+                  } else if (typeof cellValue === 'string') {
+                    if (cellValue.trim() === '') {
+                      displayValues = [];
+                    } else {
+                      try {
+                        const parsed = JSON.parse(cellValue);
+                        if (Array.isArray(parsed)) {
+                          displayValues = parsed.map(v => String(v)).filter(v => v.trim() !== '');
+                        } else {
+                          displayValues = [cellValue];
+                        }
+                      } catch {
+                        // 不是 JSON，检查是否是逗号分隔的字符串
+                        if (cellValue.includes(',')) {
+                          displayValues = cellValue.split(',').map(v => v.trim()).filter(v => v !== '');
+                        } else {
+                          displayValues = [cellValue];
+                        }
+                      }
+                    }
+                  }
+                }
+                // 去重
+                displayValues = [...new Set(displayValues)];
+                
+                if (displayValues.length === 0) {
+                  return <span className="text-gray-400">-</span>;
+                }
+                
+                if (isMultiSelect) {
+                  // 计算可显示的标签数量，考虑单元格宽度
+                  const maxVisibleTags = 2;
+                  const visibleTags = displayValues.slice(0, maxVisibleTags);
+                  const remainingCount = displayValues.length - maxVisibleTags;
+                  
+                  return (
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <div className="flex flex-wrap gap-1 overflow-hidden max-h-[28px]">
+                          {visibleTags.map((v, i) => (
+                            <Badge 
+                              key={i} 
+                              variant="secondary" 
+                              className="text-xs px-1.5 py-0 max-w-[80px] truncate flex-shrink-0"
+                              title={v}
+                            >
+                              {v.length > 8 ? v.slice(0, 8) + '...' : v}
+                            </Badge>
+                          ))}
+                          {remainingCount > 0 && (
+                            <Badge variant="outline" className="text-xs px-1.5 py-0 flex-shrink-0">
+                              +{remainingCount}
+                            </Badge>
+                          )}
+                        </div>
+                      </TooltipTrigger>
+                      <TooltipContent side="bottom" className="max-w-[300px]">
+                        <div className="flex flex-wrap gap-1">
+                          {displayValues.map((v, i) => (
+                            <Badge key={i} variant="secondary" className="text-xs">
+                              {v}
+                            </Badge>
+                          ))}
+                        </div>
+                      </TooltipContent>
+                    </Tooltip>
+                  );
+                }
+                
+                return <span className="truncate">{displayValues[0]}</span>;
+              })()}
+              <ChevronDown className="w-3 h-3 text-gray-400 ml-auto flex-shrink-0" />
+            </div>
+          </PopoverTrigger>
+          <PopoverContent className="w-56 p-0" align="start">
+            <SelectCellEditor
+              field={field}
+              value={row[field.id]}
+              isMulti={isMultiSelect}
+              onChange={handleSelectChange}
+              onClose={handleSelectClose}
+            />
+          </PopoverContent>
+        </Popover>
+      ) : field.type === 'url' && row[field.id] && !isEditing ? (
         <a
           href={String(row[field.id] || '')}
           target="_blank"
@@ -501,8 +816,11 @@ const TableCell = memo(function TableCell({
   );
 }, (prev, next) => {
   // Custom comparison for performance
-  if (prev.row[prev.field.id] !== next.row[next.field.id]) return false;
+  // 使用 JSON.stringify 比较值，处理数组等复杂类型
+  if (JSON.stringify(prev.row[prev.field.id]) !== JSON.stringify(next.row[next.field.id])) return false;
   if (prev.field.id !== next.field.id) return false;
+  if (prev.field.type !== next.field.type) return false;
+  if (JSON.stringify(prev.field.config?.options) !== JSON.stringify(next.field.config?.options)) return false;
   if (prev.field.width !== next.field.width) return false;
   if (prev.isSelected !== next.isSelected) return false;
   if (prev.isEditing !== next.isEditing) return false;
@@ -687,46 +1005,42 @@ function evaluateFilter(row: any, filter: WidgetFilter): boolean {
 }
 
 export default function TableView() {
-  const {
-    currentProject,
-    viewMode,
-    selectedRowId,
-    selectedFieldId,
-    currentUser,
-    registeredUsers,
-    isLoading,
-    addRow,
-    addField,
-    updateRowData,
-    batchUpdateCells,
-    updateFieldDefinition,
-    deleteField,
-    deleteRow,
-    setSelectedRow,
-    setViewMode,
-    setSelectedField,
-    reorderRows,
-    reorderFields,
-    navigateRow,
-    toggleFieldVisibility,
-    filterState,
-    setFilterState
-  } = useAppStore();
+  const currentProject = useAppStore((state) => state.currentProject);
+  const selectedRowId = useAppStore((state) => state.selectedRowId);
+  const selectedFieldId = useAppStore((state) => state.selectedFieldId);
+  const currentUser = useAppStore((state) => state.currentUser);
+  const isLoading = useAppStore((state) => state.isLoading);
+  const addRow = useAppStore((state) => state.addRow);
+  const addField = useAppStore((state) => state.addField);
+  const updateRowData = useAppStore((state) => state.updateRowData);
+  const batchUpdateCells = useAppStore((state) => state.batchUpdateCells);
+  const updateFieldDefinition = useAppStore((state) => state.updateFieldDefinition);
+  const deleteRow = useAppStore((state) => state.deleteRow);
+  const setSelectedRow = useAppStore((state) => state.setSelectedRow);
+  const setSelectedField = useAppStore((state) => state.setSelectedField);
+  const reorderRows = useAppStore((state) => state.reorderRows);
+  const reorderFields = useAppStore((state) => state.reorderFields);
+  const toggleFieldVisibility = useAppStore((state) => state.toggleFieldVisibility);
+  const filterState = useAppStore((state) => state.filterState);
+  const setFilterState = useAppStore((state) => state.setFilterState);
 
   const [configPanelFieldId, setConfigPanelFieldId] = useState<string | null>(null);
   const [newFieldId, setNewFieldId] = useState<string | null>(null);
   const [activeFieldId, setActiveFieldId] = useState<string | null>(null);
   const [activeUsers, setActiveUsers] = useState<ActiveUser[]>([]);
-  
-  // 编辑状态
   const [editingCell, setEditingCell] = useState<{ rowId: string; fieldId: string } | null>(null);
-  
-  // 多选状态
-  const [multiSelectCells, setMultiSelectCells] = useState<Set<string>>(new Set());
-  const [multiSelectStartCell, setMultiSelectStartCell] = useState<{ rowId: string; fieldId: string; rowIndex: number } | null>(null);
+  const multiSelectCellsRef = useRef<Set<string>>(new Set());
+  const [, setMultiSelectVersion] = useState(0);
+  const forceMultiSelectUpdate = useCallback(() => {
+    setMultiSelectVersion((v) => v + 1);
+  }, []);
+  const multiSelectCells = multiSelectCellsRef.current;
   const [isMultiSelecting, setIsMultiSelecting] = useState(false);
-  
-  // 填充拖拽状态
+  const [multiSelectStartCell, setMultiSelectStartCell] = useState<{ rowId: string; fieldId: string; rowIndex: number } | null>(null);
+  const tableContainerRef = useRef<HTMLDivElement>(null);
+  const newFieldHeaderRef = useRef<HTMLTableCellElement | null>(null);
+
+  // 填充功能状态
   const [fillState, setFillState] = useState<{
     sourceRowId: string | null;
     sourceFieldId: string | null;
@@ -736,22 +1050,42 @@ export default function TableView() {
     sourceRowId: null,
     sourceFieldId: null,
     sourceRowIndex: null,
-    targetRowIndex: null
+    targetRowIndex: null,
   });
-  
-  // 使用 ref 保存填充状态，避免闭包问题
   const fillStateRef = useRef(fillState);
-  fillStateRef.current = fillState;
-  
-  const tableFilters = currentProject ? (filterState[currentProject.id] || []) : [];
-  const setTableFilters = (filters: WidgetFilter[]) => {
-    if (currentProject) {
-      setFilterState(currentProject.id, filters);
+
+  useEffect(() => {
+    fillStateRef.current = fillState;
+  }, [fillState]);
+
+  // 字段配置面板
+  const handleConfigClick = (fieldId: string) => {
+    setConfigPanelFieldId(fieldId);
+  };
+
+  const handleDuplicateField = (fieldId: string) => {
+    const fieldToDuplicate = currentProject?.fields.find(f => f.id === fieldId);
+    if (fieldToDuplicate && currentProject) {
+      const newField = {
+        ...fieldToDuplicate,
+        id: `field-${Date.now()}`, // 确保ID唯一
+        name: `${fieldToDuplicate.name} (Copy)`,
+        order: currentProject.fields.length,
+      };
+      addField(newField);
+      setConfigPanelFieldId(newField.id); // 打开新复制字段的配置
     }
   };
 
-  const tableContainerRef = useRef<HTMLDivElement>(null);
-  const newFieldHeaderRef = useRef<HTMLTableCellElement>(null);
+  // 添加字段对话框
+  const [isAddFieldOpen, setIsAddFieldOpen] = useState(false);
+  const currentProjectId = currentProject?.id ?? null;
+  const tableFilters = currentProjectId ? filterState[currentProjectId] || [] : [];
+
+  const handleApplyFilters = useCallback((filters: WidgetFilter[]) => {
+    if (!currentProjectId) return;
+    setFilterState(currentProjectId, filters);
+  }, [currentProjectId, setFilterState]);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -795,9 +1129,9 @@ export default function TableView() {
 
   const filteredData = useMemo(() => {
     if (!currentProject) return [];
-    return currentProject.data.filter(row => {
-      if (tableFilters.length === 0) return true;
+    if (tableFilters.length === 0) return currentProject.data;
 
+    return currentProject.data.filter(row => {
       // Evaluate first filter
       let result = evaluateFilter(row, tableFilters[0]);
 
@@ -871,8 +1205,12 @@ export default function TableView() {
       setEditingCell(null);
     }
     // 单击时清除多选
-    setMultiSelectCells(new Set());
-  }, [setSelectedRow, setSelectedField, editingCell]);
+    const cells = multiSelectCellsRef.current;
+    if (cells.size > 0) {
+      cells.clear();
+      forceMultiSelectUpdate();
+    }
+  }, [setSelectedRow, setSelectedField, editingCell, forceMultiSelectUpdate]);
 
   // 双击进入编辑状态
   const handleCellDoubleClick = useCallback((rowId: string, fieldId: string) => {
@@ -880,21 +1218,28 @@ export default function TableView() {
     setSelectedRow(rowId);
     setSelectedField(fieldId);
     // 清除多选
-    setMultiSelectCells(new Set());
+    const cells = multiSelectCellsRef.current;
+    if (cells.size > 0) {
+      cells.clear();
+      forceMultiSelectUpdate();
+    }
     // 通知协作用户当前正在编辑的单元格
     if (currentUser) {
       collaborationManager.updateCurrentCell(rowId, fieldId);
     }
-  }, [setSelectedRow, setSelectedField, currentUser]);
+  }, [setSelectedRow, setSelectedField, currentUser, forceMultiSelectUpdate]);
 
   // 多选开始（鼠标按下）
   const handleMultiSelectStart = useCallback((rowId: string, fieldId: string, rowIndex: number) => {
     setIsMultiSelecting(true);
     setMultiSelectStartCell({ rowId, fieldId, rowIndex });
-    setMultiSelectCells(new Set([`${rowId}|${fieldId}`]));
+    const cells = multiSelectCellsRef.current;
+    cells.clear();
+    cells.add(`${rowId}|${fieldId}`);
+    forceMultiSelectUpdate();
     // 清除编辑状态
     setEditingCell(null);
-  }, []);
+  }, [forceMultiSelectUpdate]);
 
   // 多选移动（鼠标移动时）
   const handleMultiSelectMove = useCallback((rowId: string, fieldId: string, rowIndex: number) => {
@@ -911,20 +1256,21 @@ export default function TableView() {
     const minField = Math.min(startFieldIndex, endFieldIndex);
     const maxField = Math.max(startFieldIndex, endFieldIndex);
     
-    const newSelection = new Set<string>();
+    const cells = multiSelectCellsRef.current;
+    cells.clear();
     for (let r = minRow; r <= maxRow; r++) {
       const rowData = filteredData[r];
       if (rowData) {
         for (let f = minField; f <= maxField; f++) {
           const field = visibleFields[f];
           if (field) {
-            newSelection.add(`${rowData.id}|${field.id}`);
+            cells.add(`${rowData.id}|${field.id}`);
           }
         }
       }
     }
-    setMultiSelectCells(newSelection);
-  }, [isMultiSelecting, multiSelectStartCell, visibleFields, filteredData]);
+    forceMultiSelectUpdate();
+  }, [isMultiSelecting, multiSelectStartCell, visibleFields, filteredData, forceMultiSelectUpdate]);
 
   // 多选结束（鼠标释放）
   const handleMultiSelectEnd = useCallback(() => {
@@ -941,15 +1287,24 @@ export default function TableView() {
                         activeElement instanceof HTMLTextAreaElement;
       
       if ((e.key === 'Delete' || e.key === 'Backspace') && !editingCell && !isInInput) {
+        // 获取字段类型以确定清空值
+        const getEmptyValue = (fieldId: string) => {
+          const field = currentProject?.fields.find(f => f.id === fieldId);
+          if (field?.type === 'multi-select') return [];
+          if (field?.type === 'single-select') return '';
+          return '';
+        };
+        
         // 多选删除 - 使用批量更新
-        if (multiSelectCells.size > 0) {
+        const multiSelectRef = multiSelectCellsRef.current;
+        if (multiSelectRef.size > 0) {
           e.preventDefault();
           // 构建批量更新数组
           const updates: Array<{ rowId: string; fieldId: string; value: unknown }> = [];
-          multiSelectCells.forEach(cellKey => {
+          multiSelectRef.forEach(cellKey => {
             const [rowId, fieldId] = cellKey.split('|');
             if (rowId && fieldId) {
-              updates.push({ rowId, fieldId, value: '' });
+              updates.push({ rowId, fieldId, value: getEmptyValue(fieldId) });
             }
           });
           // 批量清空选中的单元格
@@ -957,18 +1312,23 @@ export default function TableView() {
             batchUpdateCells(updates);
           }
           // 清除多选
-          setMultiSelectCells(new Set());
+          multiSelectRef.clear();
+          forceMultiSelectUpdate();
         }
         // 单选删除 - 当有选中的单元格但没有多选时
         else if (selectedRowId && selectedFieldId) {
           e.preventDefault();
-          updateRowData(selectedRowId, selectedFieldId, '');
+          updateRowData(selectedRowId, selectedFieldId, getEmptyValue(selectedFieldId));
         }
       }
       // Escape 键取消编辑或多选
       if (e.key === 'Escape') {
         setEditingCell(null);
-        setMultiSelectCells(new Set());
+        const cells = multiSelectCellsRef.current;
+        if (cells.size > 0) {
+          cells.clear();
+          forceMultiSelectUpdate();
+        }
         // 清除协作编辑状态
         if (currentUser) {
           collaborationManager.updateCurrentCell(null, null);
@@ -978,7 +1338,7 @@ export default function TableView() {
 
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [multiSelectCells, editingCell, updateRowData, batchUpdateCells, currentUser, selectedRowId, selectedFieldId]);
+  }, [editingCell, updateRowData, batchUpdateCells, currentUser, selectedRowId, selectedFieldId, forceMultiSelectUpdate, currentProject]);
 
   const handleAddField = useCallback((field: FieldDefinition) => {
     addField(field);
@@ -1153,7 +1513,7 @@ export default function TableView() {
                 fields={currentProject.fields}
                 rows={currentProject.data}
                 filters={tableFilters}
-                onApply={setTableFilters}
+                onApply={handleApplyFilters}
               />
               <FieldVisibilityToggle
                 fields={currentProject.fields}
@@ -1161,14 +1521,6 @@ export default function TableView() {
                 onToggle={toggleFieldVisibility}
               />
               <HistoryButton />
-            </div>
-
-            {/* Total rows info */}
-            <div className="flex items-center gap-4 flex-shrink-0">
-              <span className="text-sm text-gray-600">
-                {filteredData.length} rows total
-                {tableFilters.length > 0 && <span className="text-xs text-gray-400 ml-1">(filtered from {currentProject.data.length})</span>}
-              </span>
             </div>
           </div>
 
@@ -1199,8 +1551,16 @@ export default function TableView() {
                               key={field.id}
                               field={field}
                               isNew={field.id === newFieldId}
-                              onConfigClick={() => setConfigPanelFieldId(field.id)}
+                              isConfigOpen={configPanelFieldId === field.id}
+                              onOpenConfig={() => handleConfigClick(field.id)}
+                              onCloseConfig={() => setConfigPanelFieldId(null)}
+                              onDuplicateField={() => handleDuplicateField(field.id)}
                               onResizeColumn={handleResizeColumn}
+                              registerNewFieldRef={field.id === newFieldId ? (node) => {
+                                if (node) {
+                                  newFieldHeaderRef.current = node;
+                                }
+                              } : undefined}
                             />
                           ))}
                         </SortableContext>
@@ -1279,25 +1639,6 @@ export default function TableView() {
             </div>
           </div>
 
-          {/* Field Config Panel */}
-          {
-            configPanelFieldId && (
-              <>
-                {/* Backdrop */}
-                <div
-                  className="fixed inset-0 bg-black/20 z-40"
-                  onClick={() => setConfigPanelFieldId(null)}
-                />
-                {/* Panel */}
-                <div className="relative z-50">
-                  <FieldConfigPanel
-                    fieldId={configPanelFieldId}
-                    onClose={() => setConfigPanelFieldId(null)}
-                  />
-                </div>
-              </>
-            )
-          }
         </div >
 
         {/* Drag Overlay for columns */}

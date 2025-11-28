@@ -6,7 +6,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -32,7 +32,7 @@ model Project {
   name            String
   isCollaborative Boolean   @default(false)
   currentView     String    @default("main")
-  visualizeConfig String?   // JSON 存储看板配置
+  visualizeConfig Json?     // JSON 存储看板配置
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -68,7 +68,7 @@ model Field {
   type          String  @default("text")
   componentType String  @default("input")
   width         Int     @default(200)
-  config        String? // JSON 存储配置
+  config        Json?   // JSON 存储配置
   layoutX       Int     @default(0)
   layoutY       Int     @default(0)
   layoutW       Int     @default(4)
@@ -119,12 +119,12 @@ model CellData {
 
 // 视图配置
 model View {
-  id            String  @id @default(cuid())
+  id            String   @id @default(cuid())
   name          String
   icon          String?
-  visibleFields String  // JSON 数组存储可见字段ID
+  visibleFields Json     @default("[]") // JSON 数组存储可见字段ID
   sortBy        String?
-  filterBy      String? // JSON 存储过滤条件
+  filterBy      Json?    // JSON 存储过滤条件
 
   // 关系
   projectId String
@@ -137,7 +137,7 @@ model HistoryEntry {
   timestamp   DateTime @default(now())
   actionType  String
   actionLabel String
-  snapshot    String   // JSON 存储快照数据
+  snapshot    Json     // JSON 存储快照数据
 
   // 关系
   projectId String
@@ -153,7 +153,7 @@ model ActiveSession {
   userName    String
   userAvatar  String?
   projectId   String
-  currentCell String?  // JSON: { rowId, fieldId } 当前编辑的单元格
+  currentCell Json?    // JSON: { rowId, fieldId } 当前编辑的单元格
   lastActive  DateTime @default(now())
   createdAt   DateTime @default(now())
 

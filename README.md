@@ -2,9 +2,10 @@
 
 一个支持多人实时协作的数据管理与可视化平台，提供表格编辑、画布视图和数据看板三种模式。
 
-![Version](https://img.shields.io/badge/version-0.2.9-blue)
+![Version](https://img.shields.io/badge/version-0.3.0-blue)
 ![Next.js](https://img.shields.io/badge/Next.js-15.3-black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-blue)
 ![License](https://img.shields.io/badge/license-Private-red)
 
 ## ✨ 核心特性
@@ -45,7 +46,7 @@
 | **样式** | Tailwind CSS |
 | **UI 组件** | Radix UI + shadcn/ui |
 | **状态管理** | Zustand |
-| **数据库** | SQLite + Prisma ORM |
+| **数据库** | PostgreSQL + Prisma ORM |
 | **实时通信** | WebSocket (ws) |
 | **图表** | Recharts |
 | **拖拽** | dnd-kit, react-grid-layout |
@@ -55,6 +56,7 @@
 
 ### 环境要求
 - Node.js 18+
+- PostgreSQL 14+ (Homebrew 或 Docker)
 - npm / yarn / pnpm / bun
 
 ### 安装
@@ -62,17 +64,42 @@
 ```bash
 # 克隆仓库
 git clone git@gitlab.alibaba-inc.com:easyannotate/labelstudio.git
-cd labelstudio
+cd labelstudio/data-canvas-app
 
 # 安装依赖
 npm install
+```
+
+### 数据库配置
+
+#### 方式一：使用 Homebrew (macOS)
+```bash
+# 安装并启动 PostgreSQL
+brew install postgresql@14
+brew services start postgresql@14
+
+# 创建数据库
+createdb data_canvas
+```
+
+#### 方式二：使用 Docker
+```bash
+# 启动 PostgreSQL 容器
+docker compose up -d
+```
+
+### 初始化
+
+```bash
+# 配置环境变量
+cp .env.example .env
+# 编辑 .env 设置 DATABASE_URL
 
 # 初始化数据库
-npx prisma generate
-npx prisma db push
+npx prisma migrate dev
 
-# 配置环境变量
-cp .env.local.example .env
+# 生成 Prisma Client
+npx prisma generate
 ```
 
 ### 启动开发服务器
@@ -98,7 +125,9 @@ npm run start
 
 ```
 ├── prisma/                 # 数据库
-│   └── schema.prisma       # 数据模型定义
+│   ├── schema.prisma       # 数据模型定义
+│   └── migrations/         # 数据库迁移文件
+├── docker-compose.yml      # PostgreSQL Docker 配置
 ├── server/
 │   └── websocket-server.ts # WebSocket 服务器
 ├── src/
@@ -137,8 +166,12 @@ npm run start
 ## 🌐 环境变量
 
 ```env
-# 数据库
-DATABASE_URL="file:./dev.db"
+# PostgreSQL 数据库连接
+# Homebrew 本地安装
+DATABASE_URL="postgresql://用户名@localhost:5432/data_canvas?schema=public"
+
+# Docker 容器
+DATABASE_URL="postgresql://postgres:postgres@localhost:5432/data_canvas?schema=public"
 
 # WebSocket (多人协作模式)
 NEXT_PUBLIC_WS_URL=ws://localhost:3001

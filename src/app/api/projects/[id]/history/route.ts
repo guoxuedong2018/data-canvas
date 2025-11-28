@@ -28,7 +28,7 @@ export async function GET(
       actionLabel: h.actionLabel,
       userId: h.userId,
       userName: h.user.name,
-      snapshot: h.snapshot ? JSON.parse(h.snapshot) : { fields: [], data: [] }
+      snapshot: h.snapshot || { fields: [], data: [] } // PostgreSQL Json 类型已是对象
     })))
   } catch (error) {
     console.error('Failed to fetch history:', error)
@@ -61,7 +61,7 @@ export async function POST(
         userId,
         actionType,
         actionLabel,
-        snapshot: JSON.stringify(snapshotData)
+        snapshot: snapshotData // PostgreSQL Json 类型直接存储对象
       },
       include: {
         user: { select: { id: true, name: true } }

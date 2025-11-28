@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import type { FieldDefinition, DataRow, ViewConfig, ProjectMember, HistoryEntry } from '@/types'
 import { projectEventBus } from '@/lib/serverEvents'
+import { Prisma } from '@prisma/client'
 
 // 获取单个项目
 export async function GET(
@@ -102,7 +103,7 @@ export async function PATCH(
           type: f.type,
           componentType: f.componentType,
           width: f.width || 200,
-          config: f.config ? JSON.stringify(f.config) : null,
+          config: f.config || null, // PostgreSQL Json 类型直接存储对象
           layoutX: f.layout?.x || 0,
           layoutY: f.layout?.y || 0,
           layoutW: f.layout?.w || 4,
@@ -141,10 +142,20 @@ export async function PATCH(
           
           for (const fieldId of fieldIds) {
             if (row[fieldId] !== undefined) {
+              // 对数组值使用 JSON.stringify，其他值转为字符串
+              const cellValue = row[fieldId];
+              let valueStr: string;
+              if (Array.isArray(cellValue)) {
+                valueStr = JSON.stringify(cellValue);
+              } else if (cellValue === null || cellValue === undefined) {
+                valueStr = '';
+              } else {
+                valueStr = String(cellValue);
+              }
               cellData.push({
                 rowId: row.id,
                 fieldId,
-                value: String(row[fieldId] || '')
+                value: valueStr
               })
             }
           }
@@ -166,9 +177,9 @@ export async function PATCH(
           projectId: id,
           name: v.name,
           icon: v.icon,
-          visibleFields: JSON.stringify(v.visibleFields),
+          visibleFields: v.visibleFields || [], // PostgreSQL Json 类型直接存储数组
           sortBy: v.sortBy,
-          filterBy: v.filterBy ? JSON.stringify(v.filterBy) : null
+          filterBy: (v.filterBy || Prisma.JsonNull) as any
         }))
         
         await tx.view.createMany({
@@ -246,8 +257,8 @@ export async function PATCH(
       const beforeViews = new Map((before?.views || []).map((v: any) => [v.id, v]))
       for (const v of (after?.views || [])) {
         const bv = beforeViews.get(v.id)
-        const beforeVisible = bv?.visibleFields ? JSON.parse(bv.visibleFields) : []
-        const afterVisible = v.visibleFields ? JSON.parse(v.visibleFields) : []
+        const beforeVisible = (bv?.visibleFields || []) as string[] // PostgreSQL Json 类型已是数组
+        const afterVisible = (v.visibleFields || []) as string[]
         const beforeSet = new Set(beforeVisible)
         const afterSet = new Set(afterVisible)
         const added = afterVisible.filter((fid: string) => !beforeSet.has(fid))
@@ -314,7 +325,7 @@ function formatProject(project: any) {
     type: f.type,
     componentType: f.componentType,
     width: f.width,
-    config: f.config ? JSON.parse(f.config) : undefined,
+    config: f.config || undefined, // PostgreSQL Json 类型已是对象
     layout: {
       x: f.layoutX,
       y: f.layoutY,
@@ -326,7 +337,16 @@ function formatProject(project: any) {
   const data: DataRow[] = project.rows.map((row: any) => {
     const rowData: DataRow = { id: row.id }
     row.cells.forEach((cell: any) => {
-      rowData[cell.fieldId] = cell.value
+      // 尝试解析 JSON 数组（用于多选字段）
+      let value = cell.value;
+      if (typeof value === 'string' && value.startsWith('[') && value.endsWith(']')) {
+        try {
+          value = JSON.parse(value);
+        } catch {
+          // 保持原始字符串
+        }
+      }
+      rowData[cell.fieldId] = value;
     })
     return rowData
   })
@@ -335,9 +355,9 @@ function formatProject(project: any) {
     id: v.id,
     name: v.name,
     icon: v.icon,
-    visibleFields: v.visibleFields ? JSON.parse(v.visibleFields) : [],
+    visibleFields: v.visibleFields || [], // PostgreSQL Json 类型已是数组
     sortBy: v.sortBy,
-    filterBy: v.filterBy ? JSON.parse(v.filterBy) : undefined
+    filterBy: v.filterBy || undefined
   }))
 
   const members: ProjectMember[] = project.members.map((m: any) => ({
@@ -353,7 +373,7 @@ function formatProject(project: any) {
     actionLabel: h.actionLabel,
     userId: h.userId,
     userName: h.user?.name || 'Unknown',
-    snapshot: h.snapshot ? JSON.parse(h.snapshot) : { fields: [], data: [] }
+    snapshot: h.snapshot || { fields: [], data: [] } // PostgreSQL Json 类型已是对象
   }))
 
   return {
@@ -362,7 +382,7 @@ function formatProject(project: any) {
     owner: project.ownerId,
     isCollaborative: project.isCollaborative,
     currentView: project.currentView,
-    visualizeConfig: project.visualizeConfig ? JSON.parse(project.visualizeConfig) : null,
+    visualizeConfig: project.visualizeConfig || null, // PostgreSQL Json 类型已是对象
     fields,
     data,
     views,

@@ -54,7 +54,7 @@ export async function POST(
         type: type || 'text',
         componentType: componentType || 'input',
         width: width || 200,
-        config: config ? JSON.stringify(config) : null,
+        config: config || null, // PostgreSQL Json 类型直接存储对象
         layoutX: layout?.x || 0,
         layoutY: layout?.y || 0,
         layoutW: layout?.w || 4,
@@ -69,12 +69,12 @@ export async function POST(
     })
 
     for (const view of views) {
-      const visibleFields = JSON.parse(view.visibleFields) as string[]
+      const visibleFields = (view.visibleFields || []) as string[] // PostgreSQL Json 类型已是数组
       if (!visibleFields.includes(fieldId)) {
         await prisma.view.update({
           where: { id: view.id },
           data: {
-            visibleFields: JSON.stringify([...visibleFields, fieldId])
+            visibleFields: [...visibleFields, fieldId]
           }
         })
       }
@@ -167,12 +167,12 @@ export async function DELETE(
     })
 
     for (const view of views) {
-      const visibleFields = JSON.parse(view.visibleFields) as string[]
+      const visibleFields = (view.visibleFields || []) as string[] // PostgreSQL Json 类型已是数组
       const updatedVisibleFields = visibleFields.filter(id => id !== fieldId)
       await prisma.view.update({
         where: { id: view.id },
         data: {
-          visibleFields: JSON.stringify(updatedVisibleFields)
+          visibleFields: updatedVisibleFields
         }
       })
     }
@@ -229,7 +229,7 @@ export async function PATCH(
     if (type !== undefined) updateData.type = type
     if (componentType !== undefined) updateData.componentType = componentType
     if (width !== undefined) updateData.width = width
-    if (config !== undefined) updateData.config = config ? JSON.stringify(config) : null
+    if (config !== undefined) updateData.config = config || null // PostgreSQL Json 类型直接存储对象
     if (layout !== undefined) {
       if (layout.x !== undefined) updateData.layoutX = layout.x
       if (layout.y !== undefined) updateData.layoutY = layout.y

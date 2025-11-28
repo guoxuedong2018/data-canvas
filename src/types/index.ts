@@ -1,20 +1,19 @@
+// 字段类型分类：
+// 1. 展示类：text、url、image、video、iframe
+// 2. 输入类：markdown、json、single-select、multi-select、number
 export type FieldType =
-  | 'auto'
+  // 展示类组件
   | 'text'
-  | 'markdown'
-  | 'file'
-  | 'number'
-  | 'collection'
-  | 'single-select'
-  | 'multi-select'
   | 'url'
-  | 'reference'
-  | 'json'
-  | 'hub'
-  | 'page-splitter'
   | 'image'
   | 'video'
-  | 'iframe';
+  | 'iframe'
+  // 输入类组件
+  | 'markdown'
+  | 'json'
+  | 'single-select'
+  | 'multi-select'
+  | 'number';
 
 export type ComponentType =
   | 'input'
@@ -25,7 +24,6 @@ export type ComponentType =
   | 'iframe-embed'
   | 'select'
   | 'multi-select'
-  | 'file-upload'
   | 'number-input'
   | 'json-editor';
 

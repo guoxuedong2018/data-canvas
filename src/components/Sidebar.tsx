@@ -99,7 +99,7 @@ export function Sidebar() {
           <div className="w-6 h-6 bg-blue-500 rounded flex items-center justify-center text-white text-xs font-bold">
             ON
           </div>
-          <span className="font-semibold">easyAnnotate</span>
+          <span className="font-semibold">EasyAnnotation</span>
         </div>
       </div>
 
