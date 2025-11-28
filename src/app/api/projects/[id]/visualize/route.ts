@@ -42,9 +42,7 @@ export async function GET(
       return NextResponse.json({ error: 'Access denied' }, { status: 403 })
     }
 
-    const config = project.visualizeConfig 
-      ? JSON.parse(project.visualizeConfig)
-      : { widgets: [], layout: [] }
+    const config = project.visualizeConfig || { widgets: [], layout: [] } // PostgreSQL Json 类型已是对象
 
     return NextResponse.json({ config })
   } catch (error) {
@@ -94,7 +92,7 @@ export async function PUT(
     await prisma.project.update({
       where: { id },
       data: {
-        visualizeConfig: JSON.stringify(config),
+        visualizeConfig: config, // PostgreSQL Json 类型直接存储对象
         updatedAt: new Date()
       }
     })
