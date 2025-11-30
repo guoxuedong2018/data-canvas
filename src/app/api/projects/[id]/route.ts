@@ -108,7 +108,8 @@ export async function PATCH(
           layoutY: f.layout?.y || 0,
           layoutW: f.layout?.w || 4,
           layoutH: f.layout?.h || 4,
-          order: i
+          order: i,
+          isPinned: Boolean(f.isPinned)
         }))
         
         // 使用 createMany 批量插入
@@ -325,6 +326,7 @@ function formatProject(project: any) {
     type: f.type,
     componentType: f.componentType,
     width: f.width,
+    isPinned: Boolean(f.isPinned),
     config: f.config || undefined, // PostgreSQL Json 类型已是对象
     layout: {
       x: f.layoutX,
@@ -363,7 +365,10 @@ function formatProject(project: any) {
   const members: ProjectMember[] = project.members.map((m: any) => ({
     userId: m.userId,
     role: m.role,
-    joinedAt: m.joinedAt.toISOString()
+    joinedAt: m.joinedAt.toISOString(),
+    userName: m.user?.name,
+    userEmail: m.user?.email,
+    avatar: m.user?.avatar
   }))
 
   const history: HistoryEntry[] = (project.history || []).map((h: any) => ({

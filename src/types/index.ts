@@ -13,7 +13,8 @@ export type FieldType =
   | 'json'
   | 'single-select'
   | 'multi-select'
-  | 'number';
+  | 'number'
+  | 'assignee';
 
 export type ComponentType =
   | 'input'
@@ -25,7 +26,8 @@ export type ComponentType =
   | 'select'
   | 'multi-select'
   | 'number-input'
-  | 'json-editor';
+  | 'json-editor'
+  | 'assignee-select';
 
 export interface FieldDefinition {
   id: string;
@@ -34,6 +36,7 @@ export interface FieldDefinition {
   type: FieldType;
   componentType: ComponentType;
   width?: number;  // 列宽（像素），默认200
+  isPinned?: boolean;
   config?: {
     tool?: string;
     reasoningEffort?: 'Low' | 'Mid' | 'High';
@@ -86,6 +89,9 @@ export interface ProjectMember {
   userId: string;
   role: 'owner' | 'editor' | 'viewer';
   joinedAt: string;
+  userName?: string;
+  userEmail?: string;
+  avatar?: string;
 }
 
 export interface ActiveUser {

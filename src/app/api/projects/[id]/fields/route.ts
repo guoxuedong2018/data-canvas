@@ -22,7 +22,7 @@ export async function POST(
     }
 
     const body = await request.json()
-    const { fieldId, name, type, componentType, width, config, layout } = body
+    const { fieldId, name, type, componentType, width, config, layout, isPinned } = body
 
     if (!fieldId || !name) {
       return NextResponse.json({ error: 'fieldId and name are required' }, { status: 400 })
@@ -59,7 +59,8 @@ export async function POST(
         layoutY: layout?.y || 0,
         layoutW: layout?.w || 4,
         layoutH: layout?.h || 4,
-        order: newOrder
+        order: newOrder,
+        isPinned: Boolean(isPinned)
       }
     })
 
@@ -208,7 +209,7 @@ export async function PATCH(
     }
 
     const body = await request.json()
-    const { fieldId, name, type, componentType, width, config, layout } = body
+    const { fieldId, name, type, componentType, width, config, layout, isPinned } = body
 
     if (!fieldId) {
       return NextResponse.json({ error: 'fieldId is required' }, { status: 400 })
@@ -236,6 +237,7 @@ export async function PATCH(
       if (layout.w !== undefined) updateData.layoutW = layout.w
       if (layout.h !== undefined) updateData.layoutH = layout.h
     }
+    if (isPinned !== undefined) updateData.isPinned = Boolean(isPinned)
 
     // 更新字段
     await prisma.field.update({

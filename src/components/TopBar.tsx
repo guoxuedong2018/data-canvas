@@ -4,6 +4,7 @@ import { ChevronRight, Square, MoreHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAppStore } from '@/lib/store';
 import { ImportDataDialog } from '@/components/ImportDataDialog';
+import { ExportDataDialog } from '@/components/ExportDataDialog';
 import { UserMenu } from '@/components/UserMenu';
 import { CollaboratorsPanel } from '@/components/CollaboratorsPanel';
 import type { ViewMode } from '@/types';
@@ -52,12 +53,7 @@ export function TopBar() {
           disabled={!currentProject}
           currentProjectName={currentProject?.name}
         />
-        <Button variant="outline" size="sm">
-          Export
-        </Button>
-        <Button size="sm" className="bg-gray-900 hover:bg-gray-800">
-          Share
-        </Button>
+        <ExportDataDialog disabled={!currentProject} />
         <div className="h-6 w-px bg-gray-300 mx-2" />
         <CollaboratorsPanel />
         <UserMenu />

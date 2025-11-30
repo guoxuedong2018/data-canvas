@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Filter, Plus, Trash2, X } from 'lucide-react';
+import { Filter, Plus, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -14,26 +14,99 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { MultiSelect } from '@/components/ui/multi-select';
 import { getFilterInputType } from '@/lib/filterRules';
 import { toLabel } from '@/lib/aggregation';
-import type { FieldDefinition, DataRow } from '@/types';
+import type { FieldDefinition, DataRow, ProjectMember } from '@/types';
 import type { WidgetFilter, FilterOperator } from '@/types/visualize';
-
-import { MultiSelect } from '@/components/ui/multi-select';
 
 interface FilterPopoverProps {
   fields: FieldDefinition[];
   rows: DataRow[];
   filters: WidgetFilter[];
+  members?: ProjectMember[];
   onApply: (filters: WidgetFilter[]) => void;
 }
 
-export function FilterPopover({ fields, rows, filters, onApply }: FilterPopoverProps) {
+const ASSIGNEE_EMPTY_VALUE = '';
+const SELECT_EMPTY_SENTINEL = '__DATA_CANVAS_EMPTY__';
+
+function formatMemberLabel(member?: ProjectMember) {
+  return member?.userName || member?.userEmail || member?.userId || '未分配';
+}
+
+function buildAssigneeOptions(
+  members: ProjectMember[],
+  uniqueValues: string[],
+) {
+  const optionMap = new Map<string, { value: string; label: string }>();
+  optionMap.set(ASSIGNEE_EMPTY_VALUE, {
+    value: ASSIGNEE_EMPTY_VALUE,
+    label: '未分配',
+  });
+
+  members.forEach(member => {
+    optionMap.set(member.userId, {
+      value: member.userId,
+      label: formatMemberLabel(member),
+    });
+  });
+
+  uniqueValues.forEach(value => {
+    const normalized = value ?? ASSIGNEE_EMPTY_VALUE;
+    if (!optionMap.has(normalized)) {
+      optionMap.set(normalized, {
+        value: normalized,
+        label: normalized ? normalized : '未分配',
+      });
+    }
+  });
+
+  return Array.from(optionMap.values());
+}
+
+function extractCellValues(cellValue: unknown, field?: FieldDefinition): string[] {
+  if (field?.type === 'assignee') {
+    if (cellValue === null || cellValue === undefined || cellValue === '') {
+      return [ASSIGNEE_EMPTY_VALUE];
+    }
+    if (Array.isArray(cellValue)) {
+      return cellValue.map(v => String(v)).filter(Boolean);
+    }
+    return [String(cellValue)];
+  }
+
+  if (cellValue === null || cellValue === undefined) return [];
+  if (Array.isArray(cellValue)) {
+    return cellValue.map(v => String(v).trim()).filter(v => v !== '');
+  }
+  if (typeof cellValue === 'string') {
+    try {
+      const parsed = JSON.parse(cellValue);
+      if (Array.isArray(parsed)) {
+        return parsed.map(v => String(v).trim()).filter(v => v !== '');
+      }
+    } catch {
+      if (field?.type === 'multi-select' && cellValue.includes(',')) {
+        return cellValue.split(',').map(v => v.trim()).filter(v => v !== '');
+      }
+    }
+  }
+
+  return [toLabel(cellValue)];
+}
+
+export function FilterPopover({
+  fields,
+  rows,
+  filters,
+  members = [],
+  onApply,
+}: FilterPopoverProps) {
   const [open, setOpen] = useState(false);
   const [localFilters, setLocalFilters] = useState<WidgetFilter[]>([]);
   const isOpenRef = useRef(open);
 
-  // Sync filters ONLY when opening (false -> true)
   useEffect(() => {
     if (open && !isOpenRef.current) {
       setLocalFilters(JSON.parse(JSON.stringify(filters)));
@@ -49,27 +122,31 @@ export function FilterPopover({ fields, rows, filters, onApply }: FilterPopoverP
       value: '',
       logic: 'and',
     };
-    setLocalFilters([...localFilters, newFilter]);
+    setLocalFilters(prev => [...prev, newFilter]);
   };
 
   const removeFilter = (index: number) => {
-    const newFilters = [...localFilters];
-    newFilters.splice(index, 1);
-    setLocalFilters(newFilters);
+    setLocalFilters(prev => {
+      const draft = [...prev];
+      draft.splice(index, 1);
+      return draft;
+    });
   };
 
   const updateFilter = (index: number, updates: Partial<WidgetFilter>) => {
-    const newFilters = [...localFilters];
-    // Reset value if operator changes to/from multi-select compatible types
-    if (updates.operator) {
-       const isMulti = updates.operator === 'contains' || updates.operator === 'not_contains';
-       const wasMulti = newFilters[index].operator === 'contains' || newFilters[index].operator === 'not_contains';
-       if (isMulti !== wasMulti) {
-          newFilters[index].value = isMulti ? [] : '';
-       }
-    }
-    newFilters[index] = { ...newFilters[index], ...updates };
-    setLocalFilters(newFilters);
+    setLocalFilters(prev => {
+      const draft = [...prev];
+      if (updates.operator) {
+        const isMulti = updates.operator === 'contains' || updates.operator === 'not_contains';
+        const wasMulti =
+          draft[index].operator === 'contains' || draft[index].operator === 'not_contains';
+        if (isMulti !== wasMulti) {
+          draft[index].value = isMulti ? [] : '';
+        }
+      }
+      draft[index] = { ...draft[index], ...updates };
+      return draft;
+    });
   };
 
   const handleApply = () => {
@@ -83,10 +160,23 @@ export function FilterPopover({ fields, rows, filters, onApply }: FilterPopoverP
 
   const activeFilterCount = filters.length;
 
+  const toSelectControlValue = (value: string) =>
+    value === ASSIGNEE_EMPTY_VALUE ? SELECT_EMPTY_SENTINEL : value;
+  const fromSelectControlValue = (value: string) =>
+    value === SELECT_EMPTY_SENTINEL ? ASSIGNEE_EMPTY_VALUE : value;
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button variant={activeFilterCount > 0 ? "secondary" : "outline"} size="sm" className={activeFilterCount > 0 ? "bg-blue-50 text-blue-600 border-blue-200 hover:bg-blue-100" : ""}>
+        <Button
+          variant={activeFilterCount > 0 ? 'secondary' : 'outline'}
+          size="sm"
+          className={
+            activeFilterCount > 0
+              ? 'bg-blue-50 text-blue-600 border-blue-200 hover:bg-blue-100'
+              : ''
+          }
+        >
           <Filter className="h-4 w-4 mr-2" />
           Filter
           {activeFilterCount > 0 && (
@@ -113,36 +203,26 @@ export function FilterPopover({ fields, rows, filters, onApply }: FilterPopoverP
           ) : (
             localFilters.map((filter, index) => {
               const field = fields.find(f => f.id === filter.fieldId);
-              // 提取唯一值，处理多选字段中的数组和逗号分隔字符串
-              const uniqueValues = Array.from(new Set(
-                rows.flatMap(r => {
-                  const cellValue = r[filter.fieldId];
-                  if (cellValue === null || cellValue === undefined) return [];
-                  if (Array.isArray(cellValue)) {
-                    return cellValue.map(v => String(v).trim()).filter(v => v !== '');
-                  }
-                  if (typeof cellValue === 'string') {
-                    // 尝试解析 JSON 数组
-                    try {
-                      const parsed = JSON.parse(cellValue);
-                      if (Array.isArray(parsed)) {
-                        return parsed.map(v => String(v).trim()).filter(v => v !== '');
-                      }
-                    } catch {
-                      // 检查是否是逗号分隔的字符串（针对多选字段）
-                      if (field?.type === 'multi-select' && cellValue.includes(',')) {
-                        return cellValue.split(',').map(v => v.trim()).filter(v => v !== '');
-                      }
-                    }
-                  }
-                  return [toLabel(cellValue)];
-                })
-              )).sort();
+              const uniqueValues = Array.from(
+                new Set(rows.flatMap(row => extractCellValues(row[filter.fieldId], field))),
+              ).sort();
               const inputType = field ? getFilterInputType(field, rows) : 'text';
-              const isMultiSelect = inputType === 'select' && (filter.operator === 'contains' || filter.operator === 'not_contains');
+              const isMultiSelect =
+                inputType === 'select' &&
+                (filter.operator === 'contains' || filter.operator === 'not_contains');
+              const isAssigneeField = field?.type === 'assignee';
+              const selectOptions = isAssigneeField
+                ? buildAssigneeOptions(members, uniqueValues).slice(0, 100)
+                : uniqueValues.slice(0, 100).map(value => ({
+                    label: String(value),
+                    value: String(value),
+                  }));
 
               return (
-                <div key={filter.id || index} className="bg-gray-50 dark:bg-gray-800 p-3 rounded-md space-y-2 relative group">
+                <div
+                  key={filter.id || index}
+                  className="bg-gray-50 dark:bg-gray-800 p-3 rounded-md space-y-2 relative group"
+                >
                   <button
                     onClick={() => removeFilter(index)}
                     className="absolute top-2 right-2 p-1 text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
@@ -155,13 +235,17 @@ export function FilterPopover({ fields, rows, filters, onApply }: FilterPopoverP
                       <span className="text-xs text-gray-500">关系:</span>
                       <div className="flex bg-white dark:bg-gray-900 rounded border p-0.5">
                         <button
-                          className={`px-2 py-0.5 text-xs rounded ${filter.logic === 'and' ? 'bg-blue-100 text-blue-600' : 'text-gray-500'}`}
+                          className={`px-2 py-0.5 text-xs rounded ${
+                            filter.logic === 'and' ? 'bg-blue-100 text-blue-600' : 'text-gray-500'
+                          }`}
                           onClick={() => updateFilter(index, { logic: 'and' })}
                         >
                           且 (AND)
                         </button>
                         <button
-                          className={`px-2 py-0.5 text-xs rounded ${filter.logic === 'or' ? 'bg-blue-100 text-blue-600' : 'text-gray-500'}`}
+                          className={`px-2 py-0.5 text-xs rounded ${
+                            filter.logic === 'or' ? 'bg-blue-100 text-blue-600' : 'text-gray-500'
+                          }`}
                           onClick={() => updateFilter(index, { logic: 'or' })}
                         >
                           或 (OR)
@@ -173,21 +257,23 @@ export function FilterPopover({ fields, rows, filters, onApply }: FilterPopoverP
                   <div className="grid grid-cols-2 gap-2">
                     <Select
                       value={filter.fieldId}
-                      onValueChange={(val) => updateFilter(index, { fieldId: val, value: '' })}
+                      onValueChange={val => updateFilter(index, { fieldId: val, value: '' })}
                     >
                       <SelectTrigger className="h-8 text-xs">
                         <SelectValue placeholder="字段" />
                       </SelectTrigger>
                       <SelectContent>
                         {fields.map(f => (
-                          <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>
+                          <SelectItem key={f.id} value={f.id}>
+                            {f.name}
+                          </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
 
                     <Select
                       value={filter.operator}
-                      onValueChange={(val) => updateFilter(index, { operator: val as FilterOperator })}
+                      onValueChange={val => updateFilter(index, { operator: val as FilterOperator })}
                     >
                       <SelectTrigger className="h-8 text-xs">
                         <SelectValue placeholder="操作符" />
@@ -208,22 +294,33 @@ export function FilterPopover({ fields, rows, filters, onApply }: FilterPopoverP
                   <div>
                     {isMultiSelect ? (
                       <MultiSelect
-                        options={uniqueValues.slice(0, 100).map(v => ({ label: String(v), value: String(v) }))}
+                        options={selectOptions}
                         selected={Array.isArray(filter.value) ? filter.value : []}
-                        onChange={(val) => updateFilter(index, { value: val })}
+                        onChange={val => updateFilter(index, { value: val })}
                         placeholder="选择多个值"
                       />
                     ) : inputType === 'select' ? (
                       <Select
-                        value={String(filter.value)}
-                        onValueChange={(val) => updateFilter(index, { value: val })}
+                        value={toSelectControlValue(
+                          filter.value === undefined || filter.value === null
+                            ? ASSIGNEE_EMPTY_VALUE
+                            : String(filter.value),
+                        )}
+                        onValueChange={val =>
+                          updateFilter(index, { value: fromSelectControlValue(val) })
+                        }
                       >
                         <SelectTrigger className="h-8 text-xs">
                           <SelectValue placeholder="选择值" />
                         </SelectTrigger>
                         <SelectContent>
-                          {uniqueValues.slice(0, 100).map((v, i) => (
-                            <SelectItem key={i} value={String(v)}>{String(v)}</SelectItem>
+                          {selectOptions.map(option => (
+                            <SelectItem
+                              key={`${option.value || 'unassigned'}-${option.label}`}
+                              value={toSelectControlValue(option.value)}
+                            >
+                              {option.label}
+                            </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
@@ -232,15 +329,15 @@ export function FilterPopover({ fields, rows, filters, onApply }: FilterPopoverP
                         type="number"
                         className="h-8 text-xs"
                         placeholder="输入数值"
-                        value={filter.value as string}
-                        onChange={(e) => updateFilter(index, { value: e.target.value })}
+                        value={String(filter.value ?? '')}
+                        onChange={event => updateFilter(index, { value: event.target.value })}
                       />
                     ) : (
                       <Input
                         className="h-8 text-xs"
                         placeholder="输入文本"
-                        value={filter.value as string}
-                        onChange={(e) => updateFilter(index, { value: e.target.value })}
+                        value={String(filter.value ?? '')}
+                        onChange={event => updateFilter(index, { value: event.target.value })}
                       />
                     )}
                   </div>

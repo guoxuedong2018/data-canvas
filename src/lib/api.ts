@@ -107,6 +107,7 @@ export const fieldApi = {
     width?: number
     config?: Record<string, unknown>
     layout?: { x?: number; y?: number; w?: number; h?: number }
+    isPinned?: boolean
   }, userId: string) =>
     request<any>(`/projects/${projectId}/fields`, {
       method: 'POST',
@@ -120,6 +121,7 @@ export const fieldApi = {
     width?: number
     config?: Record<string, unknown>
     layout?: { x?: number; y?: number; w?: number; h?: number }
+    isPinned?: boolean
   }, userId: string) =>
     request<any>(`/projects/${projectId}/fields`, {
       method: 'PATCH',

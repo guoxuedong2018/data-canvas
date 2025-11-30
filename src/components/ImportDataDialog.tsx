@@ -64,7 +64,7 @@ export function ImportDataDialog({ onImport, trigger, disabled, currentProjectNa
           id: `field-${Date.now()}-${index}`,
           name: String(header),
           type: 'text',
-          componentType: 'input',
+          componentType: 'textarea',
           config: {
             tool: 'GPT-5',
             reasoningEffort: 'Low',
@@ -87,7 +87,8 @@ export function ImportDataDialog({ onImport, trigger, disabled, currentProjectNa
 
           headers.forEach((header, colIndex) => {
             const fieldId = fields[colIndex].id;
-            dataRow[fieldId] = String((row as unknown[])[colIndex] || '');
+            const cellValue = String((row as unknown[])[colIndex] || '');
+            dataRow[fieldId] = cellValue;
           });
 
           return dataRow;

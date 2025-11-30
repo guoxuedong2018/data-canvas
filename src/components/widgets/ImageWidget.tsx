@@ -15,18 +15,18 @@ export function ImageWidget({ fieldName, value, onChange }: ImageWidgetProps) {
   const [imageError, setImageError] = useState(false);
 
   return (
-    <Card className="h-full flex flex-col">
-      <CardHeader className="pb-3">
-        <CardTitle className="text-sm font-medium">{fieldName}</CardTitle>
+    <Card className="h-full flex flex-col overflow-hidden">
+      <CardHeader className="pb-2 flex-shrink-0">
+        <CardTitle className="text-sm font-medium text-gray-700">{fieldName}</CardTitle>
       </CardHeader>
-      <CardContent className="flex-1 flex flex-col gap-3">
-        {/* Image Display */}
-        <div className="flex-1 rounded-lg border border-gray-200 overflow-hidden bg-gray-50 flex items-center justify-center min-h-[120px]">
+      <CardContent className="flex-1 flex flex-col gap-2 min-h-0 overflow-hidden">
+        {/* Image Display - 限制在容器内 */}
+        <div className="flex-1 rounded-lg border border-gray-200 overflow-hidden bg-gray-50 flex items-center justify-center min-h-0">
           {value && !imageError ? (
             <img
               src={value}
               alt={fieldName}
-              className="w-full h-full object-contain"
+              className="max-w-full max-h-full object-contain"
               onError={() => setImageError(true)}
             />
           ) : (
@@ -45,7 +45,7 @@ export function ImageWidget({ fieldName, value, onChange }: ImageWidgetProps) {
             onChange(e.target.value);
           }}
           placeholder="Image URL"
-          className="text-xs"
+          className="text-xs flex-shrink-0"
         />
       </CardContent>
     </Card>
