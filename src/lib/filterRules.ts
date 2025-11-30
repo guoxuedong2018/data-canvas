@@ -16,7 +16,7 @@ export function getFilterInputType(field: FieldDefinition, rows: DataRow[]): Fil
   if (!field) return 'input';
 
   if (field.type === 'number') return 'number';
-  if (field.type === 'single-select' || field.type === 'multi-select') return 'select';
+  if (field.type === 'single-select' || field.type === 'multi-select' || field.type === 'assignee') return 'select';
 
   if (field.type === 'text') {
     const uniqueValues = new Set<string>();

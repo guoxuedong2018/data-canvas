@@ -68,6 +68,7 @@ model Field {
   type          String  @default("text")
   componentType String  @default("input")
   width         Int     @default(200)
+  isPinned      Boolean @default(false)
   config        Json?   // JSON 存储配置
   layoutX       Int     @default(0)
   layoutY       Int     @default(0)

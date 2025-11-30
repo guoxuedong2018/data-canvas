@@ -3,6 +3,7 @@ import { Plus, Filter, ChevronDown, Settings2, GripVertical, AlertTriangle, Eye,
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
   Tooltip,
   TooltipContent,
@@ -20,8 +21,7 @@ import { AddFieldDialog } from '@/components/AddFieldDialog';
 import { HistoryButton } from '@/components/HistoryDrawer';
 import { FilterPopover } from '@/components/FilterPopover';
 import { collaborationManager } from '@/lib/collaborationManager';
-import type { FieldDefinition } from '@/types';
-import type { ActiveUser } from '@/types';
+import type { FieldDefinition, ActiveUser, ProjectMember } from '@/types';
 import type { WidgetFilter } from '@/types/visualize';
 import {
   DndContext,
@@ -44,6 +44,10 @@ import {
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { CSS } from '@dnd-kit/utilities';
 
+const DEFAULT_COLUMN_WIDTH = 200;
+const ROW_INDEX_COLUMN_WIDTH = 96;
+const EMPTY_PROJECT_MEMBERS: ProjectMember[] = [];
+
 interface SortableHeaderProps {
   field: FieldDefinition;
   isNew: boolean;
@@ -53,6 +57,7 @@ interface SortableHeaderProps {
   onDuplicateField: () => void;
   onResizeColumn: (fieldId: string, newWidth: number) => void;
   registerNewFieldRef?: (node: HTMLTableCellElement | null) => void;
+  pinnedOffset?: number;
 }
 
 function FieldVisibilityToggle({
@@ -128,6 +133,7 @@ function SortableHeader({
   onDuplicateField,
   onResizeColumn,
   registerNewFieldRef,
+  pinnedOffset,
 }: SortableHeaderProps) {
   const {
     attributes,
@@ -142,7 +148,7 @@ function SortableHeader({
   const [startX, setStartX] = useState(0);
   const [startWidth, setStartWidth] = useState(0);
 
-  const columnWidth = field.width || 200;
+  const columnWidth = field.width || DEFAULT_COLUMN_WIDTH;
 
   const handleResizeStart = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -174,7 +180,7 @@ function SortableHeader({
     };
   }, [isResizing, startX, startWidth, field.id, onResizeColumn]);
 
-  const style = {
+  const baseStyle = {
     transform: CSS.Transform.toString(transform),
     transition,
     opacity: isDragging ? 0.5 : 1,
@@ -184,6 +190,14 @@ function SortableHeader({
     minWidth: `${columnWidth}px`,
     maxWidth: `${columnWidth}px`,
   };
+  const stickyStyle = field.isPinned
+    ? {
+        position: 'sticky' as const,
+        left: `${(pinnedOffset ?? ROW_INDEX_COLUMN_WIDTH)}px`,
+        zIndex: 60,
+      }
+    : {};
+  const style = { ...baseStyle, ...stickyStyle };
 
   // 获取字段类型的显示文本
   const fieldTypeOptions = [
@@ -199,6 +213,7 @@ function SortableHeader({
     { value: 'single-select', label: 'Single Select', icon: '◎' },
     { value: 'multi-select', label: 'Multi Select', icon: '☑' },
     { value: 'number', label: 'Number', icon: '#' },
+    { value: 'assignee', label: 'Assignee', icon: '👤' },
   ];
   const typeInfo = fieldTypeOptions.find(t => t.value === field.type);
 
@@ -213,8 +228,7 @@ function SortableHeader({
     <th
       ref={assignNodeRef}
       style={style}
-      className={`text-left px-2 py-3 font-semibold text-sm border-r border-l group relative ${isNew ? 'bg-blue-50 animate-pulse' : ''
-        }`}
+      className={`text-left px-2 py-3 font-semibold text-sm border-r border-l group relative ${field.isPinned ? 'sticky bg-background shadow-[inset_-1px_0_0_rgba(0,0,0,0.08)]' : ''} ${isNew ? 'bg-blue-50 animate-pulse' : 'bg-background'}`}
     >
       <div className="flex items-center justify-between gap-1">
         <div className="flex items-center gap-1 min-w-0 flex-1">
@@ -433,6 +447,96 @@ function SelectCellEditor({ field, value, isMulti, onChange, onClose }: SelectCe
   );
 }
 
+interface AssigneeOption {
+  userId: string;
+  name: string;
+  email?: string;
+  avatar?: string;
+  role?: ProjectMember['role'];
+}
+
+const EMPTY_ASSIGNEE_OPTIONS: AssigneeOption[] = [];
+
+interface AssigneeSelectProps {
+  options: AssigneeOption[];
+  value: string;
+  onSelect: (userId: string | null) => void;
+}
+
+function AssigneeSelect({ options, value, onSelect }: AssigneeSelectProps) {
+  const [searchValue, setSearchValue] = useState('');
+
+  const filteredOptions = useMemo(() => {
+    if (!searchValue) return options;
+    return options.filter(option => {
+      const base = `${option.name || ''} ${option.email || ''}`.toLowerCase();
+      return base.includes(searchValue.toLowerCase());
+    });
+  }, [options, searchValue]);
+
+  return (
+    <div className="py-1">
+      <div className="px-2 pb-2">
+        <Input
+          placeholder="搜索成员..."
+          value={searchValue}
+          onChange={(e) => setSearchValue(e.target.value)}
+          className="h-8 text-sm"
+        />
+      </div>
+      <div className="max-h-60 overflow-y-auto">
+        <button
+          type="button"
+          className={`w-full px-3 py-2 flex items-center gap-2 hover:bg-accent text-sm ${value ? 'text-gray-600' : 'text-primary'} justify-between`}
+          onClick={() => onSelect(null)}
+        >
+          <div className="flex items-center gap-2">
+            <Avatar className="h-7 w-7">
+              <AvatarFallback>—</AvatarFallback>
+            </Avatar>
+            <span className="text-left">未分配</span>
+          </div>
+          {!value && <Check className="w-4 h-4 text-primary" />}
+        </button>
+        {filteredOptions.length === 0 ? (
+          <div className="px-3 py-6 text-center text-sm text-gray-500">
+            {options.length === 0 ? '项目暂无成员' : '没有匹配的成员'}
+          </div>
+        ) : (
+          filteredOptions.map(option => {
+            const isActive = option.userId === value;
+            return (
+              <button
+                key={option.userId}
+                type="button"
+                className={`w-full px-3 py-2 flex items-center gap-2 hover:bg-accent rounded-sm ${isActive ? 'bg-accent' : ''}`}
+                onClick={() => onSelect(option.userId)}
+              >
+                <Avatar className="h-7 w-7">
+                  {option.avatar ? (
+                    <AvatarImage src={option.avatar} alt={option.name} />
+                  ) : (
+                    <AvatarFallback>
+                      {(option.name?.slice(0, 1) || '?').toUpperCase()}
+                    </AvatarFallback>
+                  )}
+                </Avatar>
+                <div className="flex-1 min-w-0 text-left">
+                  <p className="text-sm font-medium truncate">{option.name}</p>
+                  {option.email && (
+                    <p className="text-xs text-gray-500 truncate">{option.email}</p>
+                  )}
+                </div>
+                {isActive && <Check className="w-4 h-4 text-primary" />}
+              </button>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+}
+
 interface TableCellProps {
   row: import('@/types').DataRow;
   field: FieldDefinition;
@@ -455,6 +559,9 @@ interface TableCellProps {
   fillSourceRowIndex: number | null;
   onDragSelectStart: (rowId: string, fieldId: string, rowIndex: number) => void;
   onDragSelectMove: (rowId: string, fieldId: string, rowIndex: number) => void;
+  isPinned: boolean;
+  pinnedOffset?: number;
+  assigneeOptions?: AssigneeOption[];
 }
 
 const TableCell = memo(function TableCell({ 
@@ -478,16 +585,49 @@ const TableCell = memo(function TableCell({
   isFillTarget,
   fillSourceRowIndex,
   onDragSelectStart,
-  onDragSelectMove
+  onDragSelectMove,
+  isPinned,
+  pinnedOffset,
+  assigneeOptions = EMPTY_ASSIGNEE_OPTIONS
 }: TableCellProps) {
   const [localValue, setLocalValue] = useState(String(row[field.id] || ''));
   const [selectOpen, setSelectOpen] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const cellRef = useRef<HTMLTableCellElement>(null);
+  const columnWidth = field.width || DEFAULT_COLUMN_WIDTH;
 
-  // 判断是否是选择类型
+  // 判断字段类型
   const isSelectType = field.type === 'single-select' || field.type === 'multi-select';
   const isMultiSelect = field.type === 'multi-select';
+  const isAssigneeType = field.type === 'assignee';
+  const usesSelectPopover = isSelectType || isAssigneeType;
+
+  const cellStyle = {
+    width: `${columnWidth}px`,
+    minWidth: `${columnWidth}px`,
+    maxWidth: `${columnWidth}px`,
+    ...(isPinned
+      ? {
+          position: 'sticky' as const,
+          left: `${(pinnedOffset ?? ROW_INDEX_COLUMN_WIDTH)}px`,
+          zIndex: 15,
+        }
+      : {}),
+  };
+
+  const effectiveAssigneeOptions = assigneeOptions || EMPTY_ASSIGNEE_OPTIONS;
+
+  const assigneeValue = isAssigneeType
+    ? (() => {
+        const rawValue = row[field.id];
+        if (rawValue === null || rawValue === undefined) return '';
+        if (typeof rawValue === 'string') return rawValue;
+        return String(rawValue);
+      })()
+    : '';
+  const selectedAssignee = isAssigneeType
+    ? effectiveAssigneeOptions.find(option => option.userId === assigneeValue)
+    : undefined;
 
   // 当row数据变化时同步到localValue
   useEffect(() => {
@@ -497,14 +637,14 @@ const TableCell = memo(function TableCell({
   // 进入编辑模式时，如果是选择类型则打开选择器，否则聚焦输入框
   useEffect(() => {
     if (isEditing) {
-      if (isSelectType) {
+      if (usesSelectPopover) {
         setSelectOpen(true);
       } else if (inputRef.current) {
         inputRef.current.focus();
         inputRef.current.select();
       }
     }
-  }, [isEditing, isSelectType]);
+  }, [isEditing, usesSelectPopover]);
 
   // 检查是否有其他用户正在编辑这个单元格
   const otherUser = activeUsers.find(
@@ -518,6 +658,12 @@ const TableCell = memo(function TableCell({
     updateRowData(row.id, field.id, newValue);
   };
 
+  const handleAssigneeSelect = (userId: string | null) => {
+    const valueToSave = userId ?? '';
+    updateRowData(row.id, field.id, valueToSave);
+    handleSelectClose();
+  };
+
   // 关闭选择器
   const handleSelectClose = () => {
     setSelectOpen(false);
@@ -527,21 +673,38 @@ const TableCell = memo(function TableCell({
   const handleBlur = () => {
     onCellBlur();
     // 失焦时保存并退出编辑模式（非选择类型）
-    if (isEditing && !isSelectType) {
+    if (isEditing && !usesSelectPopover) {
       updateRowData(row.id, field.id, localValue);
       onEditComplete();
     }
   };
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     setLocalValue(e.target.value);
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // Enter 保存并退出编辑
+    // Cmd/Ctrl+Enter 插入换行
     if (e.key === 'Enter') {
-      e.preventDefault();
-      updateRowData(row.id, field.id, localValue);
-      onEditComplete();
+      if (e.metaKey || e.ctrlKey) {
+        // Cmd/Ctrl+Enter: 插入换行
+        e.preventDefault();
+        const target = e.target as HTMLTextAreaElement;
+        const start = target.selectionStart;
+        const end = target.selectionEnd;
+        const newValue = localValue.substring(0, start) + '\n' + localValue.substring(end);
+        setLocalValue(newValue);
+        // 延迟设置光标位置到换行符后
+        setTimeout(() => {
+          target.selectionStart = target.selectionEnd = start + 1;
+        }, 0);
+      } else {
+        // Enter: 保存并退出
+        e.preventDefault();
+        updateRowData(row.id, field.id, localValue);
+        onEditComplete();
+      }
     } else if (e.key === 'Escape') {
       e.preventDefault();
       setLocalValue(String(row[field.id] || ''));
@@ -636,18 +799,19 @@ const TableCell = memo(function TableCell({
   };
 
   // 单元格样式
-  const cellClassName = `p-2 border-r border-l cursor-pointer relative w-[200px] min-w-[200px] max-w-[200px] ${
+  const cellClassName = `p-2 border-r border-l cursor-pointer relative ${
     otherUser ? 'bg-yellow-50 border-yellow-300' : ''
   } ${isEditing ? 'ring-2 ring-blue-400' : ''} ${
     isSelected && !isEditing ? 'ring-2 ring-blue-500 bg-blue-50' : ''
   } ${isInMultiSelect ? 'bg-blue-100 ring-1 ring-blue-400' : ''} ${
     isFillTarget ? 'bg-blue-100 border-blue-300' : ''
-  }`;
+  } ${isPinned ? 'bg-background shadow-[inset_-1px_0_0_rgba(15,23,42,0.08)]' : ''}`;
 
   return (
     <td 
       ref={cellRef} 
       className={cellClassName} 
+      style={cellStyle}
       data-cell-id={`${row.id}|${field.id}`}
       data-row-index={rowIndex}
       onClick={(e) => onCellClick(row.id, field.id, e)}
@@ -670,8 +834,57 @@ const TableCell = memo(function TableCell({
         </Tooltip>
       )}
       
-      {/* Select 类型单元格 */}
-      {isSelectType ? (
+      {/* Assignee 类型单元格 */}
+      {isAssigneeType ? (
+        <Popover open={selectOpen} onOpenChange={(open) => {
+          setSelectOpen(open);
+          if (!open) handleSelectClose();
+        }}>
+          <PopoverTrigger asChild>
+            <div
+              className="flex items-center gap-2 w-full cursor-pointer min-h-[24px]"
+              onClick={(e) => {
+                e.stopPropagation();
+                setSelectOpen(true);
+              }}
+            >
+              {selectedAssignee ? (
+                <div className="flex items-center gap-2 min-w-0 flex-1">
+                  <Avatar className="h-6 w-6">
+                    {selectedAssignee.avatar ? (
+                      <AvatarImage src={selectedAssignee.avatar} alt={selectedAssignee.name} />
+                    ) : (
+                      <AvatarFallback>
+                        {(selectedAssignee.name?.slice(0, 1) || '?').toUpperCase()}
+                      </AvatarFallback>
+                    )}
+                  </Avatar>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium truncate">{selectedAssignee.name}</p>
+                    {selectedAssignee.email && (
+                      <p className="text-xs text-gray-500 truncate">{selectedAssignee.email}</p>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                assigneeValue ? (
+                  <span className="truncate">{assigneeValue}</span>
+                ) : (
+                  <span className="text-gray-400">未分配</span>
+                )
+              )}
+              <ChevronDown className="w-3 h-3 text-gray-400 ml-auto flex-shrink-0" />
+            </div>
+          </PopoverTrigger>
+          <PopoverContent className="w-64 p-0" align="start">
+            <AssigneeSelect
+              options={assigneeOptions}
+              value={assigneeValue}
+              onSelect={handleAssigneeSelect}
+            />
+          </PopoverContent>
+        </Popover>
+      ) : isSelectType ? (
         <Popover open={selectOpen} onOpenChange={(open) => {
           setSelectOpen(open);
           if (!open) handleSelectClose();
@@ -789,19 +1002,60 @@ const TableCell = memo(function TableCell({
           {String(row[field.id] || '')}
         </a>
       ) : isEditing ? (
-        <Input
+        <textarea
           ref={inputRef}
           value={localValue}
           onChange={handleChange}
           onBlur={handleBlur}
           onKeyDown={handleKeyDown}
           onClick={(e) => e.stopPropagation()}
-          className="border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 px-0"
+          className="w-full h-full min-h-[60px] max-h-[120px] border-0 bg-transparent focus:outline-none focus:ring-0 px-0 py-0 resize-none text-sm leading-relaxed"
+          placeholder="输入内容，Cmd+Enter 换行"
         />
       ) : (
-        <div className="truncate select-none" title={localValue}>
-          {localValue || <span className="text-gray-400">-</span>}
-        </div>
+        // 根据字段类型和内容决定是否支持多行显示
+        (() => {
+          // 检查是否为多行类型，或者内容本身包含换行符
+          const isMultilineType = field.type === 'json' || field.type === 'markdown' || field.componentType === 'textarea' || field.componentType === 'json-editor' || field.componentType === 'markdown-editor';
+          const hasLineBreaks = localValue && (localValue.includes('\n') || localValue.includes('\r'));
+          const shouldShowMultiline = isMultilineType || hasLineBreaks;
+          
+          if (shouldShowMultiline && localValue) {
+            // JSON 类型尝试格式化显示
+            let displayContent = localValue;
+            if (field.type === 'json' || field.componentType === 'json-editor') {
+              try {
+                const parsed = JSON.parse(localValue);
+                displayContent = JSON.stringify(parsed, null, 2);
+              } catch {
+                // 保持原样
+              }
+            }
+            
+            return (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div 
+                    className="whitespace-pre-wrap break-words text-sm leading-relaxed max-h-[80px] overflow-hidden select-none"
+                  >
+                    {displayContent}
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent side="bottom" className="max-w-[400px] max-h-[300px] overflow-auto">
+                  <pre className="text-xs whitespace-pre-wrap break-words font-mono">
+                    {displayContent}
+                  </pre>
+                </TooltipContent>
+              </Tooltip>
+            );
+          }
+          
+          return (
+            <div className="truncate select-none" title={localValue}>
+              {localValue || <span className="text-gray-400">-</span>}
+            </div>
+          );
+        })()
       )}
       {/* 填充手柄 - 仅在单选中时显示 */}
       {isSelected && !isInMultiSelect && (
@@ -820,8 +1074,12 @@ const TableCell = memo(function TableCell({
   if (JSON.stringify(prev.row[prev.field.id]) !== JSON.stringify(next.row[next.field.id])) return false;
   if (prev.field.id !== next.field.id) return false;
   if (prev.field.type !== next.field.type) return false;
+  if (prev.field.componentType !== next.field.componentType) return false;
   if (JSON.stringify(prev.field.config?.options) !== JSON.stringify(next.field.config?.options)) return false;
   if (prev.field.width !== next.field.width) return false;
+  if (prev.isPinned !== next.isPinned) return false;
+  if (prev.pinnedOffset !== next.pinnedOffset) return false;
+  if (prev.assigneeOptions !== next.assigneeOptions) return false;
   if (prev.isSelected !== next.isSelected) return false;
   if (prev.isEditing !== next.isEditing) return false;
   if (prev.isInMultiSelect !== next.isInMultiSelect) return false;
@@ -841,6 +1099,7 @@ interface SortableRowProps {
   row: import('@/types').DataRow;
   index: number;
   visibleFields: FieldDefinition[];
+  assigneeOptions: AssigneeOption[];
   selectedRowId: string | null;
   selectedFieldId: string | null;
   editingRowId: string | null;
@@ -868,7 +1127,8 @@ interface SortableRowProps {
 const SortableRow = memo(function SortableRow({ 
   row, 
   index, 
-  visibleFields, 
+  visibleFields,
+  assigneeOptions,
   selectedRowId,
   selectedFieldId,
   editingRowId,
@@ -913,6 +1173,52 @@ const SortableRow = memo(function SortableRow({
     index > fillSourceRowIndex && 
     index <= fillTargetRowIndex;
 
+  const renderCells = () => {
+    let runningPinnedOffset = ROW_INDEX_COLUMN_WIDTH;
+    return visibleFields.map((field) => {
+      let pinnedOffset: number | undefined;
+      if (field.isPinned) {
+        pinnedOffset = runningPinnedOffset;
+        runningPinnedOffset += field.width || DEFAULT_COLUMN_WIDTH;
+      }
+      const isSelected = selectedRowId === row.id && selectedFieldId === field.id;
+      const isEditing = editingRowId === row.id && editingFieldId === field.id;
+      const cellKey = `${row.id}|${field.id}`;
+      const isInMultiSelect = multiSelectCells.has(cellKey);
+      const isFillTarget = isInFillRange && fillFieldId === field.id;
+      
+      return (
+        <TableCell
+          key={field.id}
+          row={row}
+          field={field}
+          rowIndex={index}
+          isSelected={isSelected}
+          isEditing={isEditing}
+          isInMultiSelect={isInMultiSelect}
+          onCellClick={onCellClick}
+          onCellDoubleClick={onCellDoubleClick}
+          onCellFocus={onCellFocus}
+          onCellBlur={onCellBlur}
+          onEditComplete={onEditComplete}
+          updateRowData={updateRowData}
+          activeUsers={activeUsers}
+          currentUserId={currentUserId}
+          onFillStart={onFillStart}
+          onFillMove={onFillMove}
+          onFillEnd={onFillEnd}
+          isFillTarget={isFillTarget}
+          fillSourceRowIndex={fillSourceRowIndex}
+          onDragSelectStart={onDragSelectStart}
+          onDragSelectMove={onDragSelectMove}
+          isPinned={Boolean(field.isPinned)}
+          pinnedOffset={pinnedOffset}
+          assigneeOptions={field.type === 'assignee' ? assigneeOptions : undefined}
+        />
+      );
+    });
+  };
+
   return (
     <tr
       ref={setNodeRef}
@@ -933,40 +1239,7 @@ const SortableRow = memo(function SortableRow({
           <span>{index + 1}</span>
         </div>
       </td>
-      {visibleFields.map((field) => {
-        const isSelected = selectedRowId === row.id && selectedFieldId === field.id;
-        const isEditing = editingRowId === row.id && editingFieldId === field.id;
-        const cellKey = `${row.id}|${field.id}`;
-        const isInMultiSelect = multiSelectCells.has(cellKey);
-        const isFillTarget = isInFillRange && fillFieldId === field.id;
-        
-        return (
-          <TableCell
-            key={field.id}
-            row={row}
-            field={field}
-            rowIndex={index}
-            isSelected={isSelected}
-            isEditing={isEditing}
-            isInMultiSelect={isInMultiSelect}
-            onCellClick={onCellClick}
-            onCellDoubleClick={onCellDoubleClick}
-            onCellFocus={onCellFocus}
-            onCellBlur={onCellBlur}
-            onEditComplete={onEditComplete}
-            updateRowData={updateRowData}
-            activeUsers={activeUsers}
-            currentUserId={currentUserId}
-            onFillStart={onFillStart}
-            onFillMove={onFillMove}
-            onFillEnd={onFillEnd}
-            isFillTarget={isFillTarget}
-            fillSourceRowIndex={fillSourceRowIndex}
-            onDragSelectStart={onDragSelectStart}
-            onDragSelectMove={onDragSelectMove}
-          />
-        );
-      })}
+      {renderCells()}
       <td className="p-2 border-r border-l sticky right-0 bg-background w-12 min-w-[48px] max-w-[48px]">
         <Button
           variant="ghost"
@@ -1166,10 +1439,43 @@ export default function TableView() {
 
   const visibleFields = useMemo(() => {
     if (!currentProject) return [];
-    return currentView
+    const baseFields = currentView
       ? currentProject.fields.filter((f) => currentView.visibleFields.includes(f.id))
       : currentProject.fields;
+    const pinned = baseFields.filter((f) => Boolean(f.isPinned));
+    const unpinned = baseFields.filter((f) => !f.isPinned);
+    return [...pinned, ...unpinned];
   }, [currentView, currentProject]);
+
+  const pinnedHeaderOffsets = useMemo(() => {
+    let offset = ROW_INDEX_COLUMN_WIDTH;
+    const map = new Map<string, number>();
+    visibleFields.forEach((field) => {
+      if (field.isPinned) {
+        map.set(field.id, offset);
+        offset += field.width || DEFAULT_COLUMN_WIDTH;
+      }
+    });
+    return map;
+  }, [visibleFields]);
+
+  const projectMembers = currentProject?.members ?? EMPTY_PROJECT_MEMBERS;
+  const assigneeOptions = useMemo<AssigneeOption[]>(() => {
+    if (!projectMembers.length) return EMPTY_ASSIGNEE_OPTIONS;
+    const unique = new Map<string, AssigneeOption>();
+    projectMembers.forEach((member) => {
+      const label = member.userName || member.userEmail || '未命名成员';
+      if (!member.userId) return;
+      unique.set(member.userId, {
+        userId: member.userId,
+        name: label,
+        email: member.userEmail || undefined,
+        avatar: member.avatar || undefined,
+        role: member.role,
+      });
+    });
+    return Array.from(unique.values());
+  }, [projectMembers]);
 
   const activeField = activeFieldId
     ? visibleFields.find((f) => f.id === activeFieldId)
@@ -1352,6 +1658,7 @@ export default function TableView() {
       name: 'New Field',
       type: 'text',
       componentType: 'input',
+      isPinned: false,
       config: {
         tool: 'GPT-5',
         reasoningEffort: 'Low',
@@ -1514,6 +1821,7 @@ export default function TableView() {
                 rows={currentProject.data}
                 filters={tableFilters}
                 onApply={handleApplyFilters}
+                members={currentProject.members}
               />
               <FieldVisibilityToggle
                 fields={currentProject.fields}
@@ -1561,6 +1869,7 @@ export default function TableView() {
                                   newFieldHeaderRef.current = node;
                                 }
                               } : undefined}
+                              pinnedOffset={pinnedHeaderOffsets.get(field.id)}
                             />
                           ))}
                         </SortableContext>
@@ -1580,6 +1889,7 @@ export default function TableView() {
                             row={row}
                             index={virtualRow.index}
                             visibleFields={visibleFields}
+                            assigneeOptions={assigneeOptions}
                             selectedRowId={selectedRowId}
                             selectedFieldId={selectedFieldId}
                             onCellClick={handleCellClick}

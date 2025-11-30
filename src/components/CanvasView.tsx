@@ -1,21 +1,63 @@
 'use client';
 
-import { useState, useMemo, useRef, useCallback } from 'react';
-import GridLayout, { Layout, Responsive, WidthProvider } from 'react-grid-layout';
-import { Settings, Plus, ChevronLeft, ChevronRight, Sparkles, RotateCcw } from 'lucide-react';
+import { useState, useMemo, useRef, useCallback, useEffect } from 'react';
+import GridLayout, { Layout, WidthProvider } from 'react-grid-layout';
+import { ChevronLeft, ChevronRight, RotateCcw, Save, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Switch } from '@/components/ui/switch';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { notify } from '@/lib/notify';
 import { useAppStore } from '@/lib/store';
+import { ReadonlyTextWidget } from '@/components/widgets/ReadonlyTextWidget';
 import { TextWidget } from '@/components/widgets/TextWidget';
 import { ImageWidget } from '@/components/widgets/ImageWidget';
 import { VideoWidget } from '@/components/widgets/VideoWidget';
 import { IframeWidget } from '@/components/widgets/IframeWidget';
 import { MarkdownWidget } from '@/components/widgets/MarkdownWidget';
+import { JsonWidget } from '@/components/widgets/JsonWidget';
+import { NumberWidget } from '@/components/widgets/NumberWidget';
+import { SelectWidget } from '@/components/widgets/SelectWidget';
+import { MultiSelectWidget } from '@/components/widgets/MultiSelectWidget';
+import { AssigneeWidget } from '@/components/widgets/AssigneeWidget';
+import { UrlWidget } from '@/components/widgets/UrlWidget';
 import type { FieldDefinition } from '@/types';
 import type { WidgetFilter } from '@/types/visualize';
 import 'react-grid-layout/css/styles.css';
 const ResponsiveGridLayout = WidthProvider(GridLayout);
 import 'react-resizable/css/styles.css';
+
+type LayoutSnapshot = Record<string, { x: number; y: number; w: number; h: number }>;
+
+const LAYOUT_COOKIE_PREFIX = 'data_canvas_layout';
+const LAYOUT_COOKIE_TTL_DAYS = 365;
+
+const readLayoutCookie = (key: string): LayoutSnapshot | null => {
+  if (typeof document === 'undefined') return null;
+  const cookie = document.cookie.split('; ').find(entry => entry.startsWith(`${key}=`));
+  if (!cookie) return null;
+  try {
+    return JSON.parse(decodeURIComponent(cookie.split('=')[1] || ''));
+  } catch {
+    return null;
+  }
+};
+
+const writeLayoutCookie = (key: string, snapshot: LayoutSnapshot) => {
+  if (typeof document === 'undefined') return;
+  const expires = new Date(Date.now() + LAYOUT_COOKIE_TTL_DAYS * 24 * 60 * 60 * 1000).toUTCString();
+  document.cookie = `${key}=${encodeURIComponent(JSON.stringify(snapshot))}; expires=${expires}; path=/`;
+};
+
+const deleteLayoutCookie = (key: string) => {
+  if (typeof document === 'undefined') return;
+  document.cookie = `${key}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
+};
 
 // Helper to evaluate filters (duplicated from TableView, should be shared)
 function evaluateFilter(row: any, filter: WidgetFilter): boolean {
@@ -52,16 +94,19 @@ function evaluateFilter(row: any, filter: WidgetFilter): boolean {
 }
 
 export function CanvasView() {
-  const { currentProject, updateRowData, updateFieldDefinition, selectedRowId, navigateRow, viewMode, filterState } = useAppStore();
-  const [showSettings, setShowSettings] = useState(false);
-  const [smartLayoutEnabled, setSmartLayoutEnabled] = useState(false); // 默认关闭,避免自动调整
+  const { currentProject, updateRowData, updateFieldDefinition, selectedRowId, viewMode, filterState, currentUser } = useAppStore();
   const isDragging = useRef(false);
   const layoutUpdateTimer = useRef<NodeJS.Timeout | null>(null);
   const [dragPreview, setDragPreview] = useState<Layout | null>(null);
   const [collisionHighlight, setCollisionHighlight] = useState<string[]>([]);
   const realTimeUpdateTimer = useRef<NodeJS.Timeout | null>(null);
-  const [realTimeLayout, setRealTimeLayout] = useState<Layout[]>([]);
+  const [, setRealTimeLayout] = useState<Layout[]>([]);
   const isRealTimeUpdating = useRef(false);
+  const [userLayoutSnapshot, setUserLayoutSnapshot] = useState<LayoutSnapshot>({});
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
+  
+  // 拖拽/调整时的实时信息提示
+  const [dragInfo, setDragInfo] = useState<{ id: string; x: number; y: number; w: number; h: number } | null>(null);
 
   // Apply filters to determine available rows
   const filteredRows = useMemo(() => {
@@ -89,7 +134,66 @@ export function CanvasView() {
     ? selectedRowId 
     : filteredRows[0]?.id;
 
-  if (!currentProject || !activeRowId) {
+  const selectedRow = currentProject?.data.find(row => row.id === activeRowId);
+
+  const currentView = currentProject?.views.find(v => v.id === currentProject.currentView);
+  const visibleFields = useMemo(() => {
+    if (!currentProject) return [];
+    return currentView
+      ? currentProject.fields.filter(f => currentView.visibleFields.includes(f.id))
+      : currentProject.fields;
+  }, [currentProject, currentView]);
+
+  const layoutCookieKey = useMemo(() => {
+    if (!currentProject) return null;
+    const userId = currentUser?.id || 'guest';
+    return `${LAYOUT_COOKIE_PREFIX}-${currentProject.id}-${userId}`;
+  }, [currentProject, currentUser?.id]);
+
+  useEffect(() => {
+    setUserLayoutSnapshot({});
+  }, [currentProject?.id]);
+
+  useEffect(() => {
+    if (!layoutCookieKey) return;
+    const stored = readLayoutCookie(layoutCookieKey);
+    if (!stored) return;
+
+    setUserLayoutSnapshot(prev => {
+      const next = { ...prev } as LayoutSnapshot;
+      let changed = false;
+      Object.entries(stored).forEach(([fieldId, position]) => {
+        if (next[fieldId]?.x === position.x &&
+          next[fieldId]?.y === position.y &&
+          next[fieldId]?.w === position.w &&
+          next[fieldId]?.h === position.h) {
+          return;
+        }
+        next[fieldId] = position;
+        changed = true;
+      });
+      return changed ? next : prev;
+    });
+  }, [layoutCookieKey]);
+
+  // Convert field layouts to react-grid-layout format
+  const layout: Layout[] = useMemo(() => {
+    return visibleFields.map(field => {
+      const snapshot = userLayoutSnapshot[field.id];
+      return {
+        i: field.id,
+        x: snapshot?.x ?? field.layout?.x ?? 0,
+        y: snapshot?.y ?? field.layout?.y ?? 0,
+        w: snapshot?.w ?? field.layout?.w ?? 4,
+        h: snapshot?.h ?? field.layout?.h ?? 4,
+        minW: 2,
+        minH: 2,
+      };
+    });
+  }, [visibleFields, userLayoutSnapshot]);
+
+  // Early return AFTER all hooks
+  if (!currentProject || !activeRowId || !selectedRow) {
     return (
       <div className="flex-1 flex items-center justify-center text-gray-400 bg-gray-50">
         <div className="text-center">
@@ -101,25 +205,6 @@ export function CanvasView() {
       </div>
     );
   }
-
-  const selectedRow = currentProject.data.find(row => row.id === activeRowId);
-  if (!selectedRow) return null;
-
-  const currentView = currentProject.views.find(v => v.id === currentProject.currentView);
-  const visibleFields = currentView
-    ? currentProject.fields.filter(f => currentView.visibleFields.includes(f.id))
-    : currentProject.fields;
-
-  // Convert field layouts to react-grid-layout format
-  const layout: Layout[] = visibleFields.map(field => ({
-    i: field.id,
-    x: field.layout?.x || 0,
-    y: field.layout?.y || 0,
-    w: field.layout?.w || 4,
-    h: field.layout?.h || 4,
-    minW: 2,
-    minH: 2,
-  }));
 
   // Enhanced collision detection with overlap area calculation
   // 增强的碰撞检测，支持重叠面积计算
@@ -467,97 +552,204 @@ export function CanvasView() {
     return Math.max(2, maxWidth); // Minimum width of 2
   };
 
-  // Helper function to get default size based on field type
-  const getDefaultSizeForField = (field: FieldDefinition) => {
+  const syncSnapshotWithLayout = useCallback((items: Layout[]) => {
+    setUserLayoutSnapshot(prev => {
+      const next = { ...prev } as LayoutSnapshot;
+      let changed = false;
+
+      items.forEach(item => {
+        const existing = next[item.i];
+        if (!existing || existing.x !== item.x || existing.y !== item.y || existing.w !== item.w || existing.h !== item.h) {
+          next[item.i] = { x: item.x, y: item.y, w: item.w, h: item.h };
+          changed = true;
+        }
+      });
+
+      return changed ? next : prev;
+    });
+  }, []);
+
+  // 根据字段类型获取推荐尺寸
+  const getRecommendedSize = useCallback((field: FieldDefinition): { w: number; h: number } => {
     switch (field.componentType) {
       case 'image-viewer':
+        return { w: 8, h: 6 };  // 图片需要较大展示区域
       case 'video-player':
-        return { w: 6, h: 6 };  // Large components
-      case 'markdown-editor':
-      case 'textarea':
-        return { w: 6, h: 4 };  // Medium components
+        return { w: 12, h: 6 }; // 视频需要更宽
       case 'iframe-embed':
-        return { w: 8, h: 6 };  // Extra large components
+        return { w: 6, h: 24 }; // iframe 需要最大空间
+      case 'markdown-editor':
+        return { w: 6, h: 12 }; // markdown 宽度优先
+      case 'textarea':
+        return { w: 8, h: 4 };  // 多行文本中等
+      case 'json-editor':
+        return { w: 6, h: 12 }; // JSON 编辑器需要宽度
       case 'input':
+        return { w: 4, h: 2 };  // input单行输入框文本紧凑
+      case 'number-input':
+      case 'select':
+      case 'multi-select':
+      case 'assignee-select':
       default:
-        return { w: 4, h: 2 };  // Small components
+        return { w: 8, h: 3 };  // 单行输入/选择类紧凑
     }
-  };
+  }, []);
 
-  // Auto arrange all fields
-  const handleAutoArrange = () => {
-    // Review 模式下不同步布局改变 (千人千面)
-    if (viewMode === 'review') {
-      return;
-    }
-
-    let currentX = 0;
-    let currentY = 0;
+  // 智能布局算法：根据字段类型自适应排列
+  const calculateSmartLayout = useCallback((fields: FieldDefinition[]): LayoutSnapshot => {
     const maxCols = 24;
+    const snapshot: LayoutSnapshot = {};
+    
+    // 按类型分组，大组件优先排列
+    const sortedFields = [...fields].sort((a, b) => {
+      const sizeA = getRecommendedSize(a);
+      const sizeB = getRecommendedSize(b);
+      // 宽度大的优先，然后按高度
+      return (sizeB.w * sizeB.h) - (sizeA.w * sizeA.h);
+    });
 
-    // Only arrange visible fields
-    visibleFields.forEach((field) => {
-      const defaultSize = getDefaultSizeForField(field);
+    // 使用简单的行扫描算法放置
+    const rows: Array<{ y: number; maxH: number; usedWidth: number }> = [{ y: 0, maxH: 0, usedWidth: 0 }];
 
-      // If current row can't fit, move to next row
-      if (currentX + defaultSize.w > maxCols) {
-        currentX = 0;
-        currentY += defaultSize.h;
+    sortedFields.forEach(field => {
+      const size = getRecommendedSize(field);
+      let placed = false;
+
+      // 尝试在现有行中找位置
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        if (row.usedWidth + size.w <= maxCols) {
+          // 可以放在这一行
+          snapshot[field.id] = {
+            x: row.usedWidth,
+            y: row.y,
+            w: size.w,
+            h: size.h,
+          };
+          row.usedWidth += size.w;
+          row.maxH = Math.max(row.maxH, size.h);
+          placed = true;
+          break;
+        }
       }
 
-      updateFieldDefinition(field.id, {
-        layout: {
-          x: currentX,
-          y: currentY,
-          w: defaultSize.w,
-          h: defaultSize.h
-        }
-      });
-
-      currentX += defaultSize.w;
+      if (!placed) {
+        // 需要新开一行
+        const lastRow = rows[rows.length - 1];
+        const newY = lastRow.y + lastRow.maxH;
+        rows.push({ y: newY, maxH: size.h, usedWidth: size.w });
+        snapshot[field.id] = {
+          x: 0,
+          y: newY,
+          w: size.w,
+          h: size.h,
+        };
+      }
     });
-  };
 
-  // Reset layout to default grid
-  const handleResetLayout = () => {
+    // 恢复原始字段顺序的位置映射
+    const result: LayoutSnapshot = {};
+    fields.forEach(field => {
+      result[field.id] = snapshot[field.id];
+    });
+
+    return result;
+  }, [getRecommendedSize]);
+
+  // Reset layout to smart default
+  const confirmResetLayout = () => {
     // Review 模式下不同步布局改变 (千人千面)
     if (viewMode === 'review') {
+      setShowResetConfirm(false);
       return;
     }
 
-    visibleFields.forEach((field, index) => {
-      const col = (index * 4) % 24;
-      const row = Math.floor((index * 4) / 24) * 4;
+    // 先清除 cookie，避免后续 effect 读取旧值
+    if (layoutCookieKey) {
+      deleteLayoutCookie(layoutCookieKey);
+    }
 
-      updateFieldDefinition(field.id, {
+    const freshSnapshot = calculateSmartLayout(visibleFields);
+
+    // 更新每个字段的布局
+    Object.entries(freshSnapshot).forEach(([fieldId, pos]) => {
+      updateFieldDefinition(fieldId, {
         layout: {
-          x: col,
-          y: row,
-          w: 4,
-          h: 4
+          x: pos.x,
+          y: pos.y,
+          w: pos.w,
+          h: pos.h
         }
       });
     });
+
+    // 直接替换整个快照，确保不保留旧位置
+    setUserLayoutSnapshot(freshSnapshot);
+    setShowResetConfirm(false);
+    notify.success('布局已重置');
   };
+
+  const handleSaveLayout = () => {
+    if (!layoutCookieKey) return;
+
+    const snapshot: LayoutSnapshot = {};
+    visibleFields.forEach(field => {
+      const current = userLayoutSnapshot[field.id] || {
+        x: field.layout?.x ?? 0,
+        y: field.layout?.y ?? 0,
+        w: field.layout?.w ?? 4,
+        h: field.layout?.h ?? 4,
+      };
+      snapshot[field.id] = current;
+    });
+
+    writeLayoutCookie(layoutCookieKey, snapshot);
+    setUserLayoutSnapshot(prev => ({ ...prev, ...snapshot }));
+    notify.success('布局已保存');
+  };
+
+  // 智能排列（不清除 cookie，仅应用到当前视图）
+  const handleSmartArrange = () => {
+    const freshSnapshot = calculateSmartLayout(visibleFields);
+
+    // 更新每个字段的布局
+    Object.entries(freshSnapshot).forEach(([fieldId, pos]) => {
+      updateFieldDefinition(fieldId, {
+        layout: {
+          x: pos.x,
+          y: pos.y,
+          w: pos.w,
+          h: pos.h
+        }
+      });
+    });
+
+    setUserLayoutSnapshot(freshSnapshot);
+    notify.success('已智能排列');
+  };
+
+
 
   // 防抖保存布局变化 - 只在拖拽/调整结束后保存
   const handleLayoutChange = useCallback((newLayout: Layout[]) => {
-    // Review 模式下不同步布局改变 (千人千面)
+    if (!newLayout || newLayout.length === 0) {
+      return;
+    }
+
+    syncSnapshotWithLayout(newLayout);
+
     if (viewMode === 'review') {
       return;
     }
 
-    // 清除之前的定时器
     if (layoutUpdateTimer.current) {
       clearTimeout(layoutUpdateTimer.current);
     }
 
-    // 使用防抖,300ms后保存
     layoutUpdateTimer.current = setTimeout(() => {
       newLayout.forEach(item => {
         const field = currentProject?.fields.find(f => f.id === item.i);
         if (field) {
-          // 检查布局是否真的改变了
           const currentLayout = field.layout;
           const hasChanged = !currentLayout ||
             currentLayout.x !== item.x ||
@@ -573,7 +765,7 @@ export function CanvasView() {
         }
       });
     }, 300);
-  }, [currentProject?.fields, updateFieldDefinition, viewMode]);
+  }, [currentProject?.fields, updateFieldDefinition, viewMode, syncSnapshotWithLayout]);
 
   // Handle multiple collisions with intelligent resolution
   // 处理多组件重叠，智能解决冲突
@@ -620,6 +812,9 @@ export function CanvasView() {
     if (viewMode === 'review') {
       return;
     }
+
+    // 实时更新拖拽信息
+    setDragInfo({ id: newItem.i, x: newItem.x, y: newItem.y, w: newItem.w, h: newItem.h });
 
     if (realTimeUpdateTimer.current) {
       clearTimeout(realTimeUpdateTimer.current);
@@ -675,6 +870,7 @@ export function CanvasView() {
 
         setDragPreview(null);
         setRealTimeLayout(gridAlignedLayout);
+        syncSnapshotWithLayout(gridAlignedLayout);
       } else {
         // No collision, but still apply grid alignment to dragging item in real-time
         const gridAlignedItem = alignToGrid(newItem);
@@ -687,9 +883,10 @@ export function CanvasView() {
 
         setDragPreview(null);
         setRealTimeLayout([]);
+        syncSnapshotWithLayout([gridAlignedItem]);
       }
     }, 16); // 60fps for smooth real-time updates
-  }, [currentProject?.fields, updateFieldDefinition, resolveMultipleCollisions, viewMode]);
+  }, [currentProject?.fields, updateFieldDefinition, resolveMultipleCollisions, viewMode, syncSnapshotWithLayout]);
 
   // Real-time collision detection during resize
   // 调整大小过程中的实时碰撞检测和解决
@@ -698,6 +895,9 @@ export function CanvasView() {
     if (viewMode === 'review') {
       return;
     }
+
+    // 实时更新调整信息
+    setDragInfo({ id: newItem.i, x: newItem.x, y: newItem.y, w: newItem.w, h: newItem.h });
 
     if (realTimeUpdateTimer.current) {
       clearTimeout(realTimeUpdateTimer.current);
@@ -744,6 +944,7 @@ export function CanvasView() {
         });
 
         setDragPreview(null);
+        syncSnapshotWithLayout(gridAlignedLayout);
       } else {
         // No collision, apply grid alignment to resizing item
         const gridAlignedItem = alignToGrid(newItem);
@@ -754,27 +955,31 @@ export function CanvasView() {
           });
         }
         setDragPreview(null);
+        syncSnapshotWithLayout([gridAlignedItem]);
       }
     }, 16); // 60fps for smooth resize updates
-  }, [currentProject?.fields, updateFieldDefinition, resolveMultipleCollisions, viewMode]);
+  }, [currentProject?.fields, updateFieldDefinition, resolveMultipleCollisions, viewMode, syncSnapshotWithLayout]);
 
   // 拖拽开始
-  const handleDragStart = useCallback(() => {
+  const handleDragStart = useCallback((layout: Layout[], oldItem: Layout, newItem: Layout) => {
     isDragging.current = true;
     isRealTimeUpdating.current = false;
     setCollisionHighlight([]);
     setDragPreview(null);
     setRealTimeLayout([]);
+    // 显示拖拽信息
+    setDragInfo({ id: newItem.i, x: newItem.x, y: newItem.y, w: newItem.w, h: newItem.h });
   }, []);
 
   // 拖拽/调整结束
   const handleDragStop = useCallback((layout: Layout[], oldItem: Layout, newItem: Layout) => {
-    // Clear all real-time states - positions should already be finalized during drag
+    // Clear all real-time states
     isDragging.current = false;
     isRealTimeUpdating.current = false;
     setCollisionHighlight([]);
     setDragPreview(null);
     setRealTimeLayout([]);
+    setDragInfo(null);
 
     // Clear any pending real-time updates
     if (realTimeUpdateTimer.current) {
@@ -785,11 +990,12 @@ export function CanvasView() {
 
   // 调整大小结束
   const handleResizeStop = useCallback((layout: Layout[], oldItem: Layout, newItem: Layout) => {
-    // Clear all real-time states - positions should already be finalized during resize
+    // Clear all real-time states
     isRealTimeUpdating.current = false;
     setCollisionHighlight([]);
     setDragPreview(null);
     setRealTimeLayout([]);
+    setDragInfo(null);
 
     // Clear any pending real-time updates
     if (realTimeUpdateTimer.current) {
@@ -859,7 +1065,77 @@ export function CanvasView() {
           />
         );
 
+      case 'json-editor':
+        return (
+          <JsonWidget
+            fieldName={field.name}
+            value={value}
+            onChange={handleChange}
+          />
+        );
+
+      case 'number-input':
+        return (
+          <NumberWidget
+            fieldName={field.name}
+            value={value}
+            onChange={handleChange}
+          />
+        );
+
+      case 'select':
+        return (
+          <SelectWidget
+            fieldName={field.name}
+            value={value}
+            onChange={handleChange}
+            options={field.config?.options || []}
+          />
+        );
+
+      case 'multi-select':
+        return (
+          <MultiSelectWidget
+            fieldName={field.name}
+            value={value}
+            onChange={handleChange}
+            options={field.config?.options || []}
+          />
+        );
+
+      case 'assignee-select':
+        return (
+          <AssigneeWidget
+            fieldName={field.name}
+            value={value}
+            onChange={handleChange}
+          />
+        );
+
+      case 'input':
+        // 根据字段类型决定渲染组件
+        // url 类型使用 UrlWidget，其他类型使用 TextWidget
+        if (field.type === 'url') {
+          return (
+            <UrlWidget
+              fieldName={field.name}
+              value={value}
+              onChange={handleChange}
+            />
+          );
+        }
+        // 其他 input 类型使用单行文本组件
+        return (
+          <TextWidget
+            fieldName={field.name}
+            value={value}
+            onChange={handleChange}
+            isTextarea={false}
+          />
+        );
+
       case 'textarea':
+        // 多行输入框 - 可编辑
         return (
           <TextWidget
             fieldName={field.name}
@@ -869,14 +1145,12 @@ export function CanvasView() {
           />
         );
 
-      case 'input':
       default:
+        // 默认：只读多行文本展示
         return (
-          <TextWidget
+          <ReadonlyTextWidget
             fieldName={field.name}
             value={value}
-            onChange={handleChange}
-            isTextarea={false}
           />
         );
     }
@@ -916,68 +1190,82 @@ export function CanvasView() {
           </h3>
         </div>
         <div className="flex items-center gap-2">
-          {/* Smart Layout Controls */}
-          <div className="flex items-center gap-2 border-r pr-3 mr-1">
-            <Switch
-              checked={smartLayoutEnabled}
-              onCheckedChange={setSmartLayoutEnabled}
-              id="smart-layout"
-            />
-            <label htmlFor="smart-layout" className="text-sm cursor-pointer select-none">
-              Smart Layout
-            </label>
-          </div>
-
           <Button
             variant="outline"
             size="sm"
-            onClick={handleAutoArrange}
+            onClick={handleSmartArrange}
             className="gap-2"
-            title="Auto arrange all fields"
+            title="根据字段类型智能排列"
           >
             <Sparkles className="w-4 h-4" />
-            Auto Arrange
+            智能排列
           </Button>
 
           <Button
             variant="outline"
             size="sm"
-            onClick={handleResetLayout}
+            onClick={handleSaveLayout}
             className="gap-2"
-            title="Reset to default layout"
+            title="保存当前布局到浏览器"
+          >
+            <Save className="w-4 h-4" />
+            保存布局
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setShowResetConfirm(true)}
+            className="gap-2"
+            title="重置并清除保存的布局"
           >
             <RotateCcw className="w-4 h-4" />
             Reset
           </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setShowSettings(!showSettings)}
-            className="gap-2"
-          >
-            <Settings className="w-4 h-4" />
-            Settings
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-2"
-          >
-            <Plus className="w-4 h-4" />
-            Add Field
-          </Button>
         </div>
       </div>
 
+      {/* Reset Confirmation Dialog */}
+      <Dialog open={showResetConfirm} onOpenChange={setShowResetConfirm}>
+        <DialogContent className="sm:max-w-[400px]">
+          <DialogHeader>
+            <DialogTitle>确认重置布局</DialogTitle>
+            <DialogDescription>
+              重置后将根据字段类型智能排列（图片/视频较大，文本/选择较紧凑），您保存的个人布局将被清除。
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button variant="outline" onClick={() => setShowResetConfirm(false)}>
+              取消
+            </Button>
+            <Button variant="destructive" onClick={confirmResetLayout}>
+              确认重置
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Grid Canvas */}
-      <div className="flex-1 overflow-auto p-6">
-        <div className="min-w-full">
+      <div className="flex-1 overflow-auto p-6 relative">
+        {/* 拖拽/调整时的实时信息提示 */}
+        {dragInfo && (
+          <div className="fixed top-20 left-1/2 transform -translate-x-1/2 z-50 bg-gray-900 text-white text-sm px-3 py-1.5 rounded-lg shadow-lg flex items-center gap-3">
+            <span className="font-medium">位置</span>
+            <span className="text-blue-300">X: {dragInfo.x}</span>
+            <span className="text-blue-300">Y: {dragInfo.y}</span>
+            <span className="text-gray-400">|</span>
+            <span className="font-medium">尺寸</span>
+            <span className="text-green-300">{dragInfo.w} × {dragInfo.h}</span>
+          </div>
+        )}
+
+        <div className="min-w-full relative">
           <ResponsiveGridLayout
             className="layout"
             layout={layout}
             cols={24}
             rowHeight={60}
+            onLayoutChange={handleLayoutChange}
             onDragStart={handleDragStart}
             onDrag={handleDrag}
             onDragStop={handleDragStop}
@@ -986,7 +1274,7 @@ export function CanvasView() {
             draggableHandle=".drag-handle"
             containerPadding={[0, 0]}
             margin={[16, 16]}
-            compactType={smartLayoutEnabled ? 'vertical' : null}
+            compactType="vertical"
             preventCollision={false}
             isResizable={true}
             isDraggable={true}

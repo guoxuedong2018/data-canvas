@@ -38,6 +38,7 @@ const fieldTypeOptions: { value: FieldType; label: string; component: ComponentT
   { value: 'number', label: 'Number', component: 'number-input' },
   { value: 'single-select', label: 'Single Select', component: 'select' },
   { value: 'multi-select', label: 'Multi Select', component: 'multi-select' },
+  { value: 'assignee', label: 'Assignee', component: 'assignee-select' },
 ];
 
 export function AddFieldDialog({ onAddField, trigger }: AddFieldDialogProps) {
@@ -56,6 +57,7 @@ export function AddFieldDialog({ onAddField, trigger }: AddFieldDialogProps) {
       name: fieldName.trim(),
       type: fieldType,
       componentType: selectedType.component,
+      isPinned: false,
       config: {
         tool: 'GPT-5',
         reasoningEffort: 'Low',

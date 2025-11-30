@@ -392,7 +392,8 @@ export const useAppStore = create<AppState>((set, get) => ({
         componentType: field.componentType,
         width: field.width,
         config: field.config,
-        layout: field.layout
+        layout: field.layout,
+        isPinned: field.isPinned ?? false
       }, userId)
       await get().addHistoryEntry('add_field', `添加字段: ${field.name}`)
       try {
@@ -455,7 +456,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     // 异步保存到数据库（使用专用 API）
     fieldApi.update(projectId, fieldId, updates, userId)
       .then(() => {
-        const importantUpdates = ['name', 'type', 'componentType', 'config']
+        const importantUpdates = ['name', 'type', 'componentType', 'config', 'isPinned']
         const hasImportantUpdate = Object.keys(updates).some(k => importantUpdates.includes(k))
         
         if (hasImportantUpdate) {
@@ -482,7 +483,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         } catch {}
       })
 
-    const importantUpdates = ['name', 'type', 'componentType', 'config']
+    const importantUpdates = ['name', 'type', 'componentType', 'config', 'isPinned']
     const hasImportantUpdate = Object.keys(updates).some(k => importantUpdates.includes(k))
     if (hasImportantUpdate) {
       try {
