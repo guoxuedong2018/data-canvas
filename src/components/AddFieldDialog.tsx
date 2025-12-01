@@ -59,7 +59,7 @@ export function AddFieldDialog({ onAddField, trigger }: AddFieldDialogProps) {
       componentType: selectedType.component,
       isPinned: false,
       config: {
-        tool: 'GPT-5',
+        tool: 'user-input',
         reasoningEffort: 'Low',
         aiCitations: false,
         prompt: ''

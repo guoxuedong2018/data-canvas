@@ -29,6 +29,8 @@ export function NotificationContainer() {
               ? 'bg-green-50 border border-green-200 text-green-700'
               : m.type === 'error'
               ? 'bg-red-50 border border-red-200 text-red-700'
+              : m.type === 'warning'
+              ? 'bg-yellow-50 border border-yellow-200 text-yellow-700'
               : 'bg-slate-50 border border-slate-200 text-slate-700'
           }`}
         >

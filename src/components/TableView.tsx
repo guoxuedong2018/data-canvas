@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, memo, useMemo, useCallback } from 'react';
-import { Plus, Filter, ChevronDown, Settings2, GripVertical, AlertTriangle, Eye, Check, Search, X, ChevronUp } from 'lucide-react';
+import { Plus, Filter, ChevronDown, Settings2, GripVertical, AlertTriangle, Eye, Check, Search, X, ChevronUp, Sparkles, Code, Loader2 } from 'lucide-react';
+import { BatchExecuteDialog } from '@/components/BatchExecuteDialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -58,6 +59,49 @@ interface SortableHeaderProps {
   onResizeColumn: (fieldId: string, newWidth: number) => void;
   registerNewFieldRef?: (node: HTMLTableCellElement | null) => void;
   pinnedOffset?: number;
+  onBatchExecute?: () => void;
+  executionProgress?: { current: number; total: number } | null;
+}
+
+// 进度圆环组件
+function ProgressRing({ progress, size = 20 }: { progress: number; size?: number }) {
+  const strokeWidth = 2;
+  const radius = (size - strokeWidth) / 2;
+  const circumference = radius * 2 * Math.PI;
+  const offset = circumference - (progress / 100) * circumference;
+  
+  return (
+    <div className="relative flex items-center justify-center" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="transform -rotate-90">
+        {/* 背景圆环 */}
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={strokeWidth}
+          className="text-purple-200"
+        />
+        {/* 进度圆环 */}
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={strokeWidth}
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          strokeLinecap="round"
+          className="text-purple-500 transition-all duration-300"
+        />
+      </svg>
+      <span className="absolute text-[8px] font-medium text-purple-600">
+        {Math.round(progress)}
+      </span>
+    </div>
+  );
 }
 
 function FieldVisibilityToggle({
@@ -134,6 +178,8 @@ function SortableHeader({
   onResizeColumn,
   registerNewFieldRef,
   pinnedOffset,
+  onBatchExecute,
+  executionProgress,
 }: SortableHeaderProps) {
   const {
     attributes,
@@ -258,6 +304,53 @@ function SortableHeader({
             </TooltipContent>
           </Tooltip>
         </div>
+        {/* Batch Execute Button for AI/Python fields - 显示进度或图标 */}
+        {(field.config?.tool === 'ai-model' || field.config?.tool === 'python') && onBatchExecute && (
+          executionProgress ? (
+            // 执行中：显示进度圆环
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <div className="flex items-center gap-1 flex-shrink-0 cursor-pointer" onClick={(e) => { e.stopPropagation(); }}>
+                  <span className="text-[10px] text-purple-600 whitespace-nowrap">处理进度</span>
+                  <ProgressRing 
+                    progress={executionProgress.total > 0 
+                      ? (executionProgress.current / executionProgress.total) * 100 
+                      : 0
+                    } 
+                    size={22}
+                  />
+                </div>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>执行中: {executionProgress.current}/{executionProgress.total}</p>
+              </TooltipContent>
+            </Tooltip>
+          ) : (
+            // 未执行：hover 显示图标
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onBatchExecute();
+                  }}
+                >
+                  {field.config?.tool === 'ai-model' ? (
+                    <Sparkles className="w-3 h-3 text-purple-500" />
+                  ) : (
+                    <Code className="w-3 h-3 text-green-500" />
+                  )}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>{field.config?.tool === 'ai-model' ? 'AI 批量执行' : 'Python 批量执行'}</p>
+              </TooltipContent>
+            </Tooltip>
+          )
+        )}
         <Popover
           open={isConfigOpen}
           onOpenChange={(isOpen) => {
@@ -544,6 +637,8 @@ interface TableCellProps {
   isSelected: boolean;
   isEditing: boolean;
   isInMultiSelect: boolean;
+  isExecuting: boolean;  // 正在执行 AI/Python
+  isPending: boolean;    // 等待执行
   onCellClick: (rowId: string, fieldId: string, e: React.MouseEvent) => void;
   onCellDoubleClick: (rowId: string, fieldId: string) => void;
   onCellFocus: (rowId: string, fieldId: string) => void;
@@ -571,6 +666,8 @@ const TableCell = memo(function TableCell({
   isSelected,
   isEditing,
   isInMultiSelect,
+  isExecuting,
+  isPending,
   onCellClick,
   onCellDoubleClick,
   onCellFocus, 
@@ -832,6 +929,21 @@ const TableCell = memo(function TableCell({
             <p>{otherUser.userName} 正在编辑此单元格</p>
           </TooltipContent>
         </Tooltip>
+      )}
+      
+      {/* 执行状态徽章 */}
+      {(isExecuting || isPending) && !otherUser && (
+        <div className="absolute top-0.5 right-0.5 z-10">
+          {isExecuting ? (
+            <div className="flex items-center gap-1 bg-purple-500 text-white rounded-full px-1.5 py-0.5 text-xs shadow-sm">
+              <Loader2 className="w-3 h-3 animate-spin" />
+            </div>
+          ) : (
+            <div className="flex items-center gap-1 bg-gray-400 text-white rounded-full px-1.5 py-0.5 text-xs shadow-sm">
+              <div className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+            </div>
+          )}
+        </div>
       )}
       
       {/* Assignee 类型单元格 */}
@@ -1105,6 +1217,8 @@ interface SortableRowProps {
   editingRowId: string | null;
   editingFieldId: string | null;
   multiSelectCells: Set<string>;
+  executingCells: Record<string, boolean>;
+  pendingCells: Record<string, boolean>;
   onCellClick: (rowId: string, fieldId: string, e: React.MouseEvent) => void;
   onCellDoubleClick: (rowId: string, fieldId: string) => void;
   onCellFocus: (rowId: string, fieldId: string) => void;
@@ -1134,6 +1248,8 @@ const SortableRow = memo(function SortableRow({
   editingRowId,
   editingFieldId,
   multiSelectCells,
+  executingCells,
+  pendingCells,
   onCellClick,
   onCellDoubleClick,
   onCellFocus, 
@@ -1184,8 +1300,11 @@ const SortableRow = memo(function SortableRow({
       const isSelected = selectedRowId === row.id && selectedFieldId === field.id;
       const isEditing = editingRowId === row.id && editingFieldId === field.id;
       const cellKey = `${row.id}|${field.id}`;
+      const executingKey = `${row.id}-${field.id}`;
       const isInMultiSelect = multiSelectCells.has(cellKey);
       const isFillTarget = isInFillRange && fillFieldId === field.id;
+      const isExecuting = !!executingCells[executingKey];
+      const isPending = !!pendingCells[executingKey];
       
       return (
         <TableCell
@@ -1196,6 +1315,8 @@ const SortableRow = memo(function SortableRow({
           isSelected={isSelected}
           isEditing={isEditing}
           isInMultiSelect={isInMultiSelect}
+          isExecuting={isExecuting}
+          isPending={isPending}
           onCellClick={onCellClick}
           onCellDoubleClick={onCellDoubleClick}
           onCellFocus={onCellFocus}
@@ -1296,12 +1417,16 @@ export default function TableView() {
   const toggleFieldVisibility = useAppStore((state) => state.toggleFieldVisibility);
   const filterState = useAppStore((state) => state.filterState);
   const setFilterState = useAppStore((state) => state.setFilterState);
+  const executingCells = useAppStore((state) => state.executingCells);
+  const pendingCells = useAppStore((state) => state.pendingCells);
+  const fieldExecutionProgress = useAppStore((state) => state.fieldExecutionProgress);
 
   const [configPanelFieldId, setConfigPanelFieldId] = useState<string | null>(null);
   const [newFieldId, setNewFieldId] = useState<string | null>(null);
   const [activeFieldId, setActiveFieldId] = useState<string | null>(null);
   const [activeUsers, setActiveUsers] = useState<ActiveUser[]>([]);
   const [editingCell, setEditingCell] = useState<{ rowId: string; fieldId: string } | null>(null);
+  const [batchExecuteFieldId, setBatchExecuteFieldId] = useState<string | null>(null);
   const multiSelectCellsRef = useRef<Set<string>>(new Set());
   const [, setMultiSelectVersion] = useState(0);
   const forceMultiSelectUpdate = useCallback(() => {
@@ -1330,6 +1455,27 @@ export default function TableView() {
   useEffect(() => {
     fillStateRef.current = fillState;
   }, [fillState]);
+
+  // 离开页面时，如果有正在执行的任务，提示用户确认
+  useEffect(() => {
+    const hasExecutingTasks = Object.keys(executingCells).length > 0 || Object.keys(pendingCells).length > 0;
+    
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (hasExecutingTasks) {
+        e.preventDefault();
+        e.returnValue = '有任务正在执行中，确定要离开吗？';
+        return e.returnValue;
+      }
+    };
+
+    if (hasExecutingTasks) {
+      window.addEventListener('beforeunload', handleBeforeUnload);
+    }
+
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [executingCells, pendingCells]);
 
   // 字段配置面板
   const handleConfigClick = (fieldId: string) => {
@@ -1660,7 +1806,7 @@ export default function TableView() {
       componentType: 'input',
       isPinned: false,
       config: {
-        tool: 'GPT-5',
+        tool: 'user-input',
         reasoningEffort: 'Low',
         aiCitations: false,
         prompt: ''
@@ -1870,6 +2016,8 @@ export default function TableView() {
                                 }
                               } : undefined}
                               pinnedOffset={pinnedHeaderOffsets.get(field.id)}
+                              onBatchExecute={() => setBatchExecuteFieldId(field.id)}
+                              executionProgress={fieldExecutionProgress[field.id] || null}
                             />
                           ))}
                         </SortableContext>
@@ -1912,6 +2060,8 @@ export default function TableView() {
                             onEditComplete={handleEditComplete}
                             onDragSelectStart={handleMultiSelectStart}
                             onDragSelectMove={handleMultiSelectMove}
+                            executingCells={executingCells}
+                            pendingCells={pendingCells}
                           />
                         );
                       })}
@@ -1965,6 +2115,15 @@ export default function TableView() {
           }
         </DragOverlay>
       </DndContext >
+
+      {/* Batch Execute Dialog */}
+      <BatchExecuteDialog
+        open={batchExecuteFieldId !== null}
+        onOpenChange={(open) => {
+          if (!open) setBatchExecuteFieldId(null);
+        }}
+        field={currentProject?.fields.find(f => f.id === batchExecuteFieldId) || null}
+      />
     </TooltipProvider >
   );
 }

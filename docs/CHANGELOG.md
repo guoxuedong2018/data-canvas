@@ -4,6 +4,111 @@
 
 ---
 
+## [0.2.20] - 2025-12-01
+
+### 🚀 新功能
+
+- **Python 代码编辑器全面升级**：
+  - **语法高亮**：VS Code 风格的语法着色
+    - Python 关键字（def, return, if, for 等）高亮为紫色
+    - 字符串高亮为绿色
+    - 注释高亮为灰色斜体
+    - 数字高亮为橙色
+    - 内置类型（Dict, List, str 等）高亮为青色
+    - 已配置的输入变量高亮为黄色
+  
+  - **智能自动补全**：
+    - 输入 `input.get("` 时自动弹出变量列表
+    - 显示所有已配置的输入变量名称
+    - 支持键盘选择（↑↓）和回车确认
+    - 点击选项自动插入变量名并补全引号
+  
+  - **全屏编辑模式**：
+    - 点击编辑器右上角「放大」按钮进入全屏
+    - 全屏模式下左侧显示代码编辑器
+    - 右侧边栏显示可用变量列表（点击快速插入）
+    - 右侧边栏显示格式要求说明
+    - 按 ESC 或点击「缩小」按钮退出全屏
+
+- **批量执行实时更新**：
+  - 执行过程中单元格值实时更新，无需等待全部完成
+  - 表头显示「处理进度」文字 + 进度圆环
+
+### 🔧 技术改进
+- 代码编辑器使用双层结构：底层高亮层 + 顶层透明输入层
+- 自动补全使用绝对定位 Portal，跟随光标位置
+- 使用正则表达式解析和高亮 Python 语法
+- 批量执行时 SSE `row_complete` 事件触发 `applyCellChanges` 实时更新前端
+
+### 📦 修改文件
+- `src/components/FieldConfigPanel.tsx`：代码编辑器 UI 全面重构
+- `src/components/BatchExecuteDialog.tsx`：添加 `applyCellChanges` 实时更新调用
+- `src/components/TableView.tsx`：进度圆环前添加「处理进度」文字
+
+---
+
+## [0.2.19] - 2025-12-01
+
+### 🚀 新功能
+- **Python 代码执行器**：支持在线编写和执行 Python 代码
+  - 内置代码编辑器，支持函数格式约束 `def main(input: Dict) -> Dict`
+  - 输入变量映射：可将其他字段值作为输入参数传入 Python 函数
+  - 支持配置执行超时时间（默认 30 秒）
+  - 支持批量执行和流式进度显示（与 AI 执行一致的体验）
+
+- **代码编辑器增强**：
+  - 暗色主题编辑器界面（VS Code 风格）
+  - 行号显示
+  - Tab 键缩进支持（4 空格）
+  - 实时格式校验：检查 main 函数、return 语句、括号匹配等
+  - 状态指示：绿色 ✓ 格式正确 / 红色 ✗ 格式错误及原因
+
+### 🔧 技术改进
+- **Python 执行 API 重构**（`/api/execute/python`）：
+  - 从外部服务调用模式改为本地代码执行模式
+  - 使用临时文件沙箱执行用户代码
+  - 支持 SSE 流式输出实时显示进度
+  - 自动清理临时文件
+- 新增 `PythonCodeConfig` 类型替代原 `PythonServiceConfig`
+- `FieldConfigPanel` Python 配置 UI 完全重构：代码编辑器 + 变量映射
+
+### 📦 修改文件
+- `src/app/api/execute/python/route.ts`：Python 代码执行 API
+- `src/components/FieldConfigPanel.tsx`：Python 代码配置面板
+- `src/components/BatchExecuteDialog.tsx`：支持 Python 流式执行
+- `src/types/index.ts`：新增 `PythonCodeConfig` 类型
+
+---
+
+## [0.2.18] - 2025-12-01
+
+### 🚀 新功能
+- **AI 批量执行**：支持对配置了 AI 模型的字段进行批量数据处理
+  - 集成 DeepSeek API（兼容 OpenAI SDK）
+  - 支持 SSE 流式输出，实时显示执行进度
+  - 批量执行时自动关闭弹窗，后台运行
+
+- **执行进度可视化**：
+  - **表头进度圆环**：AI/Python 字段表头显示紫色进度圆环，实时显示百分比
+  - **单元格状态徽章**：执行列的单元格右上角显示状态徽章
+    - 紫色旋转图标：正在执行
+    - 灰色脉动圆点：等待执行
+  - **Tooltip 提示**：hover 圆环显示 "执行中: 3/10" 进度详情
+
+- **离开页面保护**：执行任务进行中时，刷新或关闭页面会弹出确认提示
+
+### 🔧 技术改进
+- 执行状态使用 `Record<string, boolean>` 替代 `Set<string>`，解决 React 状态更新延迟问题
+- 新增 `fieldExecutionProgress` 状态跟踪列级别执行进度
+- 批量执行采用后台异步模式，不阻塞用户操作
+
+### 📦 新增/修改文件
+- `src/app/api/execute/ai/route.ts`：AI 执行 API（SSE 流式支持）
+- `src/components/BatchExecuteDialog.tsx`：批量执行对话框
+- `src/lib/store.ts`：新增执行状态管理
+
+---
+
 ## [0.2.17] - 2025-11-30
 
 ### 🚀 新功能
