@@ -115,7 +115,7 @@ export async function POST(request: NextRequest) {
             order: 0,
             isPinned: false,
             config: { // PostgreSQL Json 类型直接存储对象
-              tool: 'GPT-5',
+              tool: 'user-input',
               reasoningEffort: 'Low',
               aiCitations: false,
               prompt: ''

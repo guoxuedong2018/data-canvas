@@ -10,7 +10,7 @@ export const mockProject: Project = {
       type: 'text',
       componentType: 'textarea',
       config: {
-        tool: 'GPT-5',
+        tool: 'user-input',
         reasoningEffort: 'Low',
         aiCitations: false,
         prompt: ''

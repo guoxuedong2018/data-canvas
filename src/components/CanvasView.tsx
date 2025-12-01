@@ -1114,7 +1114,7 @@ export function CanvasView() {
 
       case 'input':
         // 根据字段类型决定渲染组件
-        // url 类型使用 UrlWidget，其他类型使用 TextWidget
+        // url 类型使用 UrlWidget
         if (field.type === 'url') {
           return (
             <UrlWidget
@@ -1124,13 +1124,14 @@ export function CanvasView() {
             />
           );
         }
-        // 其他 input 类型使用单行文本组件
+        // text 类型使用多行文本组件（支持换行显示）
+        // 其他类型使用单行文本组件
         return (
           <TextWidget
             fieldName={field.name}
             value={value}
             onChange={handleChange}
-            isTextarea={false}
+            isTextarea={field.type === 'text'}
           />
         );
 

@@ -166,8 +166,13 @@ export const memberApi = {
 
 // History API
 export const historyApi = {
+  // 获取历史列表（不包含快照内容）
   getAll: (projectId: string, userId: string) =>
     request<any[]>(`/projects/${projectId}/history`, {}, { userId }),
+  
+  // 获取单条历史记录的完整快照
+  getSnapshot: (projectId: string, historyId: string, userId: string) =>
+    request<any>(`/projects/${projectId}/history?historyId=${historyId}`, {}, { userId }),
   
   create: (projectId: string, type: string, description: string, snapshot: any | null, userId: string) =>
     request<any>(`/projects/${projectId}/history`, {

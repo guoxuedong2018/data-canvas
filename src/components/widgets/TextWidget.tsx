@@ -12,22 +12,24 @@ interface TextWidgetProps {
 }
 
 export function TextWidget({ fieldName, value, onChange, isTextarea = true }: TextWidgetProps) {
+  const displayValue = value || '';
+
   return (
     <Card className="h-full flex flex-col">
       <CardHeader className="pb-3">
         <CardTitle className="text-sm font-medium">{fieldName}</CardTitle>
       </CardHeader>
-      <CardContent className="flex-1 flex flex-col">
+      <CardContent className="flex-1 flex flex-col min-h-0">
         {isTextarea ? (
           <Textarea
-            value={value}
+            value={displayValue}
             onChange={(e) => onChange(e.target.value)}
-            className="flex-1 resize-none"
+            className="h-full min-h-0 resize-none"
             placeholder="Enter text..."
           />
         ) : (
           <Input
-            value={value}
+            value={displayValue}
             onChange={(e) => onChange(e.target.value)}
             placeholder="Enter text..."
           />

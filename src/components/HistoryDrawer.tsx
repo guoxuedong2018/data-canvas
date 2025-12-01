@@ -89,7 +89,13 @@ function HistoryItem({ entry, onRollback }: HistoryItemProps) {
             </span>
           </div>
           <div className="text-xs text-gray-400 mt-1">
-            {entry.snapshot?.fields?.length || 0} 个字段, {entry.snapshot?.data?.length || 0} 行数据
+            {/* 优先使用 snapshotSummary（列表模式），回退到 snapshot（兼容旧数据） */}
+            {entry.snapshotSummary 
+              ? `${entry.snapshotSummary.fieldsCount} 个字段, ${entry.snapshotSummary.rowsCount} 行数据${entry.snapshotSummary.truncated ? ' (已截断)' : ''}`
+              : entry.snapshot 
+                ? `${entry.snapshot?.fields?.length || 0} 个字段, ${entry.snapshot?.data?.length || 0} 行数据`
+                : '无快照数据'
+            }
           </div>
         </div>
         <div className="flex-shrink-0">

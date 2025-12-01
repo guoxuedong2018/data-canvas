@@ -1,4 +1,4 @@
-type NotifyPayload = { type: 'success' | 'error' | 'info'; message: string };
+type NotifyPayload = { type: 'success' | 'error' | 'info' | 'warning'; message: string };
 
 const channel = typeof window !== 'undefined' ? new BroadcastChannel('notify') : null;
 
@@ -11,6 +11,9 @@ export const notify = {
   },
   info(message: string) {
     channel?.postMessage({ type: 'info', message } as NotifyPayload);
+  },
+  warning(message: string) {
+    channel?.postMessage({ type: 'warning', message } as NotifyPayload);
   }
 };
 

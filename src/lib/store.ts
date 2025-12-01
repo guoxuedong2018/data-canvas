@@ -30,24 +30,55 @@ const broadcast = (type: string, payload?: unknown) => {
   }
 }
 
-// ============= 防抖历史记录机制 =============
+// ============= 防抖历史记录机制（优化版） =============
 
-let cellEditTimer: ReturnType<typeof setTimeout> | null = null
-let pendingCellEdits = 0
-const CELL_EDIT_DEBOUNCE_MS = 3000
+// D: 使用闭包封装防抖状态，避免全局变量竞态问题
+const createHistoryDebouncer = () => {
+  let timer: ReturnType<typeof setTimeout> | null = null
+  let editCount = 0
+  const DEBOUNCE_MS = 3000
 
-const createDebouncedHistorySave = (saveFunc: () => void) => {
-  if (cellEditTimer) {
-    clearTimeout(cellEditTimer)
-  }
-  pendingCellEdits++
-  
-  cellEditTimer = setTimeout(() => {
-    if (pendingCellEdits > 0) {
-      saveFunc()
-      pendingCellEdits = 0
+  return {
+    // 记录一次编辑并触发防抖保存
+    recordEdit: (saveFunc: () => void) => {
+      if (timer) {
+        clearTimeout(timer)
+      }
+      editCount++
+      const currentCount = editCount // 捕获当前计数
+      
+      timer = setTimeout(() => {
+        if (currentCount === editCount && editCount > 0) {
+          // 只有当没有新的编辑时才保存
+          const count = editCount
+          editCount = 0
+          timer = null
+          saveFunc()
+        }
+      }, DEBOUNCE_MS)
+    },
+    // 获取当前待保存的编辑数量
+    getPendingCount: () => editCount,
+    // 立即保存并重置（用于页面卸载等场景）
+    flushNow: (saveFunc: () => void) => {
+      if (timer) {
+        clearTimeout(timer)
+        timer = null
+      }
+      if (editCount > 0) {
+        const count = editCount
+        editCount = 0
+        saveFunc()
+      }
     }
-  }, CELL_EDIT_DEBOUNCE_MS)
+  }
+}
+
+const historyDebouncer = createHistoryDebouncer()
+
+// 兼容旧接口
+const createDebouncedHistorySave = (saveFunc: () => void) => {
+  historyDebouncer.recordEdit(saveFunc)
 }
 
 // ============= 用户会话管理 =============
@@ -89,6 +120,18 @@ interface AppState {
   isRollingBack: boolean
   // 全局 Loading 覆盖层
   isGlobalLoading: boolean
+
+  // 批量执行状态
+  executingCells: Record<string, boolean>  // 正在执行的单元格 key: `${rowId}-${fieldId}`
+  pendingCells: Record<string, boolean>    // 等待执行的单元格
+  fieldExecutionProgress: Record<string, { current: number; total: number }>  // 字段执行进度
+  setExecutingCells: (cells: Record<string, boolean>) => void
+  setPendingCells: (cells: Record<string, boolean>) => void
+  setFieldExecutionProgress: (fieldId: string, current: number, total: number) => void
+  clearFieldExecutionProgress: (fieldId: string) => void
+  markCellExecuting: (rowId: string, fieldId: string) => void
+  markCellComplete: (rowId: string, fieldId: string) => void
+  clearExecutionState: () => void
 
   // 筛选状态
   filterState: Record<string, WidgetFilter[]>; // projectId -> filters
@@ -164,6 +207,47 @@ export const useAppStore = create<AppState>((set, get) => ({
   isRollingBack: false,
   isGlobalLoading: false,
   filterState: {},
+  executingCells: {},
+  pendingCells: {},
+  fieldExecutionProgress: {},
+
+  // 批量执行状态管理
+  setExecutingCells: (cells) => set({ executingCells: cells }),
+  setPendingCells: (cells) => set({ pendingCells: cells }),
+  setFieldExecutionProgress: (fieldId, current, total) => set((state) => ({
+    fieldExecutionProgress: { ...state.fieldExecutionProgress, [fieldId]: { current, total } }
+  })),
+  clearFieldExecutionProgress: (fieldId) => set((state) => {
+    const { [fieldId]: _, ...rest } = state.fieldExecutionProgress
+    return { fieldExecutionProgress: rest }
+  }),
+  markCellExecuting: (rowId, fieldId) => {
+    const key = `${rowId}-${fieldId}`
+    set((state) => {
+      const { [key]: _, ...restPending } = state.pendingCells
+      return { 
+        executingCells: { ...state.executingCells, [key]: true },
+        pendingCells: restPending
+      }
+    })
+  },
+  markCellComplete: (rowId, fieldId) => {
+    const key = `${rowId}-${fieldId}`
+    set((state) => {
+      const { [key]: _, ...restExecuting } = state.executingCells
+      // 更新字段进度
+      const progress = state.fieldExecutionProgress[fieldId]
+      const newProgress = progress 
+        ? { ...state.fieldExecutionProgress, [fieldId]: { ...progress, current: progress.current + 1 } }
+        : state.fieldExecutionProgress
+      return { executingCells: restExecuting, fieldExecutionProgress: newProgress }
+    })
+  },
+  clearExecutionState: () => set({ 
+    executingCells: {}, 
+    pendingCells: {},
+    fieldExecutionProgress: {}
+  }),
 
   // ========== 基础操作 ==========
 
@@ -464,6 +548,13 @@ export const useAppStore = create<AppState>((set, get) => ({
         }
       })
       .catch(async (error) => {
+        const errorMsg = error?.message || ''
+        // 如果字段已被删除（404），静默忽略，不需要回滚
+        if (errorMsg.includes('404') || errorMsg.includes('not found') || errorMsg.includes('already deleted')) {
+          console.debug('Field update skipped - field may have been deleted:', fieldId)
+          return
+        }
+        
         console.error('Failed to update field:', error)
         // 回滚到之前的状态
         set((s) => {
@@ -679,9 +770,10 @@ export const useAppStore = create<AppState>((set, get) => ({
         // 广播单元格更新（用于其他标签页同步）
         broadcast('cell-updated', { projectId: state.currentProject!.id, rowId, fieldId })
 
-        // 防抖保存历史记录
+        // 防抖保存历史记录（使用优化后的防抖器）
         createDebouncedHistorySave(() => {
-          get().addHistoryEntry('batch_update', `批量编辑单元格 (${pendingCellEdits} 次修改)`).catch(console.error)
+          const count = historyDebouncer.getPendingCount() || 1
+          get().addHistoryEntry('batch_update', `批量编辑单元格 (${count} 次修改)`).catch(console.error)
         })
       })
       .catch((error) => {
@@ -1058,29 +1150,43 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     try {
       set({ isRollingBack: true, isGlobalLoading: true })
-      const history = state.currentProject.history || []
-      const targetEntry = history.find(h => h.id === historyId)
       
-      if (!targetEntry || !targetEntry.snapshot) {
+      // A: 按需加载快照 - 先获取完整快照数据
+      const entryWithSnapshot = await historyApi.getSnapshot(
+        state.currentProject.id,
+        historyId,
+        state.currentUser.id
+      )
+      
+      if (!entryWithSnapshot || !entryWithSnapshot.snapshot) {
         try {
           const { notify } = await import('./notify')
           notify.error('无法回滚到此快照')
         } catch {}
+        set({ isRollingBack: false, isGlobalLoading: false })
         return
       }
 
+      // 检查快照是否被截断
+      if (entryWithSnapshot.snapshot._truncated) {
+        try {
+          const { notify } = await import('./notify')
+          notify.warning(`此快照已被截断，仅包含前 ${entryWithSnapshot.snapshot.data?.length || 0} 行数据（原始 ${entryWithSnapshot.snapshot._originalRowCount} 行）`)
+        } catch {}
+      }
+
       // 先保存当前状态（为回滚添加历史记录）
-      await get().addHistoryEntry('batch_update', `回滚至: ${targetEntry.actionLabel}`)
+      await get().addHistoryEntry('batch_update', `回滚至: ${entryWithSnapshot.actionLabel}`)
 
       const updatedViews = state.currentProject.views.map(view => ({
         ...view,
-        visibleFields: targetEntry.snapshot!.fields.map(f => f.id)
+        visibleFields: entryWithSnapshot.snapshot.fields.map((f: { id: string }) => f.id)
       }))
 
       const updatedProject = {
         ...state.currentProject,
-        fields: targetEntry.snapshot.fields,
-        data: targetEntry.snapshot.data,
+        fields: entryWithSnapshot.snapshot.fields,
+        data: entryWithSnapshot.snapshot.data,
         views: updatedViews
       }
       // 先乐观更新本地状态，确保 UI 立即生效
@@ -1090,7 +1196,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         // 保留当前选中行，如果快照中依然存在该行；否则切到首行
         const currentSelected = s.selectedRowId
         const existsInSnapshot = currentSelected
-          ? next.data.some(r => r.id === currentSelected)
+          ? next.data.some((r: { id: string }) => r.id === currentSelected)
           : false
         const selectedRowId = existsInSnapshot ? currentSelected : (next.data[0]?.id || null)
         return {
@@ -1107,7 +1213,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       // 成功提示
       try {
         const { notify } = await import('./notify')
-        notify.success(`已成功回滚到版本: ${targetEntry.actionLabel}`)
+        notify.success(`已成功回滚到版本: ${entryWithSnapshot.actionLabel}`)
         // 广播 UI 事件：关闭历史抽屉
         const { uiBus } = await import('./uiBus')
         uiBus.closeHistoryDrawer()

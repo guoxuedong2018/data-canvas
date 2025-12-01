@@ -239,11 +239,19 @@ export async function PATCH(
     }
     if (isPinned !== undefined) updateData.isPinned = Boolean(isPinned)
 
-    // 更新字段
-    await prisma.field.update({
-      where: { id: fieldId },
+    // 更新字段（使用 updateMany 避免记录不存在时抛出错误）
+    const result = await prisma.field.updateMany({
+      where: { 
+        id: fieldId,
+        projectId: projectId  // 确保字段属于当前项目
+      },
       data: updateData
     })
+
+    // 如果没有更新任何记录，说明字段不存在
+    if (result.count === 0) {
+      return NextResponse.json({ error: 'Field not found or already deleted' }, { status: 404 })
+    }
 
     // 更新项目的 updatedAt
     await prisma.project.update({
