@@ -85,28 +85,36 @@ jobs:
     runs-on: ubuntu-latest
     
     steps:
-      - name: Deploy App to SAE
-        uses: aliyun/sae-deploy-action@v1
+      - name: Setup aliyun-cli
+        uses: aliyun/setup-aliyun-cli-action@v1
         with:
-          access-key-id: ${{ secrets.ALIYUN_ACCESS_KEY_ID }}
-          access-key-secret: ${{ secrets.ALIYUN_ACCESS_KEY_SECRET }}
-          region: ${{ env.REGION }}
-          app-id: ${{ secrets.SAE_APP_ID }}
-          image-url: ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/${{ env.APP_IMAGE }}:${{ needs.build.outputs.image_tag }}
+          aliyun-cli-version: '3.0.200'
+          
+      - name: Configure aliyun-cli
+        run: |
+          aliyun configure set --profile default --mode AK --region ${{ env.REGION }} --access-key-id ${{ secrets.ALIYUN_ACCESS_KEY_ID }} --access-key-secret ${{ secrets.ALIYUN_ACCESS_KEY_SECRET }}
+          
+      - name: Deploy App to SAE
+        run: |
+          aliyun sae DeployApplication --AppId ${{ secrets.SAE_APP_ID }} --ImageUrl ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/${{ env.APP_IMAGE }}:${{ needs.build.outputs.image_tag }}
 
   deploy-websocket:
     needs: build
     runs-on: ubuntu-latest
     
     steps:
-      - name: Deploy WebSocket to SAE
-        uses: aliyun/sae-deploy-action@v1
+      - name: Setup aliyun-cli
+        uses: aliyun/setup-aliyun-cli-action@v1
         with:
-          access-key-id: ${{ secrets.ALIYUN_ACCESS_KEY_ID }}
-          access-key-secret: ${{ secrets.ALIYUN_ACCESS_KEY_SECRET }}
-          region: ${{ env.REGION }}
-          app-id: ${{ secrets.SAE_WEBSOCKET_APP_ID }}
-          image-url: ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/${{ env.WS_IMAGE }}:${{ needs.build.outputs.image_tag }}
+          aliyun-cli-version: '3.0.200'
+          
+      - name: Configure aliyun-cli
+        run: |
+          aliyun configure set --profile default --mode AK --region ${{ env.REGION }} --access-key-id ${{ secrets.ALIYUN_ACCESS_KEY_ID }} --access-key-secret ${{ secrets.ALIYUN_ACCESS_KEY_SECRET }}
+          
+      - name: Deploy WebSocket to SAE
+        run: |
+          aliyun sae DeployApplication --AppId ${{ secrets.SAE_WEBSOCKET_APP_ID }} --ImageUrl ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/${{ env.WS_IMAGE }}:${{ needs.build.outputs.image_tag }}
 
   # ==========================================
   # 部署后通知
