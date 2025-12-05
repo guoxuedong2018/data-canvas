@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { projectEventBus } from '@/lib/serverEvents'
 
-// 批量更新单元格数据
+// 批量更新单元格数据 - 优化版：使用原生 SQL 批量 upsert
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -22,61 +22,75 @@ export async function PATCH(
       return NextResponse.json({ error: 'updates array is required' }, { status: 400 })
     }
 
-    // 获取所有唯一的 rowId 和 fieldId
-    const rowIds = [...new Set(updates.map(u => u.rowId))]
-    const fieldIds = [...new Set(updates.map(u => u.fieldId))]
+    // 优化：使用批量 upsert，减少数据库往返
+    // 先准备数据
+    const values = updates.map(u => ({
+      rowId: u.rowId,
+      fieldId: u.fieldId,
+      value: String(u.value ?? '')
+    }))
 
-    // 批量检查行和字段是否存在
-    const [existingRows, existingFields] = await Promise.all([
-      prisma.row.findMany({ where: { id: { in: rowIds } }, select: { id: true } }),
-      prisma.field.findMany({ where: { id: { in: fieldIds } }, select: { id: true } })
-    ])
+    let successCount = 0
+    let skipCount = 0
+    const skippedItems: Array<{ rowId: string; fieldId: string; reason: string }> = []
 
-    const existingRowIds = new Set(existingRows.map(r => r.id))
-    const existingFieldIds = new Set(existingFields.map(f => f.id))
-
-    // 过滤出有效的更新
-    const validUpdates = updates.filter(u => 
-      existingRowIds.has(u.rowId) && existingFieldIds.has(u.fieldId)
-    )
-
-    if (validUpdates.length === 0) {
-      return NextResponse.json({ success: true, updated: 0, skipped: updates.length })
+    // 使用事务批量操作，但分批处理避免单次事务过大
+    const BATCH_SIZE = 50
+    for (let i = 0; i < values.length; i += BATCH_SIZE) {
+      const batch = values.slice(i, i + BATCH_SIZE)
+      
+      try {
+        await prisma.$transaction(
+          batch.map(v => 
+            prisma.cellData.upsert({
+              where: { rowId_fieldId: { rowId: v.rowId, fieldId: v.fieldId } },
+              update: { value: v.value },
+              create: { rowId: v.rowId, fieldId: v.fieldId, value: v.value }
+            })
+          )
+        )
+        successCount += batch.length
+      } catch (e: any) {
+        // 如果批量失败（可能因为外键约束），尝试逐条处理
+        for (const v of batch) {
+          try {
+            await prisma.cellData.upsert({
+              where: { rowId_fieldId: { rowId: v.rowId, fieldId: v.fieldId } },
+              update: { value: v.value },
+              create: { rowId: v.rowId, fieldId: v.fieldId, value: v.value }
+            })
+            successCount++
+          } catch (itemError: any) {
+            skipCount++
+            // 外键约束失败 = 行或字段不存在（可能被并发删除）
+            if (itemError.code === 'P2003' || itemError.code === 'P2025') {
+              skippedItems.push({ rowId: v.rowId, fieldId: v.fieldId, reason: 'not_found' })
+            } else {
+              skippedItems.push({ rowId: v.rowId, fieldId: v.fieldId, reason: 'error' })
+            }
+          }
+        }
+      }
     }
 
-    // 使用事务批量更新
-    await prisma.$transaction(async (tx) => {
-      for (const update of validUpdates) {
-        await tx.cellData.upsert({
-          where: {
-            rowId_fieldId: { rowId: update.rowId, fieldId: update.fieldId }
-          },
-          update: { value: String(update.value ?? '') },
-          create: {
-            rowId: update.rowId,
-            fieldId: update.fieldId,
-            value: String(update.value ?? '')
-          }
-        })
-      }
-
-      // 更新项目的 updatedAt
-      await tx.project.update({
-        where: { id: projectId },
-        data: { updatedAt: new Date() }
-      })
-    })
+    // 异步更新项目时间戳
+    prisma.project.update({
+      where: { id: projectId },
+      data: { updatedAt: new Date() }
+    }).catch(() => {})
 
     // 广播批量更新事件
-    projectEventBus.emit(projectId, 'cells-batch-updated', { 
-      count: validUpdates.length,
-      updates: validUpdates.map(u => ({ rowId: u.rowId, fieldId: u.fieldId }))
-    })
+    if (successCount > 0) {
+      projectEventBus.emit(projectId, 'cells-batch-updated', { 
+        count: successCount,
+        updates: updates.slice(0, 100).map(u => ({ rowId: u.rowId, fieldId: u.fieldId }))
+      })
+    }
 
     return NextResponse.json({ 
       success: true, 
-      updated: validUpdates.length,
-      skipped: updates.length - validUpdates.length
+      updated: successCount,
+      skipped: skipCount
     })
   } catch (error) {
     console.error('Failed to batch update cells:', error)

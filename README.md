@@ -63,8 +63,8 @@
 
 ```bash
 # 克隆仓库
-git clone git@gitlab.alibaba-inc.com:easyannotate/labelstudio.git
-cd labelstudio/data-canvas-app
+git clone git@github.com:YOUR_USERNAME/YOUR_REPO.git
+cd YOUR_REPO
 
 # 安装依赖
 npm install

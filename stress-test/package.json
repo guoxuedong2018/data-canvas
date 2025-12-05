@@ -1,0 +1,22 @@
+{
+  "name": "data-canvas-stress-test",
+  "version": "1.0.0",
+  "description": "Stress testing for Data Canvas App",
+  "scripts": {
+    "test:ws": "npx ts-node websocket/ws-load-test.ts",
+    "test:api": "k6 run k6/api-load-test.js",
+    "test:mixed": "k6 run k6/mixed-scenario.js",
+    "test:artillery": "artillery run artillery/full-scenario.yml"
+  },
+  "dependencies": {
+    "ws": "^8.14.2",
+    "uuid": "^9.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/uuid": "^9.0.0",
+    "@types/ws": "^8.5.0",
+    "ts-node": "^10.9.0",
+    "typescript": "^5.0.0"
+  }
+}

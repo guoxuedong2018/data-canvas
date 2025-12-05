@@ -25,8 +25,8 @@ export function TopBar() {
         <Square className="w-4 h-4" />
         <span className="text-gray-500">Home</span>
         <ChevronRight className="w-4 h-4 text-gray-400" />
-        <span className="font-medium">{currentProject?.name || 'V7demoTest'}</span>
-        <MoreHorizontal className="w-4 h-4 text-gray-400" />
+        <span className="font-medium">{currentProject?.name || ''}</span>
+        {/* <MoreHorizontal className="w-4 h-4 text-gray-400" /> */}
       </div>
 
       {/* Center: View Mode Tabs */}

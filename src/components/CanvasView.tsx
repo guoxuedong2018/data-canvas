@@ -94,7 +94,7 @@ function evaluateFilter(row: any, filter: WidgetFilter): boolean {
 }
 
 export function CanvasView() {
-  const { currentProject, updateRowData, updateFieldDefinition, selectedRowId, viewMode, filterState, currentUser } = useAppStore();
+  const { currentProject, updateRowData, updateFieldDefinition, selectedRowId, viewMode, filterState, currentUser, rowsPagination, loadMoreRows } = useAppStore();
   const isDragging = useRef(false);
   const layoutUpdateTimer = useRef<NodeJS.Timeout | null>(null);
   const [dragPreview, setDragPreview] = useState<Layout | null>(null);
@@ -1175,6 +1175,11 @@ export function CanvasView() {
             </Button>
             <span className="text-sm text-gray-600 min-w-[80px] text-center">
               {filteredRows.findIndex(r => r.id === activeRowId) + 1} / {filteredRows.length}
+              {rowsPagination.hasMore && (
+                <span className="text-xs text-gray-400 ml-1" title={`总共 ${rowsPagination.total} 行，点击加载更多`}>
+                  (+{rowsPagination.total - (currentProject?.data.length || 0)})
+                </span>
+              )}
             </span>
             <Button
               variant="ghost"
@@ -1185,6 +1190,18 @@ export function CanvasView() {
             >
               <ChevronRight className="w-4 h-4" />
             </Button>
+            {/* P1: 加载更多按钮 */}
+            {rowsPagination.hasMore && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={loadMoreRows}
+                disabled={rowsPagination.isLoadingMore}
+                className="text-xs h-7"
+              >
+                {rowsPagination.isLoadingMore ? '加载中...' : '加载更多'}
+              </Button>
+            )}
           </div>
           <h3 className="font-medium text-sm text-gray-700">
             Canvas View

@@ -22,7 +22,7 @@ const DEFAULT_DASHBOARD_CONFIG: DashboardConfig = {
 };
 
 export function VisualizeView() {
-  const { currentProject, currentUser } = useAppStore();
+  const { currentProject, currentUser, rowsPagination, loadAllRows } = useAppStore();
   
   // 看板配置状态
   const [dashboardConfig, setDashboardConfig] = useState<DashboardConfig>(DEFAULT_DASHBOARD_CONFIG);
@@ -79,6 +79,13 @@ export function VisualizeView() {
   useEffect(() => {
     loadDashboardConfig();
   }, [loadDashboardConfig]);
+
+  // P0: 可视化视图需要完整数据，自动加载剩余行
+  useEffect(() => {
+    if (rowsPagination.hasMore && !rowsPagination.isLoadingMore) {
+      loadAllRows();
+    }
+  }, [rowsPagination.hasMore, rowsPagination.isLoadingMore, loadAllRows]);
 
   // 处理配置变化
   const handleConfigChange = useCallback((newConfig: DashboardConfig) => {

@@ -97,9 +97,9 @@ export function Sidebar() {
       <div className="p-4 border-b border-gray-200">
         <div className="flex items-center gap-2">
           <div className="w-6 h-6 bg-blue-500 rounded flex items-center justify-center text-white text-xs font-bold">
-            ON
+            Go
           </div>
-          <span className="font-semibold">EasyAnnotation</span>
+          <span className="font-semibold">Loki</span>
         </div>
       </div>
 
@@ -108,7 +108,7 @@ export function Sidebar() {
         <div className="relative">
           <Search className="absolute left-2 top-2.5 h-4 w-4 text-gray-400" />
           <Input
-            placeholder="Search agents"
+            placeholder="Search"
             className="pl-8 h-9 text-sm"
           />
           <Button variant="ghost" size="sm" className="absolute right-1 top-1 h-7 w-7 p-0">

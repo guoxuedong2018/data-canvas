@@ -4,6 +4,10 @@ import http from 'http';
 const PORT = process.env.WS_PORT ? parseInt(process.env.WS_PORT) : 3001;
 const INACTIVE_TIMEOUT = 30000; // 30秒无活动视为离线
 
+// ============= 批处理配置 =============
+const BATCH_INTERVAL_MS = 50; // 50ms 批处理窗口
+const BATCH_MAX_SIZE = 100;   // 每批最多 100 条消息
+
 interface ActiveUser {
   userId: string;
   userName: string;
@@ -34,6 +38,99 @@ const clients = new Map<WebSocket, ClientInfo>();
 
 // 按项目分组的客户端
 const projectClients = new Map<string, Set<WebSocket>>();
+
+// ============= 消息批处理队列 =============
+interface BatchedMessage {
+  type: string;
+  payload: Record<string, unknown>;
+  excludeWs?: WebSocket;
+}
+
+// 每个项目的待发送消息队列
+const pendingBatches = new Map<string, BatchedMessage[]>();
+// 每个项目的批处理定时器
+const batchTimers = new Map<string, NodeJS.Timeout>();
+
+// 将消息加入批处理队列
+function queueBroadcast(projectId: string, message: BatchedMessage) {
+  if (!pendingBatches.has(projectId)) {
+    pendingBatches.set(projectId, []);
+  }
+  
+  const queue = pendingBatches.get(projectId)!;
+  queue.push(message);
+  
+  // 如果队列达到上限，立即发送
+  if (queue.length >= BATCH_MAX_SIZE) {
+    flushBatch(projectId);
+    return;
+  }
+  
+  // 如果没有定时器，启动一个
+  if (!batchTimers.has(projectId)) {
+    const timer = setTimeout(() => {
+      flushBatch(projectId);
+    }, BATCH_INTERVAL_MS);
+    batchTimers.set(projectId, timer);
+  }
+}
+
+// 发送批处理队列中的所有消息
+function flushBatch(projectId: string) {
+  // 清除定时器
+  const timer = batchTimers.get(projectId);
+  if (timer) {
+    clearTimeout(timer);
+    batchTimers.delete(projectId);
+  }
+  
+  const messages = pendingBatches.get(projectId);
+  pendingBatches.delete(projectId);
+  
+  if (!messages || messages.length === 0) return;
+  
+  const projectClientSet = projectClients.get(projectId);
+  if (!projectClientSet) return;
+  
+  // 如果只有一条消息，直接发送（不包装）
+  if (messages.length === 1) {
+    const msg = messages[0];
+    const messageStr = JSON.stringify({ type: msg.type, payload: msg.payload });
+    projectClientSet.forEach((ws) => {
+      if (ws !== msg.excludeWs && ws.readyState === WebSocket.OPEN) {
+        ws.send(messageStr);
+      }
+    });
+    return;
+  }
+  
+  // 多条消息，按 excludeWs 分组发送
+  // 收集所有需要排除的 ws
+  const excludeWsSet = new Set<WebSocket>();
+  messages.forEach(m => { if (m.excludeWs) excludeWsSet.add(m.excludeWs); });
+  
+  // 为每个客户端构建其应收到的消息列表
+  projectClientSet.forEach((ws) => {
+    if (ws.readyState !== WebSocket.OPEN) return;
+    
+    const clientMessages = messages
+      .filter(m => m.excludeWs !== ws)
+      .map(m => ({ type: m.type, payload: m.payload }));
+    
+    if (clientMessages.length === 0) return;
+    
+    if (clientMessages.length === 1) {
+      // 只有一条，直接发送
+      ws.send(JSON.stringify(clientMessages[0]));
+    } else {
+      // 多条，发送批量消息
+      ws.send(JSON.stringify({
+        type: 'batch',
+        payload: { messages: clientMessages }
+      }));
+    }
+  });
+}
 
 // 创建 HTTP 服务器
 const server = http.createServer((req, res) => {
@@ -208,40 +305,42 @@ function handleMessage(ws: WebSocket, message: WSMessage) {
     }
 
     case 'cell-update': {
-      // 单元格数据更新，广播给项目内其他用户
+      // 单元格数据更新，使用批处理队列广播给项目内其他用户
       const info = clients.get(ws);
       if (info) {
-        console.log(`Broadcasting cell-update from ${info.userName} in project ${info.projectId}`);
-        broadcastToProject(info.projectId, {
+        queueBroadcast(info.projectId, {
           type: 'cell-update',
           payload,
-        }, ws);
+          excludeWs: ws
+        });
       }
       if (messageId) sendAck(ws, messageId);
       break;
     }
 
     case 'row-update': {
-      // 行数据更新（添加/删除行）
+      // 行数据更新（添加/删除行），使用批处理队列
       const info = clients.get(ws);
       if (info) {
-        broadcastToProject(info.projectId, {
+        queueBroadcast(info.projectId, {
           type: 'row-update',
           payload,
-        }, ws);
+          excludeWs: ws
+        });
       }
       if (messageId) sendAck(ws, messageId);
       break;
     }
 
     case 'project-update': {
-      // 项目结构更新（字段变更等）
+      // 项目结构更新（字段变更等），使用批处理队列
       const info = clients.get(ws);
       if (info) {
-        broadcastToProject(info.projectId, {
+        queueBroadcast(info.projectId, {
           type: 'project-update',
           payload,
-        }, ws);
+          excludeWs: ws
+        });
       }
       if (messageId) sendAck(ws, messageId);
       break;

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { projectEventBus } from '@/lib/serverEvents'
 
-// 更新单元格数据
+// 更新单元格数据 - 优化版：直接 upsert，减少查询
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -22,36 +22,33 @@ export async function PATCH(
       return NextResponse.json({ error: 'rowId and fieldId are required' }, { status: 400 })
     }
 
-    // 先检查行和字段是否存在
-    const [row, field] = await Promise.all([
-      prisma.row.findUnique({ where: { id: rowId } }),
-      prisma.field.findUnique({ where: { id: fieldId } })
-    ])
-
-    if (!row || !field) {
-      // 行或字段不存在，可能被其他用户删除了，静默返回成功
-      // 因为客户端会在下次 reload 时获取最新数据
-      return NextResponse.json({ success: true, skipped: true })
+    // 优化：直接尝试 upsert，如果行/字段不存在会因外键约束失败
+    // 这样大多数情况下只需要 1 次数据库操作而不是 3 次
+    try {
+      await prisma.cellData.upsert({
+        where: {
+          rowId_fieldId: { rowId, fieldId }
+        },
+        update: { value: String(value ?? '') },
+        create: {
+          rowId,
+          fieldId,
+          value: String(value ?? '')
+        }
+      })
+    } catch (e: any) {
+      // 外键约束失败表示行或字段不存在
+      if (e.code === 'P2003' || e.code === 'P2025') {
+        return NextResponse.json({ success: true, skipped: true })
+      }
+      throw e
     }
 
-    // 更新或创建单元格
-    await prisma.cellData.upsert({
-      where: {
-        rowId_fieldId: { rowId, fieldId }
-      },
-      update: { value: String(value || '') },
-      create: {
-        rowId,
-        fieldId,
-        value: String(value || '')
-      }
-    })
-
-    // 更新项目的 updatedAt
-    await prisma.project.update({
+    // 异步更新 updatedAt，不阻塞响应
+    prisma.project.update({
       where: { id: projectId },
       data: { updatedAt: new Date() }
-    })
+    }).catch(() => {}) // 忽略错误
 
     // 广播单元格更新事件
     projectEventBus.emit(projectId, 'cell-updated', { rowId, fieldId })

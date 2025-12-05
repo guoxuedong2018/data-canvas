@@ -20,7 +20,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { useAppStore } from '@/lib/store';
 import type { FieldType, ComponentType, FieldDefinition } from '@/types';
 
 interface AddFieldDialogProps {
@@ -45,7 +44,6 @@ export function AddFieldDialog({ onAddField, trigger }: AddFieldDialogProps) {
   const [open, setOpen] = useState(false);
   const [fieldName, setFieldName] = useState('');
   const [fieldType, setFieldType] = useState<FieldType>('text');
-  const { addHistoryEntry } = useAppStore();
 
   const handleSubmit = () => {
     if (!fieldName.trim()) return;
@@ -72,8 +70,7 @@ export function AddFieldDialog({ onAddField, trigger }: AddFieldDialogProps) {
       }
     };
 
-    // 记录历史
-    addHistoryEntry('add_field', `添加字段: ${fieldName.trim()}`);
+    // 注意: 历史记录由 store.addField 内部处理，这里不需要重复调用
 
     onAddField(newField);
     setFieldName('');

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { projectEventBus } from '@/lib/serverEvents'
+import { invalidateProjectCache } from '@/lib/projectCache'
 
 interface FieldConfig {
   options?: string[]
@@ -116,6 +117,9 @@ export async function POST(
       data: { updatedAt: new Date() }
     })
 
+    // 使项目缓存失效，确保其他用户获取最新数据
+    invalidateProjectCache(projectId)
+
     // 广播字段添加事件
     projectEventBus.emit(projectId, 'fields-added', { ids: [fieldId] })
 
@@ -183,6 +187,9 @@ export async function DELETE(
       where: { id: projectId },
       data: { updatedAt: new Date() }
     })
+
+    // 使项目缓存失效，确保其他用户获取最新数据
+    invalidateProjectCache(projectId)
 
     // 广播字段删除事件
     projectEventBus.emit(projectId, 'fields-removed', { ids: [fieldId] })
@@ -258,6 +265,9 @@ export async function PATCH(
       where: { id: projectId },
       data: { updatedAt: new Date() }
     })
+
+    // 使项目缓存失效，确保其他用户获取最新数据
+    invalidateProjectCache(projectId)
 
     // 广播字段更新事件
     projectEventBus.emit(projectId, 'field-updated', { fieldId })

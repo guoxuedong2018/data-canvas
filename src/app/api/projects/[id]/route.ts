@@ -3,6 +3,7 @@ import prisma from '@/lib/prisma'
 import type { FieldDefinition, DataRow, ViewConfig, ProjectMember, HistoryEntry } from '@/types'
 import { projectEventBus } from '@/lib/serverEvents'
 import { Prisma } from '@prisma/client'
+import { getCachedProjectMeta, setCachedProjectMeta, invalidateProjectCache } from '@/lib/projectCache'
 
 // 获取单个项目
 export async function GET(
@@ -17,25 +18,37 @@ export async function GET(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const project = await prisma.project.findUnique({
-      where: { id },
-      include: {
-        owner: { select: { id: true, name: true, email: true, avatar: true } },
-        members: {
-          include: {
-            user: { select: { id: true, name: true, email: true, avatar: true } }
+    // 尝试从缓存获取
+    const cacheKey = `project:${id}:${userId}`
+    const cached = getCachedProjectMeta(cacheKey)
+    if (cached) {
+      return NextResponse.json(cached)
+    }
+
+    // 优化：不加载 rows，由分页 API 单独处理
+    // 使用并行查询减少延迟
+    const [project, rowCount] = await Promise.all([
+      prisma.project.findUnique({
+        where: { id },
+        include: {
+          owner: { select: { id: true, name: true, email: true, avatar: true } },
+          members: {
+            include: {
+              user: { select: { id: true, name: true, email: true, avatar: true } }
+            }
+          },
+          fields: { orderBy: { order: 'asc' } },
+          // 不再加载 rows，由分页 API 处理
+          views: true,
+          history: {
+            orderBy: { timestamp: 'desc' },
+            take: 20,
+            include: { user: { select: { id: true, name: true } } }
           }
-        },
-        fields: { orderBy: { order: 'asc' } },
-        rows: { orderBy: { order: 'asc' }, include: { cells: true } },
-        views: true,
-        history: {
-          orderBy: { timestamp: 'desc' },
-          take: 20,
-          include: { user: { select: { id: true, name: true } } }
         }
-      }
-    })
+      }),
+      prisma.row.count({ where: { projectId: id } })
+    ])
 
     if (!project) {
       return NextResponse.json({ error: 'Project not found' }, { status: 404 })
@@ -49,7 +62,12 @@ export async function GET(
       return NextResponse.json({ error: 'Access denied' }, { status: 403 })
     }
 
-    return NextResponse.json(formatProject(project))
+    const result = formatProjectWithoutRows(project, rowCount)
+    
+    // 缓存结果
+    setCachedProjectMeta(cacheKey, result)
+
+    return NextResponse.json(result)
   } catch (error) {
     console.error('Failed to fetch project:', error)
     return NextResponse.json({ error: 'Failed to fetch project' }, { status: 500 })
@@ -275,6 +293,9 @@ export async function PATCH(
       }
     } catch {}
 
+    // 使缓存失效
+    invalidateProjectCache(id)
+
     return NextResponse.json(formatProject(result!))
   } catch (error) {
     console.error('Failed to update project:', error)
@@ -311,6 +332,9 @@ export async function DELETE(
 
     await prisma.project.delete({ where: { id } })
 
+    // 使缓存失效
+    invalidateProjectCache(id)
+
     return NextResponse.json({ success: true })
   } catch (error) {
     console.error('Failed to delete project:', error)
@@ -336,7 +360,7 @@ function formatProject(project: any) {
     }
   }))
 
-  const data: DataRow[] = project.rows.map((row: any) => {
+  const data: DataRow[] = (project.rows || []).map((row: any) => {
     const rowData: DataRow = { id: row.id }
     row.cells.forEach((cell: any) => {
       // 尝试解析 JSON 数组（用于多选字段）
@@ -393,5 +417,69 @@ function formatProject(project: any) {
     views,
     members,
     history
+  }
+}
+
+// 辅助函数：格式化项目数据（不含行数据，用于优化后的 GET）
+function formatProjectWithoutRows(project: any, rowCount: number) {
+  const fields: FieldDefinition[] = project.fields.map((f: any) => ({
+    id: f.id,
+    name: f.name,
+    type: f.type,
+    componentType: f.componentType,
+    width: f.width,
+    isPinned: Boolean(f.isPinned),
+    config: f.config || undefined,
+    layout: {
+      x: f.layoutX,
+      y: f.layoutY,
+      w: f.layoutW,
+      h: f.layoutH
+    }
+  }))
+
+  const views: ViewConfig[] = project.views.map((v: any) => ({
+    id: v.id,
+    name: v.name,
+    icon: v.icon,
+    visibleFields: v.visibleFields || [],
+    sortBy: v.sortBy,
+    filterBy: v.filterBy || undefined
+  }))
+
+  const members: ProjectMember[] = project.members.map((m: any) => ({
+    userId: m.userId,
+    role: m.role,
+    joinedAt: m.joinedAt.toISOString(),
+    userName: m.user?.name,
+    userEmail: m.user?.email,
+    avatar: m.user?.avatar
+  }))
+
+  const history: HistoryEntry[] = (project.history || []).map((h: any) => ({
+    id: h.id,
+    timestamp: h.timestamp.toISOString(),
+    actionType: h.actionType,
+    actionLabel: h.actionLabel,
+    userId: h.userId,
+    userName: h.user?.name || 'Unknown',
+    snapshot: h.snapshot || { fields: [], data: [] }
+  }))
+
+  return {
+    id: project.id,
+    name: project.name,
+    owner: project.ownerId,
+    isCollaborative: project.isCollaborative,
+    currentView: project.currentView,
+    visualizeConfig: project.visualizeConfig || null,
+    fields,
+    data: [], // 空数组，行数据通过分页 API 加载
+    views,
+    members,
+    history,
+    // 额外元数据
+    _rowCount: rowCount,
+    _usePagination: true
   }
 }
