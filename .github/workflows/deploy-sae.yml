@@ -16,7 +16,7 @@ on:
 
 env:
   REGION: cn-beijing
-  REGISTRY: registry.cn-beijing.aliyuncs.com
+  REGISTRY: data-canvas-registry.cn-beijing.cr.aliyuncs.com
   NAMESPACE: data-canvas
   APP_IMAGE: data-canvas-app
   WS_IMAGE: data-canvas-websocket
