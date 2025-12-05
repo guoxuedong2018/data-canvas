@@ -88,7 +88,7 @@ jobs:
       - name: Setup aliyun-cli
         uses: aliyun/setup-aliyun-cli-action@v1
         with:
-          aliyun-cli-version: '3.0.200'
+          version: '3.0.200'
           
       - name: Configure aliyun-cli
         run: |
@@ -106,7 +106,7 @@ jobs:
       - name: Setup aliyun-cli
         uses: aliyun/setup-aliyun-cli-action@v1
         with:
-          aliyun-cli-version: '3.0.200'
+          version: '3.0.200'
           
       - name: Configure aliyun-cli
         run: |
