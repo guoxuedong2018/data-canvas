@@ -523,8 +523,16 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
   // 获取其他字段用于变量引用
   const otherFields = currentProject?.fields.filter(f => f.id !== fieldId) || [];
 
+  // 追踪是否已初始化，避免每次 field 对象变化都覆盖用户正在编辑的内容
+  const initializedFieldIdRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!field) return;
+    // 只在 fieldId 变化时初始化（即打开不同字段的配置面板）
+    // 如果是同一个 field 的对象引用变化（如 WebSocket 同步），不重新初始化
+    if (!field || initializedFieldIdRef.current === fieldId) return;
+    
+    initializedFieldIdRef.current = fieldId;
+    
     setNameValue(field.name);
     setTypeValue(field.type);
     setOptionsValue(field.config?.options || []);
@@ -541,6 +549,13 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
       setAiUserPrompt(field.config.aiConfig.userPromptTemplate || '');
       setAiTemperature(field.config.aiConfig.temperature ?? 1);
       setAiMaxTokens(field.config.aiConfig.maxTokens ?? 2048);
+    } else {
+      // 重置为默认值
+      setAiModel('deepseek-chat');
+      setAiSystemPrompt('');
+      setAiUserPrompt('');
+      setAiTemperature(1);
+      setAiMaxTokens(2048);
     }
     
     // 加载 Python 配置
@@ -557,6 +572,20 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
     return {"result": result}`);
       setPythonInputVars(field.config.pythonConfig.inputVariables || []);
       setPythonTimeout(field.config.pythonConfig.timeout ?? 30);
+    } else {
+      // 重置为默认值
+      setPythonCode(`from typing import Dict, Any
+
+def main(input: Dict[str, Any]) -> Dict[str, Any]:
+    # 从 input 中获取变量值
+    # arg1 = input.get("arg1", "")
+    
+    # 处理逻辑
+    result = "处理结果"
+    
+    return {"result": result}`);
+      setPythonInputVars([]);
+      setPythonTimeout(30);
     }
   }, [fieldId, field]);
 

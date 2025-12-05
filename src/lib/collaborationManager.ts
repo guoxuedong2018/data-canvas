@@ -213,6 +213,22 @@ export class CollaborationManager {
         }
         break;
       }
+
+      case 'batch': {
+        // 批量消息处理：服务端将多条消息合并发送
+        const messages = payload.messages as Array<{ type: string; payload: Record<string, unknown> }>;
+        if (Array.isArray(messages)) {
+          messages.forEach(msg => {
+            // 递归处理每条消息
+            this.messageHandlers.forEach(handler => handler(msg.type, msg.payload));
+            // 同时通过本地 BroadcastChannel 通知其他标签页
+            if (this.localChannel) {
+              this.localChannel.postMessage({ type: msg.type, payload: msg.payload });
+            }
+          });
+        }
+        break;
+      }
     }
   }
 

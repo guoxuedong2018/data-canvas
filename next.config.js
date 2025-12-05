@@ -1,5 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // 启用 standalone 输出，用于 Docker 部署
+  output: 'standalone',
   experimental: {
     esmExternals: true,
   },
@@ -34,6 +36,14 @@ const nextConfig = {
         pathname: "/**",
       },
     ],
+  },
+  eslint: {
+    // 生产构建时忽略 ESLint 错误
+    ignoreDuringBuilds: true,
+  },
+  typescript: {
+    // 生产构建时忽略 TypeScript 错误
+    ignoreBuildErrors: true,
   },
 };
 

@@ -1,0 +1,161 @@
+# Artillery 完整场景测试
+# 
+# 同时测试 HTTP API 和 WebSocket
+# 
+# 使用方法:
+#   npm install -g artillery
+#   artillery run artillery/full-scenario.yml
+#
+# 或使用报告:
+#   artillery run --output report.json artillery/full-scenario.yml
+#   artillery report report.json
+
+config:
+  target: "http://localhost:3000"
+  phases:
+    # 阶段1: 预热
+    - duration: 30
+      arrivalRate: 5
+      name: "Warm up"
+    # 阶段2: 加压
+    - duration: 60
+      arrivalRate: 10
+      rampTo: 35
+      name: "Ramp up to 35 users"
+    # 阶段3: 峰值
+    - duration: 120
+      arrivalRate: 35
+      name: "Sustained load at 35 rps"
+    # 阶段4: 峰值加倍
+    - duration: 60
+      arrivalRate: 70
+      name: "Peak load at 70 rps"
+    # 阶段5: 冷却
+    - duration: 30
+      arrivalRate: 10
+      name: "Cool down"
+
+  variables:
+    projectId: "test-project"
+    
+  plugins:
+    expect: {}
+    
+  defaults:
+    headers:
+      Content-Type: "application/json"
+      x-user-id: "{{ $uuid }}"
+
+  # WebSocket 配置
+  ws:
+    target: "ws://localhost:3001"
+
+  # 性能阈值
+  ensure:
+    p95: 500
+    p99: 1000
+    maxErrorRate: 1
+
+scenarios:
+  # 场景1: 只读用户 (20%)
+  - name: "Read-only user"
+    weight: 20
+    flow:
+      # 获取项目列表
+      - get:
+          url: "/api/projects"
+          expect:
+            - statusCode: 200
+      
+      - think: 2
+      
+      # 获取单个项目
+      - get:
+          url: "/api/projects/{{ projectId }}"
+          expect:
+            - statusCode: 200
+      
+      - think: 5
+
+  # 场景2: 活跃编辑用户 (60%)
+  - name: "Active editor"
+    weight: 60
+    flow:
+      # 获取项目
+      - get:
+          url: "/api/projects/{{ projectId }}"
+          capture:
+            - json: "$.data[0].id"
+              as: "firstRowId"
+      
+      - think: 1
+      
+      # 循环编辑操作
+      - loop:
+        - function: "generateCellUpdate"
+        - patch:
+            url: "/api/projects/{{ projectId }}/cells"
+            json:
+              rowId: "{{ rowId }}"
+              fieldId: "{{ fieldId }}"
+              value: "{{ cellValue }}"
+            expect:
+              - statusCode:
+                  - 200
+                  - 201
+        - think: 2
+        count: 10
+
+  # 场景3: WebSocket 实时协作用户 (20%)
+  - name: "Real-time collaborator"
+    weight: 20
+    engine: ws
+    flow:
+      # 连接 WebSocket
+      - connect: "{{ target }}"
+      
+      # 加入项目
+      - send:
+          payload:
+            type: "join"
+            payload:
+              userId: "{{ $uuid }}"
+              userName: "Artillery User"
+              projectId: "{{ projectId }}"
+      
+      - think: 1
+      
+      # 模拟编辑操作
+      - loop:
+        - send:
+            payload:
+              type: "cell-focus"
+              payload:
+                rowId: "row-{{ $randomNumber(0, 99) }}"
+                fieldId: "field-{{ $randomNumber(0, 9) }}"
+        - think: 2
+        - send:
+            payload:
+              type: "cell-update"
+              payload:
+                rowId: "row-{{ $randomNumber(0, 99) }}"
+                fieldId: "field-{{ $randomNumber(0, 9) }}"
+                value: "Artillery test {{ $timestamp }}"
+        - think: 3
+        - send:
+            payload:
+              type: "cell-blur"
+              payload: {}
+        - think: 1
+        count: 5
+      
+      # 离开项目
+      - send:
+          payload:
+            type: "leave"
+            payload: {}
+      
+      - think: 1
+
+# 自定义函数
+processor: "./functions.js"

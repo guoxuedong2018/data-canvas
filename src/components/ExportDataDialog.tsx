@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Download, FileSpreadsheet, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -58,9 +58,20 @@ interface ExportDataDialogProps {
 export function ExportDataDialog({ disabled }: ExportDataDialogProps) {
   const [open, setOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [isLoadingAll, setIsLoadingAll] = useState(false);
 
   const currentProject = useAppStore((state) => state.currentProject);
   const filterState = useAppStore((state) => state.filterState);
+  const rowsPagination = useAppStore((state) => state.rowsPagination);
+  const loadAllRows = useAppStore((state) => state.loadAllRows);
+
+  // P0: 打开导出对话框时，如果数据未完全加载，先加载全量
+  useEffect(() => {
+    if (open && rowsPagination.hasMore && !isLoadingAll) {
+      setIsLoadingAll(true);
+      loadAllRows().finally(() => setIsLoadingAll(false));
+    }
+  }, [open, rowsPagination.hasMore, loadAllRows, isLoadingAll]);
 
   // 计算过滤后的数据
   const filteredData = useMemo(() => {
@@ -90,11 +101,15 @@ export function ExportDataDialog({ disabled }: ExportDataDialogProps) {
   }, [currentProject, filterState]);
 
   const totalRows = currentProject?.data.length || 0;
+  // P0: 显示真实总数（包括未加载的）
+  const realTotalRows = rowsPagination.total || totalRows;
   const filteredRows = filteredData.length;
   const hasFilter = totalRows !== filteredRows;
+  // 数据是否完全加载
+  const isFullyLoaded = !rowsPagination.hasMore;
 
   const handleExport = async () => {
-    if (!currentProject) return;
+    if (!currentProject || !isFullyLoaded) return;
 
     setIsExporting(true);
     
@@ -136,6 +151,16 @@ export function ExportDataDialog({ disabled }: ExportDataDialogProps) {
         </DialogHeader>
 
         <div className="py-4 space-y-4">
+          {/* 加载状态 */}
+          {isLoadingAll && (
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 flex items-center gap-2">
+              <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
+              <span className="text-sm text-blue-700">
+                正在加载完整数据... ({totalRows} / {realTotalRows})
+              </span>
+            </div>
+          )}
+
           {/* 数据统计 */}
           <div className="bg-gray-50 rounded-lg p-4">
             <div className="flex items-center justify-between text-sm">
@@ -144,11 +169,11 @@ export function ExportDataDialog({ disabled }: ExportDataDialogProps) {
                 {hasFilter ? (
                   <span>
                     <span className="text-blue-600">{filteredRows}</span>
-                    <span className="text-gray-400"> / {totalRows} 行</span>
+                    <span className="text-gray-400"> / {isFullyLoaded ? totalRows : realTotalRows} 行</span>
                     <span className="text-xs text-gray-500 ml-2">(已筛选)</span>
                   </span>
                 ) : (
-                  <span>{totalRows} 行</span>
+                  <span>{isFullyLoaded ? totalRows : `${totalRows} / ${realTotalRows}`} 行</span>
                 )}
               </span>
             </div>
@@ -172,11 +197,16 @@ export function ExportDataDialog({ disabled }: ExportDataDialogProps) {
           <Button variant="outline" onClick={() => setOpen(false)}>
             取消
           </Button>
-          <Button onClick={handleExport} disabled={isExporting || filteredRows === 0}>
+          <Button onClick={handleExport} disabled={isExporting || isLoadingAll || filteredRows === 0}>
             {isExporting ? (
               <>
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                 导出中...
+              </>
+            ) : isLoadingAll ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                加载数据中...
               </>
             ) : (
               <>

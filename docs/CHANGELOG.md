@@ -4,6 +4,96 @@
 
 ---
 
+## [0.2.22] - 2025-12-03
+
+### 🐛 问题修复
+
+- **WebSocket 同步不再触发全局 Loading**：
+  - 修复：A 用户修改字段后，B 用户页面不再显示"正在处理，请稍候..."遮罩
+  - 优化 `loadAllRows` 添加 `showLoading` 参数，同步刷新时静默加载
+  - `reloadCurrentProject` 调用 `loadAllRows(false)` 实现静默刷新
+
+- **字段更新缓存失效**：
+  - 修复：字段变更后其他用户能立即看到最新数据
+  - 提取共享缓存模块 `src/lib/projectCache.ts`
+  - 字段添加/删除/更新后自动调用 `invalidateProjectCache()`
+
+- **CollaboratorsPanel 重复 key 错误**：
+  - 修复：同一用户多标签页时不再报错 "Encountered two children with the same key"
+  - 对 `activeUsers` 按 `userId` 去重
+
+- **FieldConfigPanel useEffect 依赖问题**：
+  - 修复：切换字段配置时不再因 WebSocket 同步覆盖用户编辑内容
+  - 使用 `initializedFieldIdRef` 追踪初始化状态，避免重复初始化
+
+- **AddFieldDialog 重复历史记录**：
+  - 移除 `AddFieldDialog` 中多余的 `addHistoryEntry` 调用
+  - 历史记录由 store 统一管理
+
+### 📦 修改文件
+- `src/lib/store.ts`：`loadAllRows` 添加 `showLoading` 参数
+- `src/lib/projectCache.ts`：新建共享缓存模块
+- `src/app/api/projects/[id]/route.ts`：使用共享缓存模块
+- `src/app/api/projects/[id]/fields/route.ts`：字段操作后使缓存失效
+- `src/components/CollaboratorsPanel.tsx`：用户去重
+- `src/components/FieldConfigPanel.tsx`：修复 useEffect 依赖
+- `src/components/AddFieldDialog.tsx`：移除重复历史记录
+
+---
+
+## [0.2.21] - 2025-12-02
+
+### 🚀 70 人并发优化
+
+- **分页 API**：
+  - 行数据使用 cursor 分页，默认每页 50 条
+  - 支持无限滚动 `loadMoreRows()`
+  - 需要全量数据时调用 `loadAllRows()`
+
+- **WebSocket 批处理**：
+  - 服务端 50ms 窗口合并消息
+  - 每批最多 100 条消息
+  - 减少网络开销和客户端重渲染
+
+- **数据库连接池优化**：
+  - PostgreSQL 连接池 `connection_limit=30`
+  - 连接超时 `pool_timeout=10`
+
+- **内存缓存**：
+  - 项目元数据 5 秒 TTL 缓存
+  - 权限检查 10 秒 TTL 缓存
+  - 缓存自动清理防止内存泄漏
+
+- **单元格更新优化**：
+  - 直接 upsert 操作，无需先查询
+  - 减少数据库往返
+
+- **批量单元格更新**：
+  - 批量 API 分批处理（50 条/批）
+  - 数据库事务保证一致性
+
+### 🐛 问题修复
+
+- **BatchExecuteDialog 数据完整性**：
+  - 打开时自动加载全量数据（如果未全部加载）
+  - 确保 AI/Python 批量处理所有行
+
+- **reloadCurrentProject 数据清零**：
+  - 修复使用分页 API 后数据正确加载
+  - 保持已加载数据量或重新加载全量
+
+### 📦 修改文件
+- `src/app/api/projects/[id]/route.ts`：GET 不加载行数据，添加缓存
+- `src/app/api/projects/[id]/rows/route.ts`：cursor 分页、权限缓存
+- `src/app/api/projects/[id]/cells/route.ts`：直接 upsert 优化
+- `src/app/api/projects/[id]/cells/batch/route.ts`：分批处理
+- `src/lib/store.ts`：分页状态、`loadMoreRows`、`loadAllRows`
+- `src/components/BatchExecuteDialog.tsx`：打开时加载全量数据
+- `server/websocket-server.ts`：消息批处理队列
+- `prisma/schema.prisma`：连接池配置
+
+---
+
 ## [0.2.20] - 2025-12-01
 
 ### 🚀 新功能

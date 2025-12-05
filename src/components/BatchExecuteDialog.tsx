@@ -44,6 +44,8 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
   const markCellExecuting = useAppStore((state) => state.markCellExecuting);
   const markCellComplete = useAppStore((state) => state.markCellComplete);
   const clearExecutionState = useAppStore((state) => state.clearExecutionState);
+  const loadAllRows = useAppStore((state) => state.loadAllRows);
+  const rowsPagination = useAppStore((state) => state.rowsPagination);
   const rows = currentProject?.data || [];
   
   const [mode, setMode] = useState<'test' | 'batch'>('test');
@@ -51,6 +53,15 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
   const [results, setResults] = useState<ExecuteResult[]>([]);
   const [summary, setSummary] = useState<ExecuteSummary | null>(null);
   const [testRowIndex, setTestRowIndex] = useState(0);
+  const [isLoadingAllData, setIsLoadingAllData] = useState(false);
+  
+  // 打开对话框时，如果有未加载的数据，自动加载全量
+  useEffect(() => {
+    if (open && rowsPagination.hasMore) {
+      setIsLoadingAllData(true);
+      loadAllRows().finally(() => setIsLoadingAllData(false));
+    }
+  }, [open, rowsPagination.hasMore, loadAllRows]);
   
   // 重置状态（仅重置对话框内部状态，不影响后台执行状态）
   useEffect(() => {
@@ -599,6 +610,14 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
             </div>
           )}
           
+          {/* 加载全量数据提示 */}
+          {isLoadingAllData && (
+            <div className="flex items-center gap-2 p-3 bg-blue-50 text-blue-800 rounded-md text-sm">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>正在加载完整数据 ({rows.length}/{rowsPagination.total})...</span>
+            </div>
+          )}
+          
           {/* 配置警告 */}
           {!isConfigValid() && (
             <div className="flex items-center gap-2 p-3 bg-yellow-50 text-yellow-800 rounded-md text-sm">
@@ -617,9 +636,14 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
           </Button>
           <Button
             onClick={handleExecute}
-            disabled={isExecuting || !isConfigValid()}
+            disabled={isExecuting || isLoadingAllData || !isConfigValid()}
           >
-            {isExecuting ? (
+            {isLoadingAllData ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                加载数据中...
+              </>
+            ) : isExecuting ? (
               <>
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                 执行中...

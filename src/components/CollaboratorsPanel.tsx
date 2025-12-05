@@ -34,8 +34,16 @@ export function CollaboratorsPanel() {
     return null;
   }
 
+  // 对活跃用户按 userId 去重（同一用户可能在多个标签页打开）
+  const uniqueActiveUsers = activeUsers.reduce((acc, user) => {
+    if (!acc.find(u => u.userId === user.userId)) {
+      acc.push(user);
+    }
+    return acc;
+  }, [] as ActiveUser[]);
+
   // 将活跃用户转换为协作者格式
-  const collaborators = activeUsers.map(user => {
+  const collaborators = uniqueActiveUsers.map(user => {
     const role: 'owner' | 'editor' = user.userId === currentUser.id ? 'owner' : 'editor';
     return {
       id: user.userId,

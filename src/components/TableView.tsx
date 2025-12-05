@@ -1420,6 +1420,9 @@ export default function TableView() {
   const executingCells = useAppStore((state) => state.executingCells);
   const pendingCells = useAppStore((state) => state.pendingCells);
   const fieldExecutionProgress = useAppStore((state) => state.fieldExecutionProgress);
+  // 无限滚动
+  const rowsPagination = useAppStore((state) => state.rowsPagination);
+  const loadMoreRows = useAppStore((state) => state.loadMoreRows);
 
   const [configPanelFieldId, setConfigPanelFieldId] = useState<string | null>(null);
   const [newFieldId, setNewFieldId] = useState<string | null>(null);
@@ -1544,7 +1547,13 @@ export default function TableView() {
     }
   }, [newFieldId]);
 
-  // 不再使用虚拟滚动，直接渲染所有行
+  // 当有筛选条件时，自动加载全部数据以确保筛选准确
+  useEffect(() => {
+    if (tableFilters.length > 0 && rowsPagination.hasMore && !rowsPagination.isLoadingMore) {
+      // 有筛选条件且还有未加载的数据，持续加载直到全部加载完
+      loadMoreRows();
+    }
+  }, [tableFilters.length, rowsPagination.hasMore, rowsPagination.isLoadingMore, loadMoreRows]);
 
   const filteredData = useMemo(() => {
     if (!currentProject) return [];
@@ -1576,6 +1585,22 @@ export default function TableView() {
     estimateSize: () => 53, // Approximate row height
     overscan: 10,
   });
+
+  // 无限滚动：当滚动到底部时自动加载更多
+  useEffect(() => {
+    const virtualItems = rowVirtualizer.getVirtualItems();
+    if (virtualItems.length === 0) return;
+    
+    const lastItem = virtualItems[virtualItems.length - 1];
+    // 当最后一个可见项接近数据末尾时，加载更多（提前 5 行触发）
+    if (
+      lastItem.index >= filteredData.length - 5 &&
+      rowsPagination.hasMore &&
+      !rowsPagination.isLoadingMore
+    ) {
+      loadMoreRows();
+    }
+  }, [rowVirtualizer.getVirtualItems(), filteredData.length, rowsPagination.hasMore, rowsPagination.isLoadingMore, loadMoreRows]);
 
   const currentView = currentProject?.views.find(
     (v) => v.id === currentProject.currentView
@@ -2089,6 +2114,30 @@ export default function TableView() {
                 </div>
               </div>
             </div>
+
+            {/* 无限滚动加载指示器 */}
+            {rowsPagination.isLoadingMore && (
+              <div className="p-3 border-t bg-muted/30 flex items-center justify-center gap-2 text-sm text-muted-foreground">
+                <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                <span>
+                  {tableFilters.length > 0 
+                    ? '加载完整数据以完成筛选...' 
+                    : '加载更多数据...'}
+                </span>
+              </div>
+            )}
+            
+            {/* 数据加载进度提示 */}
+            {rowsPagination.total > 0 && currentProject && (
+              <div className="px-4 py-1 text-xs text-muted-foreground border-t bg-muted/20 flex items-center justify-between">
+                <span>
+                  已加载 {currentProject.data.length} / {rowsPagination.total} 行
+                </span>
+                {rowsPagination.hasMore && !rowsPagination.isLoadingMore && (
+                  <span className="text-blue-500">滚动加载更多</span>
+                )}
+              </div>
+            )}
 
             {/* Fixed add new row button - Always visible at bottom */}
             <div className="p-4 border-t bg-background flex-shrink-0">

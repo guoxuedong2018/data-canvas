@@ -1,0 +1,79 @@
+# ============================================
+# Docker 构建忽略文件
+# ============================================
+
+# 依赖目录
+node_modules
+.pnp
+.pnp.js
+
+# 构建输出
+.next
+out
+build
+dist
+
+# 测试
+coverage
+*.test.ts
+*.test.tsx
+*.spec.ts
+*.spec.tsx
+__tests__
+stress-test
+
+# 开发工具
+.git
+.gitignore
+.github
+.vscode
+.idea
+*.md
+!README.md
+
+# 环境和配置
+.env
+.env.*
+!.env.example
+*.local
+
+# 日志和缓存
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.npm
+.eslintcache
+*.log
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 临时文件
+tmp
+temp
+*.tmp
+*.temp
+tmp-*.json
+
+# 本地数据库
+*.db
+*.sqlite
+
+# Prisma 迁移锁（构建时不需要）
+# prisma/migrations/migration_lock.toml
+
+# 文档（可选保留）
+docs/
+
+# 备份文件
+*.bak
+*.backup
+
+# 编辑器
+*.swp
+*.swo
+*~
+
+# Bun
+bun.lockb

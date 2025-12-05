@@ -121,6 +121,14 @@ interface AppState {
   // 全局 Loading 覆盖层
   isGlobalLoading: boolean
 
+  // 无限滚动分页状态
+  rowsPagination: {
+    nextCursor: string | null
+    hasMore: boolean
+    total: number
+    isLoadingMore: boolean
+  }
+
   // 批量执行状态
   executingCells: Record<string, boolean>  // 正在执行的单元格 key: `${rowId}-${fieldId}`
   pendingCells: Record<string, boolean>    // 等待执行的单元格
@@ -176,6 +184,12 @@ interface AppState {
   reorderRows: (startIndex: number, endIndex: number) => Promise<void>
   navigateRow: (direction: 'prev' | 'next') => void
 
+  // 无限滚动：加载更多行
+  loadMoreRows: () => Promise<void>
+  // 加载全量数据（用于导出、可视化、历史快照等需要完整数据的场景）
+  // showLoading: 是否显示全局 loading，默认 true
+  loadAllRows: (showLoading?: boolean) => Promise<void>
+
   // 导入导出
   importData: (data: { fields: FieldDefinition[]; rows: DataRow[] }) => Promise<void>
   exportTableData: () => { fields: FieldDefinition[]; rows: DataRow[] }
@@ -207,6 +221,12 @@ export const useAppStore = create<AppState>((set, get) => ({
   isRollingBack: false,
   isGlobalLoading: false,
   filterState: {},
+  rowsPagination: {
+    nextCursor: null,
+    hasMore: false,
+    total: 0,
+    isLoadingMore: false
+  },
   executingCells: {},
   pendingCells: {},
   fieldExecutionProgress: {},
@@ -263,15 +283,49 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     try {
       set({ isLoading: true })
+      
+      // 获取项目基础信息（不含行数据）
       const project = await projectApi.getById(projectId, state.currentUser.id)
       
-      set({
-        currentProjectId: projectId,
-        currentProject: project,
-        selectedRowId: null,
-        selectedFieldId: null,
-        isLoading: false
+      // 使用分页 API 加载首批行数据
+      const rowsResponse = await fetch(`/api/projects/${projectId}/rows?limit=50`, {
+        headers: { 'x-user-id': state.currentUser.id }
       })
+      
+      if (rowsResponse.ok) {
+        const { rows, nextCursor, hasMore, total } = await rowsResponse.json()
+        // 合并首批行数据到项目
+        project.data = rows
+        
+        set({
+          currentProjectId: projectId,
+          currentProject: project,
+          selectedRowId: null,
+          selectedFieldId: null,
+          isLoading: false,
+          rowsPagination: {
+            nextCursor,
+            hasMore,
+            total,
+            isLoadingMore: false
+          }
+        })
+      } else {
+        // 分页 API 失败，使用完整数据（兼容）
+        set({
+          currentProjectId: projectId,
+          currentProject: project,
+          selectedRowId: null,
+          selectedFieldId: null,
+          isLoading: false,
+          rowsPagination: {
+            nextCursor: null,
+            hasMore: false,
+            total: project.data.length,
+            isLoadingMore: false
+          }
+        })
+      }
     } catch (error) {
       console.error('Failed to switch project:', error)
       set({ isLoading: false })
@@ -414,12 +468,45 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (!state.currentUser || !state.currentProjectId) return
 
     try {
+      // 获取项目基础信息
       const project = await projectApi.getById(state.currentProjectId, state.currentUser.id)
       
-      set((s) => ({
-        currentProject: project,
-        projects: s.projects.map(p => p.id === project.id ? project : p)
-      }))
+      // 使用分页 API 加载行数据（保持当前已加载的数据量）
+      // 如果之前已加载全部数据，则重新加载全部
+      const currentDataCount = state.currentProject?.data?.length || 50
+      const shouldLoadAll = !state.rowsPagination.hasMore && state.rowsPagination.total > 0
+      
+      const rowsResponse = await fetch(
+        `/api/projects/${state.currentProjectId}/rows?limit=${shouldLoadAll ? 500 : Math.max(currentDataCount, 50)}`, 
+        { headers: { 'x-user-id': state.currentUser.id } }
+      )
+      
+      if (rowsResponse.ok) {
+        const { rows, nextCursor, hasMore, total } = await rowsResponse.json()
+        project.data = rows
+        
+        set((s) => ({
+          currentProject: project,
+          projects: s.projects.map(p => p.id === project.id ? project : p),
+          rowsPagination: {
+            nextCursor,
+            hasMore,
+            total,
+            isLoadingMore: false
+          }
+        }))
+        
+        // 如果之前已加载全部但这次没加载完，静默继续加载（不显示全局 loading）
+        if (shouldLoadAll && hasMore) {
+          await get().loadAllRows(false)
+        }
+      } else {
+        // 分页 API 失败，使用项目返回的数据（可能是空数组）
+        set((s) => ({
+          currentProject: project,
+          projects: s.projects.map(p => p.id === project.id ? project : p)
+        }))
+      }
     } catch (error) {
       console.error('Failed to reload project:', error)
     }
@@ -889,6 +976,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     const userId = state.currentUser.id
     const fields = state.currentProject.fields
     const previousData = [...state.currentProject.data]
+    const previousPagination = { ...state.rowsPagination }
 
     const newRow: DataRow = {
       id: `row-${Date.now()}`
@@ -910,7 +998,9 @@ export const useAppStore = create<AppState>((set, get) => ({
 
       return {
         currentProject: updatedProject,
-        projects: s.projects.map(p => p.id === s.currentProjectId ? updatedProject : p)
+        projects: s.projects.map(p => p.id === s.currentProjectId ? updatedProject : p),
+        // P2: 新增行时更新 total
+        rowsPagination: { ...s.rowsPagination, total: s.rowsPagination.total + 1 }
       }
     })
 
@@ -935,7 +1025,8 @@ export const useAppStore = create<AppState>((set, get) => ({
         if (!s.currentProject) return s
         return {
           currentProject: { ...s.currentProject, data: previousData },
-          projects: s.projects.map(p => p.id === s.currentProjectId ? { ...p, data: previousData } : p)
+          projects: s.projects.map(p => p.id === s.currentProjectId ? { ...p, data: previousData } : p),
+          rowsPagination: previousPagination
         }
       })
       // 通知用户
@@ -954,6 +1045,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     const userId = state.currentUser.id
     const previousData = [...state.currentProject.data]
     const previousSelectedRowId = state.selectedRowId
+    const previousPagination = { ...state.rowsPagination }
 
     // 立即更新本地状态（乐观更新）
     set((s) => {
@@ -968,7 +1060,9 @@ export const useAppStore = create<AppState>((set, get) => ({
       return {
         currentProject: updatedProject,
         projects: s.projects.map(p => p.id === s.currentProjectId ? updatedProject : p),
-        selectedRowId: s.selectedRowId === rowId ? null : s.selectedRowId
+        selectedRowId: s.selectedRowId === rowId ? null : s.selectedRowId,
+        // P2: 删除行时更新 total
+        rowsPagination: { ...s.rowsPagination, total: Math.max(0, s.rowsPagination.total - 1) }
       }
     })
 
@@ -989,7 +1083,8 @@ export const useAppStore = create<AppState>((set, get) => ({
         return {
           currentProject: { ...s.currentProject, data: previousData },
           projects: s.projects.map(p => p.id === s.currentProjectId ? { ...p, data: previousData } : p),
-          selectedRowId: previousSelectedRowId
+          selectedRowId: previousSelectedRowId,
+          rowsPagination: previousPagination
         }
       })
       // 通知用户
@@ -1043,6 +1138,104 @@ export const useAppStore = create<AppState>((set, get) => ({
     })
   },
 
+  // 无限滚动：加载更多行
+  loadMoreRows: async () => {
+    const state = get()
+    if (!state.currentUser || !state.currentProject) return
+    if (!state.rowsPagination.hasMore || state.rowsPagination.isLoadingMore) return
+
+    try {
+      set((s) => ({
+        rowsPagination: { ...s.rowsPagination, isLoadingMore: true }
+      }))
+
+      const cursor = state.rowsPagination.nextCursor
+      const url = `/api/projects/${state.currentProject.id}/rows?limit=50${cursor ? `&cursor=${cursor}` : ''}`
+      
+      const response = await fetch(url, {
+        headers: { 'x-user-id': state.currentUser.id }
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to load more rows')
+      }
+
+      const { rows, nextCursor, hasMore, total } = await response.json()
+
+      set((s) => ({
+        currentProject: s.currentProject ? {
+          ...s.currentProject,
+          data: [...s.currentProject.data, ...rows]
+        } : null,
+        rowsPagination: {
+          nextCursor,
+          hasMore,
+          total,
+          isLoadingMore: false
+        }
+      }))
+    } catch (error) {
+      console.error('Failed to load more rows:', error)
+      set((s) => ({
+        rowsPagination: { ...s.rowsPagination, isLoadingMore: false }
+      }))
+    }
+  },
+
+  // 加载全量数据（用于导出、可视化、历史快照等需要完整数据的场景）
+  // showLoading: 是否显示全局 loading，默认 true，同步刷新时可设为 false
+  loadAllRows: async (showLoading = true) => {
+    const state = get()
+    if (!state.currentUser || !state.currentProject) return
+    if (!state.rowsPagination.hasMore) return // 已经加载完毕
+
+    try {
+      if (showLoading) {
+        set({ isGlobalLoading: true })
+      }
+
+      // 一次性加载剩余所有数据，使用较大的 limit
+      let cursor = state.rowsPagination.nextCursor
+      let allNewRows: typeof state.currentProject.data = []
+      let hasMore = true
+
+      while (hasMore) {
+        const url = `/api/projects/${state.currentProject.id}/rows?limit=500${cursor ? `&cursor=${cursor}` : ''}`
+        const response = await fetch(url, {
+          headers: { 'x-user-id': state.currentUser.id }
+        })
+
+        if (!response.ok) {
+          throw new Error('Failed to load all rows')
+        }
+
+        const data = await response.json()
+        allNewRows = [...allNewRows, ...data.rows]
+        cursor = data.nextCursor
+        hasMore = data.hasMore
+      }
+
+      set((s) => ({
+        currentProject: s.currentProject ? {
+          ...s.currentProject,
+          data: [...s.currentProject.data, ...allNewRows]
+        } : null,
+        rowsPagination: {
+          nextCursor: null,
+          hasMore: false,
+          total: s.rowsPagination.total,
+          isLoadingMore: false
+        },
+        isGlobalLoading: showLoading ? false : s.isGlobalLoading
+      }))
+    } catch (error) {
+      console.error('Failed to load all rows:', error)
+      if (showLoading) {
+        set({ isGlobalLoading: false })
+      }
+    }
+  },
+
   // ========== 导入导出 ==========
 
   importData: async (data) => {
@@ -1090,10 +1283,20 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (!state.currentUser || !state.currentProject) return
 
     try {
+      // P0: 确保历史快照包含完整数据
+      // 如果还有未加载的行，先加载完毕
+      if (state.rowsPagination.hasMore) {
+        await get().loadAllRows()
+      }
+
+      // 重新获取最新 state（loadAllRows 可能已更新）
+      const latestState = get()
+      if (!latestState.currentProject) return
+
       // 始终保存完整快照（配合后端支持更大的历史保留与快照）
       const snapshot = {
-        fields: state.currentProject.fields,
-        data: state.currentProject.data,
+        fields: latestState.currentProject.fields,
+        data: latestState.currentProject.data,
       }
 
       await historyApi.create(
