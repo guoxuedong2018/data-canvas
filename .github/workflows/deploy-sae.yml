@@ -15,9 +15,9 @@ on:
   workflow_dispatch:  # 允许手动触发
 
 env:
-  REGION: cn-hangzhou
-  REGISTRY: registry.cn-hangzhou.aliyuncs.com
-  NAMESPACE: data-canvas  # 修改为你的 ACR 命名空间
+  REGION: cn-beijing
+  REGISTRY: registry.cn-beijing.aliyuncs.com
+  NAMESPACE: data-canvas
   APP_IMAGE: data-canvas-app
   WS_IMAGE: data-canvas-websocket
 
