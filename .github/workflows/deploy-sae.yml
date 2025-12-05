@@ -55,8 +55,8 @@ jobs:
       - name: Build and push App image
         uses: docker/build-push-action@v5
         with:
-          context: ./data-canvas-app
-          file: ./data-canvas-app/Dockerfile
+          context: .
+          file: ./Dockerfile
           push: true
           tags: |
             ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/${{ env.APP_IMAGE }}:${{ steps.meta.outputs.tags }}
@@ -68,8 +68,8 @@ jobs:
       - name: Build and push WebSocket image
         uses: docker/build-push-action@v5
         with:
-          context: ./data-canvas-app
-          file: ./data-canvas-app/Dockerfile.websocket
+          context: .
+          file: ./Dockerfile.websocket
           push: true
           tags: |
             ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/${{ env.WS_IMAGE }}:${{ steps.meta.outputs.tags }}
