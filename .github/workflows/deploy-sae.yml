@@ -16,7 +16,8 @@ on:
 
 env:
   REGION: cn-beijing
-  REGISTRY: data-canvas-registry.cn-beijing.cr.aliyuncs.com
+  # ACR 个人版地址（SAE 默认有权限拉取同账号下的个人版镜像）
+  REGISTRY: registry.cn-beijing.aliyuncs.com
   NAMESPACE: data-canvas
   APP_IMAGE: data-canvas-app
   WS_IMAGE: data-canvas-websocket
