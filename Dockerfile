@@ -71,6 +71,9 @@ COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 
+# 复制启动脚本
+COPY --from=builder /app/scripts/docker-entrypoint.sh ./docker-entrypoint.sh
+
 # 切换到非 root 用户
 USER nextjs
 
@@ -80,5 +83,5 @@ EXPOSE 3000
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
 
-# 启动命令
-CMD ["node", "server.js"]
+# 启动命令（先执行迁移再启动应用）
+CMD ["sh", "docker-entrypoint.sh"]

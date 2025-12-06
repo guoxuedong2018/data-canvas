@@ -1,5 +1,7 @@
 import type { ActiveUser } from '@/types';
 
+declare const process: { env: { NEXT_PUBLIC_WS_URL?: string } };
+
 const WS_URL = process.env.NEXT_PUBLIC_WS_URL || 'ws://localhost:3001';
 const HEARTBEAT_INTERVAL = 15000; // 15 seconds - 减少心跳频率
 const HEARTBEAT_TIMEOUT = 20000; // 20 seconds - 心跳超时时间
@@ -9,6 +11,7 @@ const LOCAL_CHANNEL_KEY = 'data-canvas-collab';
 const MESSAGE_TIMEOUT = 5000; // 消息确认超时时间
 
 type MessageHandler = (type: string, payload: Record<string, unknown>) => void;
+type TimerId = ReturnType<typeof setTimeout>;
 
 interface PendingMessage {
   id: string;
@@ -26,9 +29,9 @@ export class CollaborationManager {
   private currentUserName: string | null = null;
   private currentUserAvatar: string | undefined = undefined;
   private currentProjectId: string | null = null;
-  private heartbeatTimer: NodeJS.Timeout | null = null;
-  private heartbeatTimeoutTimer: NodeJS.Timeout | null = null;
-  private reconnectTimer: NodeJS.Timeout | null = null;
+  private heartbeatTimer: TimerId | null = null;
+  private heartbeatTimeoutTimer: TimerId | null = null;
+  private reconnectTimer: TimerId | null = null;
   private reconnectAttempts = 0;
   private listeners: Array<(users: ActiveUser[]) => void> = [];
   private messageHandlers: MessageHandler[] = [];
