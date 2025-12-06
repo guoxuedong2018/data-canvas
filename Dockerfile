@@ -32,10 +32,14 @@ COPY . .
 # 禁用 Next.js 遥测
 ENV NEXT_TELEMETRY_DISABLED=1
 
+# 构建时环境变量（NEXT_PUBLIC_* 必须在构建时注入）
+ARG NEXT_PUBLIC_WS_URL
+ENV NEXT_PUBLIC_WS_URL=$NEXT_PUBLIC_WS_URL
+
 # 生成 Prisma Client
 RUN npx prisma generate
 
-# 构建应用
+# 构建应用（此时 NEXT_PUBLIC_WS_URL 会被内联到客户端代码）
 RUN npm run build
 
 # ============================================

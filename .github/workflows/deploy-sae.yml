@@ -61,6 +61,8 @@ jobs:
           tags: |
             ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/${{ env.APP_IMAGE }}:${{ steps.meta.outputs.tags }}
             ${{ env.REGISTRY }}/${{ env.NAMESPACE }}/${{ env.APP_IMAGE }}:latest
+          build-args: |
+            NEXT_PUBLIC_WS_URL=${{ secrets.NEXT_PUBLIC_WS_URL }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
