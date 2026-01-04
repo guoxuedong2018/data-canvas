@@ -5,8 +5,8 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
-import { X, Plus, Trash2 } from 'lucide-react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { X, Plus, Trash2, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -16,11 +16,27 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { Switch } from '@/components/ui/switch';
 import { useAppStore } from '@/lib/store';
-import { getAggregationLabel, isNumericAggregationValid, toLabel } from '@/lib/aggregation';
-import { getFilterInputType } from '@/lib/filterRules';
-import type { Widget, WidgetConfig, AggregationType, DashboardConfig, WidgetFilter } from '@/types/visualize';
+import { getAggregationLabel, isNumericAggregationValid } from '@/lib/aggregation';
+import { FilterConditionList, createNewFilter } from '@/components/FilterConditionList';
+import type { Widget, WidgetConfig, AggregationType, DashboardConfig, WidgetFilter, AggregationRuleType, AggregationRule } from '@/types/visualize';
+
+// 聚合规则类型选项
+const AGGREGATION_RULE_TYPES: { value: AggregationRuleType; label: string; hint: string; example: string }[] = [
+  { value: 'exact', label: '精确匹配', hint: '手动选择要聚合的具体值', example: '选择 "3分"、"2分" 聚合为 "高分"' },
+  { value: 'prefix', label: '前缀匹配', hint: '匹配以指定文本开头的所有值', example: '前缀 "需求" 匹配 "需求满足度-主需遗失"、"需求-其他" 等' },
+  { value: 'suffix', label: '后缀匹配', hint: '匹配以指定文本结尾的所有值', example: '后缀 "-错误" 匹配 "逻辑-错误"、"事实-错误" 等' },
+  { value: 'contains', label: '包含匹配', hint: '匹配包含指定文本的所有值', example: '包含 "满足度" 匹配 "需求满足度-高"、"体验满足度" 等' },
+  { value: 'regex', label: '正则匹配', hint: '使用正则表达式灵活匹配', example: '正则 "^问题.*错误$" 匹配以"问题"开头且以"错误"结尾的值' },
+  { value: 'range', label: '数值范围', hint: '匹配数值在指定范围内的值', example: '范围 80~100 匹配 "85"、"90"、"100" 等' },
+];
 
 interface WidgetConfigPanelProps {
   widget: Widget | null;
@@ -39,18 +55,112 @@ export function WidgetConfigPanel({
 }: WidgetConfigPanelProps) {
   const fields = useAppStore((state) => state.currentProject?.fields || []);
   const rows = useAppStore((state) => state.currentProject?.data || []);
+  const members = useAppStore((state) => state.currentProject?.members || []);
   
   // 本地编辑状态
   const [localTitle, setLocalTitle] = useState('');
   const [localConfig, setLocalConfig] = useState<WidgetConfig | null>(null);
+  
+  // 用于跟踪是否已初始化（防止初始化时触发自动保存）
+  const isInitializedRef = useRef(false);
+  // 用于 debounce 自动保存的定时器
+  const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   // 同步 widget 到本地状态
   useEffect(() => {
     if (widget) {
       setLocalTitle(widget.title);
       setLocalConfig({ ...widget.config });
+      // 短暂延迟后标记为已初始化，避免初始化时触发保存
+      setTimeout(() => {
+        isInitializedRef.current = true;
+      }, 100);
+    } else {
+      isInitializedRef.current = false;
     }
+    
+    // 清理定时器
+    return () => {
+      if (autoSaveTimerRef.current) {
+        clearTimeout(autoSaveTimerRef.current);
+      }
+    };
   }, [widget]);
+  
+  // 实时保存函数（使用 useCallback 避免重复创建）
+  const performAutoSave = useCallback(() => {
+    if (!widget || !localConfig || !isInitializedRef.current) return;
+    
+    const updatedWidgets = config.widgets.map((w) =>
+      w.id === widget.id ? { ...w, title: localTitle, config: localConfig } : w
+    );
+    onConfigChange({ ...config, widgets: updatedWidgets });
+  }, [widget, localTitle, localConfig, config, onConfigChange]);
+  
+  // 监听配置变化，自动保存（带 debounce）
+  useEffect(() => {
+    if (!isInitializedRef.current || !widget || !localConfig) return;
+    
+    // 清除之前的定时器
+    if (autoSaveTimerRef.current) {
+      clearTimeout(autoSaveTimerRef.current);
+    }
+    
+    // 设置新的 debounce 定时器（300ms 后自动保存）
+    autoSaveTimerRef.current = setTimeout(() => {
+      performAutoSave();
+    }, 300);
+    
+    return () => {
+      if (autoSaveTimerRef.current) {
+        clearTimeout(autoSaveTimerRef.current);
+      }
+    };
+  }, [localTitle, localConfig, performAutoSave, widget]);
+
+  // 获取聚合表来源字段的选项值（用于 aggregation-table 配置）
+  // 优先使用字段配置的 options，这是规则匹配的基准
+  const aggregationSourceFieldId = localConfig?.aggregationSourceFieldId;
+  const aggregationSourceField = aggregationSourceFieldId ? fields.find(f => f.id === aggregationSourceFieldId) : null;
+  const aggregationSourceFieldValues = useMemo(() => {
+    // 优先使用字段配置的 options（这是规则匹配的基准）
+    if (aggregationSourceField?.config?.options && aggregationSourceField.config.options.length > 0) {
+      return [...aggregationSourceField.config.options].sort((a: string, b: string) => {
+        const na = parseFloat(a);
+        const nb = parseFloat(b);
+        if (!isNaN(na) && !isNaN(nb)) return nb - na;
+        return a.localeCompare(b);
+      });
+    }
+    
+    // 回退：从实际数据中获取唯一值（拆分多选）
+    if (!aggregationSourceFieldId) return [];
+    
+    const splitCellValue = (cellValue: unknown): string[] => {
+      if (cellValue === undefined || cellValue === null || cellValue === '') {
+        return [];
+      }
+      const strValue = String(cellValue);
+      const parts = strValue.split(/[,;，；\n]+/).map(s => s.trim()).filter(s => s !== '');
+      return parts.length > 0 ? parts : [strValue];
+    };
+    
+    const allValuesSet = new Set<string>();
+    for (const row of rows) {
+      const cellValue = row[aggregationSourceFieldId];
+      const options = splitCellValue(cellValue);
+      for (const option of options) {
+        allValuesSet.add(option);
+      }
+    }
+    
+    return Array.from(allValuesSet).sort((a, b) => {
+      const na = parseFloat(a);
+      const nb = parseFloat(b);
+      if (!isNaN(na) && !isNaN(nb)) return nb - na;
+      return a.localeCompare(b);
+    });
+  }, [aggregationSourceFieldId, rows]);
 
   if (!widget || !localConfig) {
     return null;
@@ -78,36 +188,19 @@ export function WidgetConfigPanel({
     setLocalConfig((prev) => (prev ? { ...prev, ...updates } : null));
   };
 
-  // Filter handlers
+  // Filter handlers - 使用 FilterConditionList 组件
   const addFilter = () => {
     if (!localConfig) return;
-    const newFilter: WidgetFilter = {
-      id: crypto.randomUUID(),
-      fieldId: fields[0]?.id || '',
-      operator: 'eq',
-      value: '',
-      logic: 'and',
-    };
     updateLocalConfig({
-      filters: [...(localConfig.filters || []), newFilter],
+      filters: [...(localConfig.filters || []), createNewFilter(fields)],
     });
   };
 
-  const removeFilter = (index: number) => {
-    if (!localConfig?.filters) return;
-    const newFilters = [...localConfig.filters];
-    newFilters.splice(index, 1);
+  const handleFiltersChange = (newFilters: WidgetFilter[]) => {
     updateLocalConfig({ filters: newFilters });
   };
 
-  const updateFilter = (index: number, updates: Partial<WidgetFilter>) => {
-    if (!localConfig?.filters) return;
-    const newFilters = [...localConfig.filters];
-    newFilters[index] = { ...newFilters[index], ...updates };
-    updateLocalConfig({ filters: newFilters });
-  };
-
-  // Render Filters
+  // Render Filters - 使用共享的 FilterConditionList 组件
   const renderFilterConfig = () => {
     if (!localConfig) return null;
     
@@ -123,127 +216,13 @@ export function WidgetConfigPanel({
           </Button>
         </div>
         
-        <div className="space-y-3">
-          {localConfig.filters?.map((filter, index) => {
-             const uniqueValues = Array.from(new Set(rows.map(r => toLabel(r[filter.fieldId])))).sort();
-             
-             return (
-              <div key={filter.id || index} className="bg-gray-50 dark:bg-gray-800 p-3 rounded-md space-y-2 relative group">
-                <button
-                  onClick={() => removeFilter(index)}
-                  className="absolute top-2 right-2 p-1 text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-  
-                {index > 0 && (
-                  <div className="flex items-center gap-2 mb-2">
-                     <span className="text-xs text-gray-500">关系:</span>
-                     <div className="flex bg-white dark:bg-gray-900 rounded border p-0.5">
-                       <button
-                         className={`px-2 py-0.5 text-xs rounded ${filter.logic === 'and' ? 'bg-blue-100 text-blue-600' : 'text-gray-500'}`}
-                         onClick={() => updateFilter(index, { logic: 'and' })}
-                       >
-                         且 (AND)
-                       </button>
-                       <button
-                         className={`px-2 py-0.5 text-xs rounded ${filter.logic === 'or' ? 'bg-blue-100 text-blue-600' : 'text-gray-500'}`}
-                         onClick={() => updateFilter(index, { logic: 'or' })}
-                       >
-                         或 (OR)
-                       </button>
-                     </div>
-                  </div>
-                )}
-  
-                <div className="grid grid-cols-2 gap-2">
-                  <Select
-                    value={filter.fieldId}
-                    onValueChange={(val) => updateFilter(index, { fieldId: val, value: '' })}
-                  >
-                    <SelectTrigger className="h-8 text-xs">
-                      <SelectValue placeholder="字段" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {fields.map(f => (
-                        <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-  
-                  <Select
-                    value={filter.operator}
-                    onValueChange={(val) => updateFilter(index, { operator: val as any })}
-                  >
-                    <SelectTrigger className="h-8 text-xs">
-                      <SelectValue placeholder="操作符" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="eq">等于</SelectItem>
-                      <SelectItem value="ne">不等于</SelectItem>
-                      <SelectItem value="contains">包含</SelectItem>
-                      <SelectItem value="not_contains">不包含</SelectItem>
-                      <SelectItem value="gt">大于</SelectItem>
-                      <SelectItem value="lt">小于</SelectItem>
-                      <SelectItem value="gte">大于等于</SelectItem>
-                      <SelectItem value="lte">小于等于</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-  
-                <div>
-                  {(() => {
-                    const field = fields.find(f => f.id === filter.fieldId);
-                    const inputType = field ? getFilterInputType(field, rows) : 'text';
-
-                    if (inputType === 'select') {
-                      return (
-                        <Select
-                          value={String(filter.value)}
-                          onValueChange={(val) => updateFilter(index, { value: val })}
-                        >
-                          <SelectTrigger className="h-8 text-xs">
-                            <SelectValue placeholder="选择值" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {uniqueValues.slice(0, 100).map((v, i) => (
-                              <SelectItem key={i} value={String(v)}>{String(v)}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      );
-                    } else if (inputType === 'number') {
-                      return (
-                        <Input
-                          type="number"
-                          className="h-8 text-xs"
-                          placeholder="输入数值"
-                          value={String(filter.value || '')}
-                          onChange={(e) => updateFilter(index, { value: e.target.value })}
-                        />
-                      );
-                    } else {
-                      return (
-                        <Input
-                          className="h-8 text-xs"
-                          placeholder="输入文本"
-                          value={String(filter.value || '')}
-                          onChange={(e) => updateFilter(index, { value: e.target.value })}
-                        />
-                      );
-                    }
-                  })()}
-                </div>
-              </div>
-             );
-          })}
-          
-          {(!localConfig.filters || localConfig.filters.length === 0) && (
-            <div className="text-center py-4 text-xs text-gray-400 border border-dashed rounded">
-              暂无筛选条件
-            </div>
-          )}
-        </div>
+        <FilterConditionList
+          fields={fields}
+          rows={rows}
+          filters={localConfig.filters || []}
+          members={members}
+          onFiltersChange={handleFiltersChange}
+        />
       </div>
     );
   };
@@ -263,6 +242,10 @@ export function WidgetConfigPanel({
         return renderPieConfig();
       case 'table':
         return renderTableConfig();
+      case 'comparison-table':
+        return renderComparisonTableConfig();
+      case 'aggregation-table':
+        return renderAggregationTableConfig();
       default:
         return null;
     }
@@ -662,6 +645,910 @@ export function WidgetConfigPanel({
     </>
   );
 
+  // ============= 多列对比表配置 =============
+  const renderComparisonTableConfig = () => {
+    const comparisonColumns = localConfig.comparisonColumns || [];
+
+    const addComparisonColumn = () => {
+      const newCol = {
+        fieldId: fields[0]?.id || '',
+        label: '',
+        showPercentage: true,
+      };
+      updateLocalConfig({
+        comparisonColumns: [...comparisonColumns, newCol],
+      });
+    };
+
+    const removeComparisonColumn = (index: number) => {
+      const newCols = [...comparisonColumns];
+      newCols.splice(index, 1);
+      updateLocalConfig({ comparisonColumns: newCols });
+    };
+
+    const updateComparisonColumn = (index: number, updates: Partial<typeof comparisonColumns[0]>) => {
+      const newCols = [...comparisonColumns];
+      newCols[index] = { ...newCols[index], ...updates };
+      updateLocalConfig({ comparisonColumns: newCols });
+    };
+
+    return (
+      <>
+        {/* 对比列配置 */}
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              对比列配置
+            </label>
+            <Button variant="outline" size="sm" onClick={addComparisonColumn} className="h-7 px-2">
+              <Plus className="w-3 h-3 mr-1" />
+              添加列
+            </Button>
+          </div>
+          <p className="text-xs text-gray-400 mb-3">
+            选择要对比的字段，行维度将自动提取所有枚举值
+          </p>
+
+          <div className="space-y-3">
+            {comparisonColumns.map((col, index) => (
+              <div key={index} className="bg-gray-50 dark:bg-gray-800 p-3 rounded-md space-y-2 relative group">
+                <button
+                  onClick={() => removeComparisonColumn(index)}
+                  className="absolute top-2 right-2 p-1 text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+
+                <div className="text-xs font-medium text-gray-500 mb-1">列 {index + 1}</div>
+
+                {/* 字段选择 */}
+                <Select
+                  value={col.fieldId || '__placeholder__'}
+                  onValueChange={(val) => updateComparisonColumn(index, { 
+                    fieldId: val === '__placeholder__' ? '' : val,
+                    label: fields.find(f => f.id === val)?.name || ''
+                  })}
+                >
+                  <SelectTrigger className="h-8 text-xs">
+                    <SelectValue placeholder="选择字段" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__placeholder__" disabled>选择字段</SelectItem>
+                    {fields.map((f) => (
+                      <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                {/* 自定义列名 */}
+                <Input
+                  className="h-8 text-xs"
+                  placeholder="自定义列名（可选）"
+                  value={col.label || ''}
+                  onChange={(e) => updateComparisonColumn(index, { label: e.target.value })}
+                />
+
+                {/* 显示占比开关 */}
+                <div className="flex items-center justify-between pt-1">
+                  <span className="text-xs text-gray-600 dark:text-gray-400">显示占比</span>
+                  <Switch
+                    checked={col.showPercentage !== false}
+                    onCheckedChange={(checked) => updateComparisonColumn(index, { showPercentage: checked })}
+                  />
+                </div>
+              </div>
+            ))}
+
+            {comparisonColumns.length === 0 && (
+              <div className="text-center py-6 text-xs text-gray-400 border border-dashed rounded">
+                暂无对比列，点击上方按钮添加
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* 显示选项 */}
+        {comparisonColumns.length >= 1 && (
+          <div className="pt-3 border-t border-gray-100 dark:border-gray-800 space-y-4">
+            {/* 显示平均值 */}
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-gray-700 dark:text-gray-300">显示平均值行</span>
+                <TooltipProvider delayDuration={200}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="inline-flex items-center justify-center flex-shrink-0 w-4 h-4 rounded-full bg-gray-100 dark:bg-gray-700 cursor-help">
+                        <Info className="w-3 h-3 text-gray-500 dark:text-gray-400" />
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent side="right" className="max-w-xs">
+                      <div className="text-xs">
+                        在表格底部显示各列的平均值（总计/行数）
+                      </div>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              </div>
+              <Switch
+                checked={localConfig.showRowAverage || false}
+                onCheckedChange={(checked) => updateLocalConfig({ showRowAverage: checked })}
+              />
+            </div>
+
+            {/* 差值计算 */}
+            {comparisonColumns.length >= 2 && (
+              <div className="p-3 bg-purple-50 dark:bg-purple-900/20 rounded-md">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium text-purple-700 dark:text-purple-300">显示差值</span>
+                    <TooltipProvider delayDuration={200}>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <span className="inline-flex items-center justify-center flex-shrink-0 w-4 h-4 rounded-full bg-purple-100 dark:bg-purple-900/50 cursor-help">
+                            <Info className="w-3 h-3 text-purple-500 dark:text-purple-400" />
+                          </span>
+                        </TooltipTrigger>
+                        <TooltipContent side="right" className="max-w-xs">
+                          <div className="text-xs">
+                            计算每列与参考列的数值差异，正数为绿色，负数为红色
+                          </div>
+                        </TooltipContent>
+                      </Tooltip>
+                    </TooltipProvider>
+                  </div>
+                  <Switch
+                    checked={localConfig.showComparisonDiff || false}
+                    onCheckedChange={(checked) => updateLocalConfig({
+                      showComparisonDiff: checked,
+                      comparisonReferenceColumnId: checked ? (localConfig.comparisonReferenceColumnId || comparisonColumns[0]?.fieldId) : undefined
+                    })}
+                  />
+                </div>
+                
+                {localConfig.showComparisonDiff && (
+                  <div className="mt-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-purple-600 dark:text-purple-400">参考列：</span>
+                      <Select
+                        value={localConfig.comparisonReferenceColumnId || comparisonColumns[0]?.fieldId || '__placeholder__'}
+                        onValueChange={(val) => updateLocalConfig({
+                          comparisonReferenceColumnId: val === '__placeholder__' ? undefined : val
+                        })}
+                      >
+                        <SelectTrigger className="h-7 text-xs flex-1">
+                          <SelectValue placeholder="选择参考列" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__placeholder__" disabled>选择参考列</SelectItem>
+                          {comparisonColumns.filter(col => col.fieldId).map((col) => (
+                            <SelectItem key={col.fieldId} value={col.fieldId}>
+                              {col.label || fields.find(f => f.id === col.fieldId)?.name || col.fieldId}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <p className="text-xs text-purple-500 dark:text-purple-400 mt-1">
+                      其他列将显示与参考列的差值
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </>
+    );
+  };
+
+  // ============= 自定义聚合表配置 =============
+  const renderAggregationTableConfig = () => {
+    const aggregationColumns = localConfig.aggregationColumns || [];
+    // 优先使用新格式 aggregationRulesV2，向后兼容旧格式
+    // 将旧格式转换为新格式以保持类型一致
+    const aggregationRules: AggregationRule[] = localConfig.aggregationRulesV2 || 
+      (localConfig.aggregationRules?.map(r => ({
+        label: r.label,
+        type: 'exact' as AggregationRuleType,
+        values: r.values,
+      })) || []);
+    const summaryMetrics = localConfig.summaryMetrics || [];
+
+    // 对比列操作
+    const addAggregationColumn = () => {
+      const newCol = {
+        fieldId: fields[0]?.id || '',
+        label: '',
+        showPercentage: true,
+      };
+      updateLocalConfig({
+        aggregationColumns: [...aggregationColumns, newCol],
+      });
+    };
+
+    const removeAggregationColumn = (index: number) => {
+      const newCols = [...aggregationColumns];
+      newCols.splice(index, 1);
+      updateLocalConfig({ aggregationColumns: newCols });
+    };
+
+    const updateAggregationColumn = (index: number, updates: Partial<typeof aggregationColumns[0]>) => {
+      const newCols = [...aggregationColumns];
+      newCols[index] = { ...newCols[index], ...updates };
+      updateLocalConfig({ aggregationColumns: newCols });
+    };
+
+    // 聚合规则操作 - 使用新格式 aggregationRulesV2
+    const addAggregationRule = () => {
+      const newRule = {
+        label: '',
+        type: 'exact' as AggregationRuleType, // 默认精确匹配
+        values: [] as string[],
+        pattern: '',
+        range: { min: undefined, max: undefined } as { min?: number; max?: number },
+      };
+      updateLocalConfig({
+        aggregationRulesV2: [...aggregationRules, newRule],
+      });
+    };
+
+    const removeAggregationRule = (index: number) => {
+      const newRules = [...aggregationRules];
+      newRules.splice(index, 1);
+      updateLocalConfig({ aggregationRulesV2: newRules });
+    };
+
+    const updateAggregationRule = (index: number, updates: Partial<typeof aggregationRules[0]>) => {
+      const newRules = [...aggregationRules];
+      newRules[index] = { ...newRules[index], ...updates };
+      updateLocalConfig({ aggregationRulesV2: newRules });
+    };
+
+    // 汇总指标操作
+    const addSummaryMetric = () => {
+      const newMetric = {
+        label: '',
+        type: 'percentage' as const,
+        includeValues: [] as string[],
+      };
+      updateLocalConfig({
+        summaryMetrics: [...summaryMetrics, newMetric],
+      });
+    };
+
+    const removeSummaryMetric = (index: number) => {
+      const newMetrics = [...summaryMetrics];
+      newMetrics.splice(index, 1);
+      updateLocalConfig({ summaryMetrics: newMetrics });
+    };
+
+    const updateSummaryMetric = (index: number, updates: Partial<typeof summaryMetrics[0]>) => {
+      const newMetrics = [...summaryMetrics];
+      newMetrics[index] = { ...newMetrics[index], ...updates };
+      updateLocalConfig({ summaryMetrics: newMetrics });
+    };
+
+    // 使用组件顶层计算的 sourceFieldValues
+    const sourceFieldValues = aggregationSourceFieldValues;
+
+    return (
+      <>
+        {/* 行维度来源字段 */}
+        <div>
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+            行维度来源字段
+          </label>
+          <Select
+            value={localConfig.aggregationSourceFieldId || '__placeholder__'}
+            onValueChange={(val) => updateLocalConfig({ 
+              aggregationSourceFieldId: val === '__placeholder__' ? undefined : val,
+              aggregationRulesV2: [], // 清空规则（使用新格式字段名）
+              aggregationRules: [], // 同时清空旧格式（兼容）
+            })}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="选择字段" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__placeholder__" disabled>选择字段</SelectItem>
+              {fields.map((f) => (
+                <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-gray-400 mt-1">
+            该字段的值将作为行维度，可配置聚合规则
+          </p>
+        </div>
+
+        {/* 聚合规则 */}
+        {aggregationSourceFieldId && (
+          <div className="pt-3 border-t border-gray-100 dark:border-gray-800">
+            {/* 自动聚合开关 */}
+            <div className="mb-4 p-3 bg-purple-50 dark:bg-purple-900/20 rounded-md">
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-medium text-purple-700 dark:text-purple-300">自动前缀聚合</span>
+                  <TooltipProvider delayDuration={200}>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <span className="inline-flex items-center justify-center flex-shrink-0 w-4 h-4 rounded-full bg-purple-100 dark:bg-purple-900/50 cursor-help">
+                          <Info className="w-3 h-3 text-purple-500 dark:text-purple-400" />
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent side="right" className="max-w-xs">
+                        <div className="text-xs">
+                          <div className="font-medium mb-1">自动前缀聚合</div>
+                          <div className="text-gray-300">
+                            根据分隔符自动将选项值分组。例如"需求满足度-好"和"需求满足度-差"会自动聚合为"需求满足度"组。
+                          </div>
+                        </div>
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                </div>
+                <Switch
+                  checked={localConfig.autoAggregation?.enabled || false}
+                  onCheckedChange={(checked) => updateLocalConfig({
+                    autoAggregation: { 
+                      ...localConfig.autoAggregation,
+                      enabled: checked,
+                      delimiter: localConfig.autoAggregation?.delimiter || '-'
+                    }
+                  })}
+                />
+              </div>
+              
+              {localConfig.autoAggregation?.enabled && (
+                <div className="mt-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-purple-600 dark:text-purple-400">分隔符：</span>
+                    <Input
+                      className="h-7 text-xs w-16"
+                      value={localConfig.autoAggregation?.delimiter || '-'}
+                      onChange={(e) => updateLocalConfig({
+                        autoAggregation: {
+                          ...localConfig.autoAggregation,
+                          enabled: true,
+                          delimiter: e.target.value || '-'
+                        }
+                      })}
+                      placeholder="-"
+                    />
+                  </div>
+                  <p className="text-xs text-purple-500 dark:text-purple-400 mt-1">
+                    启用后将忽略下方手动配置的规则
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between mb-2">
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                行聚合规则
+              </label>
+              <Button variant="outline" size="sm" onClick={addAggregationRule} className="h-7 px-2" disabled={localConfig.autoAggregation?.enabled}>
+                <Plus className="w-3 h-3 mr-1" />
+                添加规则
+              </Button>
+            </div>
+            <p className="text-xs text-gray-400 mb-3">
+              将多个值合并为一行显示，未覆盖的值将单独显示
+            </p>
+
+            <div className="space-y-3">
+              {aggregationRules.map((rule, index) => {
+                const ruleType = rule.type || 'exact';
+                const typeConfig = AGGREGATION_RULE_TYPES.find(t => t.value === ruleType);
+                
+                return (
+                <div key={index} className="bg-blue-50 dark:bg-blue-900/20 p-3 rounded-md space-y-2 relative group">
+                  <button
+                    onClick={() => removeAggregationRule(index)}
+                    className="absolute top-2 right-2 p-1 text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+
+                  {/* 聚合后的标签名 */}
+                  <Input
+                    className="h-8 text-xs"
+                    placeholder="聚合后的标签名（如：高分）"
+                    value={rule.label}
+                    onChange={(e) => updateAggregationRule(index, { label: e.target.value })}
+                  />
+
+                  {/* 规则类型选择器 */}
+                  <div>
+                    <div className="flex items-center gap-1.5 mb-1">
+                      <Select
+                        value={ruleType}
+                        onValueChange={(val: AggregationRuleType) => updateAggregationRule(index, { 
+                          type: val,
+                          // 切换类型时清空不相关的配置
+                          values: val === 'exact' ? rule.values : [],
+                          pattern: ['prefix', 'suffix', 'contains', 'regex'].includes(val) ? rule.pattern || '' : '',
+                          range: val === 'range' ? rule.range || { min: undefined, max: undefined } : undefined,
+                        })}
+                      >
+                        <SelectTrigger className="h-8 text-xs flex-1">
+                          <SelectValue placeholder="选择匹配类型" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {AGGREGATION_RULE_TYPES.map((t) => (
+                            <SelectItem key={t.value} value={t.value}>
+                              <div className="flex flex-col">
+                                <span>{t.label}</span>
+                              </div>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <TooltipProvider delayDuration={200}>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span className="inline-flex items-center justify-center flex-shrink-0 w-5 h-5 rounded-full bg-gray-100 dark:bg-gray-700 cursor-help">
+                              <Info className="w-3 h-3 text-gray-500 dark:text-gray-400" />
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent side="right" className="max-w-xs">
+                            <div className="text-xs space-y-1">
+                              <div className="font-medium">{typeConfig?.label}</div>
+                              <div className="text-gray-300">{typeConfig?.hint}</div>
+                              <div className="text-blue-300 italic">示例：{typeConfig?.example}</div>
+                            </div>
+                          </TooltipContent>
+                        </Tooltip>
+                      </TooltipProvider>
+                    </div>
+                  </div>
+
+                  {/* 根据类型显示不同的配置输入 */}
+                  {ruleType === 'exact' && (
+                    <div>
+                      <div className="text-xs text-gray-500 mb-1">选择要聚合的值：</div>
+                      <div className="flex flex-wrap gap-1.5 max-h-24 overflow-auto">
+                        {sourceFieldValues.map((val: string) => {
+                          const isSelected = rule.values?.includes(val);
+                          return (
+                            <button
+                              key={val}
+                              onClick={() => {
+                                const currentValues = rule.values || [];
+                                const newValues = isSelected
+                                  ? currentValues.filter((v: string) => v !== val)
+                                  : [...currentValues, val];
+                                updateAggregationRule(index, { values: newValues });
+                              }}
+                              className={`px-2 py-0.5 text-xs rounded border transition-colors ${
+                                isSelected
+                                  ? 'bg-blue-500 text-white border-blue-500'
+                                  : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-400 border-gray-200 dark:border-gray-700 hover:border-blue-300'
+                              }`}
+                            >
+                              {val}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {(ruleType === 'prefix' || ruleType === 'suffix' || ruleType === 'contains') && (
+                    <div>
+                      <div className="text-xs text-gray-500 mb-1">
+                        {ruleType === 'prefix' && '匹配前缀：'}
+                        {ruleType === 'suffix' && '匹配后缀：'}
+                        {ruleType === 'contains' && '包含文本：'}
+                      </div>
+                      <Input
+                        className="h-8 text-xs"
+                        placeholder={`输入要${ruleType === 'prefix' ? '以此开头' : ruleType === 'suffix' ? '以此结尾' : '包含'}的文本`}
+                        value={rule.pattern || ''}
+                        onChange={(e) => updateAggregationRule(index, { pattern: e.target.value })}
+                      />
+                      {/* 显示匹配预览 */}
+                      {rule.pattern && (() => {
+                        const matchedValues = sourceFieldValues.filter((v: string) => {
+                          if (ruleType === 'prefix') return v.startsWith(rule.pattern || '');
+                          if (ruleType === 'suffix') return v.endsWith(rule.pattern || '');
+                          return v.includes(rule.pattern || '');
+                        });
+                        return (
+                          <div className="mt-1.5 flex items-center gap-1.5 text-xs text-gray-400">
+                            <span>匹配到 {matchedValues.length} 个值</span>
+                            {matchedValues.length > 0 && (
+                              <TooltipProvider delayDuration={200}>
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-green-100 dark:bg-green-900/50 cursor-help">
+                                      <Info className="w-2.5 h-2.5 text-green-600 dark:text-green-400" />
+                                    </span>
+                                  </TooltipTrigger>
+                                  <TooltipContent side="right" className="max-w-xs">
+                                    <div className="text-xs">
+                                      <div className="font-medium mb-1">匹配的值：</div>
+                                      <div className="text-gray-300 max-h-32 overflow-auto">
+                                        {matchedValues.join('、')}
+                                      </div>
+                                    </div>
+                                  </TooltipContent>
+                                </Tooltip>
+                              </TooltipProvider>
+                            )}
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  )}
+
+                  {ruleType === 'regex' && (
+                    <div>
+                      <div className="text-xs text-gray-500 mb-1">正则表达式：</div>
+                      <Input
+                        className="h-8 text-xs font-mono"
+                        placeholder="如：^(问题|故障).*$"
+                        value={rule.pattern || ''}
+                        onChange={(e) => updateAggregationRule(index, { pattern: e.target.value })}
+                      />
+                      {/* 显示匹配预览 */}
+                      {rule.pattern && (() => {
+                        try {
+                          const regex = new RegExp(rule.pattern);
+                          const matchedValues = sourceFieldValues.filter((v: string) => regex.test(v));
+                          return (
+                            <div className="mt-1.5 flex items-center gap-1.5 text-xs text-gray-400">
+                              <span>匹配到 {matchedValues.length} 个值</span>
+                              {matchedValues.length > 0 && (
+                                <TooltipProvider delayDuration={200}>
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-green-100 dark:bg-green-900/50 cursor-help">
+                                        <Info className="w-2.5 h-2.5 text-green-600 dark:text-green-400" />
+                                      </span>
+                                    </TooltipTrigger>
+                                    <TooltipContent side="right" className="max-w-xs">
+                                      <div className="text-xs">
+                                        <div className="font-medium mb-1">匹配的值：</div>
+                                        <div className="text-gray-300 max-h-32 overflow-auto">
+                                          {matchedValues.join('、')}
+                                        </div>
+                                      </div>
+                                    </TooltipContent>
+                                  </Tooltip>
+                                </TooltipProvider>
+                              )}
+                            </div>
+                          );
+                        } catch {
+                          return <div className="mt-1.5 text-xs text-red-400">正则表达式无效</div>;
+                        }
+                      })()}
+                    </div>
+                  )}
+
+                  {ruleType === 'range' && (
+                    <div>
+                      <div className="text-xs text-gray-500 mb-1">数值范围（闭区间）：</div>
+                      <div className="flex items-center gap-2">
+                        <Input
+                          className="h-8 text-xs w-24"
+                          type="number"
+                          placeholder="最小值"
+                          value={rule.range?.min ?? ''}
+                          onChange={(e) => updateAggregationRule(index, { 
+                            range: { 
+                              ...rule.range, 
+                              min: e.target.value ? parseFloat(e.target.value) : undefined 
+                            }
+                          })}
+                        />
+                        <span className="text-gray-400">~</span>
+                        <Input
+                          className="h-8 text-xs w-24"
+                          type="number"
+                          placeholder="最大值"
+                          value={rule.range?.max ?? ''}
+                          onChange={(e) => updateAggregationRule(index, { 
+                            range: { 
+                              ...rule.range, 
+                              max: e.target.value ? parseFloat(e.target.value) : undefined 
+                            }
+                          })}
+                        />
+                      </div>
+                      {/* 显示匹配预览 */}
+                      {(rule.range?.min !== undefined || rule.range?.max !== undefined) && (() => {
+                        const matchedValues = sourceFieldValues.filter((v: string) => {
+                          const num = parseFloat(v);
+                          if (isNaN(num)) return false;
+                          if (rule.range?.min !== undefined && num < rule.range.min) return false;
+                          if (rule.range?.max !== undefined && num > rule.range.max) return false;
+                          return true;
+                        });
+                        return (
+                          <div className="mt-1.5 flex items-center gap-1.5 text-xs text-gray-400">
+                            <span>匹配到 {matchedValues.length} 个值</span>
+                            {matchedValues.length > 0 && (
+                              <TooltipProvider delayDuration={200}>
+                                <Tooltip>
+                                  <TooltipTrigger asChild>
+                                    <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-green-100 dark:bg-green-900/50 cursor-help">
+                                      <Info className="w-2.5 h-2.5 text-green-600 dark:text-green-400" />
+                                    </span>
+                                  </TooltipTrigger>
+                                  <TooltipContent side="right" className="max-w-xs">
+                                    <div className="text-xs">
+                                      <div className="font-medium mb-1">匹配的值：</div>
+                                      <div className="text-gray-300 max-h-32 overflow-auto">
+                                        {matchedValues.join('、')}
+                                      </div>
+                                    </div>
+                                  </TooltipContent>
+                                </Tooltip>
+                              </TooltipProvider>
+                            )}
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  )}
+                </div>
+              );
+              })}
+
+              {aggregationRules.length === 0 && (
+                <div className="text-center py-4 text-xs text-gray-400 border border-dashed rounded">
+                  无聚合规则，所有值将单独显示
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* 对比列配置 */}
+        <div className="pt-3 border-t border-gray-100 dark:border-gray-800">
+          <div className="flex items-center justify-between mb-2">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              对比列配置
+            </label>
+            <Button variant="outline" size="sm" onClick={addAggregationColumn} className="h-7 px-2">
+              <Plus className="w-3 h-3 mr-1" />
+              添加列
+            </Button>
+          </div>
+
+          <div className="space-y-3">
+            {aggregationColumns.map((col, index) => (
+              <div key={index} className="bg-gray-50 dark:bg-gray-800 p-3 rounded-md space-y-2 relative group">
+                <button
+                  onClick={() => removeAggregationColumn(index)}
+                  className="absolute top-2 right-2 p-1 text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+
+                <div className="text-xs font-medium text-gray-500 mb-1">列 {index + 1}</div>
+
+                <Select
+                  value={col.fieldId || '__placeholder__'}
+                  onValueChange={(val) => updateAggregationColumn(index, {
+                    fieldId: val === '__placeholder__' ? '' : val,
+                    label: fields.find(f => f.id === val)?.name || ''
+                  })}
+                >
+                  <SelectTrigger className="h-8 text-xs">
+                    <SelectValue placeholder="选择字段" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__placeholder__" disabled>选择字段</SelectItem>
+                    {fields.map((f) => (
+                      <SelectItem key={f.id} value={f.id}>{f.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Input
+                  className="h-8 text-xs"
+                  placeholder="自定义列名（可选）"
+                  value={col.label || ''}
+                  onChange={(e) => updateAggregationColumn(index, { label: e.target.value })}
+                />
+
+                <div className="flex items-center justify-between pt-1">
+                  <span className="text-xs text-gray-600 dark:text-gray-400">显示占比</span>
+                  <Switch
+                    checked={col.showPercentage !== false}
+                    onCheckedChange={(checked) => updateAggregationColumn(index, { showPercentage: checked })}
+                  />
+                </div>
+              </div>
+            ))}
+
+            {aggregationColumns.length === 0 && (
+              <div className="text-center py-4 text-xs text-gray-400 border border-dashed rounded">
+                暂无对比列，点击上方按钮添加
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* 汇总指标 */}
+        <div className="pt-3 border-t border-gray-100 dark:border-gray-800">
+          <div className="flex items-center justify-between mb-2">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+              汇总指标
+            </label>
+            <Button variant="outline" size="sm" onClick={addSummaryMetric} className="h-7 px-2">
+              <Plus className="w-3 h-3 mr-1" />
+              添加指标
+            </Button>
+          </div>
+          <p className="text-xs text-gray-400 mb-3">
+            在表格底部显示汇总统计，如"3分+2分比例"
+          </p>
+
+          <div className="space-y-3">
+            {summaryMetrics.map((metric, index) => (
+              <div key={index} className="bg-amber-50 dark:bg-amber-900/20 p-3 rounded-md space-y-2 relative group">
+                <button
+                  onClick={() => removeSummaryMetric(index)}
+                  className="absolute top-2 right-2 p-1 text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+
+                {/* 指标名称 */}
+                <Input
+                  className="h-8 text-xs"
+                  placeholder="指标名称（如：3分+2分比例）"
+                  value={metric.label}
+                  onChange={(e) => updateSummaryMetric(index, { label: e.target.value })}
+                />
+
+                {/* 指标类型 */}
+                <Select
+                  value={metric.type}
+                  onValueChange={(val) => updateSummaryMetric(index, { type: val as 'sum' | 'percentage' })}
+                >
+                  <SelectTrigger className="h-8 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="percentage">占比（%）</SelectItem>
+                    <SelectItem value="sum">求和</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                {/* 选择包含的值（从聚合规则的标签或原始值中选择） */}
+                <div>
+                  <div className="text-xs text-gray-500 mb-1">包含的行：</div>
+                  <div className="flex flex-wrap gap-1.5 max-h-24 overflow-auto">
+                    {/* 聚合规则的标签 */}
+                    {aggregationRules.filter(r => r.label).map((rule) => {
+                      const isSelected = metric.includeValues?.includes(rule.label);
+                      return (
+                        <button
+                          key={`rule-${rule.label}`}
+                          onClick={() => {
+                            const newValues = isSelected
+                              ? (metric.includeValues || []).filter(v => v !== rule.label)
+                              : [...(metric.includeValues || []), rule.label];
+                            updateSummaryMetric(index, { includeValues: newValues });
+                          }}
+                          className={`px-2 py-0.5 text-xs rounded border transition-colors ${
+                            isSelected
+                              ? 'bg-amber-500 text-white border-amber-500'
+                              : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-400 border-gray-200 dark:border-gray-700 hover:border-amber-300'
+                          }`}
+                        >
+                          {rule.label}
+                        </button>
+                      );
+                    })}
+                    {/* 未被覆盖的原始值 */}
+                    {sourceFieldValues
+                      .filter((v: string) => !aggregationRules.some(r => r.values?.includes(v)))
+                      .map((val: string) => {
+                        const isSelected = metric.includeValues?.includes(val);
+                        return (
+                          <button
+                            key={`val-${val}`}
+                            onClick={() => {
+                              const newValues = isSelected
+                                ? (metric.includeValues || []).filter((v: string) => v !== val)
+                                : [...(metric.includeValues || []), val];
+                              updateSummaryMetric(index, { includeValues: newValues });
+                            }}
+                            className={`px-2 py-0.5 text-xs rounded border transition-colors ${
+                              isSelected
+                                ? 'bg-amber-500 text-white border-amber-500'
+                                : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-400 border-gray-200 dark:border-gray-700 hover:border-amber-300'
+                            }`}
+                          >
+                            {val}
+                          </button>
+                        );
+                      })}
+                  </div>
+                </div>
+              </div>
+            ))}
+
+            {summaryMetrics.length === 0 && (
+              <div className="text-center py-4 text-xs text-gray-400 border border-dashed rounded">
+                无汇总指标
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* 差值计算配置 */}
+        {aggregationColumns.length >= 2 && (
+          <div className="pt-3 border-t border-gray-100 dark:border-gray-800">
+            <div className="p-3 bg-purple-50 dark:bg-purple-900/20 rounded-md">
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-medium text-purple-700 dark:text-purple-300">显示差值</span>
+                  <TooltipProvider delayDuration={200}>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <span className="inline-flex items-center justify-center flex-shrink-0 w-4 h-4 rounded-full bg-purple-100 dark:bg-purple-900/50 cursor-help">
+                          <Info className="w-3 h-3 text-purple-500 dark:text-purple-400" />
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent side="right" className="max-w-xs">
+                        <div className="text-xs">
+                          计算每列与参考列的数值差异，正数为绿色，负数为红色
+                        </div>
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                </div>
+                <Switch
+                  checked={localConfig.showAggregationDiff || false}
+                  onCheckedChange={(checked) => updateLocalConfig({
+                    showAggregationDiff: checked,
+                    aggregationReferenceColumnId: checked ? (localConfig.aggregationReferenceColumnId || aggregationColumns[0]?.fieldId) : undefined
+                  })}
+                />
+              </div>
+              
+              {localConfig.showAggregationDiff && (
+                <div className="mt-2">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-purple-600 dark:text-purple-400">参考列：</span>
+                    <Select
+                      value={localConfig.aggregationReferenceColumnId || aggregationColumns[0]?.fieldId || '__placeholder__'}
+                      onValueChange={(val) => updateLocalConfig({
+                        aggregationReferenceColumnId: val === '__placeholder__' ? undefined : val
+                      })}
+                    >
+                      <SelectTrigger className="h-7 text-xs flex-1">
+                        <SelectValue placeholder="选择参考列" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__placeholder__" disabled>选择参考列</SelectItem>
+                        {aggregationColumns.filter(col => col.fieldId).map((col) => (
+                          <SelectItem key={col.fieldId} value={col.fieldId}>
+                            {col.label || fields.find(f => f.id === col.fieldId)?.name || col.fieldId}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <p className="text-xs text-purple-500 dark:text-purple-400 mt-1">
+                    其他列将显示与参考列的差值
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </>
+    );
+  };
+
   // 获取图表类型名称
   const getWidgetTypeName = () => {
     const names: Record<string, string> = {
@@ -670,6 +1557,8 @@ export function WidgetConfigPanel({
       line: '折线图',
       pie: '饼图',
       table: '数据表',
+      'comparison-table': '多列对比表',
+      'aggregation-table': '自定义聚合表',
     };
     return names[widget.type] || widget.type;
   };
@@ -712,12 +1601,10 @@ export function WidgetConfigPanel({
       </div>
 
       {/* Footer */}
-      <div className="px-4 py-3 border-t border-gray-200 dark:border-gray-700 flex justify-end gap-2">
-        <Button variant="outline" onClick={onClose}>
-          取消
-        </Button>
-        <Button onClick={handleSave}>
-          保存
+      <div className="px-4 py-3 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between">
+        <span className="text-xs text-gray-400">配置已自动保存</span>
+        <Button onClick={onClose}>
+          完成
         </Button>
       </div>
     </div>

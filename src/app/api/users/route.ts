@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
+import { hashPassword, isValidEmail, isStrongPassword, getAuthenticatedUserId } from '@/lib/auth'
 
-// 获取所有用户 或 创建用户
-export async function GET() {
+// 获取所有用户（需要认证）
+export async function GET(request: NextRequest) {
   try {
+    // 验证请求者身份
+    const userId = getAuthenticatedUserId(request)
+    if (!userId && process.env.NODE_ENV === 'production') {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
     const users = await prisma.user.findMany({
       select: {
         id: true,
@@ -11,6 +18,7 @@ export async function GET() {
         name: true,
         avatar: true,
         createdAt: true,
+        // 不返回密码和敏感信息
       }
     })
     return NextResponse.json(users)
@@ -26,6 +34,20 @@ export async function POST(request: NextRequest) {
     const body = await request.json()
     const { email, name, password, avatar } = body
 
+    // 输入验证
+    if (!email || !name || !password) {
+      return NextResponse.json({ error: '请填写完整信息' }, { status: 400 })
+    }
+
+    if (!isValidEmail(email)) {
+      return NextResponse.json({ error: '邮箱格式不正确' }, { status: 400 })
+    }
+
+    const passwordCheck = isStrongPassword(password)
+    if (!passwordCheck.valid) {
+      return NextResponse.json({ error: passwordCheck.message }, { status: 400 })
+    }
+
     // 检查邮箱是否已存在
     const existingUser = await prisma.user.findUnique({
       where: { email }
@@ -35,12 +57,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '该邮箱已被注册' }, { status: 400 })
     }
 
+    // 加密密码
+    const hashedPassword = await hashPassword(password)
+
     const user = await prisma.user.create({
       data: {
         email,
         name,
-        password, // 生产环境需要加密
-        avatar: avatar || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(email)}`,
+        password: hashedPassword, // 存储加密后的密码
+        avatar: avatar || `https://api.dicebear.com/9.x/fun-emoji/svg?seed=${encodeURIComponent(email)}`,
       },
       select: {
         id: true,

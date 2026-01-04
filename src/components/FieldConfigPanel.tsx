@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { Copy, Trash2, X, Plus, Check, Play, Maximize2, Minimize2, Info, Sparkles, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Copy, Trash2, X, Plus, Check, Play, Maximize2, Minimize2, Info, Sparkles, AlertCircle, CheckCircle2, GripHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -10,7 +10,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { useAppStore } from '@/lib/store';
-import type { FieldType, FieldToolType, AIModelConfig, PythonCodeConfig } from '@/types';
+import { generateUniqueFieldName } from '@/lib/utils';
+import { notify } from '@/lib/notify';
+import type { FieldType, FieldToolType, AIModelConfig, PythonCodeConfig, FieldDefinition, ComponentType } from '@/types';
 import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -22,10 +24,339 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 
-interface FieldConfigPanelProps {
-  fieldId: string;
+// ============= 可拖拽浮窗代码编辑器组件 =============
+interface DraggableCodeEditorProps {
+  pythonCode: string;
+  onCodeChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => void;
+  isPythonCodeValid: boolean;
+  pythonCodeError: string;
+  fieldName: string;
+  pythonInputVars: Array<{ name: string; fieldId: string }>;
+  otherFields: Array<{ id: string; name: string }>;
   onClose: () => void;
-  onDuplicate: (fieldId: string) => void;
+  showAutocomplete: boolean;
+  autocompleteItems: string[];
+  autocompletePosition: { top: number; left: number };
+  selectedAutocompleteIndex: number;
+  setSelectedAutocompleteIndex: (fn: (prev: number) => number) => void;
+  insertAutocomplete: (item: string) => void;
+  setShowAutocomplete: (show: boolean) => void;
+  highlightPythonCode: (code: string) => string;
+  setPythonCode: (code: string) => void;
+}
+
+function DraggableCodeEditor({
+  pythonCode,
+  onCodeChange,
+  isPythonCodeValid,
+  pythonCodeError,
+  fieldName,
+  pythonInputVars,
+  otherFields,
+  onClose,
+  showAutocomplete,
+  autocompleteItems,
+  autocompletePosition,
+  selectedAutocompleteIndex,
+  setSelectedAutocompleteIndex,
+  insertAutocomplete,
+  setShowAutocomplete,
+  highlightPythonCode,
+  setPythonCode,
+}: DraggableCodeEditorProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const codeEditorRef = useRef<HTMLTextAreaElement>(null);
+  const highlightRef = useRef<HTMLDivElement>(null);
+  
+  // 浮窗位置和大小状态 - 初始位置在屏幕中央
+  const [position, setPosition] = useState({ x: 200, y: 100 });
+  const [size, setSize] = useState({ width: 700, height: 450 });
+  const [isDragging, setIsDragging] = useState(false);
+  const [isResizing, setIsResizing] = useState(false);
+  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  
+  // 初始化位置到屏幕中央
+  useEffect(() => {
+    const x = Math.max(50, (window.innerWidth - size.width) / 2);
+    const y = Math.max(50, (window.innerHeight - size.height) / 2);
+    setPosition({ x, y });
+  }, []);
+  
+  // 同步滚动
+  const syncScroll = useCallback(() => {
+    if (codeEditorRef.current && highlightRef.current) {
+      highlightRef.current.scrollTop = codeEditorRef.current.scrollTop;
+      highlightRef.current.scrollLeft = codeEditorRef.current.scrollLeft;
+    }
+  }, []);
+  
+  // 拖拽移动
+  const handleDragStart = useCallback((e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).closest('textarea, button, input')) return;
+    e.preventDefault();
+    setIsDragging(true);
+    setDragOffset({
+      x: e.clientX - position.x,
+      y: e.clientY - position.y,
+    });
+  }, [position]);
+  
+  // 调整大小
+  const handleResizeStart = useCallback((e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsResizing(true);
+  }, []);
+  
+  // 鼠标移动处理
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (isDragging) {
+        const newX = Math.max(0, Math.min(window.innerWidth - size.width, e.clientX - dragOffset.x));
+        const newY = Math.max(0, Math.min(window.innerHeight - 50, e.clientY - dragOffset.y));
+        setPosition({ x: newX, y: newY });
+      }
+      if (isResizing) {
+        const newWidth = Math.max(400, e.clientX - position.x);
+        const newHeight = Math.max(250, e.clientY - position.y);
+        setSize({ width: newWidth, height: newHeight });
+      }
+    };
+    
+    const handleMouseUp = () => {
+      setIsDragging(false);
+      setIsResizing(false);
+    };
+    
+    if (isDragging || isResizing) {
+      document.addEventListener('mousemove', handleMouseMove);
+      document.addEventListener('mouseup', handleMouseUp);
+      return () => {
+        document.removeEventListener('mousemove', handleMouseMove);
+        document.removeEventListener('mouseup', handleMouseUp);
+      };
+    }
+  }, [isDragging, isResizing, dragOffset, position, size]);
+  
+  // 阻止遮罩层事件冒泡
+  const handleOverlayClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    // 点击遮罩不关闭，保持浮窗打开
+  };
+  
+  return (
+    <>
+      {/* 半透明遮罩层 - 阻止外部点击关闭 Popover */}
+      <div
+        className="fixed inset-0 bg-black/50 z-[9998]"
+        data-fullscreen-editor="true"
+        onClick={handleOverlayClick}
+        onPointerDown={(e) => {
+          e.stopPropagation();
+          e.preventDefault();
+        }}
+        onMouseDown={(e) => {
+          e.stopPropagation();
+          e.preventDefault();
+        }}
+      />
+      
+      {/* 可拖拽浮窗 */}
+      <div
+        ref={containerRef}
+        tabIndex={-1}
+        className="fixed z-[9999] bg-white rounded-lg shadow-2xl flex flex-col overflow-hidden border border-gray-300"
+        style={{
+          left: position.x,
+          top: position.y,
+          width: size.width,
+          height: size.height,
+        }}
+        data-fullscreen-editor="true"
+      >
+      {/* 标题栏 - 可拖拽 */}
+      <div
+        className="flex items-center justify-between px-3 py-2 bg-[#f5f5f5] border-b border-gray-200 cursor-move select-none"
+        onMouseDown={handleDragStart}
+      >
+        <div className="flex items-center gap-2">
+          <GripHorizontal className="w-4 h-4 text-gray-400" />
+          <span className="text-sm font-medium text-gray-700">{fieldName || 'Python'} / Query</span>
+        </div>
+        <div className="flex items-center gap-2">
+          {isPythonCodeValid ? (
+            <span className="flex items-center gap-1 text-xs text-green-600">
+              <CheckCircle2 className="w-3 h-3" />
+              格式正确
+            </span>
+          ) : (
+            <span className="flex items-center gap-1 text-xs text-red-500">
+              <AlertCircle className="w-3 h-3" />
+              {pythonCodeError}
+            </span>
+          )}
+          <Button
+            variant="default"
+            size="sm"
+            className="h-7 px-3 text-xs bg-purple-600 hover:bg-purple-700"
+            onClick={onClose}
+          >
+            <Minimize2 className="w-3 h-3 mr-1" />
+            Done
+          </Button>
+        </div>
+      </div>
+      
+      {/* 编辑器主体 */}
+      <div className="flex-1 flex overflow-hidden bg-[#fafafa]">
+        {/* 行号 */}
+        <div className="w-10 bg-[#f0f0f0] border-r border-gray-200 select-none overflow-hidden flex-shrink-0">
+          <div className="py-3 text-right pr-2">
+            {pythonCode.split('\n').map((_, i) => (
+              <div key={i} className="text-[12px] leading-[1.5] text-[#9d9d9f] font-mono">
+                {i + 1}
+              </div>
+            ))}
+          </div>
+        </div>
+        
+        {/* 代码区域 */}
+        <div className="flex-1 relative overflow-hidden">
+          {/* 语法高亮层 */}
+          <div
+            ref={highlightRef}
+            className="absolute inset-0 py-3 pl-3 pr-3 text-[12px] leading-[1.5] font-mono pointer-events-none overflow-hidden whitespace-pre-wrap break-words text-[#383a42]"
+            style={{ 
+              fontFamily: 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace',
+            }}
+            // Security: HTML is safe - generated from highlightPythonCode() which escapes all user input via escapeHtml()
+            // eslint-disable-next-line react/no-danger
+            dangerouslySetInnerHTML={{ __html: highlightPythonCode(pythonCode) + '\n' }}
+          />
+          
+          {/* 代码输入区 */}
+          <textarea
+            ref={codeEditorRef}
+            value={pythonCode}
+            onChange={onCodeChange}
+            onScroll={syncScroll}
+            onKeyDown={(e) => {
+              if (showAutocomplete) {
+                if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  setSelectedAutocompleteIndex(prev => 
+                    prev < autocompleteItems.length - 1 ? prev + 1 : 0
+                  );
+                  return;
+                }
+                if (e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  setSelectedAutocompleteIndex(prev => 
+                    prev > 0 ? prev - 1 : autocompleteItems.length - 1
+                  );
+                  return;
+                }
+                if (e.key === 'Enter' || e.key === 'Tab') {
+                  e.preventDefault();
+                  insertAutocomplete(autocompleteItems[selectedAutocompleteIndex]);
+                  return;
+                }
+                if (e.key === 'Escape') {
+                  setShowAutocomplete(false);
+                  return;
+                }
+              }
+              
+              if (e.key === 'Tab' && !showAutocomplete) {
+                e.preventDefault();
+                const textarea = e.currentTarget;
+                const start = textarea.selectionStart;
+                const end = textarea.selectionEnd;
+                const newValue = pythonCode.substring(0, start) + '    ' + pythonCode.substring(end);
+                setPythonCode(newValue);
+                setTimeout(() => {
+                  if (textarea) {
+                    textarea.selectionStart = textarea.selectionEnd = start + 4;
+                  }
+                }, 0);
+              }
+            }}
+            onBlur={() => setTimeout(() => setShowAutocomplete(false), 150)}
+            className="absolute inset-0 w-full h-full py-3 pl-3 pr-3 text-[12px] leading-[1.5] bg-transparent text-transparent font-mono resize-none focus:outline-none focus:ring-0 border-0 overflow-auto"
+            style={{ 
+              fontFamily: 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace',
+              caretColor: '#383a42',
+              tabSize: 4,
+            }}
+            spellCheck={false}
+            autoFocus
+          />
+          
+          {/* 自动补全菜单 */}
+          {showAutocomplete && autocompleteItems.length > 0 && (
+            <div 
+              className="absolute z-30 bg-white border border-gray-200 rounded-lg shadow-lg py-1 min-w-[150px]"
+              style={{ top: autocompletePosition.top + 16, left: autocompletePosition.left }}
+            >
+              {autocompleteItems.map((item, idx) => (
+                <div
+                  key={item}
+                  className={`px-3 py-1.5 text-sm font-mono cursor-pointer ${
+                    idx === selectedAutocompleteIndex 
+                      ? 'bg-[#4078f2] text-white' 
+                      : 'text-[#383a42] hover:bg-[#f0f0f0]'
+                  }`}
+                  onClick={() => insertAutocomplete(item)}
+                >
+                  <span className={idx === selectedAutocompleteIndex ? 'text-white' : 'text-[#0184bc]'}>{item}</span>
+                  <span className={idx === selectedAutocompleteIndex ? 'text-white/70 ml-2' : 'text-[#a0a1a7] ml-2'}>变量</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+      
+      {/* 底部状态栏 */}
+      <div className="flex items-center justify-between px-3 py-1 bg-[#f5f5f5] border-t border-gray-200 text-xs text-gray-500">
+        <div className="flex items-center gap-3">
+          <span>Python</span>
+          <span>{pythonCode.split('\n').length} 行</span>
+        </div>
+        <div className="flex items-center gap-3">
+          <span>
+            <kbd className="px-1 py-0.5 bg-gray-200 rounded text-[10px]">Tab</kbd> 缩进
+          </span>
+          {pythonInputVars.length > 0 && (
+            <span className="text-purple-600">{pythonInputVars.length} 个变量</span>
+          )}
+        </div>
+      </div>
+      
+      {/* 调整大小手柄 */}
+      <div
+        className="absolute bottom-0 right-0 w-4 h-4 cursor-se-resize"
+        onMouseDown={handleResizeStart}
+        style={{
+          background: 'linear-gradient(135deg, transparent 50%, #ccc 50%)',
+        }}
+      />
+    </div>
+    </>
+  );
+}
+
+// ============= 组件定义 =============
+
+interface FieldConfigPanelProps {
+  /** 字段 ID，为 null 或 undefined 时表示新建模式 */
+  fieldId?: string | null;
+  onClose: () => void;
+  /** 复制字段回调（仅编辑模式有效） */
+  onDuplicate?: (fieldId: string) => void;
+  /** 创建新字段回调（仅新建模式有效） */
+  onCreate?: (field: FieldDefinition) => void;
 }
 
 // 工具类型选项
@@ -45,7 +376,9 @@ const displayFieldTypes: { value: FieldType; label: string; icon: string }[] = [
   { value: 'text', label: 'Text', icon: '📝' },
   { value: 'url', label: 'URL', icon: '🔗' },
   { value: 'image', label: 'Image', icon: '🖼️' },
+  { value: 'images', label: 'Image Gallery', icon: '🖼️' },
   { value: 'video', label: 'Video', icon: '🎥' },
+  { value: 'audio', label: 'Audio', icon: '🎵' },
   { value: 'iframe', label: 'iFrame', icon: '📺' },
 ];
 
@@ -156,15 +489,132 @@ function OptionsEditor({ options, onChange }: OptionsEditorProps) {
   );
 }
 
-export function FieldConfigPanel({ fieldId, onClose, onDuplicate }: FieldConfigPanelProps) {
-  const { currentProject, updateFieldDefinition, deleteField } = useAppStore();
+/**
+ * 解析 URL 字段的 JSON 格式值，提取原始 URL
+ * 支持格式：纯 URL 字符串 或 {"text":"...", "url":"..."}
+ */
+function extractUrlFromLinkValue(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  
+  const strValue = String(value);
+  if (!strValue) return '';
+  
+  // 尝试解析 JSON 格式
+  if (strValue.startsWith('{') && strValue.endsWith('}')) {
+    try {
+      const parsed = JSON.parse(strValue);
+      if (typeof parsed.url === 'string') {
+        return parsed.url;
+      }
+      if (typeof parsed.text === 'string') {
+        return parsed.text;
+      }
+    } catch {
+      // JSON 解析失败，返回原始字符串
+    }
+  }
+  
+  return strValue;
+}
+
+/**
+ * 检测字段数据中是否包含 JSON 格式的链接值
+ */
+function hasJsonLinkValues(data: Array<Record<string, unknown>>, fieldId: string): boolean {
+  for (const row of data) {
+    const value = row[fieldId];
+    if (value && typeof value === 'string' && value.startsWith('{') && value.endsWith('}')) {
+      try {
+        const parsed = JSON.parse(value);
+        if (parsed.text && parsed.url) {
+          return true;
+        }
+      } catch {
+        // 不是有效的 JSON
+      }
+    }
+  }
+  return false;
+}
+
+export function FieldConfigPanel({ fieldId, onClose, onDuplicate, onCreate }: FieldConfigPanelProps) {
+  const { currentProject, currentUser, updateFieldDefinition, deleteField, addField, batchUpdateCells, isOwner } = useAppStore();
+  
+  // 判断是否为新建模式
+  const isCreateMode = !fieldId;
+  
+  // 权限控制：只有 owner 可以删除字段（editor 和 owner 都可以修改配置）
+  const canDeleteField = isOwner();
+  
   const [nameValue, setNameValue] = useState('');
   const [typeValue, setTypeValue] = useState<FieldType>('text');
   const [isPinnedValue, setIsPinnedValue] = useState(false);
   const [optionsValue, setOptionsValue] = useState<string[]>([]);
+  const [descriptionValue, setDescriptionValue] = useState(''); // 字段说明
+  
+  // URL → text 转换警告状态
+  const [urlToTextWarning, setUrlToTextWarning] = useState<string | null>(null);
   
   // 工具类型
   const [toolType, setToolType] = useState<FieldToolType>('user-input');
+  
+  /**
+   * 从数据中收集字段的所有唯一值
+   */
+  const collectFieldValues = (targetFieldId: string): string[] => {
+    if (!currentProject?.data || !targetFieldId) return [];
+    
+    const valuesSet = new Set<string>();
+    for (const row of currentProject.data) {
+      const cellValue = row[targetFieldId];
+      if (cellValue === undefined || cellValue === null || cellValue === '') continue;
+      
+      // 处理可能的逗号分隔值
+      const strValue = String(cellValue);
+      const parts = strValue.split(/[,，;；\n]+/).map(s => s.trim()).filter(Boolean);
+      for (const part of parts) {
+        valuesSet.add(part);
+      }
+    }
+    return Array.from(valuesSet).sort();
+  };
+
+  /**
+   * 处理字段类型变更
+   * 当切换到 single-select 或 multi-select 时，检查数据中是否有不在选项中的值
+   * 当从 url 切换到其他类型时，检查是否需要转换 JSON 格式的链接数据
+   */
+  const handleTypeChange = (newType: FieldType) => {
+    setTypeValue(newType);
+    setUrlToTextWarning(null); // 清除之前的警告
+    
+    // 检查 URL → 其他类型的转换
+    if (!isCreateMode && fieldId && field?.type === 'url' && newType !== 'url') {
+      if (currentProject?.data && hasJsonLinkValues(currentProject.data, fieldId)) {
+        setUrlToTextWarning(
+          '检测到该列存在「显示文本 ≠ 链接地址」的数据。保存后将自动提取原始链接地址作为文本内容。'
+        );
+      }
+    }
+    
+    // 只在编辑模式下，切换到选择类型时检查
+    if (!isCreateMode && fieldId && (newType === 'single-select' || newType === 'multi-select')) {
+      const existingValues = collectFieldValues(fieldId);
+      const currentOptions = new Set(optionsValue);
+      const missingValues = existingValues.filter(v => !currentOptions.has(v));
+      
+      if (missingValues.length > 0) {
+        const typeLabel = newType === 'multi-select' ? '多选' : '单选';
+        const message = `检测到该列数据中有 ${missingValues.length} 个值不在当前选项列表中：\n\n${missingValues.slice(0, 10).join('、')}${missingValues.length > 10 ? `...等 ${missingValues.length} 个` : ''}\n\n是否自动添加到选项列表？`;
+        
+        if (window.confirm(message)) {
+          // 合并现有选项和数据中的值
+          const mergedOptions = [...new Set([...optionsValue, ...missingValues])];
+          setOptionsValue(mergedOptions);
+        }
+      }
+    }
+  };
   
   // AI 配置
   const [aiModel, setAiModel] = useState<AIModelConfig['model']>('deepseek-chat');
@@ -518,16 +968,27 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
   const [isTestingAI, setIsTestingAI] = useState(false);
   const [testResult, setTestResult] = useState<string | null>(null);
 
-  const field = currentProject?.fields.find(f => f.id === fieldId);
+  // 编辑模式：查找现有字段
+  const field = isCreateMode ? null : currentProject?.fields.find(f => f.id === fieldId);
 
-  // 获取其他字段用于变量引用
-  const otherFields = currentProject?.fields.filter(f => f.id !== fieldId) || [];
+  // 获取其他字段用于变量引用（新建模式时获取所有字段）
+  const otherFields = isCreateMode 
+    ? (currentProject?.fields || [])
+    : (currentProject?.fields.filter(f => f.id !== fieldId) || []);
 
   // 追踪是否已初始化，避免每次 field 对象变化都覆盖用户正在编辑的内容
   const initializedFieldIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    // 只在 fieldId 变化时初始化（即打开不同字段的配置面板）
+    // 新建模式：使用默认值
+    if (isCreateMode) {
+      if (initializedFieldIdRef.current === '__create__') return;
+      initializedFieldIdRef.current = '__create__';
+      // 默认值已在 useState 初始化，无需额外设置
+      return;
+    }
+    
+    // 编辑模式：只在 fieldId 变化时初始化（即打开不同字段的配置面板）
     // 如果是同一个 field 的对象引用变化（如 WebSocket 同步），不重新初始化
     if (!field || initializedFieldIdRef.current === fieldId) return;
     
@@ -537,6 +998,7 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
     setTypeValue(field.type);
     setOptionsValue(field.config?.options || []);
     setIsPinnedValue(Boolean(field.isPinned));
+    setDescriptionValue(field.config?.description || '');
     
     // 加载工具配置
     const tool = field.config?.tool || 'user-input';
@@ -587,9 +1049,10 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
       setPythonInputVars([]);
       setPythonTimeout(30);
     }
-  }, [fieldId, field]);
+  }, [fieldId, field, isCreateMode]);
 
-  if (!currentProject || !field) return null;
+  // 编辑模式下，如果没有找到字段则不渲染
+  if (!currentProject || (!isCreateMode && !field)) return null;
 
   // 插入变量到 Prompt
   const insertVariable = (fieldName: string, target: 'system' | 'user') => {
@@ -601,14 +1064,119 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
     }
   };
 
+  // 获取组件类型
+  const getComponentType = (fieldType: FieldType): ComponentType => {
+    const typeMap: Record<FieldType, ComponentType> = {
+      'text': 'textarea',
+      'markdown': 'markdown-editor',
+      'url': 'input',
+      'image': 'image-viewer',
+      'images': 'image-gallery',
+      'video': 'video-player',
+      'audio': 'audio-player',
+      'iframe': 'iframe-embed',
+      'number': 'number-input',
+      'single-select': 'select',
+      'multi-select': 'multi-select',
+      'assignee': 'assignee-select',
+      'json': 'json-editor',
+    };
+    return typeMap[fieldType] || 'input';
+  };
+
+  // 新建字段
+  const handleCreate = async () => {
+    if (!nameValue.trim()) return;
+    
+    setIsSaving(true);
+    try {
+      const config: FieldDefinition['config'] = {
+        tool: toolType,
+        options: optionsValue.length > 0 ? optionsValue : undefined,
+        description: descriptionValue.trim() || undefined,
+        reasoningEffort: 'Low',
+        aiCitations: false,
+        prompt: '',
+      };
+      
+      // 保存 AI 配置
+      if (toolType === 'ai-model') {
+        config.aiConfig = {
+          model: aiModel,
+          systemPrompt: aiSystemPrompt,
+          userPromptTemplate: aiUserPrompt,
+          temperature: aiTemperature,
+          maxTokens: aiMaxTokens,
+        };
+      }
+      
+      // 保存 Python 配置
+      if (toolType === 'python') {
+        config.pythonConfig = {
+          code: pythonCode,
+          inputVariables: pythonInputVars,
+          timeout: pythonTimeout,
+        };
+      }
+
+      const newField: FieldDefinition = {
+        id: `field-${Date.now()}`,
+        name: nameValue.trim(),
+        type: typeValue,
+        componentType: getComponentType(typeValue),
+        isPinned: isPinnedValue,
+        config,
+        layout: {
+          x: 0,
+          y: 0,
+          w: 4,
+          h: 4
+        }
+      };
+
+      // 创建字段
+      await addField(newField);
+      
+      // 如果有外部回调，额外调用
+      if (onCreate) {
+        onCreate(newField);
+      }
+      
+      setSaveSuccess(true);
+      setTimeout(() => {
+        setSaveSuccess(false);
+        onClose();
+      }, 500);
+    } catch (error) {
+      console.error('创建失败:', error);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  // 保存字段修改（编辑模式）
   const handleSave = async () => {
+    if (!field || !fieldId) return;
+    
     setIsSaving(true);
     setSaveSuccess(false);
     try {
+      // 检查字段名是否与其他字段重复（排除当前字段）
+      const trimmedName = nameValue.trim() || field.name;
+      const existingNames = currentProject?.fields
+        .filter(f => f.id !== fieldId)
+        .map(f => f.name) || [];
+      const uniqueName = generateUniqueFieldName(trimmedName, existingNames);
+      
+      if (uniqueName !== trimmedName) {
+        notify.info(`字段名 "${trimmedName}" 已存在，已自动重命名为 "${uniqueName}"`);
+      }
+      
       const config: typeof field.config = {
         ...field.config,
         tool: toolType,
         options: optionsValue,
+        description: descriptionValue.trim() || undefined, // 保存字段说明
       };
       
       // 保存 AI 配置
@@ -631,8 +1199,32 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
         };
       }
       
+      // 如果从 URL 类型改为其他类型，需要转换 JSON 格式的链接数据
+      if (field.type === 'url' && typeValue !== 'url' && currentProject?.data) {
+        const cellUpdates: Array<{ rowId: string; fieldId: string; value: unknown }> = [];
+        
+        for (const row of currentProject.data) {
+          const cellValue = row[fieldId];
+          if (cellValue && typeof cellValue === 'string' && cellValue.startsWith('{')) {
+            const extractedUrl = extractUrlFromLinkValue(cellValue);
+            if (extractedUrl !== cellValue) {
+              cellUpdates.push({
+                rowId: row.id,
+                fieldId,
+                value: extractedUrl
+              });
+            }
+          }
+        }
+        
+        // 批量更新单元格数据
+        if (cellUpdates.length > 0) {
+          await batchUpdateCells(cellUpdates);
+        }
+      }
+      
       await updateFieldDefinition(fieldId, {
-        name: nameValue.trim() || field.name,
+        name: uniqueName,
         type: typeValue,
         componentType: getComponentType(typeValue),
         config,
@@ -663,7 +1255,10 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
       
       const response = await fetch('/api/execute/ai', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          'x-user-id': currentUser?.id || '',
+        },
         body: JSON.stringify({
           projectId: currentProject.id,
           fieldId,
@@ -693,45 +1288,21 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
   };
 
   const handleDelete = () => {
+    if (!field || !fieldId) return;
     if (window.confirm(`确定要删除字段 "${field.name}" 吗？`)) {
       deleteField(fieldId);
       onClose();
     }
   };
 
-  const getComponentType = (type: FieldType): import('@/types').ComponentType => {
-    switch (type) {
-      case 'text':
-        return 'textarea';
-      case 'markdown':
-        return 'markdown-editor';
-      case 'image':
-        return 'image-viewer';
-      case 'video':
-        return 'video-player';
-      case 'iframe':
-        return 'iframe-embed';
-      case 'number':
-        return 'number-input';
-      case 'single-select':
-        return 'select';
-      case 'multi-select':
-        return 'multi-select';
-      case 'json':
-        return 'json-editor';
-      case 'assignee':
-        return 'assignee-select';
-      default:
-        return 'input';
-    }
-  };
-
-  const hasChanges =
+  // 编辑模式下检查是否有变化
+  const hasChanges = !isCreateMode && field ? (
     nameValue !== field.name ||
     typeValue !== field.type ||
     toolType !== (field.config?.tool || 'user-input') ||
     JSON.stringify(optionsValue) !== JSON.stringify(field.config?.options || []) ||
     isPinnedValue !== Boolean(field.isPinned) ||
+    descriptionValue !== (field.config?.description || '') ||
     // AI 配置变化
     (toolType === 'ai-model' && (
       aiModel !== field.config?.aiConfig?.model ||
@@ -743,10 +1314,25 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
       pythonCode !== (field.config?.pythonConfig?.code || '') ||
       JSON.stringify(pythonInputVars) !== JSON.stringify(field.config?.pythonConfig?.inputVariables || []) ||
       pythonTimeout !== (field.config?.pythonConfig?.timeout ?? 30)
-    ));
+    ))
+  ) : false;
 
   return (
-    <div className="bg-white rounded-lg shadow-xl w-full max-w-md max-h-[70vh] flex flex-col">
+    <div className="h-full bg-white shadow-2xl flex flex-col">
+      {/* 顶部标题栏 */}
+      <div className="flex items-center justify-between px-4 py-3 border-b">
+        <h2 className="text-sm font-semibold text-gray-800">字段配置</h2>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-6 w-6 p-0"
+          onClick={onClose}
+        >
+          <X className="w-4 h-4" />
+        </Button>
+      </div>
+      
+      {/* 滚动内容区 */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {/* 字段名称 */}
         <div>
@@ -765,7 +1351,7 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
         {/* 字段类型 */}
         <div>
           <label className="text-xs font-medium text-gray-700 block mb-1">字段类型</label>
-          <Select value={typeValue} onValueChange={(v) => setTypeValue(v as FieldType)}>
+          <Select value={typeValue} onValueChange={(v) => handleTypeChange(v as FieldType)}>
             <SelectTrigger className="h-8 text-xs">
               <SelectValue placeholder="选择字段类型" />
             </SelectTrigger>
@@ -787,6 +1373,12 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
               ))}
             </SelectContent>
           </Select>
+          {/* URL → 其他类型转换警告 */}
+          {urlToTextWarning && (
+            <div className="mt-2 p-2 bg-amber-50 border border-amber-200 rounded text-xs text-amber-700">
+              ⚠️ {urlToTextWarning}
+            </div>
+          )}
         </div>
 
         {/* 列置顶 */}
@@ -796,6 +1388,21 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
             <p className="text-[10px] text-gray-500">开启后字段固定在表格左侧</p>
           </div>
           <Switch checked={isPinnedValue} onCheckedChange={(checked) => setIsPinnedValue(checked)} />
+        </div>
+
+        {/* 字段说明（非必填） */}
+        <div>
+          <label htmlFor="field-description" className="text-xs font-medium text-gray-700 block mb-1">
+            填写说明 <span className="text-gray-400 font-normal">(选填)</span>
+          </label>
+          <Textarea
+            id="field-description"
+            value={descriptionValue}
+            onChange={(e) => setDescriptionValue(e.target.value)}
+            placeholder="输入该字段的填写要求或说明，将在 Review 模式下显示..."
+            className="text-xs min-h-[60px] resize-none"
+            rows={2}
+          />
         </div>
 
         {/* 选项配置（仅 select 类型） */}
@@ -969,7 +1576,13 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
                       variant="ghost"
                       size="sm"
                       className="h-6 w-6 p-0"
-                      onClick={() => setIsCodeEditorFullscreen(true)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        e.preventDefault();
+                        setIsCodeEditorFullscreen(true);
+                      }}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onMouseDown={(e) => e.stopPropagation()}
                       title="全屏编辑"
                     >
                       <Maximize2 className="w-3 h-3" />
@@ -997,6 +1610,8 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
                     style={{ 
                       fontFamily: 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace',
                     }}
+                    // Security: HTML is safe - generated from highlightPythonCode() which escapes all user input via escapeHtml()
+                    // eslint-disable-next-line react/no-danger
                     dangerouslySetInnerHTML={{ __html: highlightPythonCode(pythonCode) + '\n' }}
                   />
                   
@@ -1115,8 +1730,9 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
                 ) : (
                   <div className="space-y-2">
                     {pythonInputVars.map((v, idx) => (
-                      <div key={idx} className="flex items-center gap-2 p-2 bg-white rounded border border-yellow-200">
-                        <Input
+                      <div key={idx} className="flex items-center gap-2 p-2 bg-white rounded border border-yellow-200 min-w-0">
+                        <input
+                          type="text"
                           value={v.name}
                           onChange={(e) => {
                             const newVars = [...pythonInputVars];
@@ -1124,9 +1740,9 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
                             setPythonInputVars(newVars);
                           }}
                           placeholder="变量名"
-                          className="h-7 text-xs flex-1 font-mono"
+                          className="h-7 text-xs w-20 min-w-0 font-mono rounded-md border border-gray-300 bg-white px-2 focus:outline-none focus:ring-1 focus:ring-blue-500"
                         />
-                        <span className="text-gray-400 text-xs">←</span>
+                        <span className="text-gray-400 text-xs shrink-0">←</span>
                         <select
                           value={v.fieldId}
                           onChange={(e) => {
@@ -1134,7 +1750,7 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
                             newVars[idx].fieldId = e.target.value;
                             setPythonInputVars(newVars);
                           }}
-                          className="h-7 text-xs flex-1 rounded border border-gray-200 px-2"
+                          className="h-7 text-xs flex-1 min-w-0 rounded border border-gray-300 bg-white px-2 truncate"
                         >
                           <option value="">选择字段</option>
                           {otherFields.map(f => (
@@ -1144,7 +1760,7 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="h-7 w-7 p-0 text-gray-400 hover:text-red-500"
+                          className="h-7 w-7 p-0 text-gray-400 hover:text-red-500 shrink-0"
                           onClick={() => {
                             const newVars = pythonInputVars.filter((_, i) => i !== idx);
                             setPythonInputVars(newVars);
@@ -1202,225 +1818,96 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
 
       {/* 底部操作区 */}
       <div className="border-t p-4 space-y-3">
-        <div className="space-y-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="w-full justify-start text-xs h-8"
-            onClick={() => onDuplicate(fieldId)}
-          >
-            <Copy className="w-3 h-3 mr-2" />
-            复制新增
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="w-full justify-start text-destructive hover:text-destructive text-xs h-8"
-            onClick={handleDelete}
-          >
-            <Trash2 className="w-3 h-3 mr-2" />
-            删除字段
-          </Button>
-        </div>
-        <div className="flex justify-end">
-          <Button
-            onClick={handleSave}
-            disabled={isSaving || saveSuccess || !hasChanges}
-            className="h-8 text-xs w-24"
-          >
-            {isSaving ? '保存中...' : saveSuccess ? <Check className="w-4 h-4" /> : '保存更改'}
-          </Button>
+        {/* 编辑模式：显示复制和删除按钮 */}
+        {!isCreateMode && (
+          <div className="space-y-2">
+            {onDuplicate && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full justify-start text-xs h-8"
+                onClick={() => onDuplicate(fieldId)}
+              >
+                <Copy className="w-3 h-3 mr-2" />
+                复制新增
+              </Button>
+            )}
+            {canDeleteField ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full justify-start text-destructive hover:text-destructive text-xs h-8"
+                onClick={handleDelete}
+              >
+                <Trash2 className="w-3 h-3 mr-2" />
+                删除字段
+              </Button>
+            ) : (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full justify-start text-gray-400 cursor-not-allowed text-xs h-8"
+                disabled
+                title="仅项目所有者可删除字段"
+              >
+                <Trash2 className="w-3 h-3 mr-2" />
+                删除字段
+              </Button>
+            )}
+          </div>
+        )}
+        <div className="flex justify-end gap-2">
+          {isCreateMode ? (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 text-xs"
+                onClick={onClose}
+              >
+                取消
+              </Button>
+              <Button
+                onClick={handleCreate}
+                disabled={isSaving || saveSuccess || !nameValue.trim()}
+                className="h-8 text-xs w-24"
+              >
+                {isSaving ? '创建中...' : saveSuccess ? <Check className="w-4 h-4" /> : '确定创建'}
+              </Button>
+            </>
+          ) : (
+            <Button
+              onClick={handleSave}
+              disabled={isSaving || saveSuccess || !hasChanges}
+              className="h-8 text-xs w-24"
+            >
+              {isSaving ? '保存中...' : saveSuccess ? <Check className="w-4 h-4" /> : '保存更改'}
+            </Button>
+          )}
         </div>
       </div>
 
-      {/* 全屏代码编辑器弹窗 - 使用 Portal 渲染到 body */}
+      {/* 可拖拽浮窗式代码编辑器 - 使用 Portal 渲染到 body */}
       {isCodeEditorFullscreen && typeof document !== 'undefined' && createPortal(
-        <div className="fixed inset-0 z-[9999] bg-black/50 flex items-center justify-center p-6">
-          <div className="w-full h-full max-w-6xl bg-white rounded-xl flex flex-col overflow-hidden shadow-2xl">
-            {/* 标题栏 - One Light 风格 */}
-            <div className="flex items-center justify-between px-4 py-2.5 bg-[#f0f0f0] border-b border-gray-200">
-              <div className="flex items-center gap-3">
-                <span className="text-sm text-[#383a42] font-medium">Python 代码编辑器</span>
-                <span className="text-xs text-[#a0a1a7]">{field?.name}</span>
-                {isPythonCodeValid ? (
-                  <span className="flex items-center gap-1 text-xs text-[#50a14f]">
-                    <CheckCircle2 className="w-3 h-3" />
-                    格式正确
-                  </span>
-                ) : (
-                  <span className="flex items-center gap-1 text-xs text-[#e45649]">
-                    <AlertCircle className="w-3 h-3" />
-                    {pythonCodeError}
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-[#a0a1a7]">{pythonCode.split('\n').length} 行</span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 w-7 p-0 text-[#696c77] hover:text-[#383a42] hover:bg-gray-200"
-                  onClick={() => setIsCodeEditorFullscreen(false)}
-                >
-                  <Minimize2 className="w-4 h-4" />
-                </Button>
-              </div>
-            </div>
-            
-            {/* 编辑器主体 */}
-            <div className="flex-1 flex overflow-hidden bg-[#fafafa]">
-              {/* 行号 */}
-              <div className="w-14 bg-[#f0f0f0] border-r border-gray-200 select-none overflow-hidden">
-                <div className="py-4 text-right pr-3">
-                  {pythonCode.split('\n').map((_, i) => (
-                    <div key={i} className="text-[13px] leading-[1.6] text-[#9d9d9f] font-mono">
-                      {i + 1}
-                    </div>
-                  ))}
-                </div>
-              </div>
-              
-              {/* 代码区域 */}
-              <div className="flex-1 relative overflow-hidden">
-                {/* 语法高亮层 */}
-                <div
-                  ref={fullscreenHighlightRef}
-                  className="absolute inset-0 py-4 pl-4 pr-4 text-[13px] leading-[1.6] font-mono pointer-events-none overflow-hidden whitespace-pre-wrap break-words text-[#383a42]"
-                  style={{ 
-                    fontFamily: 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace',
-                  }}
-                  dangerouslySetInnerHTML={{ __html: highlightPythonCode(pythonCode) + '\n' }}
-                />
-                
-                {/* 代码输入区 */}
-                <textarea
-                  ref={fullscreenCodeEditorRef}
-                  value={pythonCode}
-                  onChange={handleCodeChange}
-                  onScroll={syncFullscreenScroll}
-                  onKeyDown={(e) => {
-                    if (showAutocomplete) {
-                      if (e.key === 'ArrowDown') {
-                        e.preventDefault();
-                        setSelectedAutocompleteIndex(prev => 
-                          prev < autocompleteItems.length - 1 ? prev + 1 : 0
-                        );
-                        return;
-                      }
-                      if (e.key === 'ArrowUp') {
-                        e.preventDefault();
-                        setSelectedAutocompleteIndex(prev => 
-                          prev > 0 ? prev - 1 : autocompleteItems.length - 1
-                        );
-                        return;
-                      }
-                      if (e.key === 'Enter' || e.key === 'Tab') {
-                        e.preventDefault();
-                        insertAutocomplete(autocompleteItems[selectedAutocompleteIndex]);
-                        return;
-                      }
-                      if (e.key === 'Escape') {
-                        setShowAutocomplete(false);
-                        return;
-                      }
-                    }
-                    
-                    if (e.key === 'Tab' && !showAutocomplete) {
-                      e.preventDefault();
-                      const textarea = e.currentTarget;
-                      const start = textarea.selectionStart;
-                      const end = textarea.selectionEnd;
-                      const newValue = pythonCode.substring(0, start) + '    ' + pythonCode.substring(end);
-                      setPythonCode(newValue);
-                      setTimeout(() => {
-                        if (textarea) {
-                          textarea.selectionStart = textarea.selectionEnd = start + 4;
-                        }
-                      }, 0);
-                    }
-                    
-                    if (e.key === 'Escape' && !showAutocomplete) {
-                      setIsCodeEditorFullscreen(false);
-                    }
-                  }}
-                  onBlur={() => setTimeout(() => setShowAutocomplete(false), 150)}
-                  className="absolute inset-0 w-full h-full py-4 pl-4 pr-4 text-[13px] leading-[1.6] bg-transparent text-transparent font-mono resize-none focus:outline-none focus:ring-0 border-0 overflow-auto"
-                  style={{ 
-                    fontFamily: 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace',
-                    caretColor: '#383a42',
-                    tabSize: 4,
-                  }}
-                  spellCheck={false}
-                  autoFocus
-                />
-                
-                {/* 自动补全菜单 */}
-                {showAutocomplete && autocompleteItems.length > 0 && (
-                  <div 
-                    className="absolute z-30 bg-white border border-gray-200 rounded-lg shadow-lg py-1 min-w-[150px]"
-                    style={{ top: autocompletePosition.top + 16, left: autocompletePosition.left }}
-                  >
-                    {autocompleteItems.map((item, idx) => (
-                      <div
-                        key={item}
-                        className={`px-3 py-1.5 text-sm font-mono cursor-pointer ${
-                          idx === selectedAutocompleteIndex 
-                            ? 'bg-[#4078f2] text-white' 
-                            : 'text-[#383a42] hover:bg-[#f0f0f0]'
-                        }`}
-                        onClick={() => insertAutocomplete(item)}
-                      >
-                        <span className={idx === selectedAutocompleteIndex ? 'text-white' : 'text-[#0184bc]'}>{item}</span>
-                        <span className={idx === selectedAutocompleteIndex ? 'text-white/70 ml-2' : 'text-[#a0a1a7] ml-2'}>变量</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-              
-              {/* 已配置变量面板 */}
-              <div className="w-52 bg-[#f0f0f0] border-l border-gray-200 p-4 overflow-auto">
-                <p className="text-xs font-medium text-[#383a42] mb-3">已配置变量</p>
-                {pythonInputVars.length === 0 ? (
-                  <p className="text-xs text-[#a0a1a7]">暂无变量</p>
-                ) : (
-                  <div className="space-y-2">
-                    {pythonInputVars.map((v, idx) => (
-                      <div key={idx} className="text-xs bg-white rounded px-2 py-1.5 border border-gray-200">
-                        <span className="text-[#0184bc] font-mono font-medium">{v.name || '(未命名)'}</span>
-                        <span className="text-[#a0a1a7] ml-1">←</span>
-                        <span className="text-[#383a42] ml-1">
-                          {otherFields.find(f => f.id === v.fieldId)?.name || '(未选择)'}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-                <div className="mt-4 p-2 bg-white rounded border border-gray-200">
-                  <p className="text-[10px] text-[#a0a1a7]">
-                    提示: 输入 <code className="bg-[#f0f0f0] px-1 rounded text-[#a626a4]">input.get("</code> 触发补全
-                  </p>
-                </div>
-              </div>
-            </div>
-            
-            {/* 底部状态栏 */}
-            <div className="flex items-center justify-between px-4 py-1.5 bg-[#4078f2] text-white text-xs">
-              <div className="flex items-center gap-4">
-                <span>Python</span>
-                <span>UTF-8</span>
-              </div>
-              <div className="flex items-center gap-4">
-                <span>
-                  <kbd className="px-1.5 py-0.5 bg-white/20 rounded text-[10px]">Tab</kbd> 缩进
-                </span>
-                <span>
-                  <kbd className="px-1.5 py-0.5 bg-white/20 rounded text-[10px]">Esc</kbd> 关闭
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>,
+        <DraggableCodeEditor
+          pythonCode={pythonCode}
+          onCodeChange={handleCodeChange}
+          isPythonCodeValid={isPythonCodeValid}
+          pythonCodeError={pythonCodeError || ''}
+          fieldName={field?.name || ''}
+          pythonInputVars={pythonInputVars}
+          otherFields={otherFields}
+          onClose={() => setIsCodeEditorFullscreen(false)}
+          showAutocomplete={showAutocomplete}
+          autocompleteItems={autocompleteItems}
+          autocompletePosition={autocompletePosition}
+          selectedAutocompleteIndex={selectedAutocompleteIndex}
+          setSelectedAutocompleteIndex={setSelectedAutocompleteIndex}
+          insertAutocomplete={insertAutocomplete}
+          setShowAutocomplete={setShowAutocomplete}
+          highlightPythonCode={highlightPythonCode}
+          setPythonCode={setPythonCode}
+        />,
         document.body
       )}
     </div>

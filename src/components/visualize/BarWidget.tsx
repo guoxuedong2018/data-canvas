@@ -17,29 +17,35 @@ import {
 } from 'recharts';
 import { useAppStore } from '@/lib/store';
 import { computeAggregation, applyFilters, toLabel } from '@/lib/aggregation';
-import type { Widget } from '@/types/visualize';
+import type { Widget, WidgetFilter } from '@/types/visualize';
 
 interface BarWidgetProps {
   widget: Widget;
   onDrillDown?: (title: string, rows: any[]) => void;
+  /** 外部筛选条件（来自容器） */
+  externalFilters?: WidgetFilter[];
 }
 
-export function BarWidget({ widget, onDrillDown }: BarWidgetProps) {
+export function BarWidget({ widget, onDrillDown, externalFilters }: BarWidgetProps) {
   const rows = useAppStore((state) => state.currentProject?.data || []);
   const fields = useAppStore((state) => state.currentProject?.fields || []);
 
   const data = useMemo(() => {
     if (!widget.config.fieldId) return null;
-    return computeAggregation(rows, fields, widget.config);
-  }, [rows, fields, widget.config]);
+    // 合并外部筛选条件
+    const configWithFilters = externalFilters?.length 
+      ? { ...widget.config, filters: [...(widget.config.filters || []), ...externalFilters] }
+      : widget.config;
+    return computeAggregation(rows, fields, configWithFilters);
+  }, [rows, fields, widget.config, externalFilters]);
 
   const handleBarClick = (entry: any) => {
     if (!onDrillDown || !entry) return;
     
     const label = entry.fullName;
     
-    // 1. 应用过滤条件
-    let filtered = applyFilters(rows, widget.config);
+    // 1. 应用过滤条件（包含外部筛选）
+    let filtered = applyFilters(rows, widget.config, externalFilters);
     
     // 2. 应用分组过滤
     if (widget.config.groupByFieldId) {

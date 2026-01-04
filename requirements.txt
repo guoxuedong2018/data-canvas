@@ -1,0 +1,2 @@
+# Data Canvas 项目不需要 Python 依赖
+# 这是一个 Node.js 项目

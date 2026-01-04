@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { UserPlus, Mail, Search } from 'lucide-react';
+import { UserPlus, Mail, Search, Edit3, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -13,6 +13,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { useAppStore } from '@/lib/store';
@@ -28,6 +35,7 @@ export function InviteUserDialog({ trigger }: InviteUserDialogProps) {
   const [searchEmail, setSearchEmail] = useState('');
   const [searchResults, setSearchResults] = useState<User[]>([]);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [selectedRole, setSelectedRole] = useState<'editor' | 'viewer'>('editor');
   const { currentProject, currentUser, addProjectMember } = useAppStore();
 
   const handleSearch = async () => {
@@ -68,13 +76,14 @@ export function InviteUserDialog({ trigger }: InviteUserDialogProps) {
       return;
     }
 
-    // 添加用户到项目成员
-    const success = await addProjectMember(selectedUser.email, 'editor');
+    // 添加用户到项目成员（使用选定的角色）
+    const success = await addProjectMember(selectedUser.email, selectedRole);
     
     if (success) {
+      const roleLabel = selectedRole === 'editor' ? '编辑者' : '查看者';
       alert(
         `✅ 邀请成功！\n\n` +
-        `用户 "${selectedUser.name}" (${selectedUser.email}) 已被添加到项目。\n\n` +
+        `用户 "${selectedUser.name}" (${selectedUser.email}) 已被添加为 ${roleLabel}。\n\n` +
         `💡 提示：\n` +
         `1. 该用户需要在其他浏览器标签页或窗口中登录\n` +
         `2. 登录后即可在项目列表中看到此项目\n` +
@@ -88,6 +97,7 @@ export function InviteUserDialog({ trigger }: InviteUserDialogProps) {
     setSearchEmail('');
     setSearchResults([]);
     setSelectedUser(null);
+    setSelectedRole('editor');
   };
 
   return (
@@ -174,6 +184,38 @@ export function InviteUserDialog({ trigger }: InviteUserDialogProps) {
                   )}
                 </div>
               ))}
+            </div>
+          )}
+
+          {/* 角色选择 */}
+          {selectedUser && (
+            <div className="space-y-2">
+              <label className="text-sm font-medium">分配角色</label>
+              <Select value={selectedRole} onValueChange={(v) => setSelectedRole(v as 'editor' | 'viewer')}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="editor">
+                    <div className="flex items-center gap-2">
+                      <Edit3 className="w-4 h-4 text-blue-500" />
+                      <div>
+                        <p className="font-medium">编辑者 (editor)</p>
+                        <p className="text-xs text-gray-500">可以查看和编辑数据</p>
+                      </div>
+                    </div>
+                  </SelectItem>
+                  <SelectItem value="viewer">
+                    <div className="flex items-center gap-2">
+                      <Eye className="w-4 h-4 text-gray-500" />
+                      <div>
+                        <p className="font-medium">查看者 (viewer)</p>
+                        <p className="text-xs text-gray-500">只能查看数据</p>
+                      </div>
+                    </div>
+                  </SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           )}
 

@@ -1,10 +1,10 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { History, X, RotateCcw, User, Clock } from 'lucide-react';
+import { History, X, RotateCcw, Undo2, User, Clock, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAppStore } from '@/lib/store';
-import type { HistoryEntry, HistoryActionType } from '@/types';
+import type { HistoryEntry, HistoryActionType, SnapshotType } from '@/types';
 
 // 操作类型的中文标签
 const ACTION_LABELS: Record<HistoryActionType, string> = {
@@ -18,6 +18,8 @@ const ACTION_LABELS: Record<HistoryActionType, string> = {
   reorder_fields: '调整字段顺序',
   reorder_rows: '调整行顺序',
   batch_update: '批量更新',
+  lock_added: '添加锁定',
+  lock_removed: '解除锁定',
 };
 
 // 操作类型的颜色
@@ -32,6 +34,8 @@ const ACTION_COLORS: Record<HistoryActionType, string> = {
   reorder_fields: 'bg-purple-100 text-purple-700',
   reorder_rows: 'bg-purple-100 text-purple-700',
   batch_update: 'bg-indigo-100 text-indigo-700',
+  lock_added: 'bg-orange-100 text-orange-700',
+  lock_removed: 'bg-orange-100 text-orange-700',
 };
 
 function formatTime(timestamp: string): string {
@@ -55,6 +59,60 @@ function formatTime(timestamp: string): string {
   });
 }
 
+// 判断快照类型和操作能力
+function getSnapshotInfo(entry: HistoryEntry): { 
+  type: SnapshotType; 
+  canRecover: boolean; 
+  buttonText: string;
+  buttonIcon: 'rollback' | 'recover';
+  description: string;
+} {
+  const snapshotType = entry.snapshotSummary?.type || entry.snapshot?.type || 'full_snapshot';
+  
+  if (snapshotType === 'full_snapshot') {
+    // 检查是否有有效的统计数据
+    const fieldsCount = entry.snapshotSummary?.fieldsCount || entry.snapshot?.fields?.length || 0;
+    const rowsCount = entry.snapshotSummary?.rowsCount || entry.snapshot?.data?.length || 0;
+    const truncated = entry.snapshotSummary?.truncated;
+    
+    // 如果统计数据都为 0，显示"包含完整快照"而不是无意义的"0 个字段, 0 行数据"
+    let description = '包含完整快照，可回滚到此状态';
+    if (fieldsCount > 0 || rowsCount > 0) {
+      description = `${fieldsCount} 个字段, ${rowsCount} 行数据${truncated ? ' (已截断)' : ''}`;
+    }
+    
+    return {
+      type: 'full_snapshot',
+      canRecover: true,
+      buttonText: '回滚',
+      buttonIcon: 'rollback',
+      description
+    };
+  }
+  
+  if (snapshotType === 'affected_data') {
+    const isDeleteRow = entry.actionType === 'delete_row';
+    const isDeleteField = entry.actionType === 'delete_field';
+    if (isDeleteRow || isDeleteField) {
+      return {
+        type: 'affected_data',
+        canRecover: true,
+        buttonText: '找回',
+        buttonIcon: 'recover',
+        description: isDeleteRow ? '可找回被删除的行' : '可找回被删除的字段和数据'
+      };
+    }
+  }
+  
+  return {
+    type: snapshotType as SnapshotType,
+    canRecover: false,
+    buttonText: '',
+    buttonIcon: 'rollback',
+    description: '无可恢复数据'
+  };
+}
+
 interface HistoryItemProps {
   entry: HistoryEntry;
   onRollback: (id: string) => void;
@@ -62,6 +120,7 @@ interface HistoryItemProps {
 
 function HistoryItem({ entry, onRollback }: HistoryItemProps) {
   const [showConfirm, setShowConfirm] = useState(false);
+  const snapshotInfo = getSnapshotInfo(entry);
 
   const handleRollback = () => {
     onRollback(entry.id);
@@ -89,45 +148,47 @@ function HistoryItem({ entry, onRollback }: HistoryItemProps) {
             </span>
           </div>
           <div className="text-xs text-gray-400 mt-1">
-            {/* 优先使用 snapshotSummary（列表模式），回退到 snapshot（兼容旧数据） */}
-            {entry.snapshotSummary 
-              ? `${entry.snapshotSummary.fieldsCount} 个字段, ${entry.snapshotSummary.rowsCount} 行数据${entry.snapshotSummary.truncated ? ' (已截断)' : ''}`
-              : entry.snapshot 
-                ? `${entry.snapshot?.fields?.length || 0} 个字段, ${entry.snapshot?.data?.length || 0} 行数据`
-                : '无快照数据'
-            }
+            {snapshotInfo.description}
           </div>
         </div>
         <div className="flex-shrink-0">
-          {showConfirm ? (
-            <div className="flex items-center gap-1">
+          {snapshotInfo.canRecover ? (
+            showConfirm ? (
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 text-xs text-gray-500"
+                  onClick={() => setShowConfirm(false)}
+                >
+                  取消
+                </Button>
+                <Button
+                  variant={snapshotInfo.buttonIcon === 'recover' ? 'default' : 'destructive'}
+                  size="sm"
+                  className="h-7 text-xs"
+                  onClick={handleRollback}
+                >
+                  确认{snapshotInfo.buttonText}
+                </Button>
+              </div>
+            ) : (
               <Button
                 variant="ghost"
                 size="sm"
-                className="h-7 text-xs text-gray-500"
-                onClick={() => setShowConfirm(false)}
+                className={`h-7 text-xs ${snapshotInfo.buttonIcon === 'recover' ? 'text-green-600 hover:text-green-700 hover:bg-green-50' : 'text-blue-600 hover:text-blue-700 hover:bg-blue-50'}`}
+                onClick={() => setShowConfirm(true)}
               >
-                取消
+                {snapshotInfo.buttonIcon === 'recover' ? (
+                  <Undo2 className="w-3 h-3 mr-1" />
+                ) : (
+                  <RotateCcw className="w-3 h-3 mr-1" />
+                )}
+                {snapshotInfo.buttonText}
               </Button>
-              <Button
-                variant="destructive"
-                size="sm"
-                className="h-7 text-xs"
-                onClick={handleRollback}
-              >
-                确认
-              </Button>
-            </div>
+            )
           ) : (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-              onClick={() => setShowConfirm(true)}
-            >
-              <RotateCcw className="w-3 h-3 mr-1" />
-              回滚
-            </Button>
+            <span className="text-xs text-gray-400">仅记录</span>
           )}
         </div>
       </div>
@@ -141,17 +202,21 @@ interface HistoryDrawerProps {
 }
 
 export function HistoryDrawer({ open, onClose }: HistoryDrawerProps) {
-  const { getProjectHistory, rollbackToHistory, currentProject, loadHistory } = useAppStore();
+  const { getProjectHistory, rollbackToHistory, currentProject, loadHistory, loadPrevHistory, loadNextHistory, historyPagination } = useAppStore();
   const history = getProjectHistory();
+  const projectId = currentProject?.id;
 
-  // 打开时加载历史记录
+  // 打开时加载历史记录（只依赖 projectId，避免 currentProject 对象变化导致无限循环）
   useEffect(() => {
-    if (open && currentProject) {
+    if (open && projectId) {
       loadHistory();
     }
-  }, [open, currentProject, loadHistory]);
+  }, [open, projectId, loadHistory]);
 
   if (!open) return null;
+
+  const { currentPage, hasMore, isLoading } = historyPagination;
+  const hasPrev = currentPage > 1;
 
   return (
     <>
@@ -183,7 +248,12 @@ export function HistoryDrawer({ open, onClose }: HistoryDrawerProps) {
 
         {/* 历史记录列表 */}
         <div className="flex-1 overflow-y-auto">
-          {history.length === 0 ? (
+          {isLoading ? (
+            <div className="flex items-center justify-center h-full text-gray-400">
+              <Loader2 className="w-6 h-6 animate-spin mr-2" />
+              <span>加载中...</span>
+            </div>
+          ) : history.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-gray-400">
               <History className="w-12 h-12 mb-2 opacity-50" />
               <p className="text-sm">暂无历史记录</p>
@@ -202,10 +272,34 @@ export function HistoryDrawer({ open, onClose }: HistoryDrawerProps) {
           )}
         </div>
 
-        {/* 底部提示 */}
+        {/* 底部分页控制 */}
         {history.length > 0 && (
-          <div className="p-3 border-t bg-gray-50 text-xs text-gray-500 text-center">
-            共 {history.length} 条记录 · 最多保留 100 条
+          <div className="p-3 border-t bg-gray-50 flex items-center justify-between">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={loadPrevHistory}
+              disabled={!hasPrev || isLoading}
+              className="gap-1"
+            >
+              <ChevronLeft className="w-4 h-4" />
+              上一页
+            </Button>
+            
+            <span className="text-xs text-gray-500">
+              第 {currentPage} 页
+            </span>
+            
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={loadNextHistory}
+              disabled={!hasMore || isLoading}
+              className="gap-1"
+            >
+              下一页
+              <ChevronRight className="w-4 h-4" />
+            </Button>
           </div>
         )}
       </div>
@@ -216,8 +310,9 @@ export function HistoryDrawer({ open, onClose }: HistoryDrawerProps) {
 // 历史记录按钮组件
 export function HistoryButton() {
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const { getProjectHistory } = useAppStore();
-  const historyCount = getProjectHistory().length;
+  const { getProjectHistory, historyPagination } = useAppStore();
+  // 优先使用 API 返回的总数，否则使用已加载的记录数
+  const historyCount = historyPagination.total || getProjectHistory().length;
 
   return (
     <>

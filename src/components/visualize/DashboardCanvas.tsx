@@ -5,11 +5,12 @@
 
 'use client';
 
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import GridLayout, { Layout } from 'react-grid-layout';
 import { Settings, X, GripVertical } from 'lucide-react';
 import { WidgetRenderer } from './WidgetRenderer';
-import type { Widget, LayoutItem, DashboardConfig } from '@/types/visualize';
+import type { Widget, LayoutItem, DashboardConfig, DEFAULT_LAYOUT_SIZE } from '@/types/visualize';
+import { DEFAULT_LAYOUT_SIZE as layoutDefaults } from '@/types/visualize';
 
 import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
@@ -29,32 +30,66 @@ export function DashboardCanvas({
   onDrillDown,
   isEditing = true,
 }: DashboardCanvasProps) {
-  const [containerWidth, setContainerWidth] = useState(1200);
+  const [containerWidth, setContainerWidth] = useState(0);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
-  // 只在挂载时监听一次宽度变化，避免死循环
+  // 收集所有被容器关联的 Widget ID
+  const containedWidgetIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const w of config.widgets) {
+      if (w.type === 'container' && w.config.containerWidgetIds) {
+        for (const childId of w.config.containerWidgetIds) {
+          ids.add(childId);
+        }
+      }
+    }
+    return ids;
+  }, [config.widgets]);
+
+  // 过滤掉已被容器关联的 Widget（它们会在容器内部渲染）
+  const visibleWidgets = useMemo(() => {
+    return config.widgets.filter(w => !containedWidgetIds.has(w.id));
+  }, [config.widgets, containedWidgetIds]);
+
+  // 监听容器宽度变化
   useEffect(() => {
     const node = containerRef.current;
     if (!node) return;
+    
+    // 立即获取一次宽度
+    const initialWidth = node.getBoundingClientRect().width;
+    if (initialWidth > 0) {
+      setContainerWidth(initialWidth);
+    }
+    
     const observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        setContainerWidth(entry.contentRect.width);
+        const newWidth = entry.contentRect.width;
+        if (newWidth > 0) {
+          setContainerWidth(newWidth);
+        }
       }
     });
     observer.observe(node);
     return () => observer.disconnect();
-  }, []);
+  }, [config.widgets.length]); // 当 widgets 数量变化时重新测量
 
   // 转换为 react-grid-layout 格式
-  const layout: Layout[] = config.layout.map((item) => ({
-    i: item.i,
-    x: item.x,
-    y: item.y,
-    w: item.w,
-    h: item.h,
-    minW: item.minW,
-    minH: item.minH,
-  }));
+  // 动态应用最新的 minW/minH 配置，覆盖数据库中的旧值
+  const layout: Layout[] = config.layout.map((item) => {
+    const widget = config.widgets.find(w => w.id === item.i);
+    const typeDefaults = widget ? layoutDefaults[widget.type] : null;
+    return {
+      i: item.i,
+      x: item.x,
+      y: item.y,
+      w: item.w,
+      h: item.h,
+      // 优先使用 DEFAULT_LAYOUT_SIZE 中的最新配置
+      minW: typeDefaults?.minW ?? item.minW ?? 2,
+      minH: typeDefaults?.minH ?? item.minH ?? 2,
+    };
+  });
 
   // 处理布局变化
   const handleLayoutChange = (newLayout: Layout[]) => {
@@ -86,10 +121,23 @@ export function DashboardCanvas({
 
   if (config.widgets.length === 0) {
     return (
-      <div className="h-full flex items-center justify-center text-gray-400">
+      <div ref={containerRef} className="h-full w-full flex items-center justify-center text-gray-400">
         <div className="text-center">
           <p className="text-lg mb-2">暂无图表</p>
           <p className="text-sm">点击上方工具栏添加图表</p>
+        </div>
+      </div>
+    );
+  }
+
+  // 等待容器宽度就绪
+  if (containerWidth === 0) {
+    return (
+      <div ref={containerRef} className="h-full w-full overflow-auto p-4">
+        <div className="h-full flex items-center justify-center text-gray-400">
+          <div className="text-center">
+            <p className="text-sm">加载中...</p>
+          </div>
         </div>
       </div>
     );
@@ -109,7 +157,7 @@ export function DashboardCanvas({
         draggableHandle=".widget-drag-handle"
         margin={[16, 16]}
       >
-        {config.widgets.map((widget) => (
+        {visibleWidgets.map((widget) => (
           <div
             key={widget.id}
             className="bg-white dark:bg-gray-900 rounded-lg border border-gray-200 dark:border-gray-700 shadow-sm overflow-hidden"
@@ -145,7 +193,13 @@ export function DashboardCanvas({
             </div>
             {/* Widget Content */}
             <div className="h-[calc(100%-40px)]">
-              <WidgetRenderer widget={widget} onDrillDown={onDrillDown} />
+              <WidgetRenderer 
+                widget={widget} 
+                onDrillDown={onDrillDown}
+                dashboardConfig={config}
+                onEditWidget={isEditing ? onEditWidget : undefined}
+                onConfigChange={onConfigChange}
+              />
             </div>
           </div>
         ))}

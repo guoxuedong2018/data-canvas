@@ -1,6 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -10,155 +7,196 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// 用户表
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  name      String
-  password  String
-  avatar    String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  // 关系
-  ownedProjects   Project[]       @relation("ProjectOwner")
-  projectMembers  ProjectMember[]
-  historyEntries  HistoryEntry[]
+  id             String          @id @default(cuid())
+  email          String          @unique
+  name           String
+  password       String
+  avatar         String?
+  isAdmin        Boolean         @default(false)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  historyEntries HistoryEntry[]
+  ownedProjects  Project[]       @relation("ProjectOwner")
+  projectMembers ProjectMember[]
 }
 
-// 项目表
 model Project {
-  id              String    @id @default(cuid())
+  id              String          @id @default(cuid())
   name            String
-  isCollaborative Boolean   @default(false)
-  currentView     String    @default("main")
-  visualizeConfig Json?     // JSON 存储看板配置
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-
-  // 关系
-  ownerId   String?
-  owner     User?           @relation("ProjectOwner", fields: [ownerId], references: [id])
-  members   ProjectMember[]
-  fields    Field[]
-  rows      Row[]
-  views     View[]
-  history   HistoryEntry[]
+  isCollaborative Boolean         @default(false)
+  currentView     String          @default("main")
+  visualizeConfig Json?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  ownerId         String?
+  fields          Field[]
+  history         HistoryEntry[]
+  owner           User?           @relation("ProjectOwner", fields: [ownerId], references: [id])
+  members         ProjectMember[]
+  rows            Row[]
+  views           View[]
+  cellLocks       CellLock[]
 }
 
-// 项目成员
 model ProjectMember {
   id        String   @id @default(cuid())
-  role      String   @default("editor") // owner, editor, viewer
+  role      String   @default("editor")
   joinedAt  DateTime @default(now())
-
-  // 关系
   projectId String
-  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
   userId    String
-  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([projectId, userId])
 }
 
-// 字段定义
 model Field {
-  id            String  @id @default(cuid())
+  id            String     @id @default(cuid())
   name          String
-  type          String  @default("text")
-  componentType String  @default("input")
-  width         Int     @default(200)
-  isPinned      Boolean @default(false)
-  config        Json?   // JSON 存储配置
-  layoutX       Int     @default(0)
-  layoutY       Int     @default(0)
-  layoutW       Int     @default(4)
-  layoutH       Int     @default(4)
-  order         Int     @default(0) // 字段排序
+  type          String     @default("text")
+  componentType String     @default("input")
+  width         Int        @default(200)
+  isPinned      Boolean    @default(false)
+  config        Json?
+  layoutX       Int        @default(0)
+  layoutY       Int        @default(0)
+  layoutW       Int        @default(4)
+  layoutH       Int        @default(4)
+  order         Int        @default(0)
+  projectId     String
+  cells         CellData[]
+  project       Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
-  // 关系
-  projectId String
-  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  cells     CellData[]
-
-  // 索引优化：按项目查询字段并排序
   @@index([projectId, order])
 }
 
-// 数据行
 model Row {
-  id        String   @id @default(cuid())
-  order     Int      @default(0) // 行排序
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  // 关系
+  id        String     @id @default(cuid())
+  order     Int        @default(0)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
   projectId String
-  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
   cells     CellData[]
+  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
-  // 索引优化：按项目查询行并排序
   @@index([projectId, order])
 }
 
-// 单元格数据
 model CellData {
-  id    String @id @default(cuid())
-  value String @default("")
-
-  // 关系
-  rowId   String
-  row     Row    @relation(fields: [rowId], references: [id], onDelete: Cascade)
-  fieldId String
-  field   Field  @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  id        String   @id @default(cuid())
+  value     String   @default("")
+  metadata  Json?    // 存储额外数据，如 Markdown 高亮 { highlights: [...] }
+  version   Int      @default(1) // 乐观并发控制版本号
+  updatedAt DateTime @default(now()) @updatedAt
+  rowId     String
+  fieldId   String
+  field     Field    @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  row       Row      @relation(fields: [rowId], references: [id], onDelete: Cascade)
 
   @@unique([rowId, fieldId])
-  // 索引优化：按行或字段快速查找单元格
   @@index([rowId])
   @@index([fieldId])
 }
 
-// 视图配置
 model View {
-  id            String   @id @default(cuid())
+  id            String  @id @default(cuid())
   name          String
   icon          String?
-  visibleFields Json     @default("[]") // JSON 数组存储可见字段ID
+  visibleFields Json    @default("[]")
   sortBy        String?
-  filterBy      Json?    // JSON 存储过滤条件
-
-  // 关系
-  projectId String
-  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  filterBy      Json?
+  projectId     String
+  project       Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
 }
 
-// 历史记录
 model HistoryEntry {
   id          String   @id @default(cuid())
   timestamp   DateTime @default(now())
   actionType  String
   actionLabel String
-  snapshot    Json     // JSON 存储快照数据
-
-  // 关系
-  projectId String
-  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  userId    String
-  user      User    @relation(fields: [userId], references: [id])
+  snapshot    Json
+  projectId   String
+  userId      String
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id])
 }
 
-// 活跃用户（用于实时协作）
 model ActiveSession {
   id          String   @id @default(cuid())
   userId      String
   userName    String
   userAvatar  String?
   projectId   String
-  currentCell Json?    // JSON: { rowId, fieldId } 当前编辑的单元格
+  currentCell Json?
   lastActive  DateTime @default(now())
   createdAt   DateTime @default(now())
 
   @@unique([userId, projectId])
   @@index([projectId])
   @@index([lastActive])
+}
+
+model SharedLayout {
+  id         String   @id @default(cuid())
+  projectId  String
+  userId     String
+  userName   String
+  layoutData Json
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([projectId, userId])
+  @@index([projectId])
+}
+
+// ============= 单元格锁定 =============
+
+model CellLock {
+  id        String   @id @default(cuid())
+  projectId String
+  lockType  String   // "row" | "column" | "cell"（预留）
+  targetId  String   // rowId | fieldId | "rowId:fieldId"
+  createdBy String   // 创建者用户ID
+  reason    String?  // 锁定原因/备注
+  batchId   String?  // 批次ID（同一次批量锁定操作共享）
+  createdAt DateTime @default(now())
+  
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  
+  @@unique([projectId, lockType, targetId])  // 防止重复锁定
+  @@index([projectId])
+  @@index([createdBy])
+  @@index([batchId])
+}
+
+// ============= 看板模板库 =============
+
+model DashboardTemplate {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  category    String   @default("custom") // business | evaluation | team | custom
+  config      Json     // MultiTabDashboardConfig (fieldId 替换为 fieldName)
+  fieldRequirements Json // TemplateFieldRequirement[]
+  version     String   @default("1.0.0")
+  
+  // 发布者信息
+  authorId    String
+  authorName  String
+  
+  // 来源项目（可选，用于追溯）
+  sourceProjectId   String?
+  sourceProjectName String?
+  
+  // 统计
+  useCount    Int      @default(0)
+  
+  // 时间
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([category])
+  @@index([authorId])
+  @@index([useCount])
 }

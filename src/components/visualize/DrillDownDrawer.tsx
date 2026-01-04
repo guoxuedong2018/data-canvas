@@ -17,23 +17,67 @@ interface DrillDownDrawerProps {
   title: string;
   rows: any[];
   fields: FieldDefinition[];
+  projectId?: string; // 用于持久化字段可见性配置
 }
 
-export function DrillDownDrawer({ isOpen, onClose, title, rows, fields }: DrillDownDrawerProps) {
+// localStorage key 生成函数
+const getStorageKey = (projectId: string) => `drilldown-visible-fields-${projectId}`;
+
+// 从 localStorage 加载可见字段配置
+const loadVisibleFields = (projectId: string | undefined, fields: FieldDefinition[]): Set<string> => {
+  if (!projectId) {
+    return new Set(fields.map(f => f.id));
+  }
+  
+  try {
+    const stored = localStorage.getItem(getStorageKey(projectId));
+    if (stored) {
+      const parsed = JSON.parse(stored) as string[];
+      // 过滤掉已删除的字段，保留有效的字段 ID
+      const validIds = parsed.filter(id => fields.some(f => f.id === id));
+      // 如果存储的配置全部无效，则返回全选
+      if (validIds.length === 0) {
+        return new Set(fields.map(f => f.id));
+      }
+      return new Set(validIds);
+    }
+  } catch {
+    // 解析失败，返回全选
+  }
+  return new Set(fields.map(f => f.id));
+};
+
+// 保存可见字段配置到 localStorage
+const saveVisibleFields = (projectId: string | undefined, visibleIds: Set<string>) => {
+  if (!projectId) return;
+  
+  try {
+    localStorage.setItem(getStorageKey(projectId), JSON.stringify(Array.from(visibleIds)));
+  } catch {
+    // 保存失败，静默忽略
+  }
+};
+
+export function DrillDownDrawer({ isOpen, onClose, title, rows, fields, projectId }: DrillDownDrawerProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [visibleFieldIds, setVisibleFieldIds] = useState<Set<string>>(new Set());
+  const [isInitialized, setIsInitialized] = useState(false);
 
-  // 初始化可见字段（默认全选）
+  // 初始化可见字段（从 localStorage 加载或默认全选）
   useEffect(() => {
     if (isOpen && fields.length > 0) {
-      setVisibleFieldIds(new Set(fields.map(f => f.id)));
+      const loadedFields = loadVisibleFields(projectId, fields);
+      setVisibleFieldIds(loadedFields);
       setCurrentIndex(0);
+      setIsInitialized(true);
+    } else if (!isOpen) {
+      setIsInitialized(false);
     }
-  }, [isOpen, fields]);
+  }, [isOpen, fields, projectId]);
 
   if (!isOpen) return null;
 
-  const currentRow = rows[currentIndex];
+  const currentRow = rows[currentIndex] || {};
   const visibleFields = fields.filter(f => visibleFieldIds.has(f.id));
 
   const handlePrev = () => {
@@ -52,6 +96,20 @@ export function DrillDownDrawer({ isOpen, onClose, title, rows, fields }: DrillD
       newSet.add(fieldId);
     }
     setVisibleFieldIds(newSet);
+    saveVisibleFields(projectId, newSet);
+  };
+
+  // 全选/取消全选时也保存
+  const handleSelectAll = () => {
+    const allFields = new Set(fields.map(f => f.id));
+    setVisibleFieldIds(allFields);
+    saveVisibleFields(projectId, allFields);
+  };
+
+  const handleDeselectAll = () => {
+    const emptySet = new Set<string>();
+    setVisibleFieldIds(emptySet);
+    saveVisibleFields(projectId, emptySet);
   };
 
   return (
@@ -116,13 +174,13 @@ export function DrillDownDrawer({ isOpen, onClose, title, rows, fields }: DrillD
                 <div className="flex gap-1">
                   <button 
                     className="text-xs text-primary hover:underline px-1"
-                    onClick={() => setVisibleFieldIds(new Set(fields.map(f => f.id)))}
+                    onClick={handleSelectAll}
                   >
                     全选
                   </button>
                   <button 
                     className="text-xs text-muted-foreground hover:underline px-1"
-                    onClick={() => setVisibleFieldIds(new Set())}
+                    onClick={handleDeselectAll}
                   >
                     取消
                   </button>

@@ -1,12 +1,67 @@
 import { WebSocketServer, WebSocket } from 'ws';
 import http from 'http';
+import jwt, { Algorithm } from 'jsonwebtoken';
+import url from 'url';
 
 const PORT = process.env.WS_PORT ? parseInt(process.env.WS_PORT) : 3001;
 const INACTIVE_TIMEOUT = 30000; // 30秒无活动视为离线
 
+// ============== JWT 验证配置 ==============
+// 必须与 src/lib/auth.ts 保持一致
+const JWT_SECRET = process.env.JWT_SECRET || 'dev-only-secret-do-not-use-in-prod';
+const JWT_CONFIG = {
+  algorithm: 'HS256' as Algorithm,
+  issuer: 'data-canvas',
+  audience: 'data-canvas-client',
+};
+
+interface TokenPayload {
+  userId: string;
+  type: 'access' | 'refresh';
+}
+
+/**
+ * 验证 WebSocket 连接的 JWT Token
+ */
+function verifyWsToken(token: string): TokenPayload | null {
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET, {
+      algorithms: [JWT_CONFIG.algorithm],
+      issuer: JWT_CONFIG.issuer,
+      audience: JWT_CONFIG.audience,
+    }) as TokenPayload & { iat: number; exp: number };
+    
+    // 只接受 access token
+    if (decoded.type !== 'access') {
+      console.warn('[WS Auth] Rejected refresh token for connection');
+      return null;
+    }
+    
+    return { userId: decoded.userId, type: decoded.type };
+  } catch (err) {
+    console.warn('[WS Auth] Token verification failed:', (err as Error).message);
+    return null;
+  }
+}
+
 // ============= 批处理配置 =============
 const BATCH_INTERVAL_MS = 50; // 50ms 批处理窗口
 const BATCH_MAX_SIZE = 100;   // 每批最多 100 条消息
+
+// ============= 单元格编辑锁配置 =============
+const CELL_LOCK_TIMEOUT = 30000; // 30秒锁超时
+
+interface CellLock {
+  rowId: string;
+  fieldId: string;
+  userId: string;
+  userName: string;
+  lockedAt: number;
+  expiresAt: number;
+}
+
+// 单元格锁表: key = `${projectId}:${rowId}:${fieldId}`
+const cellLocks = new Map<string, CellLock>();
 
 interface ActiveUser {
   userId: string;
@@ -29,7 +84,7 @@ interface ClientInfo {
 }
 
 interface WSMessage {
-  type: 'join' | 'leave' | 'heartbeat' | 'cell-focus' | 'cell-blur' | 'cell-update' | 'row-update' | 'project-update';
+  type: 'join' | 'leave' | 'heartbeat' | 'cell-focus' | 'cell-blur' | 'cell-update' | 'row-update' | 'project-update' | 'cell-lock-request' | 'cell-lock-release' | 'cell-typing';
   payload: Record<string, unknown>;
 }
 
@@ -147,17 +202,134 @@ const server = http.createServer((req, res) => {
 // 创建 WebSocket 服务器
 const wss = new WebSocketServer({ server });
 
-// 定期清理不活跃的客户端
+// 定期清理不活跃的客户端和过期锁
 setInterval(() => {
   const now = Date.now();
+  
+  // 清理不活跃客户端
   clients.forEach((info, ws) => {
     if (now - info.lastActive > INACTIVE_TIMEOUT) {
       console.log(`Removing inactive client: ${info.userName}`);
+      // 释放该用户持有的所有锁
+      releaseUserLocks(info.projectId, info.userId);
       leaveProject(ws, info.projectId);
       ws.terminate();
     }
   });
+  
+  // 清理过期锁
+  for (const [key, lock] of cellLocks) {
+    if (lock.expiresAt < now) {
+      const [projectId] = key.split(':');
+      cellLocks.delete(key);
+      console.log(`[Lock] Expired lock released: ${key}`);
+      // 广播锁释放
+      broadcastToProject(projectId, {
+        type: 'cell-lock-released',
+        payload: { rowId: lock.rowId, fieldId: lock.fieldId }
+      });
+    }
+  }
 }, 10000); // 每10秒检查一次
+
+// ============= 单元格锁管理函数 =============
+
+function getLockKey(projectId: string, rowId: string, fieldId: string): string {
+  return `${projectId}:${rowId}:${fieldId}`;
+}
+
+function requestCellLock(
+  projectId: string,
+  rowId: string,
+  fieldId: string,
+  userId: string,
+  userName: string
+): { granted: boolean; lock?: CellLock; reason?: string } {
+  const key = getLockKey(projectId, rowId, fieldId);
+  const existing = cellLocks.get(key);
+  const now = Date.now();
+  
+  console.log(`[Lock] requestCellLock: key=${key}, userId=${userId}, existing=${existing ? `userId=${existing.userId}, expiresAt=${existing.expiresAt}, now=${now}` : 'none'}`);
+  
+  // 检查现有锁
+  if (existing) {
+    // 同一用户持有锁 - 续期
+    if (existing.userId === userId) {
+      existing.expiresAt = now + CELL_LOCK_TIMEOUT;
+      console.log(`[Lock] 续期锁: ${key}`);
+      return { granted: true, lock: existing };
+    }
+    // 锁未过期 - 拒绝
+    if (existing.expiresAt > now) {
+      console.log(`[Lock] 锁被占用: ${key}, holder=${existing.userName}`);
+      return { granted: false, lock: existing, reason: 'already_locked' };
+    }
+    // 锁已过期 - 释放
+    console.log(`[Lock] 锁已过期，释放: ${key}`);
+    cellLocks.delete(key);
+  }
+  
+  // 创建新锁
+  const lock: CellLock = {
+    rowId,
+    fieldId,
+    userId,
+    userName,
+    lockedAt: now,
+    expiresAt: now + CELL_LOCK_TIMEOUT,
+  };
+  cellLocks.set(key, lock);
+  console.log(`[Lock] Acquired: ${key} by ${userName}`);
+  
+  return { granted: true, lock };
+}
+
+function releaseCellLock(projectId: string, rowId: string, fieldId: string, userId: string): boolean {
+  const key = getLockKey(projectId, rowId, fieldId);
+  const existing = cellLocks.get(key);
+  
+  if (existing && existing.userId === userId) {
+    cellLocks.delete(key);
+    console.log(`[Lock] Released: ${key}`);
+    return true;
+  }
+  return false;
+}
+
+function releaseUserLocks(projectId: string, userId: string): void {
+  const prefix = projectId + ':';
+  const toDelete: string[] = [];
+  
+  for (const [key, lock] of cellLocks) {
+    if (key.startsWith(prefix) && lock.userId === userId) {
+      toDelete.push(key);
+    }
+  }
+  
+  for (const key of toDelete) {
+    const lock = cellLocks.get(key)!;
+    cellLocks.delete(key);
+    console.log(`[Lock] User lock released: ${key}`);
+    // 广播锁释放
+    broadcastToProject(projectId, {
+      type: 'cell-lock-released',
+      payload: { rowId: lock.rowId, fieldId: lock.fieldId }
+    });
+  }
+}
+
+function getProjectLocks(projectId: string): CellLock[] {
+  const result: CellLock[] = [];
+  const now = Date.now();
+  const prefix = projectId + ':';
+  
+  for (const [key, lock] of cellLocks) {
+    if (key.startsWith(prefix) && lock.expiresAt > now) {
+      result.push(lock);
+    }
+  }
+  return result;
+}
 
 // 广播给项目内的所有客户端
 function broadcastToProject(projectId: string, message: object, excludeWs?: WebSocket) {
@@ -179,30 +351,60 @@ function sendAck(ws: WebSocket, messageId: string) {
   }
 }
 
-// 获取项目内的活跃用户列表
+// 获取项目内的活跃用户列表（按 userId 去重，保留最新活跃的）
 function getProjectUsers(projectId: string): ActiveUser[] {
   const projectClientSet = projectClients.get(projectId);
   if (!projectClientSet) return [];
 
-  const users: ActiveUser[] = [];
+  // 按 userId 聚合，保留最新活跃的连接信息
+  const userMap = new Map<string, ActiveUser>();
+  
   projectClientSet.forEach((ws) => {
     const info = clients.get(ws);
     if (info) {
-      users.push({
-        userId: info.userId,
-        userName: info.userName,
-        userAvatar: info.userAvatar,
-        lastActive: info.lastActive,
-        currentCell: info.currentCell,
-      });
+      const existing = userMap.get(info.userId);
+      // 如果该用户还没记录，或者这个连接更活跃，则更新
+      if (!existing || info.lastActive > (existing.lastActive || 0)) {
+        userMap.set(info.userId, {
+          userId: info.userId,
+          userName: info.userName,
+          userAvatar: info.userAvatar,
+          lastActive: info.lastActive,
+          currentCell: info.currentCell,
+        });
+      }
     }
   });
-  return users;
+  
+  return Array.from(userMap.values());
 }
 
+// 存储认证用户 ID 与 WebSocket 的映射
+const authenticatedUsers = new Map<WebSocket, string>();
+
 // 处理客户端连接
-wss.on('connection', (ws: WebSocket) => {
-  console.log('New client connected');
+wss.on('connection', (ws: WebSocket, req: http.IncomingMessage) => {
+  // ============== WebSocket 认证 ==============
+  // 从 URL 查询参数获取 token: ws://host:port?token=xxx
+  const parsedUrl = url.parse(req.url || '', true);
+  const token = parsedUrl.query.token as string | undefined;
+  
+  if (!token) {
+    console.warn('[WS Auth] Connection rejected: No token provided');
+    ws.close(1008, 'Authentication required'); // 1008 = Policy Violation
+    return;
+  }
+  
+  const payload = verifyWsToken(token);
+  if (!payload) {
+    console.warn('[WS Auth] Connection rejected: Invalid token');
+    ws.close(1008, 'Invalid or expired token');
+    return;
+  }
+  
+  // 存储认证的 userId
+  authenticatedUsers.set(ws, payload.userId);
+  console.log(`[WS Auth] Client authenticated: userId=${payload.userId}`);
 
   ws.on('message', (data: Buffer) => {
     try {
@@ -214,11 +416,13 @@ wss.on('connection', (ws: WebSocket) => {
   });
 
   ws.on('close', () => {
+    authenticatedUsers.delete(ws);
     handleDisconnect(ws);
   });
 
   ws.on('error', (error) => {
     console.error('WebSocket error:', error);
+    authenticatedUsers.delete(ws);
     handleDisconnect(ws);
   });
 });
@@ -226,7 +430,12 @@ wss.on('connection', (ws: WebSocket) => {
 // 处理消息
 function handleMessage(ws: WebSocket, message: WSMessage) {
   const { type, payload } = message;
-  const messageId = payload._messageId as string | undefined;
+  const messageId = payload?._messageId as string | undefined;
+
+  // 调试日志：记录所有消息类型
+  if (['cell-lock-request', 'cell-lock-release'].includes(type)) {
+    console.log(`[WS] 📥 Received message type: ${type}`);
+  }
 
   // 更新客户端活跃时间
   const clientInfo = clients.get(ws);
@@ -242,6 +451,19 @@ function handleMessage(ws: WebSocket, message: WSMessage) {
         userAvatar?: string;
         projectId: string;
       };
+
+      // ============== 安全检查：验证 userId 与 token 一致 ==============
+      const authenticatedUserId = authenticatedUsers.get(ws);
+      if (!authenticatedUserId) {
+        console.warn('[WS Security] Join rejected: Connection not authenticated');
+        ws.close(1008, 'Not authenticated');
+        return;
+      }
+      if (authenticatedUserId !== userId) {
+        console.warn(`[WS Security] Join rejected: userId mismatch (token=${authenticatedUserId}, join=${userId})`);
+        ws.close(1008, 'User ID mismatch');
+        return;
+      }
 
       // 如果之前在其他项目，先离开
       const oldInfo = clients.get(ws);
@@ -345,11 +567,92 @@ function handleMessage(ws: WebSocket, message: WSMessage) {
       if (messageId) sendAck(ws, messageId);
       break;
     }
+
+    case 'cell-lock-request': {
+      // 请求单元格编辑锁
+      const { rowId, fieldId } = payload as { rowId: string; fieldId: string };
+      const info = clients.get(ws);
+      console.log(`[Lock] Request received: rowId=${rowId}, fieldId=${fieldId}, hasInfo=${!!info}`);
+      if (info) {
+        const result = requestCellLock(info.projectId, rowId, fieldId, info.userId, info.userName);
+        console.log(`[Lock] Result: granted=${result.granted}, reason=${result.reason || 'N/A'}`);
+        
+        // 发送锁请求结果给请求者
+        ws.send(JSON.stringify({
+          type: 'cell-lock-response',
+          payload: {
+            rowId,
+            fieldId,
+            granted: result.granted,
+            lock: result.lock,
+            reason: result.reason,
+          }
+        }));
+        console.log(`[Lock] Response sent to client`);
+        
+        // 如果获取到锁，广播给其他用户
+        if (result.granted && result.lock) {
+          broadcastToProject(info.projectId, {
+            type: 'cell-lock-acquired',
+            payload: { lock: result.lock }
+          }, ws);
+        }
+      } else {
+        console.warn(`[Lock] No client info for this connection, cannot process lock request`);
+      }
+      if (messageId) sendAck(ws, messageId);
+      break;
+    }
+
+    case 'cell-lock-release': {
+      // 释放单元格编辑锁
+      const { rowId, fieldId } = payload as { rowId: string; fieldId: string };
+      const info = clients.get(ws);
+      if (info) {
+        const released = releaseCellLock(info.projectId, rowId, fieldId, info.userId);
+        if (released) {
+          // 广播锁释放给所有用户
+          broadcastToProject(info.projectId, {
+            type: 'cell-lock-released',
+            payload: { rowId, fieldId }
+          });
+        }
+      }
+      if (messageId) sendAck(ws, messageId);
+      break;
+    }
+
+    case 'cell-typing': {
+      // 广播用户正在输入状态（不发送给自己）
+      const { rowId, fieldId, isTyping } = payload as { rowId: string; fieldId: string; isTyping: boolean };
+      const info = clients.get(ws);
+      if (info) {
+        broadcastToProject(info.projectId, {
+          type: 'cell-typing',
+          payload: {
+            rowId,
+            fieldId,
+            isTyping,
+            userId: info.userId,
+            userName: info.userName
+          }
+        }, ws); // 排除发送者自己
+      }
+      // typing 消息不需要 ack
+      break;
+    }
   }
 }
 
 // 离开项目
 function leaveProject(ws: WebSocket, projectId: string) {
+  const info = clients.get(ws);
+  
+  // 释放该用户在该项目的所有锁
+  if (info) {
+    releaseUserLocks(projectId, info.userId);
+  }
+  
   const projectClientSet = projectClients.get(projectId);
   if (projectClientSet) {
     projectClientSet.delete(ws);

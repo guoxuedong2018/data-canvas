@@ -1,17 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
+import { getAuthenticatedUserId } from '@/lib/auth'
 import { projectEventBus } from '@/lib/serverEvents'
 
 // 快照大小阈值（字段数 * 行数）
-const SNAPSHOT_SIZE_THRESHOLD = 500 // 超过 500 个单元格时只保存摘要
+// v0.2.47: 提高阈值以支持更大数据集的完整回滚
+// 假设 50 字段 * 2000 行 = 100,000 单元格，每单元格平均 500 字节 ≈ 50MB
+// PostgreSQL 的 JSONB 字段支持最大 1GB，所以这个阈值是安全的
+const SNAPSHOT_SIZE_THRESHOLD = 100000 // 超过 100,000 个单元格时才截断
 
 // 获取项目历史记录（不包含快照，按需加载）
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  let projectId: string | null = null
   try {
-    const { id: projectId } = await params
+    const resolved = await params
+    projectId = resolved?.id || null
+    if (!projectId) {
+      return NextResponse.json({ error: 'projectId is required' }, { status: 400 })
+    }
     const { searchParams } = new URL(request.url)
     const historyId = searchParams.get('historyId')
     
@@ -39,11 +48,24 @@ export async function GET(
       })
     }
     
+    // 分页参数：支持游标分页，默认每页 20 条
+    const cursor = searchParams.get('cursor')
+    const limit = Math.min(parseInt(searchParams.get('limit') || '20', 10), 100)
+    
+    // 获取总数（仅首次加载时查询，cursor 存在时跳过以提升性能）
+    let total: number | undefined
+    if (!cursor) {
+      total = await prisma.historyEntry.count({ where: { projectId } })
+    }
+    
     // 列表查询：不返回快照内容，只返回元数据
+    // 注意：部分历史快照数据可能包含无效字符串（导致 rust String -> napi string 转换失败）
+    // 为避免拉取损坏的快照，这里列表查询不再选择 snapshot 字段，只返回元数据
     const history = await prisma.historyEntry.findMany({
       where: { projectId },
       orderBy: { timestamp: 'desc' },
-      take: 100,
+      take: limit + 1, // 多取一条用于判断是否还有更多
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
       select: {
         id: true,
         timestamp: true,
@@ -51,31 +73,77 @@ export async function GET(
         actionLabel: true,
         userId: true,
         user: { select: { name: true } },
-        // 只获取快照的摘要信息（通过 Prisma 的 JSON 路径查询不可用，需要后处理）
-        snapshot: true
       }
     })
+    
+    // 判断是否还有更多数据
+    const hasMore = history.length > limit
+    const items = hasMore ? history.slice(0, limit) : history
+    const nextCursor = hasMore ? items[items.length - 1]?.id : null
 
     // 返回列表时只包含摘要信息
-    return NextResponse.json(history.map(h => {
-      const snap = h.snapshot as { fields?: unknown[]; data?: unknown[] } | null
-      return {
+    return NextResponse.json({
+      items: items.map(h => ({
         id: h.id,
         timestamp: h.timestamp.toISOString(),
         actionType: h.actionType,
         actionLabel: h.actionLabel,
         userId: h.userId,
         userName: h.user.name,
-        // 列表中不返回完整快照，只返回统计信息
+        // 列表查询不返回快照摘要，避免读取损坏的 snapshot 数据
         snapshotSummary: {
-          fieldsCount: snap?.fields?.length || 0,
-          rowsCount: snap?.data?.length || 0
+          fieldsCount: 0,
+          rowsCount: 0,
         }
-      }
-    }))
+      })),
+      nextCursor,
+      hasMore,
+      ...(total !== undefined ? { total } : {})
+    })
   } catch (error) {
-    console.error('Failed to fetch history:', error)
-    return NextResponse.json({ error: 'Failed to fetch history' }, { status: 500 })
+    const message = error instanceof Error ? error.message : 'Unknown error'
+    console.error('Failed to fetch history:', message)
+
+    // 针对 Prisma 字符串转换异常的降级方案：使用原生 SQL 查询元数据，绕过有问题的行
+    if (message.includes('convert rust `String` into napi `string`') && projectId) {
+      // NOTE: projectId 在 try 中已解析，确保可用
+      try {
+        const history = await prisma.$queryRawUnsafe<{
+          id: string;
+          timestamp: Date;
+          actionType: string;
+          actionLabel: string;
+          userId: string;
+          userName: string | null;
+        }[]>(
+          `SELECT h.id, h."timestamp", h."actionType", h."actionLabel", h."userId", u."name" AS "userName"
+           FROM "HistoryEntry" h
+           LEFT JOIN "User" u ON u.id = h."userId"
+           WHERE h."projectId" = $1
+           ORDER BY h."timestamp" DESC
+           LIMIT 100`,
+          projectId,
+        )
+
+        return NextResponse.json(history.map(h => ({
+          id: h.id,
+          timestamp: new Date(h.timestamp).toISOString(),
+          actionType: h.actionType ?? '',
+          actionLabel: h.actionLabel ?? '',
+          userId: h.userId,
+          userName: h.userName || '',
+          snapshotSummary: {
+            fieldsCount: 0,
+            rowsCount: 0,
+          }
+        })))
+      } catch (rawError) {
+        const rawMsg = rawError instanceof Error ? rawError.message : 'Unknown error'
+        console.error('Fallback raw query for history failed:', rawMsg)
+      }
+    }
+
+    return NextResponse.json({ error: `Failed to fetch history: ${message}` }, { status: 500 })
   }
 }
 
@@ -86,7 +154,7 @@ export async function POST(
 ) {
   try {
     const { id: projectId } = await params
-    const userId = request.headers.get('x-user-id')
+    const userId = getAuthenticatedUserId(request)
     
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -102,14 +170,16 @@ export async function POST(
     const totalCells = fieldsCount * rowsCount
     
     if (totalCells > SNAPSHOT_SIZE_THRESHOLD) {
-      // 超过阈值：只保存字段定义和前 50 行数据作为预览
+      // 超过阈值：只保存字段定义和前 1000 行数据作为预览
+      // 相比之前的 50 行，这能覆盖大部分常见场景
+      const maxRows = 1000
       snapshotData = {
         fields: snapshot.fields,
-        data: snapshot.data?.slice(0, 50) || [],
+        data: snapshot.data?.slice(0, maxRows) || [],
         _truncated: true,
         _originalRowCount: rowsCount
       }
-      console.log(`History snapshot truncated: ${rowsCount} rows -> 50 rows (threshold: ${SNAPSHOT_SIZE_THRESHOLD} cells)`)
+      console.log(`History snapshot truncated: ${rowsCount} rows -> ${maxRows} rows (threshold: ${SNAPSHOT_SIZE_THRESHOLD} cells)`)
     }
 
     const entry = await prisma.historyEntry.create({

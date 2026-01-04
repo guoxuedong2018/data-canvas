@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client'
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
+import { getAuthenticatedUserId } from '@/lib/auth'
 import type { FieldDefinition, DataRow, ViewConfig, ProjectMember, HistoryEntry } from '@/types'
 
 const projectCreateReturnArgs = Prisma.validator<Prisma.ProjectDefaultArgs>()({
@@ -15,6 +16,35 @@ const projectCreateReturnArgs = Prisma.validator<Prisma.ProjectDefaultArgs>()({
   }
 })
 
+// 轻量级查询：仅元数据，不含 rows/cells（用于项目列表）
+const projectLiteArgs = Prisma.validator<Prisma.ProjectDefaultArgs>()({
+  include: {
+    owner: { select: { id: true, name: true, email: true, avatar: true } },
+    members: {
+      include: {
+        user: { select: { id: true, name: true, email: true, avatar: true } }
+      }
+    },
+    fields: { orderBy: { order: 'asc' } },
+    views: true,
+    // 历史记录：不包含 snapshot，只加载最近 5 条摘要
+    history: {
+      orderBy: { timestamp: 'desc' },
+      take: 5,
+      select: {
+        id: true,
+        timestamp: true,
+        actionType: true,
+        actionLabel: true,
+        userId: true,
+        user: { select: { id: true, name: true } }
+      }
+    },
+    _count: { select: { rows: true } }
+  }
+})
+
+// 完整查询：包含所有数据（用于单项目详情）
 const projectFullArgs = Prisma.validator<Prisma.ProjectDefaultArgs>()({
   include: {
     owner: { select: { id: true, name: true, email: true, avatar: true } },
@@ -37,32 +67,79 @@ const projectFullArgs = Prisma.validator<Prisma.ProjectDefaultArgs>()({
 })
 
 type ProjectWithCreateRelations = Prisma.ProjectGetPayload<typeof projectCreateReturnArgs>
+type ProjectWithLiteRelations = Prisma.ProjectGetPayload<typeof projectLiteArgs>
 type ProjectWithFullRelations = Prisma.ProjectGetPayload<typeof projectFullArgs>
 
 // 获取用户可访问的所有项目
+// ?lite=true 返回轻量数据（不含 rows/cells），用于项目列表快速加载
+// ?minimal=true 返回极简数据（仅 id/name/rowCount），用于侧边栏
 export async function GET(request: NextRequest) {
   try {
-    const userId = request.headers.get('x-user-id')
+    const userId = getAuthenticatedUserId(request)
+    const isLite = request.nextUrl.searchParams.get('lite') === 'true'
+    const isMinimal = request.nextUrl.searchParams.get('minimal') === 'true'
     
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    // 获取用户拥有的项目和参与的项目
-    const projects: ProjectWithFullRelations[] = await prisma.project.findMany({
-      where: {
-        OR: [
-          { ownerId: userId },
-          { members: { some: { userId } } }
-        ]
-      },
-      include: projectFullArgs.include
+    // 检查用户是否是 admin
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { isAdmin: true }
     })
 
-    // 转换为前端期望的格式
-    const formattedProjects = projects.map(project => formatProject(project))
+    const whereClause = user?.isAdmin ? {} : {
+      OR: [
+        { ownerId: userId },
+        { members: { some: { userId } } }
+      ]
+    }
 
-    return NextResponse.json(formattedProjects)
+    // 极简模式：仅返回侧边栏所需数据
+    if (isMinimal) {
+      const projects = await prisma.project.findMany({
+        where: whereClause,
+        select: {
+          id: true,
+          name: true,
+          ownerId: true,
+          createdAt: true,
+          _count: { select: { rows: true } },
+          members: {
+            select: { userId: true }
+          }
+        },
+        orderBy: { createdAt: 'desc' }
+      })
+      return NextResponse.json(projects.map(p => ({
+        id: p.id,
+        name: p.name,
+        owner: p.ownerId,
+        createdAt: p.createdAt.toISOString(),
+        rowCount: p._count.rows,
+        members: p.members.map(m => ({ userId: m.userId }))
+      })))
+    }
+
+    // 根据模式选择不同的查询
+    if (isLite) {
+      const projects = await prisma.project.findMany({
+        where: whereClause,
+        include: projectLiteArgs.include,
+        orderBy: { createdAt: 'desc' }
+      })
+      const formattedProjects = projects.map(project => formatProjectLite(project))
+      return NextResponse.json(formattedProjects)
+    } else {
+      const projects = await prisma.project.findMany({
+        where: whereClause,
+        include: projectFullArgs.include,
+        orderBy: { createdAt: 'desc' }
+      })
+      const formattedProjects = projects.map(project => formatProject(project))
+      return NextResponse.json(formattedProjects)
+    }
   } catch (error) {
     console.error('Failed to fetch projects:', error)
     return NextResponse.json({ error: 'Failed to fetch projects' }, { status: 500 })
@@ -72,7 +149,7 @@ export async function GET(request: NextRequest) {
 // 创建项目
 export async function POST(request: NextRequest) {
   try {
-    const userId = request.headers.get('x-user-id')
+    const userId = getAuthenticatedUserId(request)
     
     console.log('Creating project with userId:', userId)
     
@@ -228,10 +305,77 @@ function formatProject(project: ProjectWithFullRelations) {
     owner: project.ownerId,
     isCollaborative: project.isCollaborative,
     currentView: project.currentView,
+    createdAt: project.createdAt.toISOString(),
     fields,
     data,
     views,
     members,
     history
+  }
+}
+
+// 辅助函数：格式化轻量项目数据（不含 rows/cells）
+function formatProjectLite(project: ProjectWithLiteRelations) {
+  const fields: FieldDefinition[] = project.fields.map((f: any) => ({
+    id: f.id,
+    name: f.name,
+    type: f.type,
+    componentType: f.componentType,
+    width: f.width,
+    isPinned: Boolean(f.isPinned),
+    config: f.config || undefined,
+    layout: {
+      x: f.layoutX,
+      y: f.layoutY,
+      w: f.layoutW,
+      h: f.layoutH
+    }
+  }))
+
+  const views: ViewConfig[] = project.views.map((v: any) => ({
+    id: v.id,
+    name: v.name,
+    icon: v.icon,
+    visibleFields: v.visibleFields || [],
+    sortBy: v.sortBy,
+    filterBy: v.filterBy || undefined
+  }))
+
+  const members: ProjectMember[] = project.members.map((m: any) => ({
+    userId: m.userId,
+    role: m.role,
+    joinedAt: m.joinedAt.toISOString(),
+    userName: m.user?.name,
+    userEmail: m.user?.email,
+    avatar: m.user?.avatar
+  }))
+
+  // 轻量历史记录（不含 snapshot）
+  const history: HistoryEntry[] = (project.history || []).map((h: any) => ({
+    id: h.id,
+    timestamp: h.timestamp.toISOString(),
+    actionType: h.actionType,
+    actionLabel: h.actionLabel,
+    userId: h.userId,
+    userName: h.user?.name || 'Unknown',
+    snapshot: { fields: [], data: [] } // 轻量模式不加载 snapshot
+  }))
+
+  return {
+    id: project.id,
+    name: project.name,
+    owner: project.ownerId,
+    isCollaborative: project.isCollaborative,
+    currentView: project.currentView,
+    createdAt: project.createdAt.toISOString(),
+    fields,
+    data: [], // 轻量模式不返回数据行
+    views,
+    members,
+    history,
+    _meta: {
+      rowCount: project._count.rows, // 返回行数统计
+      isLite: true // 标记为轻量数据
+    }
   }
 }

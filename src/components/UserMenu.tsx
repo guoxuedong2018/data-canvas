@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { LogOut, User as UserIcon, Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -17,6 +18,7 @@ import { AuthDialog } from '@/components/AuthDialog';
 import { collaborationManager } from '@/lib/collaborationManager';
 
 export function UserMenu() {
+  const router = useRouter();
   const { currentUser, logout } = useAppStore();
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
 
@@ -25,6 +27,8 @@ export function UserMenu() {
     collaborationManager.endSession();
     // 退出登录
     logout();
+    // 跳转到首页
+    router.push('/');
   };
 
   if (!currentUser) {
@@ -37,7 +41,7 @@ export function UserMenu() {
           className="gap-2"
         >
           <UserIcon className="w-4 h-4" />
-          Login
+          登录
         </Button>
         <AuthDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} />
       </>
@@ -75,12 +79,12 @@ export function UserMenu() {
         <DropdownMenuSeparator />
         <DropdownMenuItem className="cursor-pointer">
           <Settings className="mr-2 h-4 w-4" />
-          <span>Settings</span>
+          <span>设置</span>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={handleLogout} className="cursor-pointer text-red-600">
           <LogOut className="mr-2 h-4 w-4" />
-          <span>Logout</span>
+          <span>退出登录</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

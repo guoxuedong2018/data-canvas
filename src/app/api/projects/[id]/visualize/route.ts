@@ -6,6 +6,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
+import { getAuthenticatedUserId } from '@/lib/auth'
 
 // 获取看板配置
 export async function GET(
@@ -14,7 +15,7 @@ export async function GET(
 ) {
   try {
     const { id } = await params
-    const userId = request.headers.get('x-user-id')
+    const userId = getAuthenticatedUserId(request)
     
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -34,8 +35,14 @@ export async function GET(
       return NextResponse.json({ error: 'Project not found' }, { status: 404 })
     }
 
-    // 检查权限
-    const hasAccess = project.ownerId === userId || 
+    // 检查权限（admin 用户可访问所有项目）
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { isAdmin: true }
+    })
+    
+    const hasAccess = user?.isAdmin ||
+                      project.ownerId === userId || 
                       project.members.some(m => m.userId === userId)
     
     if (!hasAccess) {
@@ -79,10 +86,15 @@ export async function PUT(
       return NextResponse.json({ error: 'Project not found' }, { status: 404 })
     }
 
-    // 检查权限（owner 或 editor 可以编辑）
+    // 检查权限（admin 用户可编辑所有项目，owner 或 editor 可以编辑）
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { isAdmin: true }
+    })
+    
     const isOwner = project.ownerId === userId
     const member = project.members.find(m => m.userId === userId)
-    const canEdit = isOwner || (member && member.role !== 'viewer')
+    const canEdit = user?.isAdmin || isOwner || (member && member.role !== 'viewer')
     
     if (!canEdit) {
       return NextResponse.json({ error: 'Access denied' }, { status: 403 })

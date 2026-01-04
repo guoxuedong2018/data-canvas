@@ -35,12 +35,14 @@ export function VideoWidget({ fieldName, value, onChange }: VideoWidgetProps) {
           )}
         </div>
 
-        {/* URL Input */}
+        {/* URL Input - 展示类组件，始终禁用编辑 */}
         <Input
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder="Video URL"
-          className="text-xs"
+          className="text-xs bg-gray-50"
+          disabled
+          readOnly
         />
       </CardContent>
     </Card>

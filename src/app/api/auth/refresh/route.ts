@@ -1,0 +1,31 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { refreshAccessToken } from '@/lib/auth'
+
+/**
+ * 刷新 Access Token
+ * POST /api/auth/refresh
+ * Body: { refreshToken: string }
+ */
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json()
+    const { refreshToken } = body
+
+    if (!refreshToken) {
+      return NextResponse.json({ error: 'Refresh token is required' }, { status: 400 })
+    }
+
+    const result = await refreshAccessToken(refreshToken)
+
+    if (!result.success) {
+      return NextResponse.json({ error: result.error }, { status: 401 })
+    }
+
+    return NextResponse.json({
+      accessToken: result.accessToken,
+    })
+  } catch (error) {
+    console.error('Token refresh failed:', error)
+    return NextResponse.json({ error: 'Token refresh failed' }, { status: 500 })
+  }
+}

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
+import { getAuthenticatedUserId } from '@/lib/auth'
 import { projectEventBus } from '@/lib/serverEvents'
 import { invalidateProjectCache } from '@/lib/projectCache'
 
@@ -16,7 +17,7 @@ export async function POST(
 ) {
   try {
     const { id: projectId } = await params
-    const userId = request.headers.get('x-user-id')
+    const userId = getAuthenticatedUserId(request)
     
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -138,7 +139,7 @@ export async function DELETE(
 ) {
   try {
     const { id: projectId } = await params
-    const userId = request.headers.get('x-user-id')
+    const userId = getAuthenticatedUserId(request)
     
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -151,21 +152,17 @@ export async function DELETE(
       return NextResponse.json({ error: 'fieldId is required' }, { status: 400 })
     }
 
-    // 检查字段是否存在
-    const field = await prisma.field.findUnique({
+    // 先删除关联的单元格数据（因为外键约束）
+    await prisma.cellData.deleteMany({
+      where: { fieldId }
+    })
+
+    // 删除字段 - 使用 deleteMany 避免记录不存在时抛出错误
+    const deleteResult = await prisma.field.deleteMany({
       where: { id: fieldId }
     })
 
-    if (!field) {
-      // 字段不存在，静默返回成功
-      return NextResponse.json({ success: true, skipped: true })
-    }
-
-    // 删除字段（级联删除关联的单元格数据）
-    await prisma.field.delete({
-      where: { id: fieldId }
-    })
-
+    // 无论是否找到记录，都继续清理视图中的字段引用
     // 从所有视图的 visibleFields 中移除该字段
     const views = await prisma.view.findMany({
       where: { projectId }
@@ -209,7 +206,7 @@ export async function PATCH(
 ) {
   try {
     const { id: projectId } = await params
-    const userId = request.headers.get('x-user-id')
+    const userId = getAuthenticatedUserId(request)
     
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })

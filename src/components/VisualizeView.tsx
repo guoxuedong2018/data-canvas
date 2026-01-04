@@ -1,31 +1,36 @@
 /**
  * Visualize 视图 - BI 分析看板
  * 支持用户自定义配置统计指标和图表
+ * 支持业务分析和人员分析两个 Tab
  */
 
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import { LayoutDashboard, Save, RotateCcw } from 'lucide-react';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { LayoutDashboard, RotateCcw, BookTemplate, Check, Loader2, Cloud } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAppStore } from '@/lib/store';
 import { DashboardCanvas } from './visualize/DashboardCanvas';
 import { WidgetToolbar } from './visualize/WidgetToolbar';
 import { WidgetConfigPanel } from './visualize/WidgetConfigPanel';
+import { ContainerConfigPanel } from './visualize/ContainerConfigPanel';
 import { DrillDownDrawer } from './visualize/DrillDownDrawer';
-import type { DashboardConfig, Widget } from '@/types/visualize';
+import { TemplateLibraryDialog } from './visualize/TemplateLibraryDialog';
+import type { DashboardConfig, Widget, DashboardTabType, MultiTabDashboardConfig } from '@/types/visualize';
+import { DEFAULT_MULTI_TAB_CONFIG } from '@/types/visualize';
 
-// 默认看板配置
-const DEFAULT_DASHBOARD_CONFIG: DashboardConfig = {
-  widgets: [],
-  layout: [],
-};
+// Tab 配置
+const TABS: Array<{ id: DashboardTabType; label: string }> = [
+  { id: 'business', label: '业务分析' },
+  { id: 'personnel', label: '人员分析' },
+];
 
 export function VisualizeView() {
-  const { currentProject, currentUser, rowsPagination, loadAllRows } = useAppStore();
+  const { currentProject, currentUser } = useAppStore();
   
-  // 看板配置状态
-  const [dashboardConfig, setDashboardConfig] = useState<DashboardConfig>(DEFAULT_DASHBOARD_CONFIG);
+  // 多 Tab 看板配置状态
+  const [multiTabConfig, setMultiTabConfig] = useState<MultiTabDashboardConfig>(DEFAULT_MULTI_TAB_CONFIG);
+  const [activeTab, setActiveTab] = useState<DashboardTabType>('business');
   const [editingWidget, setEditingWidget] = useState<Widget | null>(null);
   const [drillDownState, setDrillDownState] = useState<{
     isOpen: boolean;
@@ -36,9 +41,21 @@ export function VisualizeView() {
     title: '',
     rows: [],
   });
-  const [hasChanges, setHasChanges] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
+  // 保存状态：'idle' | 'saving' | 'saved' | 'error'
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [isLoading, setIsLoading] = useState(false);
+  const [templateLibraryOpen, setTemplateLibraryOpen] = useState(false);
+  
+  // 自动保存相关
+  const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const isInitializedRef = useRef(false);
+  const lastSavedConfigRef = useRef<string>('');
+
+  // 获取当前 Tab 的配置
+  const getCurrentTabConfig = useCallback((): DashboardConfig => {
+    const tab = multiTabConfig.tabs.find(t => t.id === activeTab);
+    return tab ? { widgets: tab.widgets, layout: tab.layout } : { widgets: [], layout: [] };
+  }, [multiTabConfig, activeTab]);
 
   // 处理钻取
   const handleDrillDown = (title: string, rows: any[]) => {
@@ -61,17 +78,37 @@ export function VisualizeView() {
       
       if (response.ok) {
         const data = await response.json();
-        if (data.config && data.config.widgets) {
-          setDashboardConfig(data.config);
+        // 兼容旧格式（单 Tab）和新格式（多 Tab）
+        if (data.config) {
+          if (data.config.tabs) {
+            // 新的多 Tab 格式
+            setMultiTabConfig(data.config);
+            setActiveTab(data.config.activeTab || 'business');
+          } else if (data.config.widgets) {
+            // 旧格式，迁移到业务分析 Tab
+            setMultiTabConfig({
+              activeTab: 'business',
+              tabs: [
+                { id: 'business', label: '业务分析', widgets: data.config.widgets, layout: data.config.layout },
+                { id: 'personnel', label: '人员分析', widgets: [], layout: [] },
+              ],
+            });
+            setActiveTab('business');
+          } else {
+            setMultiTabConfig(DEFAULT_MULTI_TAB_CONFIG);
+          }
         } else {
-          setDashboardConfig(DEFAULT_DASHBOARD_CONFIG);
+          setMultiTabConfig(DEFAULT_MULTI_TAB_CONFIG);
         }
       }
     } catch (error) {
       console.error('Failed to load dashboard config:', error);
     } finally {
       setIsLoading(false);
-      setHasChanges(false);
+      // 标记已初始化，记录初始配置用于比较
+      setTimeout(() => {
+        isInitializedRef.current = true;
+      }, 100);
     }
   }, [currentProject?.id, currentUser?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -80,60 +117,103 @@ export function VisualizeView() {
     loadDashboardConfig();
   }, [loadDashboardConfig]);
 
-  // P0: 可视化视图需要完整数据，自动加载剩余行
-  useEffect(() => {
-    if (rowsPagination.hasMore && !rowsPagination.isLoadingMore) {
-      loadAllRows();
-    }
-  }, [rowsPagination.hasMore, rowsPagination.isLoadingMore, loadAllRows]);
-
-  // 处理配置变化
+  // 处理配置变化（当前 Tab）
   const handleConfigChange = useCallback((newConfig: DashboardConfig) => {
-    setDashboardConfig(newConfig);
-    setHasChanges(true);
+    setMultiTabConfig(prev => ({
+      ...prev,
+      tabs: prev.tabs.map(tab =>
+        tab.id === activeTab
+          ? { ...tab, widgets: newConfig.widgets, layout: newConfig.layout }
+          : tab
+      ),
+    }));
+  }, [activeTab]);
+
+  // 处理多 Tab 配置变化（用于模板导入）
+  const handleMultiTabConfigChange = useCallback((newConfig: MultiTabDashboardConfig) => {
+    setMultiTabConfig(newConfig);
   }, []);
 
-  // 保存看板配置
-  const handleSave = async () => {
+  // 切换 Tab
+  const handleTabChange = (tabId: DashboardTabType) => {
+    setActiveTab(tabId);
+    setMultiTabConfig(prev => ({
+      ...prev,
+      activeTab: tabId,
+    }));
+  };
+
+  // 执行保存操作
+  const performSave = useCallback(async (configToSave: MultiTabDashboardConfig) => {
     if (!currentProject || !currentUser) return;
     
-    setIsSaving(true);
+    const configJson = JSON.stringify(configToSave);
+    // 如果配置没有变化，跳过保存
+    if (configJson === lastSavedConfigRef.current) return;
+    
+    setSaveStatus('saving');
     try {
-      // 调用 API 保存配置
       const response = await fetch(`/api/projects/${currentProject.id}/visualize`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           userId: currentUser.id,
-          config: dashboardConfig,
+          config: configToSave,
         }),
       });
 
       if (response.ok) {
-        setHasChanges(false);
-        // 显示成功通知
-        try {
-          const { notify } = await import('@/lib/notify');
-          notify.success('看板配置已保存');
-        } catch {}
+        lastSavedConfigRef.current = configJson;
+        setSaveStatus('saved');
+        // 3秒后恢复为 idle 状态
+        setTimeout(() => setSaveStatus('idle'), 3000);
       } else {
         throw new Error('保存失败');
       }
     } catch (error) {
       console.error('Failed to save dashboard config:', error);
+      setSaveStatus('error');
+      // 显示错误通知
       try {
         const { notify } = await import('@/lib/notify');
-        notify.error('保存失败，请重试');
+        notify.error('自动保存失败，请检查网络');
       } catch {}
-    } finally {
-      setIsSaving(false);
+      // 5秒后恢复为 idle 状态
+      setTimeout(() => setSaveStatus('idle'), 5000);
     }
-  };
+  }, [currentProject, currentUser]);
+  
+  // 自动保存：监听配置变化
+  useEffect(() => {
+    if (!isInitializedRef.current || !currentProject || !currentUser) return;
+    
+    // 清除之前的定时器
+    if (autoSaveTimerRef.current) {
+      clearTimeout(autoSaveTimerRef.current);
+    }
+    
+    // 设置新的 debounce 定时器（1.5秒后自动保存）
+    autoSaveTimerRef.current = setTimeout(() => {
+      performSave(multiTabConfig);
+    }, 1500);
+    
+    return () => {
+      if (autoSaveTimerRef.current) {
+        clearTimeout(autoSaveTimerRef.current);
+      }
+    };
+  }, [multiTabConfig, performSave, currentProject, currentUser]);
 
-  // 重置看板
+  // 重置看板（重置当前 Tab）
   const handleReset = () => {
-    setDashboardConfig(DEFAULT_DASHBOARD_CONFIG);
-    setHasChanges(true);
+    setMultiTabConfig(prev => ({
+      ...prev,
+      tabs: prev.tabs.map(tab =>
+        tab.id === activeTab
+          ? { ...tab, widgets: [], layout: [] }
+          : tab
+      ),
+    }));
   };
 
   // 编辑 Widget
@@ -187,42 +267,81 @@ export function VisualizeView() {
       {/* 顶部工具栏 */}
       <div className="bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700 px-4 py-3">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-              分析看板
-            </h2>
+          {/* 左侧：Tab 切换 + 添加图表 + 模板库 + 重置 */}
+          <div className="flex items-center gap-3">
+            <div className="flex items-center bg-gray-100 dark:bg-gray-800 rounded-lg p-1">
+              {TABS.map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => handleTabChange(tab.id)}
+                  className={`px-4 py-1.5 text-sm font-medium rounded-md transition-colors ${
+                    activeTab === tab.id
+                      ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 shadow-sm'
+                      : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="w-px h-6 bg-gray-200 dark:bg-gray-700" />
+
             <WidgetToolbar
-              config={dashboardConfig}
+              config={getCurrentTabConfig()}
               onConfigChange={handleConfigChange}
               onEditWidget={handleEditWidget}
             />
-          </div>
-
-          <div className="flex items-center gap-2">
-            {hasChanges && (
-              <span className="text-sm text-amber-600 dark:text-amber-400 mr-2">
-                有未保存的更改
-              </span>
-            )}
+            
+            {/* 模板库入口 */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setTemplateLibraryOpen(true)}
+              className="gap-1.5"
+            >
+              <BookTemplate className="h-4 w-4" />
+              模板库
+            </Button>
+            
             <Button
               variant="outline"
               size="sm"
               onClick={handleReset}
               className="gap-2"
-              disabled={dashboardConfig.widgets.length === 0}
+              disabled={getCurrentTabConfig().widgets.length === 0}
             >
               <RotateCcw className="w-4 h-4" />
               重置
             </Button>
-            <Button
-              size="sm"
-              onClick={handleSave}
-              className="gap-2"
-              disabled={!hasChanges || isSaving}
-            >
-              <Save className="w-4 h-4" />
-              {isSaving ? '保存中...' : '保存'}
-            </Button>
+          </div>
+
+          {/* 右侧：保存状态 */}
+          <div className="flex items-center gap-1.5 text-sm">
+            {saveStatus === 'saving' && (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin text-blue-500" />
+                <span className="text-blue-600 dark:text-blue-400">保存中...</span>
+              </>
+            )}
+            {saveStatus === 'saved' && (
+              <>
+                <Check className="w-4 h-4 text-green-500" />
+                <span className="text-green-600 dark:text-green-400">已保存</span>
+              </>
+            )}
+            {saveStatus === 'error' && (
+              <>
+                <Cloud className="w-4 h-4 text-red-500" />
+                <span className="text-red-600 dark:text-red-400">保存失败</span>
+              </>
+            )}
+            {saveStatus === 'idle' && (
+              <>
+                <Cloud className="w-4 h-4 text-gray-400" />
+                <span className="text-gray-400">自动保存</span>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -230,7 +349,7 @@ export function VisualizeView() {
       {/* 看板画布 */}
       <div className="flex-1 overflow-hidden">
         <DashboardCanvas
-          config={dashboardConfig}
+          config={getCurrentTabConfig()}
           onConfigChange={handleConfigChange}
           onEditWidget={handleEditWidget}
           onDrillDown={handleDrillDown}
@@ -238,13 +357,22 @@ export function VisualizeView() {
         />
       </div>
 
-      {/* Widget 配置面板 */}
-      <WidgetConfigPanel
-        widget={editingWidget}
-        config={dashboardConfig}
-        onConfigChange={handleConfigChange}
-        onClose={handleClosePanel}
-      />
+      {/* Widget 配置面板 - 根据类型显示不同面板 */}
+      {editingWidget?.type === 'container' ? (
+        <ContainerConfigPanel
+          widget={editingWidget}
+          config={getCurrentTabConfig()}
+          onConfigChange={handleConfigChange}
+          onClose={handleClosePanel}
+        />
+      ) : (
+        <WidgetConfigPanel
+          widget={editingWidget}
+          config={getCurrentTabConfig()}
+          onConfigChange={handleConfigChange}
+          onClose={handleClosePanel}
+        />
+      )}
 
       {/* 钻取详情抽屉 */}
       <DrillDownDrawer
@@ -253,6 +381,18 @@ export function VisualizeView() {
         title={drillDownState.title}
         rows={drillDownState.rows}
         fields={currentProject?.fields || []}
+        projectId={currentProject?.id}
+      />
+
+      {/* 模板库对话框 */}
+      <TemplateLibraryDialog
+        open={templateLibraryOpen}
+        onOpenChange={setTemplateLibraryOpen}
+        config={multiTabConfig}
+        fields={currentProject?.fields || []}
+        onConfigChange={handleMultiTabConfigChange}
+        projectId={currentProject?.id}
+        projectName={currentProject?.name}
       />
     </div>
   );

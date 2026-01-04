@@ -17,6 +17,7 @@ interface AssigneeWidgetProps {
   fieldName: string;
   value: string;
   onChange: (value: string) => void;
+  disabled?: boolean;
 }
 
 interface AssigneeOption {
@@ -26,7 +27,7 @@ interface AssigneeOption {
   avatar?: string;
 }
 
-export function AssigneeWidget({ fieldName, value, onChange }: AssigneeWidgetProps) {
+export function AssigneeWidget({ fieldName, value, onChange, disabled = false }: AssigneeWidgetProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [searchValue, setSearchValue] = useState('');
   const { currentProject } = useAppStore();
@@ -70,12 +71,13 @@ export function AssigneeWidget({ fieldName, value, onChange }: AssigneeWidgetPro
             <User className="w-4 h-4" />
             {fieldName}
           </CardTitle>
-          <Popover open={isEditing} onOpenChange={setIsEditing}>
+          <Popover open={isEditing} onOpenChange={(open) => !disabled && setIsEditing(open)}>
             <PopoverTrigger asChild>
               <Button
                 variant="ghost"
                 size="sm"
                 className="h-6 w-6 p-0"
+                disabled={disabled}
               >
                 <Edit2 className="w-3 h-3" />
               </Button>

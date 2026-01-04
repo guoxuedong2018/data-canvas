@@ -15,41 +15,7 @@ import {
 import { useAppStore } from '@/lib/store';
 import { exportData } from '@/lib/exportUtils';
 import { notify } from '@/lib/notify';
-import type { WidgetFilter } from '@/types/visualize';
-
-// 过滤函数（与 TableView 保持一致）
-function evaluateFilter(row: Record<string, unknown>, filter: WidgetFilter): boolean {
-  const value = row[filter.fieldId];
-  const filterValue = filter.value;
-
-  if (value === undefined || value === null) return false;
-
-  const strValue = String(value).toLowerCase();
-  
-  // Handle array values for contains/not_contains (multi-select)
-  if (Array.isArray(filterValue)) {
-    if (filter.operator === 'contains') {
-      return filterValue.some(v => strValue.includes(String(v).toLowerCase()));
-    }
-    if (filter.operator === 'not_contains') {
-      return !filterValue.some(v => strValue.includes(String(v).toLowerCase()));
-    }
-  }
-
-  const strFilterValue = String(filterValue).toLowerCase();
-
-  switch (filter.operator) {
-    case 'eq': return strValue === strFilterValue;
-    case 'ne': return strValue !== strFilterValue;
-    case 'contains': return strValue.includes(strFilterValue);
-    case 'not_contains': return !strValue.includes(strFilterValue);
-    case 'gt': return Number(value) > Number(filterValue);
-    case 'lt': return Number(value) < Number(filterValue);
-    case 'gte': return Number(value) >= Number(filterValue);
-    case 'lte': return Number(value) <= Number(filterValue);
-    default: return true;
-  }
-}
+import { filterRows } from '@/lib/filterRules';
 
 interface ExportDataDialogProps {
   disabled?: boolean;
@@ -58,20 +24,9 @@ interface ExportDataDialogProps {
 export function ExportDataDialog({ disabled }: ExportDataDialogProps) {
   const [open, setOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
-  const [isLoadingAll, setIsLoadingAll] = useState(false);
 
   const currentProject = useAppStore((state) => state.currentProject);
   const filterState = useAppStore((state) => state.filterState);
-  const rowsPagination = useAppStore((state) => state.rowsPagination);
-  const loadAllRows = useAppStore((state) => state.loadAllRows);
-
-  // P0: 打开导出对话框时，如果数据未完全加载，先加载全量
-  useEffect(() => {
-    if (open && rowsPagination.hasMore && !isLoadingAll) {
-      setIsLoadingAll(true);
-      loadAllRows().finally(() => setIsLoadingAll(false));
-    }
-  }, [open, rowsPagination.hasMore, loadAllRows, isLoadingAll]);
 
   // 计算过滤后的数据
   const filteredData = useMemo(() => {
@@ -80,36 +35,15 @@ export function ExportDataDialog({ disabled }: ExportDataDialogProps) {
     const projectFilters = filterState[currentProject.id] || [];
     if (projectFilters.length === 0) return currentProject.data;
 
-    return currentProject.data.filter(row => {
-      // Evaluate first filter
-      let result = evaluateFilter(row, projectFilters[0]);
-
-      // Evaluate subsequent filters with logic
-      for (let i = 1; i < projectFilters.length; i++) {
-        const filter = projectFilters[i];
-        const nextResult = evaluateFilter(row, filter);
-        
-        if (filter.logic === 'or') {
-          result = result || nextResult;
-        } else {
-          result = result && nextResult;
-        }
-      }
-
-      return result;
-    });
+    return filterRows(currentProject.data, projectFilters);
   }, [currentProject, filterState]);
 
-  const totalRows = currentProject?.data.length || 0;
-  // P0: 显示真实总数（包括未加载的）
-  const realTotalRows = rowsPagination.total || totalRows;
-  const filteredRows = filteredData.length;
+  const totalRows = currentProject?.data?.length || 0;
+  const filteredRows = filteredData?.length || 0;
   const hasFilter = totalRows !== filteredRows;
-  // 数据是否完全加载
-  const isFullyLoaded = !rowsPagination.hasMore;
 
   const handleExport = async () => {
-    if (!currentProject || !isFullyLoaded) return;
+    if (!currentProject) return;
 
     setIsExporting(true);
     
@@ -139,7 +73,7 @@ export function ExportDataDialog({ disabled }: ExportDataDialogProps) {
       <DialogTrigger asChild>
         <Button variant="outline" size="sm" disabled={disabled}>
           <Download className="w-4 h-4 mr-1" />
-          Export
+          导出数据
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
@@ -151,16 +85,6 @@ export function ExportDataDialog({ disabled }: ExportDataDialogProps) {
         </DialogHeader>
 
         <div className="py-4 space-y-4">
-          {/* 加载状态 */}
-          {isLoadingAll && (
-            <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 flex items-center gap-2">
-              <Loader2 className="w-4 h-4 animate-spin text-blue-600" />
-              <span className="text-sm text-blue-700">
-                正在加载完整数据... ({totalRows} / {realTotalRows})
-              </span>
-            </div>
-          )}
-
           {/* 数据统计 */}
           <div className="bg-gray-50 rounded-lg p-4">
             <div className="flex items-center justify-between text-sm">
@@ -169,17 +93,17 @@ export function ExportDataDialog({ disabled }: ExportDataDialogProps) {
                 {hasFilter ? (
                   <span>
                     <span className="text-blue-600">{filteredRows}</span>
-                    <span className="text-gray-400"> / {isFullyLoaded ? totalRows : realTotalRows} 行</span>
+                    <span className="text-gray-400"> / {totalRows} 行</span>
                     <span className="text-xs text-gray-500 ml-2">(已筛选)</span>
                   </span>
                 ) : (
-                  <span>{isFullyLoaded ? totalRows : `${totalRows} / ${realTotalRows}`} 行</span>
+                  <span>{totalRows} 行</span>
                 )}
               </span>
             </div>
             <div className="flex items-center justify-between text-sm mt-2">
               <span className="text-gray-600">导出列数</span>
-              <span className="font-medium">{currentProject?.fields.length || 0} 列</span>
+              <span className="font-medium">{currentProject?.fields?.length || 0} 列</span>
             </div>
           </div>
 
@@ -197,16 +121,11 @@ export function ExportDataDialog({ disabled }: ExportDataDialogProps) {
           <Button variant="outline" onClick={() => setOpen(false)}>
             取消
           </Button>
-          <Button onClick={handleExport} disabled={isExporting || isLoadingAll || filteredRows === 0}>
+          <Button onClick={handleExport} disabled={isExporting || filteredRows === 0}>
             {isExporting ? (
               <>
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                 导出中...
-              </>
-            ) : isLoadingAll ? (
-              <>
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                加载数据中...
               </>
             ) : (
               <>

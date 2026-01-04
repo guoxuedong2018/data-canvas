@@ -1,35 +1,58 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Sidebar } from '@/components/Sidebar';
 import { TopBar } from '@/components/TopBar';
 import TableView from '@/components/TableView';
 import { CanvasView } from '@/components/CanvasView';
 import { VisualizeView } from '@/components/VisualizeView';
+import { LandingPage } from '@/components/LandingPage';
+import { EmptyProjectsGuide } from '@/components/EmptyProjectsGuide';
 import { useAppStore } from '@/lib/store';
 import { collaborationManager } from '@/lib/collaborationManager';
 
 export default function Home() {
-  const { viewMode, currentProject, projects, currentProjectId, switchProject, restoreSession, currentUser, reloadCurrentProject, loadHistory, applyCellChanges, applyRowDelete, applyRowAdd, restoreFilters } = useAppStore();
+  const { viewMode, currentProject, projects, currentProjectId, switchProject, restoreSession, currentUser, reloadCurrentProject, loadHistory, applyCellChanges, applyRowDelete, applyRowAdd, restoreFilters, applyViewConfigChange, loadCellLocks, applyCellLockAdd, applyCellLockRemove } = useAppStore();
   const sseRef = useRef<EventSource | null>(null)
   const [isMounted, setIsMounted] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
 
   // 确保客户端已挂载
   useEffect(() => {
     setIsMounted(true)
     restoreFilters()
+    // 恢复侧边栏状态
+    const savedCollapsed = localStorage.getItem('sidebar-collapsed')
+    if (savedCollapsed === 'true') {
+      setSidebarCollapsed(true)
+    }
   }, [restoreFilters])
 
+  // 持久化侧边栏状态
+  const handleSidebarCollapsedChange = (collapsed: boolean) => {
+    setSidebarCollapsed(collapsed)
+    localStorage.setItem('sidebar-collapsed', String(collapsed))
+  }
+
   // 恢复会话（登录态持久化）
+  const [isSessionRestored, setIsSessionRestored] = useState(false);
   useEffect(() => {
-    restoreSession();
+    restoreSession().then(() => {
+      setIsSessionRestored(true);
+    });
   }, [restoreSession]);
 
   // 当用户登录后加载项目列表
   const { loadProjects } = useAppStore();
+  const [isProjectsLoaded, setIsProjectsLoaded] = useState(false);
   useEffect(() => {
     if (currentUser) {
-      loadProjects();
+      loadProjects().then(() => {
+        setIsProjectsLoaded(true);
+      });
+    } else {
+      setIsProjectsLoaded(false);
     }
   }, [currentUser, loadProjects]);
 
@@ -53,10 +76,14 @@ export default function Home() {
   useEffect(() => {
     if (currentUser && currentProjectId) {
       collaborationManager.switchProject(currentProjectId);
+      // 加载项目的单元格锁定列表
+      loadCellLocks();
     }
-  }, [currentUser, currentProjectId]);
+  }, [currentUser, currentProjectId, loadCellLocks]);
 
   // 订阅 WebSocket 消息以同步数据
+  const reloadTimerRef = useRef<NodeJS.Timeout | null>(null);
+  
   useEffect(() => {
     if (!currentUser || !currentProjectId) return;
 
@@ -79,60 +106,51 @@ export default function Home() {
           // 直接添加行到本地状态，不重新加载
           applyRowAdd?.(rowId);
         } else {
-          // 重排序，需要重新加载
-          reloadCurrentProject?.();
-          loadHistory?.();
+          // 重排序，需要重新加载（防抖）
+          if (reloadTimerRef.current) clearTimeout(reloadTimerRef.current);
+          reloadTimerRef.current = setTimeout(() => {
+            reloadCurrentProject?.();
+          }, 300);
         }
       } else if (type === 'project-update') {
-        // 项目结构变更，需要重新加载
-        reloadCurrentProject?.();
-        loadHistory?.();
+        // 检查是否为视图配置变更（增量更新，避免全量重载）
+        const { action, viewId, visibleFields } = payload as { action?: string; viewId?: string; visibleFields?: string[] };
+        if (action === 'update-view' && viewId && Array.isArray(visibleFields)) {
+          applyViewConfigChange(viewId, { visibleFields });
+        } else {
+          // 其他项目更新（字段增删等）仍需全量重载（防抖）
+          if (reloadTimerRef.current) clearTimeout(reloadTimerRef.current);
+          reloadTimerRef.current = setTimeout(() => {
+            reloadCurrentProject?.();
+          }, 300);
+        }
+      } else if (type === 'lock-added') {
+        // 单元格锁定事件 - 增量添加锁
+        const lock = payload as unknown as import('@/types').CellLock;
+        if (lock?.id) {
+          applyCellLockAdd(lock);
+        }
+      } else if (type === 'lock-removed') {
+        // 单元格解锁事件 - 增量删除锁
+        const { lockId } = payload as { lockId: string };
+        if (lockId) {
+          applyCellLockRemove(lockId);
+        }
       }
     });
 
     return () => {
       unsubscribe();
+      if (reloadTimerRef.current) clearTimeout(reloadTimerRef.current);
     };
-  }, [currentUser, currentProjectId, applyCellChanges, applyRowDelete, applyRowAdd, reloadCurrentProject, loadHistory]);
-
-  // 订阅跨标签页广播以同步项目与历史记录
-  useEffect(() => {
-    if (!isMounted) return
-    let channel: BroadcastChannel | null = null
-    try {
-      channel = new BroadcastChannel('data-canvas-sync')
-      channel.onmessage = (event) => {
-        const type = event?.data?.type
-        if (!type) return
-        // review 模式下跳过布局相关的同步
-        if (viewMode === 'review' && (type === 'view-updated' || type === 'current-view-changed')) {
-          return
-        }
-        // 注意：cell-updated 不触发重载，因为 WebSocket 已经实时同步
-        // 只有结构性变更才需要重载
-        if (type === 'history-updated' || type === 'project-updated' || 
-            type === 'row-added' || type === 'row-deleted' || type === 'field-updated') {
-          reloadCurrentProject?.()
-          loadHistory?.()
-        }
-      }
-    } catch {
-      channel = null
-    }
-    return () => {
-      if (channel) {
-        try { channel.close() } catch {}
-        channel = null
-      }
-    }
-  }, [isMounted, viewMode, reloadCurrentProject, loadHistory])
+  }, [currentUser, currentProjectId, applyCellChanges, applyRowDelete, applyRowAdd, reloadCurrentProject, applyViewConfigChange, applyCellLockAdd, applyCellLockRemove]);
 
   // 订阅服务端事件（SSE）
   useEffect(() => {
     if (!isMounted || !currentUser || !currentProjectId) return
     try {
-      // 通过请求头携带userId不可用，改为query或cookies，但这里使用query仅用于鉴权示例
-      const url = `/api/projects/${currentProjectId}/events`
+      // EventSource 无法发送自定义 header，通过 query 参数传递 userId
+      const url = `/api/projects/${currentProjectId}/events?userId=${encodeURIComponent(currentUser.id)}`
       const es = new EventSource(url)
       sseRef.current = es
       es.onmessage = (e) => {
@@ -151,10 +169,56 @@ export default function Home() {
             applyCellChanges?.(data.payload.changes)
             return
           }
-          if (type === 'cell-updated' || type === 'member-added' || type === 'member-removed') {
+          
+          // 单元格 metadata 更新（高亮同步）
+          if (type === 'cell-metadata-updated' && data?.payload) {
+            // 广播给 MarkdownWidget 组件
+            window.dispatchEvent(new CustomEvent('cell-metadata-updated', { detail: data.payload }))
+            return
+          }
+          
+          // cell-updated: 单元格更新已通过 WebSocket cell-update 增量同步，无需全量重载
+          // member 变更需要 reload（权限相关）
+          if (type === 'member-added' || type === 'member-removed' || type === 'member-role-changed') {
             reloadCurrentProject?.()
           }
-          if (type === 'history-updated' || type === 'project-updated' || type === 'fields-added' || type === 'fields-removed' || type === 'rows-added' || type === 'rows-removed' || type === 'view-updated' || type === 'current-view-changed') {
+          
+          // 视图配置变更：不触发全量重载（WebSocket project-update 已处理增量更新）
+          if (type === 'view-updated' || type === 'current-view-changed') {
+            return
+          }
+          
+          // 行增删：已通过 WebSocket row-update 增量处理，无需全量重载
+          if (type === 'rows-added' || type === 'rows-removed') {
+            // 跳过，已通过 WebSocket row-update 处理
+            return
+          }
+          
+          // 字段增删：需要全量重载（影响表格结构）
+          // 注意：WebSocket project-update 也会触发 reload，但由于 reload 是幂等的，重复调用问题不大
+          if (type === 'fields-added' || type === 'fields-removed' || type === 'field-updated') {
+            reloadCurrentProject?.()
+            return
+          }
+          
+          // 锁定事件：增量更新锁定列表
+          if (type === 'lock-added' && data?.payload) {
+            applyCellLockAdd(data.payload)
+            return
+          }
+          if (type === 'lock-removed' && data?.payload?.lockId) {
+            applyCellLockRemove(data.payload.lockId)
+            return
+          }
+          
+          // 历史记录更新：仅刷新历史列表，无需重载项目
+          if (type === 'history-updated') {
+            loadHistory?.()
+            return
+          }
+          
+          // 项目级别更新（配置、元数据等）：需要全量重载
+          if (type === 'project-updated' || type === 'data-imported' || type === 'rows-changed') {
             reloadCurrentProject?.()
             loadHistory?.()
           }
@@ -169,12 +233,15 @@ export default function Home() {
     }
   }, [isMounted, viewMode, currentUser, currentProjectId, reloadCurrentProject, loadHistory, applyCellChanges])
 
-  // 自动选中首个项目
+  // 自动选中首个项目并跳转
+  const router = useRouter();
   useEffect(() => {
     if (projects.length > 0 && !currentProjectId) {
-      switchProject(projects[0].id);
+      const firstProject = projects[0];
+      switchProject(firstProject.id);
+      router.push(`/${firstProject.id}`);
     }
-  }, [projects, currentProjectId, switchProject]);
+  }, [projects, currentProjectId, switchProject, router]);
 
   // 避免 hydration 错误：仅在客户端挂载后渲染完整内容
   if (!isMounted) {
@@ -187,10 +254,31 @@ export default function Home() {
     );
   }
 
+  // 未登录状态显示落地页
+  if (isSessionRestored && !currentUser) {
+    return <LandingPage />;
+  }
+
+  // 登录中或加载项目中
+  if (!currentUser || !isProjectsLoaded) {
+    return (
+      <div className="h-screen flex bg-white">
+        <div className="flex-1 flex items-center justify-center">
+          <div className="text-gray-400">Loading...</div>
+        </div>
+      </div>
+    );
+  }
+
+  // 用户已登录但没有任何项目，显示引导页面
+  if (projects.length === 0) {
+    return <EmptyProjectsGuide />;
+  }
+
   return (
     <div className="h-screen flex bg-white">
       {/* Left Sidebar */}
-      <Sidebar />
+      <Sidebar collapsed={sidebarCollapsed} onCollapsedChange={handleSidebarCollapsedChange} />
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col w-full max-w-full overflow-hidden">

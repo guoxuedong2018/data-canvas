@@ -12,9 +12,10 @@ interface MultiSelectWidgetProps {
   value: string;
   onChange: (value: string) => void;
   options?: string[];
+  disabled?: boolean;
 }
 
-export function MultiSelectWidget({ fieldName, value, onChange, options = [] }: MultiSelectWidgetProps) {
+export function MultiSelectWidget({ fieldName, value, onChange, options = [], disabled = false }: MultiSelectWidgetProps) {
   const [isEditing, setIsEditing] = useState(false);
   
   // 解析当前值为数组
@@ -32,6 +33,7 @@ export function MultiSelectWidget({ fieldName, value, onChange, options = [] }: 
   const [editValues, setEditValues] = useState<string[]>(selectedValues);
 
   const handleStartEdit = () => {
+    if (disabled) return;
     setEditValues(selectedValues);
     setIsEditing(true);
   };
@@ -82,6 +84,7 @@ export function MultiSelectWidget({ fieldName, value, onChange, options = [] }: 
               size="sm"
               onClick={handleStartEdit}
               className="h-6 w-6 p-0"
+              disabled={disabled}
             >
               <Edit2 className="w-3 h-3" />
             </Button>

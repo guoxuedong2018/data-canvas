@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
+import { getAuthenticatedUserId } from '@/lib/auth'
 import type { FieldDefinition, DataRow, ViewConfig, ProjectMember, HistoryEntry } from '@/types'
 import { projectEventBus } from '@/lib/serverEvents'
 import { Prisma } from '@prisma/client'
@@ -12,17 +13,22 @@ export async function GET(
 ) {
   try {
     const { id } = await params
-    const userId = request.headers.get('x-user-id')
+    const userId = getAuthenticatedUserId(request)
+    const { searchParams } = new URL(request.url)
+    // nocache 参数可以是 '1' 或时间戳
+    const nocache = searchParams.has('nocache')
     
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    // 尝试从缓存获取
+    // 尝试从缓存获取（如果没有 nocache 参数）
     const cacheKey = `project:${id}:${userId}`
-    const cached = getCachedProjectMeta(cacheKey)
-    if (cached) {
-      return NextResponse.json(cached)
+    if (!nocache) {
+      const cached = getCachedProjectMeta(cacheKey)
+      if (cached) {
+        return NextResponse.json(cached)
+      }
     }
 
     // 优化：不加载 rows，由分页 API 单独处理
@@ -40,10 +46,18 @@ export async function GET(
           fields: { orderBy: { order: 'asc' } },
           // 不再加载 rows，由分页 API 处理
           views: true,
+          // 历史记录只返回元数据，快照通过 /history?historyId=... 按需加载
           history: {
             orderBy: { timestamp: 'desc' },
             take: 20,
-            include: { user: { select: { id: true, name: true } } }
+            select: {
+              id: true,
+              timestamp: true,
+              actionType: true,
+              actionLabel: true,
+              userId: true,
+              user: { select: { name: true } },
+            }
           }
         }
       }),
@@ -54,8 +68,14 @@ export async function GET(
       return NextResponse.json({ error: 'Project not found' }, { status: 404 })
     }
 
-    // 检查用户是否有权访问
-    const hasAccess = project.ownerId === userId || 
+    // 检查用户是否有权访问（admin 用户可访问所有项目）
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { isAdmin: true }
+    })
+    
+    const hasAccess = user?.isAdmin || 
+                      project.ownerId === userId || 
                       project.members.some(m => m.userId === userId)
     
     if (!hasAccess) {
@@ -81,7 +101,7 @@ export async function PATCH(
 ) {
   try {
     const { id } = await params
-    const userId = request.headers.get('x-user-id')
+    const userId = getAuthenticatedUserId(request)
     
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -141,35 +161,38 @@ export async function PATCH(
         // 删除旧数据
         await tx.row.deleteMany({ where: { projectId: id } })
         
-        // 批量创建行
+        // 批量创建行（分批处理，每批 500 行）
+        const BATCH_SIZE = 500
         const rowData = data.map((row: DataRow, i: number) => ({
           id: row.id,
           projectId: id,
           order: i
         }))
         
-        await tx.row.createMany({
-          data: rowData
-        })
+        for (let i = 0; i < rowData.length; i += BATCH_SIZE) {
+          const batch = rowData.slice(i, i + BATCH_SIZE)
+          await tx.row.createMany({ data: batch })
+        }
 
-        // 批量创建单元格数据
-        const cellData = []
-        for (let i = 0; i < data.length; i++) {
-          const row = data[i] as DataRow
-          const fieldIds = fields ? fields.map((f: FieldDefinition) => f.id) : 
-                           Object.keys(row).filter(k => k !== 'id')
+        // 批量创建单元格数据（分批处理，每批 5000 个单元格）
+        const CELL_BATCH_SIZE = 5000
+        const cellData: Array<{ rowId: string; fieldId: string; value: string }> = []
+        const fieldIds = fields ? fields.map((f: FieldDefinition) => f.id) : []
+        
+        for (const row of data as DataRow[]) {
+          const rowFieldIds = fieldIds.length > 0 ? fieldIds : 
+                              Object.keys(row).filter(k => k !== 'id')
           
-          for (const fieldId of fieldIds) {
-            if (row[fieldId] !== undefined) {
-              // 对数组值使用 JSON.stringify，其他值转为字符串
-              const cellValue = row[fieldId];
-              let valueStr: string;
-              if (Array.isArray(cellValue)) {
-                valueStr = JSON.stringify(cellValue);
-              } else if (cellValue === null || cellValue === undefined) {
-                valueStr = '';
+          for (const fieldId of rowFieldIds) {
+            const cellValue = row[fieldId]
+            if (cellValue !== undefined) {
+              let valueStr: string
+              if (Array.isArray(cellValue) || (typeof cellValue === 'object' && cellValue !== null)) {
+                valueStr = JSON.stringify(cellValue)
+              } else if (cellValue === null) {
+                valueStr = ''
               } else {
-                valueStr = String(cellValue);
+                valueStr = String(cellValue)
               }
               cellData.push({
                 rowId: row.id,
@@ -180,10 +203,10 @@ export async function PATCH(
           }
         }
         
-        if (cellData.length > 0) {
-          await tx.cellData.createMany({
-            data: cellData
-          })
+        // 分批插入单元格
+        for (let i = 0; i < cellData.length; i += CELL_BATCH_SIZE) {
+          const batch = cellData.slice(i, i + CELL_BATCH_SIZE)
+          await tx.cellData.createMany({ data: batch })
         }
       }
 
@@ -206,7 +229,7 @@ export async function PATCH(
         })
       }
 
-      // 获取更新后的项目
+      // 获取更新后的项目（不加载行数据，避免大数据集超时）
       return tx.project.findUnique({
         where: { id },
         include: {
@@ -217,19 +240,34 @@ export async function PATCH(
             }
           },
           fields: { orderBy: { order: 'asc' } },
-          rows: { orderBy: { order: 'asc' }, include: { cells: true } },
+          // 不在事务中加载所有行，改为只获取计数
+          _count: { select: { rows: true } },
           views: true,
-          history: { orderBy: { timestamp: 'desc' }, take: 20 }
+          // 历史记录只返回元数据，快照按需加载
+          history: {
+            orderBy: { timestamp: 'desc' },
+            take: 20,
+            select: {
+              id: true,
+              timestamp: true,
+              actionType: true,
+              actionLabel: true,
+              userId: true,
+              user: { select: { name: true } },
+            }
+          }
         }
       })
     }, {
-      maxWait: 10000, // 等待获取连接的最大时间(10秒)
-      timeout: 30000, // 事务超时时间(30秒)
+      maxWait: 15000, // 等待获取连接的最大时间(15秒)
+      timeout: 60000, // 事务超时时间(60秒，支持大批量导入)
     })
 
-    // 计算差异并广播最小粒度事件
+    // 计算差异并广播事件（简化版，避免大数据集性能问题）
     try {
       const after = result!
+      
+      // 字段变更
       const beforeFieldIds = new Set((before?.fields || []).map((f: any) => f.id))
       const afterFieldIds = new Set((after?.fields || []).map((f: any) => f.id))
       const fieldsAdded = [...afterFieldIds].filter(id => !beforeFieldIds.has(id))
@@ -237,46 +275,24 @@ export async function PATCH(
       if (fieldsAdded.length) projectEventBus.emit(id, 'fields-added', { ids: fieldsAdded })
       if (fieldsRemoved.length) projectEventBus.emit(id, 'fields-removed', { ids: fieldsRemoved })
 
-      const beforeRowIds = new Set((before?.rows || []).map((r: any) => r.id))
-      const afterRowIds = new Set((after?.rows || []).map((r: any) => r.id))
-      const rowsAdded = [...afterRowIds].filter(rid => !beforeRowIds.has(rid))
-      const rowsRemoved = [...beforeRowIds].filter(rid => !afterRowIds.has(rid))
-      if (rowsAdded.length) projectEventBus.emit(id, 'rows-added', { ids: rowsAdded })
-      if (rowsRemoved.length) projectEventBus.emit(id, 'rows-removed', { ids: rowsRemoved })
-
-      // 数据层面：逐行比较单元格变化，广播批量cell变更
-      try {
-        const beforeRowsById = new Map((before?.rows || []).map((r: any) => [r.id, r]))
-        const afterRowsById = new Map((after?.rows || []).map((r: any) => [r.id, r]))
-        const changedCells: Array<{ rowId: string; fieldId: string; value: string }> = []
-
-        for (const rowId of afterRowIds) {
-          const br = beforeRowsById.get(rowId)
-          const ar = afterRowsById.get(rowId)
-          if (!ar) continue
-          const beforeMap = new Map<string, string>((br?.cells || []).map((c: any) => [String(c.fieldId), String(c.value ?? '')]))
-          const afterMap = new Map<string, string>((ar?.cells || []).map((c: any) => [String(c.fieldId), String(c.value ?? '')]))
-
-          for (const [fieldId, afterVal] of afterMap.entries()) {
-            const beforeVal = beforeMap.get(fieldId)
-            if (beforeVal === undefined) {
-              changedCells.push({ rowId: String(rowId), fieldId: String(fieldId), value: String(afterVal) })
-            } else if (String(beforeVal) !== String(afterVal)) {
-              changedCells.push({ rowId: String(rowId), fieldId: String(fieldId), value: String(afterVal) })
-            }
-          }
+      // 行变更：如果有 data 参数，说明是批量导入，直接广播刷新事件
+      if (data) {
+        projectEventBus.emit(id, 'data-imported', { rowCount: data.length })
+      } else {
+        // 单行变更场景（非批量导入）
+        const beforeRowIds = new Set((before?.rows || []).map((r: any) => r.id))
+        const afterRowCount = (after as any)?._count?.rows || 0
+        const beforeRowCount = before?.rows?.length || 0
+        if (afterRowCount !== beforeRowCount) {
+          projectEventBus.emit(id, 'rows-changed', { before: beforeRowCount, after: afterRowCount })
         }
+      }
 
-        if (changedCells.length) {
-          projectEventBus.emit(id, 'cells-batch-updated', { changes: changedCells })
-        }
-      } catch {}
-
-      // 视图变更（可见字段）粗略检测
+      // 视图变更
       const beforeViews = new Map((before?.views || []).map((v: any) => [v.id, v]))
       for (const v of (after?.views || [])) {
         const bv = beforeViews.get(v.id)
-        const beforeVisible = (bv?.visibleFields || []) as string[] // PostgreSQL Json 类型已是数组
+        const beforeVisible = (bv?.visibleFields || []) as string[]
         const afterVisible = (v.visibleFields || []) as string[]
         const beforeSet = new Set(beforeVisible)
         const afterSet = new Set(afterVisible)
@@ -310,7 +326,7 @@ export async function DELETE(
 ) {
   try {
     const { id } = await params
-    const userId = request.headers.get('x-user-id')
+    const userId = getAuthenticatedUserId(request)
     
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -363,13 +379,17 @@ function formatProject(project: any) {
   const data: DataRow[] = (project.rows || []).map((row: any) => {
     const rowData: DataRow = { id: row.id }
     row.cells.forEach((cell: any) => {
-      // 尝试解析 JSON 数组（用于多选字段）
+      // 尝试解析 JSON 值（数组用于多选字段，对象用于 Assignee 等复杂字段）
       let value = cell.value;
-      if (typeof value === 'string' && value.startsWith('[') && value.endsWith(']')) {
-        try {
-          value = JSON.parse(value);
-        } catch {
-          // 保持原始字符串
+      if (typeof value === 'string') {
+        const trimmed = value.trim();
+        if ((trimmed.startsWith('[') && trimmed.endsWith(']')) ||
+            (trimmed.startsWith('{') && trimmed.endsWith('}'))) {
+          try {
+            value = JSON.parse(trimmed);
+          } catch {
+            // 保持原始字符串
+          }
         }
       }
       rowData[cell.fieldId] = value;
@@ -402,7 +422,7 @@ function formatProject(project: any) {
     actionLabel: h.actionLabel,
     userId: h.userId,
     userName: h.user?.name || 'Unknown',
-    snapshot: h.snapshot || { fields: [], data: [] } // PostgreSQL Json 类型已是对象
+    // snapshot 通过 /api/projects/:id/history?historyId=... 按需加载
   }))
 
   return {
@@ -463,7 +483,7 @@ function formatProjectWithoutRows(project: any, rowCount: number) {
     actionLabel: h.actionLabel,
     userId: h.userId,
     userName: h.user?.name || 'Unknown',
-    snapshot: h.snapshot || { fields: [], data: [] }
+    // snapshot 通过 /api/projects/:id/history?historyId=... 按需加载
   }))
 
   return {

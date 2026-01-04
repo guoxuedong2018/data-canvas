@@ -1,6 +1,17 @@
 /**
  * 修复现有项目的 currentView 字段
- * 为所有 currentView 为 null 的项目设置第一个视图作为当前视图
+ * 为所有 currentView 为 null 或无效的项目设置第一个视图作为当前视图
+ * 
+ * 使用场景:
+ *   1. 用户反馈"打开项目显示空白"或"视图加载失败"
+ *   2. 数据库迁移后做数据校验
+ *   3. 历史数据 currentView 为 null 需要批量修复
+ *   4. 视图被删除后 currentView 指向无效 ID
+ * 
+ * 运行方式:
+ *   npx ts-node scripts/fix-current-view.ts
+ * 
+ * 注意: 这是一次性修复脚本，正常情况下不需要使用
  */
 
 import { PrismaClient } from '@prisma/client'

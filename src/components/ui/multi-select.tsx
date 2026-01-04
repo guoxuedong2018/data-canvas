@@ -97,7 +97,7 @@ export function MultiSelect({
       {open && typeof document !== 'undefined' && createPortal(
         <div 
           ref={dropdownRef}
-          className="fixed z-[9999] bg-white dark:bg-gray-950 border rounded-md shadow-lg"
+          className="fixed z-[99999] bg-white dark:bg-gray-950 border rounded-md shadow-lg"
           style={{
             top: position.top,
             left: position.left,

@@ -11,3 +11,6 @@ export { BarWidget } from './BarWidget';
 export { LineWidget } from './LineWidget';
 export { PieWidget } from './PieWidget';
 export { TableWidget } from './TableWidget';
+export { ComparisonTableWidget } from './ComparisonTableWidget';
+export { AggregationTableWidget } from './AggregationTableWidget';
+export { TemplateLibraryDialog } from './TemplateLibraryDialog';

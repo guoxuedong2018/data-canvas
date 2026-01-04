@@ -38,12 +38,14 @@ export function IframeWidget({ fieldName, value, onChange }: IframeWidgetProps) 
           )}
         </div>
 
-        {/* URL Input */}
+        {/* URL Input - 展示类组件，始终禁用编辑 */}
         <Input
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder="Embed URL"
-          className="text-xs"
+          className="text-xs bg-gray-50"
+          disabled
+          readOnly
         />
       </CardContent>
     </Card>
