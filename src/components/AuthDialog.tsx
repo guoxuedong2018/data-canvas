@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { LogIn, UserPlus, Mail, Lock, User as UserIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,6 +19,7 @@ import type { User } from '@/types';
 interface AuthDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  defaultMode?: 'login' | 'register';
 }
 
 // 测试账号信息
@@ -28,16 +29,32 @@ const TEST_ACCOUNTS = [
   { email: 'c@test.com', password: '123456', name: 'Charlie' },
 ];
 
-export function AuthDialog({ open, onOpenChange }: AuthDialogProps) {
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+export function AuthDialog({ open, onOpenChange, defaultMode = 'login' }: AuthDialogProps) {
+  const [mode, setMode] = useState<'login' | 'register'>(defaultMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [loading, setLoading] = useState(false);
+  const [passwordError, setPasswordError] = useState('');
   const { registerUser, loginUser } = useAppStore();
+
+  // 当 defaultMode 变化时更新 mode
+  useEffect(() => {
+    setMode(defaultMode);
+  }, [defaultMode]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // 注册模式下验证密码
+    if (mode === 'register') {
+      if (password.length < 8) {
+        setPasswordError('密码长度至少 8 位');
+        return;
+      }
+      setPasswordError('');
+    }
+    
     setLoading(true);
 
     try {
@@ -86,6 +103,7 @@ export function AuthDialog({ open, onOpenChange }: AuthDialogProps) {
     setEmail('');
     setPassword('');
     setName('');
+    setPasswordError('');
   };
 
   // 快速填充测试账号
@@ -153,15 +171,42 @@ export function AuthDialog({ open, onOpenChange }: AuthDialogProps) {
             <label className="text-sm font-medium flex items-center gap-2">
               <Lock className="w-4 h-4" />
               密码
+              {mode === 'register' && (
+                <span className="text-xs text-gray-500 font-normal ml-auto">至少 8 位</span>
+              )}
             </label>
             <Input
               type="password"
-              placeholder="••••••"
+              placeholder={mode === 'register' ? '输入至少 8 位密码' : '••••••'}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (passwordError && e.target.value.length >= 8) {
+                  setPasswordError('');
+                }
+              }}
               required
-              minLength={6}
+              minLength={mode === 'register' ? 8 : 1}
+              className={passwordError ? 'border-red-500 focus-visible:ring-red-500' : ''}
             />
+            {passwordError && (
+              <p className="text-xs text-red-600 flex items-center gap-1">
+                <span>⚠️</span>
+                {passwordError}
+              </p>
+            )}
+            {mode === 'register' && !passwordError && password.length > 0 && password.length < 8 && (
+              <p className="text-xs text-amber-600 flex items-center gap-1">
+                <span>⚠️</span>
+                还需要 {8 - password.length} 个字符
+              </p>
+            )}
+            {mode === 'register' && password.length >= 8 && (
+              <p className="text-xs text-green-600 flex items-center gap-1">
+                <span>✓</span>
+                密码强度符合要求
+              </p>
+            )}
           </div>
 
           {/* 测试账号快捷按钮 */}

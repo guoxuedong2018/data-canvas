@@ -2,6 +2,11 @@
 @tailwind components;
 @tailwind utilities;
 
+/* 禁用触控板/鼠标滑动导致的浏览器前进/后退导航 */
+html, body {
+  overscroll-behavior-x: none;
+}
+
 /* React Grid Layout Styles */
 .react-grid-item {
   transition: all 200ms ease;
@@ -27,8 +32,8 @@
 }
 
 .react-grid-item.react-grid-placeholder {
-  background: rgb(59 130 246 / 0.2);
-  opacity: 0.2;
+  background: rgb(59 130 246 / 0.1);
+  opacity: 0.5;
   transition-duration: 100ms;
   z-index: 2;
   -webkit-user-select: none;
@@ -37,7 +42,7 @@
   -o-user-select: none;
   user-select: none;
   border-radius: 0.5rem;
-  border: 2px dashed rgb(59 130 246);
+  border: 2px dashed rgb(156 163 175);
 }
 
 .react-resizable-handle {
@@ -171,4 +176,49 @@
   body {
     @apply bg-background text-foreground;
   }
+}
+
+/* ============ Markdown 渲染增强样式 ============ */
+
+/* KaTeX 公式样式优化 */
+.katex-display {
+  margin: 1em 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.katex {
+  font-size: 1.1em;
+}
+
+/* 行内公式间距 */
+.katex-inline {
+  padding: 0 0.2em;
+}
+
+/* 代码高亮样式增强 */
+.hljs {
+  background: #f6f8fa !important;
+  padding: 1em !important;
+  border-radius: 6px;
+  overflow-x: auto;
+}
+
+/* 行内代码样式 */
+.prose code:not(pre code) {
+  background-color: rgba(175, 184, 193, 0.2);
+  padding: 0.2em 0.4em;
+  border-radius: 6px;
+  font-size: 0.875em;
+  font-weight: 500;
+}
+
+/* 代码块行号（可选） */
+.hljs-ln-numbers {
+  user-select: none;
+  text-align: right;
+  color: #999;
+  padding-right: 1em;
+  border-right: 1px solid #ddd;
+  margin-right: 1em;
 }

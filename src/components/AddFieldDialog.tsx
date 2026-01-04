@@ -20,6 +20,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { useAppStore } from '@/lib/store';
+import { generateUniqueFieldName } from '@/lib/utils';
+import { notify } from '@/lib/notify';
 import type { FieldType, ComponentType, FieldDefinition } from '@/types';
 
 interface AddFieldDialogProps {
@@ -32,7 +35,9 @@ const fieldTypeOptions: { value: FieldType; label: string; component: ComponentT
   { value: 'markdown', label: 'Markdown', component: 'markdown-editor' },
   { value: 'url', label: 'URL', component: 'input' },
   { value: 'image', label: 'Image', component: 'image-viewer' },
+  { value: 'images', label: 'Image Gallery', component: 'image-gallery' },
   { value: 'video', label: 'Video', component: 'video-player' },
+  { value: 'audio', label: 'Audio', component: 'audio-player' },
   { value: 'iframe', label: 'iFrame', component: 'iframe-embed' },
   { value: 'number', label: 'Number', component: 'number-input' },
   { value: 'single-select', label: 'Single Select', component: 'select' },
@@ -41,6 +46,7 @@ const fieldTypeOptions: { value: FieldType; label: string; component: ComponentT
 ];
 
 export function AddFieldDialog({ onAddField, trigger }: AddFieldDialogProps) {
+  const { currentProject } = useAppStore();
   const [open, setOpen] = useState(false);
   const [fieldName, setFieldName] = useState('');
   const [fieldType, setFieldType] = useState<FieldType>('text');
@@ -49,10 +55,19 @@ export function AddFieldDialog({ onAddField, trigger }: AddFieldDialogProps) {
     if (!fieldName.trim()) return;
 
     const selectedType = fieldTypeOptions.find(t => t.value === fieldType) || fieldTypeOptions[0];
+    
+    // 检查字段名是否重复，自动生成唯一名称
+    const existingNames = currentProject?.fields.map(f => f.name) || [];
+    const trimmedName = fieldName.trim();
+    const uniqueName = generateUniqueFieldName(trimmedName, existingNames);
+    
+    if (uniqueName !== trimmedName) {
+      notify.info(`字段名 "${trimmedName}" 已存在，已自动重命名为 "${uniqueName}"`);
+    }
 
     const newField: FieldDefinition = {
       id: `field-${Date.now()}`,
-      name: fieldName.trim(),
+      name: uniqueName,
       type: fieldType,
       componentType: selectedType.component,
       isPinned: false,

@@ -15,28 +15,34 @@ import {
 } from 'recharts';
 import { useAppStore } from '@/lib/store';
 import { computeAggregation, applyFilters, toLabel } from '@/lib/aggregation';
-import type { Widget } from '@/types/visualize';
+import type { Widget, WidgetFilter } from '@/types/visualize';
 
 interface PieWidgetProps {
   widget: Widget;
   onDrillDown?: (title: string, rows: any[]) => void;
+  /** 外部筛选条件（来自容器） */
+  externalFilters?: WidgetFilter[];
 }
 
-export function PieWidget({ widget, onDrillDown }: PieWidgetProps) {
+export function PieWidget({ widget, onDrillDown, externalFilters }: PieWidgetProps) {
   const rows = useAppStore((state) => state.currentProject?.data || []);
   const fields = useAppStore((state) => state.currentProject?.fields || []);
 
   const data = useMemo(() => {
     if (!widget.config.fieldId) return null;
-    return computeAggregation(rows, fields, widget.config);
-  }, [rows, fields, widget.config]);
+    // 合并外部筛选条件
+    const configWithFilters = externalFilters?.length 
+      ? { ...widget.config, filters: [...(widget.config.filters || []), ...externalFilters] }
+      : widget.config;
+    return computeAggregation(rows, fields, configWithFilters);
+  }, [rows, fields, widget.config, externalFilters]);
 
   const handlePieClick = (entry: any) => {
     if (!onDrillDown || !entry) return;
     
     const label = entry.name;
     
-    let filtered = applyFilters(rows, widget.config);
+    let filtered = applyFilters(rows, widget.config, externalFilters);
     
     if (widget.config.groupByFieldId) {
       filtered = filtered.filter(row => {

@@ -10,6 +10,7 @@ interface JsonWidgetProps {
   fieldName: string;
   value: string;
   onChange: (value: string) => void;
+  disabled?: boolean;
 }
 
 /**
@@ -54,6 +55,8 @@ function JsonSyntaxHighlight({ json }: { json: string }) {
   return (
     <pre 
       className="text-xs font-mono whitespace-pre-wrap break-words bg-gray-50 p-3 rounded-md m-0 leading-relaxed"
+      // Security: HTML is safe - generated from syntaxHighlight() which escapes all user input
+      // eslint-disable-next-line react/no-danger
       dangerouslySetInnerHTML={{ __html: highlighted }}
     />
   );
@@ -63,7 +66,7 @@ function JsonSyntaxHighlight({ json }: { json: string }) {
  * JSON 编辑器组件
  * 支持格式化展示和编辑 JSON 内容
  */
-export function JsonWidget({ fieldName, value, onChange }: JsonWidgetProps) {
+export function JsonWidget({ fieldName, value, onChange, disabled = false }: JsonWidgetProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState(value);
 
@@ -91,6 +94,7 @@ export function JsonWidget({ fieldName, value, onChange }: JsonWidgetProps) {
   }, [editValue]);
 
   const handleStartEdit = () => {
+    if (disabled) return;
     setEditValue(formattedJson || value);
     setIsEditing(true);
   };
@@ -142,7 +146,7 @@ export function JsonWidget({ fieldName, value, onChange }: JsonWidgetProps) {
           </CardTitle>
           {!isEditing ? (
             <div className="flex items-center gap-1">
-              {isCompressed && (
+              {isCompressed && !disabled && (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -159,6 +163,7 @@ export function JsonWidget({ fieldName, value, onChange }: JsonWidgetProps) {
                 size="sm"
                 onClick={handleStartEdit}
                 className="h-6 w-6 p-0"
+                disabled={disabled}
               >
                 <Edit2 className="w-3 h-3" />
               </Button>

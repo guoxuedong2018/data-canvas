@@ -17,13 +17,15 @@ interface SelectWidgetProps {
   value: string;
   onChange: (value: string) => void;
   options?: string[];
+  disabled?: boolean;
 }
 
-export function SelectWidget({ fieldName, value, onChange, options = [] }: SelectWidgetProps) {
+export function SelectWidget({ fieldName, value, onChange, options = [], disabled = false }: SelectWidgetProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState(value);
 
   const handleStartEdit = () => {
+    if (disabled) return;
     setEditValue(value);
     setIsEditing(true);
   };
@@ -73,6 +75,7 @@ export function SelectWidget({ fieldName, value, onChange, options = [] }: Selec
               size="sm"
               onClick={handleStartEdit}
               className="h-6 w-6 p-0"
+              disabled={disabled}
             >
               <Edit2 className="w-3 h-3" />
             </Button>

@@ -2,7 +2,7 @@
  * 数据导出工具函数
  */
 
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
 import type { DataRow, FieldDefinition, ProjectMember } from '@/types';
 
 // 生成时间戳文件名
@@ -69,12 +69,12 @@ const formatCellValue = (
 /**
  * 导出为 Excel 格式
  */
-export function exportToExcel(
+export async function exportToExcel(
   data: DataRow[],
   fields: FieldDefinition[],
   projectName: string,
   members?: ProjectMember[]
-): void {
+): Promise<void> {
   const memberMap = buildMemberMap(members);
 
   // 构建表头（使用字段 key 或 name）
@@ -87,15 +87,30 @@ export function exportToExcel(
     });
   });
 
-  // 创建工作表数据（表头 + 数据）
-  const wsData = [headers, ...rows];
+  // 创建工作簿和工作表
+  const workbook = new ExcelJS.Workbook();
+  const worksheet = workbook.addWorksheet('Data');
+
+  // 添加表头
+  worksheet.addRow(headers);
   
-  // 创建工作表
-  const ws = XLSX.utils.aoa_to_sheet(wsData);
-  
+  // 设置表头样式
+  const headerRow = worksheet.getRow(1);
+  headerRow.font = { bold: true };
+  headerRow.fill = {
+    type: 'pattern',
+    pattern: 'solid',
+    fgColor: { argb: 'FFE0E0E0' }
+  };
+
+  // 添加数据行
+  rows.forEach(row => {
+    worksheet.addRow(row);
+  });
+
   // 设置列宽（自适应）
-  const colWidths = headers.map((header, colIndex) => {
-    let maxWidth = header.length;
+  worksheet.columns.forEach((column, colIndex) => {
+    let maxWidth = headers[colIndex]?.length || 10;
     rows.forEach(row => {
       const cellValue = String(row[colIndex] || '');
       // 中文字符占 2 个宽度
@@ -104,20 +119,12 @@ export function exportToExcel(
       }, 0);
       maxWidth = Math.max(maxWidth, cellWidth);
     });
-    return { wch: Math.min(maxWidth + 2, 50) }; // 最大宽度 50
+    column.width = Math.min(maxWidth + 2, 50); // 最大宽度 50
   });
-  ws['!cols'] = colWidths;
-
-  // 设置表头样式（加粗）- xlsx 免费版不支持样式，需要 xlsx-style 或 exceljs
-  // 这里只设置列宽
-
-  // 创建工作簿
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Data');
 
   // 导出文件
-  const excelBuffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-  const blob = new Blob([excelBuffer], { 
+  const buffer = await workbook.xlsx.writeBuffer();
+  const blob = new Blob([buffer], { 
     type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' 
   });
   const fileName = generateFileName(projectName, 'xlsx');
@@ -127,11 +134,11 @@ export function exportToExcel(
 /**
  * 导出数据为 Excel 格式
  */
-export function exportData(
+export async function exportData(
   data: DataRow[],
   fields: FieldDefinition[],
   projectName: string,
   members?: ProjectMember[]
-): void {
-  exportToExcel(data, fields, projectName, members);
+): Promise<void> {
+  await exportToExcel(data, fields, projectName, members);
 }

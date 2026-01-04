@@ -5,33 +5,50 @@ import { Hash, Edit2, Check, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
 
 interface NumberWidgetProps {
   fieldName: string;
   value: string;
   onChange: (value: string) => void;
+  disabled?: boolean;
 }
 
-export function NumberWidget({ fieldName, value, onChange }: NumberWidgetProps) {
+// 验证是否为有效的数字输入（包括中间输入状态）
+const isValidNumberInput = (value: string): boolean => {
+  if (value === '' || value === '-' || value === '.' || value === '-.') return true;
+  return /^-?\d*\.?\d*$/.test(value) && !isNaN(parseFloat(value));
+};
+
+export function NumberWidget({ fieldName, value, onChange, disabled = false }: NumberWidgetProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState(value);
+  const [hasError, setHasError] = useState(false);
 
   const handleStartEdit = () => {
+    if (disabled) return;
     setEditValue(value);
+    setHasError(false);
     setIsEditing(true);
   };
 
   const handleSave = () => {
     // 验证是否为有效数字
+    if (!isValidNumberInput(editValue) && editValue !== '') {
+      setHasError(true);
+      return;
+    }
     const num = parseFloat(editValue);
     if (!isNaN(num) || editValue === '') {
       onChange(editValue === '' ? '' : String(num));
     }
+    setHasError(false);
     setIsEditing(false);
   };
 
   const handleCancel = () => {
     setEditValue(value);
+    setHasError(false);
     setIsEditing(false);
   };
 
@@ -60,6 +77,7 @@ export function NumberWidget({ fieldName, value, onChange }: NumberWidgetProps) 
               size="sm"
               onClick={handleStartEdit}
               className="h-6 w-6 p-0"
+              disabled={disabled}
             >
               <Edit2 className="w-3 h-3" />
             </Button>
@@ -85,16 +103,29 @@ export function NumberWidget({ fieldName, value, onChange }: NumberWidgetProps) 
           )}
         </div>
       </CardHeader>
-      <CardContent className="flex-1 min-h-0 flex items-center">
+      <CardContent className="flex-1 min-h-0 flex flex-col justify-center">
         {isEditing ? (
-          <Input
-            type="number"
-            value={editValue}
-            onChange={(e) => setEditValue(e.target.value)}
-            onKeyDown={handleKeyDown}
-            className="text-2xl font-semibold text-center"
-            autoFocus
-          />
+          <div className="space-y-1">
+            <Input
+              type="text"
+              inputMode="decimal"
+              value={editValue}
+              onChange={(e) => {
+                const val = e.target.value;
+                setEditValue(val);
+                setHasError(!isValidNumberInput(val) && val !== '');
+              }}
+              onKeyDown={handleKeyDown}
+              className={cn(
+                "text-2xl font-semibold text-center",
+                hasError && "border-red-500 focus-visible:ring-red-500"
+              )}
+              autoFocus
+            />
+            {hasError && (
+              <p className="text-xs text-red-500 text-center">请输入有效数字</p>
+            )}
+          </div>
         ) : (
           <div className="w-full text-center">
             <span className="text-3xl font-bold text-gray-800">

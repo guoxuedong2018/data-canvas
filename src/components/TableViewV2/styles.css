@@ -1,0 +1,161 @@
+/**
+ * TableViewV2 样式文件
+ * 
+ * 仅覆盖必要的样式，保留 react-data-grid 默认的表头固定和冻结列行为
+ */
+
+/* 基础样式 - 使用 CSS 变量与设计系统保持一致 */
+.rdg {
+  --rdg-header-background-color: hsl(var(--background));
+  --rdg-background-color: hsl(var(--background));
+  --rdg-row-hover-background-color: hsl(var(--muted));
+  --rdg-selection-color: hsl(var(--primary));
+  --rdg-border-color: hsl(var(--border));
+  --rdg-frozen-cell-box-shadow: 2px 0 4px rgba(0, 0, 0, 0.1);
+  
+  border: none;
+  font-family: inherit;
+  
+  /* 禁用浏览器原生文本选中，使用 React 的选择样式 */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* 表头样式 */
+.rdg-header-row {
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+/* 单元格边框 */
+.rdg-cell {
+  border-right: 1px solid hsl(var(--border));
+  border-bottom: 1px solid hsl(var(--border));
+  padding: 0;
+}
+
+/* 单元格聚焦样式 */
+.rdg-cell[aria-selected="true"] {
+  outline: 2px solid hsl(var(--primary));
+  outline-offset: -2px;
+}
+
+/* 编辑状态样式 */
+.rdg-cell-editing {
+  padding: 0;
+}
+
+.rdg-cell-editing > input,
+.rdg-cell-editing > textarea {
+  padding: 0 8px;
+  height: 100%;
+}
+
+/* 行选择复选框样式 */
+.rdg-checkbox {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.rdg-checkbox-input {
+  width: 30px !important;
+  height: 14px !important;
+  cursor: pointer;
+  accent-color: hsl(var(--primary));
+}
+
+/* 填充 grid 容器 */
+.fill-grid {
+  block-size: 100%;
+  inline-size: 100%;
+}
+
+/* 调整大小手柄 */
+.rdg-header-cell-resizer:hover {
+  background: hsl(var(--primary));
+}
+
+/* 选中行样式 - 使用更淡的灰色，与单元格多选区分 */
+.rdg-row[aria-selected="true"] {
+  background-color: hsl(var(--muted) / 0.5);
+}
+
+/* 协作者高亮 */
+.collaboration-highlight {
+  position: relative;
+}
+
+.collaboration-highlight::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 2px;
+}
+
+/* 空状态 */
+.rdg-empty-row {
+  text-align: center;
+  color: hsl(var(--muted-foreground));
+  padding: 24px;
+}
+
+/* ========== 列拖拽样式 ========== */
+
+/* 拖拽时的列头背景 */
+.rdg-light {
+  --rdg-header-draggable-background-color: #dbeafe;
+}
+
+/* 列头拖拽光标 */
+.rdg-header-row .rdg-cell[draggable="true"] {
+  cursor: grab;
+}
+
+.rdg-header-row .rdg-cell[draggable="true"]:active {
+  cursor: grabbing;
+}
+
+/* ========== 多单元格选择样式 ========== */
+
+/* 多选高亮 - 使用明显的蓝色背景 */
+.rdg-cell-selected-multi {
+  background-color: rgba(59, 130, 246, 0.2) !important;
+}
+
+/* 隐藏 DataGrid 原生的复制指示器样式（我们使用自己的复制逻辑） */
+.rdg-cell-copied {
+  background-color: transparent !important;
+}
+
+/* ========== 行插入按钮样式 ========== */
+
+/* 确保插入按钮在行 hover 时可见 */
+.rdg-row:hover .insert-row-btn {
+  opacity: 1 !important;
+}
+
+/* ========== 浮窗 z-index 修复 ========== */
+
+/* Shadcn Select 下拉菜单 */
+[data-radix-popper-content-wrapper] {
+  z-index: 10002 !important;
+}
+
+/* Shadcn Popover */
+[role="dialog"][data-state="open"] {
+  z-index: 10002 !important;
+}
+
+/* React Data Grid 编辑器内的下拉菜单 */
+.rdg-cell-editing [data-radix-popper-content-wrapper] {
+  z-index: 10003 !important;
+}
+
+/* 文本编辑器扩展框 - 确保显示在最顶层 */
+.rdg-cell-editing .text-editor-expanded {
+  z-index: 10005 !important;
+  position: absolute;
+}

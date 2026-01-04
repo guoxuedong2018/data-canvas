@@ -1,216 +1,488 @@
-# Data Canvas LabelStudio
+# Data Canvas
 
-一个支持多人实时协作的数据管理与可视化平台，提供表格编辑、画布视图和数据看板三种模式。
+多人实时协作的数据管理与可视化平台，支持表格编辑、画布视图和数据看板三种模式。
 
 ![Version](https://img.shields.io/badge/version-0.3.0-blue)
-![Next.js](https://img.shields.io/badge/Next.js-15.3-black)
+![Next.js](https://img.shields.io/badge/Next.js-15-black)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-blue)
-![License](https://img.shields.io/badge/license-Private-red)
 
-## ✨ 核心特性
+---
 
-### 🔄 多人实时协作
-- **WebSocket 实时同步** - 跨浏览器、跨设备的实时数据同步
-- **在线用户显示** - 实时显示当前协作者及其编辑位置
-- **编辑冲突检测** - 智能检测并提示单元格编辑冲突
-- **协作者面板** - 查看项目成员、邀请新用户
+## 目录
 
-### 📊 三种视图模式
+- [快速开始](#快速开始)
+- [项目架构](#项目架构)
+- [目录结构](#目录结构)
+- [开发指南](#开发指南)
+- [部署指南](#部署指南)
+- [脚本说明](#脚本说明)
+- [核心功能](#核心功能)
+- [更多文档](#更多文档)
 
-| 模式 | 功能 | 适用场景 |
-|------|------|----------|
-| **Build** | 表格编辑 | 数据录入、批量编辑 |
-| **Review** | 画布视图 | 单条数据详细查看、AI 配置 |
-| **Visualize** | 数据看板 | 数据分析、图表展示 |
+---
 
-### 📝 丰富的字段类型
-- 文本、Markdown、数字
-- 单选、多选
-- URL、图片、视频
-- Iframe 嵌入、JSON
+## 快速开始
 
-### 📈 数据可视化
-- 柱状图、折线图、饼图
-- KPI 指标卡
-- 数据表格
-- 自定义 Widget（文本、图片、视频、Markdown、Iframe）
-- 拖拽式看板布局
+### 方式一：Docker 部署（推荐新手）
 
-## 🛠️ 技术栈
+**前提**：安装 [Docker Desktop](https://www.docker.com/products/docker-desktop/) 或 [OrbStack](https://orbstack.dev/)（Mac 推荐）
+
+```bash
+# 1. 克隆代码（将 <你的仓库地址> 替换为实际 Git 地址）
+git clone <你的仓库地址>
+cd data-canvas-app
+
+# 2. 一键启动
+./scripts/docker-deploy.sh start
+
+# 3. 访问应用
+open http://localhost:3000
+```
+
+### 方式二：本地开发
+
+**前提**：Node.js 18+、PostgreSQL 14+
+
+```bash
+# 1. 安装依赖
+npm install
+
+# 2. 配置环境变量
+cp .env.example .env
+# 编辑 .env，设置 DATABASE_URL
+
+# 3. 初始化数据库
+npx prisma migrate dev
+npx prisma generate
+
+# 4. 启动开发服务器
+npm run dev:all    # Next.js + WebSocket（协作模式）
+# 或
+npm run dev        # 仅 Next.js（单人模式）
+
+# 5. 访问
+open http://localhost:3000
+```
+
+---
+
+## 项目架构
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                         客户端 (浏览器)                          │
+│  ┌───────────┐  ┌───────────┐  ┌───────────┐                   │
+│  │  Build    │  │  Review   │  │ Visualize │  ← 三种视图模式     │
+│  │ (表格)    │  │ (画布)    │  │ (看板)    │                   │
+│  └─────┬─────┘  └─────┬─────┘  └─────┬─────┘                   │
+│        └───────────────┼───────────────┘                        │
+│                        ▼                                        │
+│              ┌─────────────────┐                                │
+│              │  Zustand Store  │  ← 全局状态管理                 │
+│              └────────┬────────┘                                │
+└───────────────────────┼─────────────────────────────────────────┘
+                        │
+        ┌───────────────┼───────────────┐
+        ▼               ▼               ▼
+┌──────────────┐ ┌──────────────┐ ┌──────────────┐
+│  Next.js     │ │  WebSocket   │ │  PostgreSQL  │
+│  API Routes  │ │  Server      │ │  Database    │
+│  :3000       │ │  :3001       │ │  :5432       │
+└──────────────┘ └──────────────┘ └──────────────┘
+```
+
+### 技术栈
 
 | 类别 | 技术 |
 |------|------|
-| **框架** | Next.js 15 (App Router) |
-| **语言** | TypeScript |
-| **样式** | Tailwind CSS |
-| **UI 组件** | Radix UI + shadcn/ui |
-| **状态管理** | Zustand |
-| **数据库** | PostgreSQL + Prisma ORM |
-| **实时通信** | WebSocket (ws) |
-| **图表** | Recharts |
-| **拖拽** | dnd-kit, react-grid-layout |
-| **虚拟滚动** | @tanstack/react-virtual |
+| 框架 | Next.js 15 (App Router) |
+| 语言 | TypeScript |
+| 样式 | Tailwind CSS |
+| UI | Radix UI + shadcn/ui |
+| 表格 | react-data-grid（虚拟滚动） |
+| 状态管理 | Zustand |
+| 数据库 | PostgreSQL + Prisma ORM |
+| 实时通信 | WebSocket (ws) |
+| 图表 | Recharts |
+| AI | DeepSeek API (OpenAI 兼容) |
+| 自动化 | Python3 运行时 |
 
-## 🚀 快速开始
+---
 
-### 环境要求
-- Node.js 18+
-- PostgreSQL 14+ (Homebrew 或 Docker)
-- npm / yarn / pnpm / bun
-
-### 安装
-
-```bash
-# 克隆仓库
-git clone git@github.com:YOUR_USERNAME/YOUR_REPO.git
-cd YOUR_REPO
-
-# 安装依赖
-npm install
-```
-
-### 数据库配置
-
-#### 方式一：使用 Homebrew (macOS)
-```bash
-# 安装并启动 PostgreSQL
-brew install postgresql@14
-brew services start postgresql@14
-
-# 创建数据库
-createdb data_canvas
-```
-
-#### 方式二：使用 Docker
-```bash
-# 启动 PostgreSQL 容器
-docker compose up -d
-```
-
-### 初始化
-
-```bash
-# 配置环境变量
-cp .env.example .env
-# 编辑 .env 设置 DATABASE_URL
-
-# 初始化数据库
-npx prisma migrate dev
-
-# 生成 Prisma Client
-npx prisma generate
-```
-
-### 启动开发服务器
-
-```bash
-# 仅启动 Next.js（单人模式）
-npm run dev
-
-# 同时启动 Next.js + WebSocket（多人协作模式）
-npm run dev:all
-```
-
-访问 http://localhost:3000
-
-### 生产构建
-
-```bash
-npm run build
-npm run start
-```
-
-## 📁 项目结构
+## 目录结构
 
 ```
-├── prisma/                 # 数据库
-│   ├── schema.prisma       # 数据模型定义
-│   └── migrations/         # 数据库迁移文件
-├── docker-compose.yml      # PostgreSQL Docker 配置
-├── server/
-│   └── websocket-server.ts # WebSocket 服务器
-├── src/
-│   ├── app/                # Next.js App Router
-│   │   ├── api/            # REST API 路由
-│   │   └── page.tsx        # 主页面
-│   ├── components/
-│   │   ├── TableView.tsx   # 表格视图
-│   │   ├── CanvasView.tsx  # 画布视图
-│   │   ├── VisualizeView.tsx # 可视化视图
-│   │   ├── visualize/      # 图表组件
-│   │   ├── widgets/        # Widget 组件
-│   │   └── ui/             # 基础 UI 组件
-│   ├── lib/
-│   │   ├── store.ts        # Zustand 状态管理
-│   │   ├── collaborationManager.ts # 协作管理
-│   │   └── api.ts          # API 客户端
-│   └── types/              # TypeScript 类型定义
-└── docs/                   # 文档
-    ├── CHANGELOG.md        # 版本更新日志
-    └── WEBSOCKET_DEPLOYMENT.md # WebSocket 部署指南
+data-canvas-app/
+│
+├── 📁 src/                      # 源代码目录
+│   ├── 📁 app/                  # Next.js App Router
+│   │   ├── 📄 page.tsx          # 主页面入口
+│   │   ├── 📄 layout.tsx        # 全局布局
+│   │   ├── 📄 globals.css       # 全局样式
+│   │   ├── 📄 ClientBody.tsx    # 客户端包装组件
+│   │   └── 📁 api/              # API 路由
+│   │       ├── 📁 auth/         #   ├── 认证 (登录)
+│   │       ├── 📁 users/        #   ├── 用户管理
+│   │       ├── 📁 projects/     #   ├── 项目 CRUD
+│   │       ├── 📁 execute/      #   ├── AI/Python 执行
+│   │       ├── 📁 init/         #   ├── 测试账号初始化
+│   │       └── 📁 health/       #   └── 健康检查
+│   │
+│   ├── 📁 components/           # React 组件
+│   │   ├── 📄 TableView.tsx     # Build 模式 - 表格视图容器
+│   │   ├── 📁 TableViewV2/      # DataGrid 核心实现
+│   │   │   ├── 📄 index.tsx           # react-data-grid 封装
+│   │   │   ├── 📄 columns.tsx         # 列定义映射
+│   │   │   ├── 📁 cells/              # 单元格渲染器
+│   │   │   ├── 📁 editors/            # 单元格编辑器
+│   │   │   └── 📁 hooks/              # 协作等 Hooks
+│   │   ├── 📄 CanvasView.tsx    # Review 模式 - 画布视图
+│   │   ├── 📄 VisualizeView.tsx # Visualize 模式 - 数据看板
+│   │   ├── 📄 Sidebar.tsx       # 侧边栏 (项目列表)
+│   │   ├── 📄 TopBar.tsx        # 顶部栏 (视图切换)
+│   │   ├── 📄 AddFieldDialog.tsx      # 添加字段弹窗
+│   │   ├── 📄 FieldConfigPanel.tsx    # 字段配置面板 (AI/Python)
+│   │   ├── 📄 FilterPopover.tsx       # 筛选弹窗
+│   │   ├── 📄 ExportDataDialog.tsx    # 导出数据弹窗
+│   │   ├── 📄 ImportDataDialog.tsx    # 导入数据弹窗
+│   │   ├── 📄 BatchExecuteDialog.tsx  # 批量执行弹窗
+│   │   ├── 📄 CollaboratorsPanel.tsx  # 协作者面板
+│   │   ├── 📄 HistoryDrawer.tsx       # 历史记录抽屉
+│   │   ├── 📁 ui/               # 基础 UI 组件 (shadcn)
+│   │   ├── 📁 visualize/        # 可视化组件
+│   │   │   ├── 📄 BarWidget.tsx       # 柱状图
+│   │   │   ├── 📄 LineWidget.tsx      # 折线图
+│   │   │   ├── 📄 PieWidget.tsx       # 饼图
+│   │   │   ├── 📄 KpiWidget.tsx       # KPI 卡片
+│   │   │   ├── 📄 TableWidget.tsx     # 数据表格
+│   │   │   └── 📄 WidgetConfigPanel.tsx # Widget 配置
+│   │   └── 📁 widgets/          # 自定义 Widget
+│   │
+│   ├── 📁 lib/                  # 核心库
+│   │   ├── 📄 store.ts          # Zustand 全局状态
+│   │   ├── 📄 api.ts            # API 请求封装
+│   │   ├── 📄 prisma.ts         # Prisma 客户端
+│   │   ├── 📄 collaborationManager.ts # WebSocket 协作管理
+│   │   ├── 📄 serverEvents.ts   # 服务端事件定义
+│   │   ├── 📄 uiBus.ts          # UI 事件总线
+│   │   ├── 📄 filterRules.ts    # 筛选规则逻辑
+│   │   ├── 📄 aggregation.ts    # 数据聚合计算
+│   │   ├── 📄 exportUtils.ts    # 导出工具函数
+│   │   └── 📄 notify.ts         # 通知工具
+│   │
+│   └── 📁 types/                # TypeScript 类型
+│       ├── 📄 index.ts          # 核心类型定义
+│       └── 📄 visualize.ts      # 可视化类型定义
+│
+├── 📁 server/                   # 服务端代码
+│   └── 📄 websocket-server.ts   # WebSocket 服务器
+│
+├── 📁 prisma/                   # 数据库
+│   ├── 📄 schema.prisma         # 数据模型定义 (唯一源头)
+│   ├── 📄 init-data.sql         # 初始数据 (测试账号)
+│   └── 📁 migrations/           # 迁移文件
+│
+├── 📁 docker/                   # Docker 配置
+│   ├── 📄 Dockerfile.app        # 主应用镜像 (含 Python)
+│   ├── 📄 Dockerfile.ws         # WebSocket 镜像
+│   └── 📄 entrypoint.sh         # 容器启动脚本
+│
+├── 📁 scripts/                  # 脚本工具
+│   ├── 📄 docker-deploy.sh      # Docker 一键部署
+│   ├── 📄 migrate-data.sh       # 数据迁移工具
+│   ├── 📄 quick-check.sh        # 代码快速检查
+│   └── 📄 deploy-check.sh       # 部署前检查
+│
+├── 📁 ci-cd/                    # CI/CD 配置模板
+│   ├── 📄 README.md             # CI/CD 使用说明
+│   ├── 📄 github-actions.yml    # GitHub Actions
+│   ├── 📄 gitlab-ci.yml         # GitLab CI
+│   └── 📄 Jenkinsfile           # Jenkins Pipeline
+│
+├── 📁 docs/                     # 文档
+│   ├── 📄 CHANGELOG.md          # 版本更新日志
+│   ├── 📄 DOCKER_DEPLOYMENT.md  # Docker 部署指南
+│   ├── 📄 WEBSOCKET_DEPLOYMENT.md # WebSocket 部署指南
+│   └── 📄 SCALABILITY_ANALYSIS.md # 扩展性分析
+│
+├── 📁 stress-test/              # 压力测试
+│   ├── 📁 k6/                   # k6 负载测试
+│   ├── 📁 artillery/            # Artillery 测试
+│   └── 📁 websocket/            # WebSocket 压测
+│
+├── 📁 public/                   # 静态资源
+│
+├── 📄 docker-compose.yml        # Docker Compose 配置
+├── 📄 docker-compose.prod.yml   # 生产环境配置
+├── 📄 .env.example              # 环境变量模板
+├── 📄 .env.docker               # Docker 测试配置
+├── 📄 package.json              # 项目依赖
+├── 📄 tsconfig.json             # TypeScript 配置
+├── 📄 tailwind.config.ts        # Tailwind 配置
+├── 📄 next.config.js            # Next.js 配置
+└── 📄 biome.json                # 代码格式化配置
 ```
 
-## 🔧 可用脚本
+---
+
+## 开发指南
+
+### npm 脚本
 
 | 命令 | 说明 |
 |------|------|
-| `npm run dev` | 启动开发服务器 |
-| `npm run dev:ws` | 启动 WebSocket 服务器 |
-| `npm run dev:all` | 同时启动 Next.js 和 WebSocket |
+| `npm run dev` | 启动 Next.js 开发服务器 (localhost:3000) |
+| `npm run dev:ws` | 启动 WebSocket 服务器 (localhost:3001) |
+| `npm run dev:all` | 同时启动 Next.js + WebSocket |
 | `npm run build` | 生产构建 |
 | `npm run start` | 启动生产服务器 |
-| `npm run lint` | 代码检查 |
-| `npm run check` | 快速检查 (类型 + lint) |
+| `npm run lint` | ESLint 代码检查 |
+| `npm run check` | 快速检查 (TypeScript + Lint + 服务状态) |
+| `npm run check:full` | 完整部署检查 |
 
-## 🌐 环境变量
+### 数据库操作
 
-```env
-# PostgreSQL 数据库连接
-# Homebrew 本地安装
-DATABASE_URL="postgresql://用户名@localhost:5432/data_canvas?schema=public"
+```bash
+# 同步 schema 到数据库（开发用）
+npx prisma db push
 
-# Docker 容器
-DATABASE_URL="postgresql://postgres:postgres@localhost:5432/data_canvas?schema=public"
+# 创建迁移（生产用）
+npx prisma migrate dev --name <migration-name>
 
-# WebSocket (多人协作模式)
-NEXT_PUBLIC_WS_URL=ws://localhost:3001
-WS_PORT=3001
+# 生成 Prisma Client
+npx prisma generate
+
+# 可视化数据库管理
+npx prisma studio
 ```
 
-## 📖 功能说明
+### 环境变量
 
-### 表格编辑 (Build 模式)
-- 单击选中单元格，双击进入编辑
-- 拖拽选择多个单元格，Delete 键批量清空
-- 右下角拖拽填充（类似 Excel）
-- 拖拽调整列宽、列排序
-- 添加/删除行和字段
+```bash
+# .env 必需配置
 
-### 画布视图 (Review 模式)
-- 单条数据详细展示
-- 字段类型配置
-- AI 工具设置（GPT-4、Claude 等）
-- 推理力度调节
+# 数据库连接
+DATABASE_URL="postgresql://postgres:postgres@localhost:5432/data_canvas"
 
-### 数据可视化 (Visualize 模式)
-- 拖拽式看板布局
-- 多种图表：柱状图、折线图、饼图、KPI 卡
-- 自定义 Widget：文本、图片、视频、Markdown、Iframe
-- 数据下钻查看
+# WebSocket 地址（客户端连接）
+NEXT_PUBLIC_WS_URL=ws://localhost:3001
 
-### 协作功能
-- 实时显示在线用户
-- 单元格编辑状态指示
-- 编辑冲突提示
-- 项目成员管理与邀请
+# AI 服务（可选，用于 AI 字段）
+DEEPSEEK_API_KEY=your-api-key
+DEEPSEEK_BASE_URL=https://api.deepseek.com
+```
 
-## 📚 更多文档
+---
 
-- [版本更新日志](./docs/CHANGELOG.md)
-- [WebSocket 部署指南](./docs/WEBSOCKET_DEPLOYMENT.md)
+## 部署指南
 
-## 📄 License
+### Docker 一键部署
+
+```bash
+# 查看帮助
+./scripts/docker-deploy.sh help
+
+# 启动所有服务
+./scripts/docker-deploy.sh start
+
+# 停止服务
+./scripts/docker-deploy.sh stop
+
+# 重新构建（代码更新后）
+./scripts/docker-deploy.sh rebuild
+
+# 查看日志
+./scripts/docker-deploy.sh logs
+
+# 查看状态
+./scripts/docker-deploy.sh status
+
+# 清理容器和镜像
+./scripts/docker-deploy.sh clean
+```
+
+### 生产部署
+
+详见 [Docker 部署文档](./docs/DOCKER_DEPLOYMENT.md)
+
+---
+
+## 脚本说明
+
+### scripts/docker-deploy.sh
+
+Docker 一键部署脚本，封装了常用的 Docker Compose 操作。
+
+```bash
+./scripts/docker-deploy.sh <命令>
+
+命令:
+  start     构建并启动所有服务
+  stop      停止所有服务
+  restart   重启服务
+  rebuild   重新构建镜像并启动
+  logs      查看服务日志
+  status    查看服务状态
+  clean     清理容器和镜像
+  migrate   迁移本地数据到 Docker
+```
+
+### scripts/migrate-data.sh
+
+数据迁移工具，用于将本地 PostgreSQL 数据迁移到 Docker 容器。
+
+```bash
+./scripts/migrate-data.sh <命令>
+
+命令:
+  export    从本地数据库导出数据
+  import    将备份导入到 Docker 容器
+  migrate   完整迁移（export + import）
+  list      列出可用的备份文件
+```
+
+### scripts/quick-check.sh
+
+开发时的快速检查脚本，验证代码和服务状态。
+
+```bash
+./scripts/quick-check.sh
+
+# 执行内容:
+# 1. TypeScript 类型检查
+# 2. ESLint 代码检查
+# 3. 清理缓存
+# 4. 启动开发服务器并检查健康状态
+```
+
+### scripts/deploy-check.sh
+
+部署前的完整检查脚本。
+
+```bash
+./scripts/deploy-check.sh
+
+# 执行内容:
+# 1. 依赖安装检查
+# 2. Prisma Client 生成
+# 3. TypeScript 编译检查
+# 4. 生产构建测试
+```
+
+---
+
+## 核心功能
+
+### 三种视图模式
+
+| 模式 | 说明 | 核心技术 |
+|------|------|---------|
+| **Build** | 表格编辑，数据录入，批量操作 | react-data-grid（虚拟滚动） |
+| **Review** | 单条数据详细查看，字段配置，AI 设置 | react-grid-layout |
+| **Visualize** | 数据看板，图表分析，Widget 配置 | Recharts |
+
+### Build 模式功能
+
+| 功能 | 说明 |
+|------|------|
+| 虚拟滚动 | 支持大量数据（1000+ 行）流畅滚动 |
+| 列拖拽排序 | 拖动列头调整字段顺序 |
+| 列冻结 | 置顶字段固定在左侧 |
+| 多单元格选择 | Shift+点击范围选，Cmd+点击多选 |
+| 批量复制粘贴 | Cmd+C/V，支持 Excel 格式 |
+| 批量删除 | Delete 键清空选中单元格 |
+| 拖拽填充 | 下拉填充相同值 |
+| 实时协作 | 他人编辑位置高亮显示 |
+
+### 字段类型
+
+| 类型 | 说明 |
+|------|------|
+| text | 单行文本 |
+| textarea | 多行文本 |
+| markdown | Markdown 富文本 |
+| number | 数字 |
+| select | 单选 |
+| multi-select | 多选 |
+| url | 链接 |
+| image | 图片 URL |
+| video | 视频 URL |
+| iframe | 嵌入网页 |
+| json | JSON 数据 |
+
+### 字段自动化工具
+
+| 工具 | 说明 |
+|------|------|
+| user-input | 手动输入 |
+| ai-llm | AI 大模型（DeepSeek/GPT） |
+| python-code | Python 脚本执行 |
+
+### 实时协作
+
+- WebSocket 实时同步
+- 在线用户显示
+- 单元格编辑锁定
+- 冲突检测提示
+
+---
+
+## 更多文档
+
+| 文档 | 说明 |
+|------|------|
+| [CHANGELOG.md](./docs/CHANGELOG.md) | 版本更新日志 |
+| [DOCKER_DEPLOYMENT.md](./docs/DOCKER_DEPLOYMENT.md) | Docker 部署完整指南 |
+| [WEBSOCKET_DEPLOYMENT.md](./docs/WEBSOCKET_DEPLOYMENT.md) | WebSocket 部署指南 |
+| [SCALABILITY_ANALYSIS.md](./docs/SCALABILITY_ANALYSIS.md) | 扩展性分析 |
+| [ci-cd/README.md](./ci-cd/README.md) | CI/CD 配置指南 |
+
+---
+
+## 问题排查
+
+### 常见问题
+
+**Q: Docker 启动后无法访问？**
+```bash
+# 查看容器状态
+docker compose ps
+
+# 查看日志
+docker compose logs -f app
+```
+
+**Q: 数据库连接失败？**
+```bash
+# 检查 PostgreSQL 是否运行
+docker compose ps postgres
+
+# 检查 DATABASE_URL 配置
+cat .env | grep DATABASE
+```
+
+**Q: WebSocket 连接失败？**
+```bash
+# 检查 WebSocket 服务
+curl http://localhost:3001/health
+
+# 检查客户端配置
+echo $NEXT_PUBLIC_WS_URL
+```
+
+**Q: 如何重置所有数据？**
+```bash
+# Docker 方式
+docker compose down -v
+./scripts/docker-deploy.sh start
+
+# 本地方式
+npx prisma migrate reset
+```
+
+---
+
+## License
 
 Private - 仅供内部使用
-

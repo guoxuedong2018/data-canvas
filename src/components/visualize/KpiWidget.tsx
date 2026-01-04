@@ -8,21 +8,27 @@ import { useMemo } from 'react';
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
 import { computeAggregation, formatNumber, applyFilters } from '@/lib/aggregation';
-import type { Widget } from '@/types/visualize';
+import type { Widget, WidgetFilter } from '@/types/visualize';
 
 interface KpiWidgetProps {
   widget: Widget;
   onDrillDown?: (title: string, rows: any[]) => void;
+  /** 外部筛选条件（来自容器） */
+  externalFilters?: WidgetFilter[];
 }
 
-export function KpiWidget({ widget, onDrillDown }: KpiWidgetProps) {
+export function KpiWidget({ widget, onDrillDown, externalFilters }: KpiWidgetProps) {
   const rows = useAppStore((state) => state.currentProject?.data || []);
   const fields = useAppStore((state) => state.currentProject?.fields || []);
 
   const data = useMemo(() => {
     if (!widget.config.fieldId) return null;
-    return computeAggregation(rows, fields, widget.config);
-  }, [rows, fields, widget.config]);
+    // 合并外部筛选条件
+    const configWithFilters = externalFilters?.length 
+      ? { ...widget.config, filters: [...(widget.config.filters || []), ...externalFilters] }
+      : widget.config;
+    return computeAggregation(rows, fields, configWithFilters);
+  }, [rows, fields, widget.config, externalFilters]);
 
   const field = useMemo(() => {
     return fields.find((f) => f.id === widget.config.fieldId);
@@ -30,7 +36,7 @@ export function KpiWidget({ widget, onDrillDown }: KpiWidgetProps) {
 
   const handleClick = () => {
     if (!onDrillDown) return;
-    const filtered = applyFilters(rows, widget.config);
+    const filtered = applyFilters(rows, widget.config, externalFilters);
     onDrillDown(widget.title || field?.name || 'KPI', filtered);
   };
 

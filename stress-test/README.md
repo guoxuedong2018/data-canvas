@@ -1,6 +1,6 @@
 # Data Canvas 压力测试套件
 
-本目录包含用于测试 70 人并发在线作业能力的压力测试脚本。
+本目录包含用于测试多人并发在线协作能力的压力测试脚本。
 
 ## 快速开始
 
@@ -17,11 +17,64 @@ npm install
 # - PostgreSQL: 运行中
 ```
 
-## 测试类型
+## 测试工具
 
-### 1. WebSocket 并发测试
+### 1. 🖥️ 9 宫格可视化监控 (推荐)
 
-测试 70 个用户同时通过 WebSocket 进行实时协作。
+浏览器中打开 `monitor.html`，实时查看多用户协作状态。
+
+```bash
+# 方法1：直接在浏览器打开
+open monitor.html
+
+# 方法2：通过本地服务器（避免 CORS 问题）
+npx serve .
+# 然后访问 http://localhost:3000/monitor.html
+```
+
+**功能特点**:
+- 9/12/16 宫格视图，每个用户一个面板
+- 实时显示编辑操作和冲突
+- 成功率、冲突次数、平均延迟统计
+- 动画效果展示协作状态
+
+### 2. 🧪 K6 多人协作测试
+
+专门测试协作编辑场景的 K6 脚本。
+
+```bash
+# 安装 k6
+brew install k6  # macOS
+
+# 基础测试 (12 用户, 120 秒)
+k6 run k6/collaboration-test.js
+
+# 自定义参数
+k6 run --env BASE_URL=http://localhost:3000 \
+       --env PROJECT_ID=your-project-id \
+       --env USER_COUNT=15 \
+       --env DURATION_SEC=180 \
+       k6/collaboration-test.js
+```
+
+**测试场景**:
+| 操作类型 | 占比 | 说明 |
+|---------|------|------|
+| 编辑自己的单元格 | 40% | 正常协作 |
+| 编辑共享热点单元格 | 15% | 冲突测试 |
+| 快速连续编辑 | 10% | 防抖测试 |
+| 下拉选择 | 20% | 单选/多选 |
+| 数字编辑 | 10% | 数字字段 |
+| 刷新数据 | 5% | 获取最新 |
+
+**关键指标**:
+- `cell_update_success`: 更新成功率（目标 > 95%）
+- `conflict_rate`: 冲突率（目标 < 10%）
+- `lock_denied_rate`: 锁拒绝率（目标 < 15%）
+
+### 3. WebSocket 并发测试
+
+测试 WebSocket 实时协作能力。
 
 ```bash
 # 默认配置 (70用户, 60秒)
@@ -39,15 +92,11 @@ npm run test:ws
 - 消息吞吐量 (msg/s)
 - 延迟分布 (avg, p95, p99)
 
-### 2. HTTP API 压测 (k6)
+### 4. HTTP API 压测 (k6)
 
 测试 API 端点在高并发下的响应性能。
 
 ```bash
-# 安装 k6
-brew install k6  # macOS
-# 或 https://k6.io/docs/getting-started/installation/
-
 # 运行测试
 npm run test:api
 
@@ -58,12 +107,7 @@ k6 run --vus 100 --duration 120s k6/api-load-test.js
 k6 run -e BASE_URL=http://prod-server:3000 -e PROJECT_ID=real-project k6/api-load-test.js
 ```
 
-**输出指标**:
-- 请求吞吐量 (req/s)
-- 响应时间 (p95, p99)
-- 错误率
-
-### 3. Artillery 综合测试
+### 5. Artillery 综合测试
 
 同时测试 HTTP 和 WebSocket 的混合场景。
 
@@ -79,23 +123,16 @@ artillery run --output report.json artillery/full-scenario.yml
 artillery report --output report.html report.json
 ```
 
-## 测试场景说明
-
-| 场景 | 占比 | 描述 |
-|------|------|------|
-| 只读用户 | 20% | 仅查看数据，不编辑 |
-| 活跃编辑 | 60% | 频繁编辑单元格 |
-| 实时协作 | 20% | WebSocket 实时同步 |
-
 ## 性能基准
 
 | 指标 | 目标值 | 说明 |
 |------|--------|------|
-| WebSocket 连接 | < 100ms | 连接建立时间 |
+| 单元格更新成功率 | > 95% | 包含重试后成功 |
+| 版本冲突率 | < 10% | 同时编辑同一单元格 |
+| 锁拒绝率 | < 15% | 尝试编辑被锁单元格 |
 | API p95 响应 | < 500ms | 95% 请求响应时间 |
 | API p99 响应 | < 1000ms | 99% 请求响应时间 |
-| 错误率 | < 1% | 请求失败比例 |
-| 消息延迟 p99 | < 2000ms | WebSocket 消息往返 |
+| WebSocket 消息延迟 | < 200ms | 消息往返时间 |
 
 ## 故障排查
 

@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import GridLayout, { Layout, WidthProvider } from 'react-grid-layout';
-import { ChevronLeft, ChevronRight, RotateCcw, Save, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Save, LayoutGrid, Plus, FolderInput, Share2, Upload, Users, Info, Check, Loader2, Layers } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -12,12 +12,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Switch } from '@/components/ui/switch';
 import { notify } from '@/lib/notify';
 import { useAppStore } from '@/lib/store';
 import { ReadonlyTextWidget } from '@/components/widgets/ReadonlyTextWidget';
 import { TextWidget } from '@/components/widgets/TextWidget';
 import { ImageWidget } from '@/components/widgets/ImageWidget';
+import { ImageGalleryWidget } from '@/components/widgets/ImageGalleryWidget';
 import { VideoWidget } from '@/components/widgets/VideoWidget';
+import { AudioWidget } from '@/components/widgets/AudioWidget';
 import { IframeWidget } from '@/components/widgets/IframeWidget';
 import { MarkdownWidget } from '@/components/widgets/MarkdownWidget';
 import { JsonWidget } from '@/components/widgets/JsonWidget';
@@ -26,75 +29,340 @@ import { SelectWidget } from '@/components/widgets/SelectWidget';
 import { MultiSelectWidget } from '@/components/widgets/MultiSelectWidget';
 import { AssigneeWidget } from '@/components/widgets/AssigneeWidget';
 import { UrlWidget } from '@/components/widgets/UrlWidget';
-import type { FieldDefinition } from '@/types';
+import { CanvasContainerComponent } from '@/components/CanvasContainer';
+import { WidgetLockWrapper } from '@/components/widgets/WidgetLockWrapper';
+import { UndoRedoButtons } from '@/components/UndoRedoButtons';
+import { LayoutGeneratorSheet } from '@/components/LayoutGeneratorSheet';
+import { collaborationManager } from '@/lib/collaborationManager';
+import type { FieldDefinition, CanvasContainer, ContainerFieldLayout } from '@/types';
 import type { WidgetFilter } from '@/types/visualize';
+import type { FieldCategoryMap, CanvasLayoutExport, LayoutMode } from '@/types/layout';
+import { evaluateFilter } from '@/lib/filterRules';
 import 'react-grid-layout/css/styles.css';
 const ResponsiveGridLayout = WidthProvider(GridLayout);
 import 'react-resizable/css/styles.css';
 
 type LayoutSnapshot = Record<string, { x: number; y: number; w: number; h: number }>;
 
-const LAYOUT_COOKIE_PREFIX = 'data_canvas_layout';
-const LAYOUT_COOKIE_TTL_DAYS = 365;
+// Widget 配置类型（如音频自动播放设置）
+interface WidgetSettings {
+  audioAutoPlay?: boolean;  // 音频自动播放开关
+}
 
-const readLayoutCookie = (key: string): LayoutSnapshot | null => {
-  if (typeof document === 'undefined') return null;
-  const cookie = document.cookie.split('; ').find(entry => entry.startsWith(`${key}=`));
-  if (!cookie) return null;
+const LAYOUT_STORAGE_PREFIX = 'data_canvas_layout';
+const CONTAINER_STORAGE_PREFIX = 'data_canvas_containers';
+const WIDGET_SETTINGS_PREFIX = 'data_canvas_widget_settings';
+
+// 使用 localStorage 存储布局（每个用户独立，比 Cookie 更可靠）
+const readLayoutStorage = (key: string): LayoutSnapshot | null => {
+  if (typeof localStorage === 'undefined') return null;
   try {
-    return JSON.parse(decodeURIComponent(cookie.split('=')[1] || ''));
+    const data = localStorage.getItem(key);
+    return data ? JSON.parse(data) : null;
   } catch {
     return null;
   }
 };
 
-const writeLayoutCookie = (key: string, snapshot: LayoutSnapshot) => {
-  if (typeof document === 'undefined') return;
-  const expires = new Date(Date.now() + LAYOUT_COOKIE_TTL_DAYS * 24 * 60 * 60 * 1000).toUTCString();
-  document.cookie = `${key}=${encodeURIComponent(JSON.stringify(snapshot))}; expires=${expires}; path=/`;
+const writeLayoutStorage = (key: string, snapshot: LayoutSnapshot) => {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(key, JSON.stringify(snapshot));
+  } catch (e) {
+    console.warn('Failed to save layout to localStorage:', e);
+  }
 };
 
-const deleteLayoutCookie = (key: string) => {
-  if (typeof document === 'undefined') return;
-  document.cookie = `${key}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
+const deleteLayoutStorage = (key: string) => {
+  if (typeof localStorage === 'undefined') return;
+  localStorage.removeItem(key);
 };
 
-// Helper to evaluate filters (duplicated from TableView, should be shared)
-function evaluateFilter(row: any, filter: WidgetFilter): boolean {
-  const value = row[filter.fieldId];
-  const filterValue = filter.value;
-  
-  if (value === undefined || value === null) return false;
-  
-  const strValue = String(value).toLowerCase();
-  
-  // Handle array values for contains/not_contains (multi-select)
-  if (Array.isArray(filterValue)) {
-    if (filter.operator === 'contains') {
-      return filterValue.some(v => strValue.includes(String(v).toLowerCase()));
+// 容器存储函数
+const readContainersStorage = (key: string): CanvasContainer[] | null => {
+  if (typeof localStorage === 'undefined') return null;
+  try {
+    const data = localStorage.getItem(key);
+    return data ? JSON.parse(data) : null;
+  } catch {
+    return null;
+  }
+};
+
+const writeContainersStorage = (key: string, containers: CanvasContainer[]) => {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(key, JSON.stringify(containers));
+  } catch (e) {
+    console.warn('Failed to save containers to localStorage:', e);
+  }
+};
+
+// Widget 配置存储函数
+const readWidgetSettings = (key: string): WidgetSettings | null => {
+  if (typeof localStorage === 'undefined') return null;
+  try {
+    const data = localStorage.getItem(key);
+    return data ? JSON.parse(data) : null;
+  } catch {
+    return null;
+  }
+};
+
+const writeWidgetSettings = (key: string, settings: WidgetSettings) => {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(key, JSON.stringify(settings));
+  } catch (e) {
+    console.warn('Failed to save widget settings to localStorage:', e);
+  }
+};
+
+// ============ Layout Helper Functions (Pure Functions) ============
+
+// Enhanced collision detection with overlap area calculation
+const checkCollision = (item1: Layout, item2: Layout): boolean => {
+  const tolerance = 0.1;
+  return !(
+    item1.x + item1.w <= item2.x + tolerance ||
+    item2.x + item2.w <= item1.x + tolerance ||
+    item1.y + item1.h <= item2.y + tolerance ||
+    item2.y + item2.h <= item1.y + tolerance
+  );
+};
+
+// Calculate overlap area between two items
+const calculateOverlapArea = (item1: Layout, item2: Layout): number => {
+  if (!checkCollision(item1, item2)) return 0;
+  const overlapWidth = Math.min(item1.x + item1.w, item2.x + item2.w) - Math.max(item1.x, item2.x);
+  const overlapHeight = Math.min(item1.y + item1.h, item2.y + item2.h) - Math.max(item1.y, item2.y);
+  return Math.max(0, overlapWidth) * Math.max(0, overlapHeight);
+};
+
+// Grid alignment utilities
+const snapToGrid = (value: number, gridSize: number = 1): number => {
+  return Math.round(value / gridSize) * gridSize;
+};
+
+const alignToGrid = (item: Layout): Layout => {
+  return {
+    ...item,
+    x: snapToGrid(item.x),
+    y: snapToGrid(item.y),
+    w: Math.max(2, snapToGrid(item.w)),
+    h: Math.max(2, snapToGrid(item.h))
+  };
+};
+
+// Calculate available space around a position
+const calculateAvailableSpace = (position: Layout, otherItems: Layout[], maxCols: number): number => {
+  let availableSpace = 0;
+  const directions = [
+    { dx: 1, dy: 0 }, { dx: -1, dy: 0 }, { dx: 0, dy: 1 }, { dx: 0, dy: -1 }
+  ];
+
+  for (const { dx, dy } of directions) {
+    let space = 0;
+    for (let step = 1; step <= maxCols; step++) {
+      const testX = position.x + dx * step;
+      const testY = position.y + dy * step;
+      if (testX < 0 || testX >= maxCols || testY < 0) break;
+      const testItem = { ...position, x: testX, y: testY };
+      if (otherItems.some(other => checkCollision(testItem, other))) break;
+      space++;
     }
-    if (filter.operator === 'not_contains') {
-      return !filterValue.some(v => strValue.includes(String(v).toLowerCase()));
+    availableSpace += space;
+  }
+  return availableSpace;
+};
+
+// Calculate alignment bonus for better visual organization
+const calculateAlignmentBonus = (position: Layout, otherItems: Layout[]): number => {
+  let bonus = 0;
+  for (const other of otherItems) {
+    if (position.x === other.x || position.x + position.w === other.x + other.w) bonus += 5;
+    if (position.y === other.y || position.y + position.h === other.y + other.h) bonus += 5;
+    if (position.x % 2 === 0 && position.y % 2 === 0) bonus += 2;
+  }
+  return bonus;
+};
+
+// Calculate available positions in a specific direction
+const calculatePositionsInDirection = (
+  item: Layout,
+  otherItems: Layout[],
+  maxCols: number,
+  direction: { dx: number; dy: number; name: string }
+): Layout[] => {
+  const positions: Layout[] = [];
+  const { x, y, w, h } = item;
+  const { dx, dy } = direction;
+
+  for (let step = 1; step <= Math.max(maxCols, 50); step++) {
+    const newX = Math.max(0, Math.min(maxCols - w, x + dx * step));
+    const newY = Math.max(0, y + dy * step);
+    const testItem = { ...item, x: newX, y: newY };
+
+    if (!otherItems.some(other => checkCollision(testItem, other))) {
+      positions.push(testItem);
+      break;
+    }
+    if (newX === 0 || newX === maxCols - w || (dy < 0 && newY === 0)) break;
+  }
+  return positions;
+};
+
+// Calculate a score for a position based on multiple factors
+const calculatePositionScore = (
+  position: Layout,
+  originalItem: Layout,
+  otherItems: Layout[],
+  maxCols: number
+): number => {
+  let score = 100;
+  const distance = Math.abs(position.x - originalItem.x) + Math.abs(position.y - originalItem.y);
+  score -= distance * 2;
+  score += calculateAvailableSpace(position, otherItems, maxCols) * 5;
+  if (position.x === 0 || position.x + position.w === maxCols) score -= 10;
+  score += calculateAlignmentBonus(position, otherItems);
+  return score;
+};
+
+// Calculate optimal position with context awareness
+const calculateOptimalPosition = (
+  item: Layout,
+  allItems: Layout[],
+  maxCols: number,
+  context: 'resize' | 'drag' = 'drag'
+): { position: Layout; direction: string; score: number } => {
+  const otherItems = allItems.filter(other => other.i !== item.i);
+  const candidates: Array<{ position: Layout; direction: string; score: number }> = [];
+
+  const directions = context === 'resize'
+    ? [
+      { dx: 1, dy: 0, name: 'right', bonus: 50 },
+      { dx: -1, dy: 0, name: 'left', bonus: 40 },
+      { dx: 0, dy: 1, name: 'down', bonus: 10 },
+      { dx: 0, dy: -1, name: 'up', bonus: 5 }
+    ]
+    : [
+      { dx: 1, dy: 0, name: 'right', bonus: 20 },
+      { dx: 0, dy: 1, name: 'down', bonus: 15 },
+      { dx: -1, dy: 0, name: 'left', bonus: 10 },
+      { dx: 0, dy: -1, name: 'up', bonus: 5 }
+    ];
+
+  for (const direction of directions) {
+    const positions = calculatePositionsInDirection(item, otherItems, maxCols, direction);
+    for (const pos of positions) {
+      const baseScore = calculatePositionScore(pos, item, otherItems, maxCols);
+      candidates.push({ position: pos, direction: direction.name, score: baseScore + direction.bonus });
     }
   }
 
-  const strFilterValue = String(filterValue).toLowerCase();
+  candidates.sort((a, b) => b.score - a.score);
+  return candidates[0] || { position: item, direction: 'none', score: 0 };
+};
 
-  switch (filter.operator) {
-    case 'eq': return strValue === strFilterValue;
-    case 'ne': return strValue !== strFilterValue;
-    case 'contains': return strValue.includes(strFilterValue);
-    case 'not_contains': return !strValue.includes(strFilterValue);
-    case 'gt': return Number(value) > Number(filterValue);
-    case 'lt': return Number(value) < Number(filterValue);
-    case 'gte': return Number(value) >= Number(filterValue);
-    case 'lte': return Number(value) <= Number(filterValue);
-    default: return true;
+// Smart positioning with context-aware direction priority
+const findNearestNonCollidingPosition = (
+  item: Layout,
+  allItems: Layout[],
+  maxCols: number,
+  context: 'resize' | 'drag' = 'drag'
+): Layout => {
+  const { x, y, w, h } = item;
+  const otherItems = allItems.filter(other => other.i !== item.i);
+
+  const directions = context === 'resize'
+    ? [
+      { dx: 1, dy: 0, name: 'right', priority: 1 },
+      { dx: -1, dy: 0, name: 'left', priority: 2 },
+      { dx: 0, dy: 1, name: 'down', priority: 3 },
+      { dx: 0, dy: -1, name: 'up', priority: 4 }
+    ]
+    : [
+      { dx: 1, dy: 0, name: 'right', priority: 1 },
+      { dx: 0, dy: 1, name: 'down', priority: 2 },
+      { dx: -1, dy: 0, name: 'left', priority: 3 },
+      { dx: 0, dy: -1, name: 'up', priority: 4 }
+    ];
+
+  let bestPosition = item;
+  let bestScore = -Infinity;
+
+  for (const direction of directions) {
+    const positions = calculatePositionsInDirection(item, otherItems, maxCols, direction);
+    for (const pos of positions) {
+      const distance = Math.abs(pos.x - x) + Math.abs(pos.y - y);
+      const score = 1000 / (distance + 1) + (5 - direction.priority) * 100;
+      if (score > bestScore) {
+        bestScore = score;
+        bestPosition = pos;
+      }
+    }
   }
-}
+  return bestPosition;
+};
+
+// Enhanced position calculation with grid alignment and context
+const calculateGridAlignedPosition = (
+  item: Layout,
+  otherItems: Layout[],
+  maxCols: number,
+  context: 'resize' | 'drag' = 'drag'
+): Layout => {
+  const gridAlignedItem = alignToGrid(item);
+  if (!otherItems.some(other => checkCollision(gridAlignedItem, other))) {
+    return gridAlignedItem;
+  }
+  const optimalResult = calculateOptimalPosition(gridAlignedItem, otherItems, maxCols, context);
+  return alignToGrid(optimalResult.position);
+};
+
+// Calculate available width at a given position
+const calculateAvailableWidth = (item: Layout, allItems: Layout[]): number => {
+  let maxWidth = 24 - item.x;
+  allItems.forEach(otherItem => {
+    if (otherItem.i === item.i) return;
+    const yOverlap = !(item.y + item.h <= otherItem.y || otherItem.y + otherItem.h <= item.y);
+    if (yOverlap && otherItem.x > item.x) {
+      maxWidth = Math.min(maxWidth, otherItem.x - item.x);
+    }
+  });
+  return Math.max(2, maxWidth);
+};
+
+// Optimize layout after resize to allow components to move back to better positions
+const optimizeLayoutAfterResize = (
+  layout: Layout[],
+  changedItem: Layout,
+  maxCols: number
+): Layout[] => {
+  const optimizedLayout = [...layout];
+  const itemsToOptimize = layout.filter(item => {
+    if (item.i === changedItem.i) return false;
+    const betterPosition = calculateOptimalPosition(item, layout, maxCols, 'resize');
+    const currentDistance = Math.abs(item.x) + Math.abs(item.y);
+    const betterDistance = Math.abs(betterPosition.position.x) + Math.abs(betterPosition.position.y);
+    return betterPosition.score > 150 || betterDistance < currentDistance;
+  });
+
+  for (const item of itemsToOptimize) {
+    const otherItems = optimizedLayout.filter(other => other.i !== item.i);
+    const betterPosition = calculateGridAlignedPosition(item, otherItems, maxCols, 'resize');
+    if (!otherItems.some(other => checkCollision(betterPosition, other))) {
+      const itemIndex = optimizedLayout.findIndex(layoutItem => layoutItem.i === item.i);
+      if (itemIndex !== -1) optimizedLayout[itemIndex] = betterPosition;
+    }
+  }
+  return optimizedLayout;
+};
+
+// ============ End Layout Helper Functions ============
 
 export function CanvasView() {
-  const { currentProject, updateRowData, updateFieldDefinition, selectedRowId, viewMode, filterState, currentUser, rowsPagination, loadMoreRows } = useAppStore();
+  const { currentProject, updateRowData, updateCellMetadata, updateFieldDefinition, selectedRowId, viewMode, filterState, currentUser, undoCellChange, redoCellChange } = useAppStore();
   const isDragging = useRef(false);
   const layoutUpdateTimer = useRef<NodeJS.Timeout | null>(null);
   const [dragPreview, setDragPreview] = useState<Layout | null>(null);
@@ -103,10 +371,205 @@ export function CanvasView() {
   const [, setRealTimeLayout] = useState<Layout[]>([]);
   const isRealTimeUpdating = useRef(false);
   const [userLayoutSnapshot, setUserLayoutSnapshot] = useState<LayoutSnapshot>({});
-  const [showResetConfirm, setShowResetConfirm] = useState(false);
   
   // 拖拽/调整时的实时信息提示
   const [dragInfo, setDragInfo] = useState<{ id: string; x: number; y: number; w: number; h: number } | null>(null);
+
+  // 自动保存状态
+  const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const lastSavedSnapshotRef = useRef<string>('');
+
+  // 右键菜单状态 - 支持容器内字段
+  const [contextMenu, setContextMenu] = useState<{ 
+    x: number; 
+    y: number; 
+    fieldId: string; 
+    sourceContainerId?: string;  // 字段来源容器ID（如果从容器内触发）
+  } | null>(null);
+
+  // 共享布局状态
+  const [isLayoutShared, setIsLayoutShared] = useState(false);
+  const [sharedLayouts, setSharedLayouts] = useState<Array<{ id: string; userId: string; userName: string; updatedAt: string; layoutData?: any }>>([])
+  const [isRefreshingShared, setIsRefreshingShared] = useState(false);
+  const [showImportDialog, setShowImportDialog] = useState(false);
+  const [importSource, setImportSource] = useState<'shared' | 'file'>('shared');
+  const [isSharing, setIsSharing] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // 布局生成器状态
+  const [showLayoutGenerator, setShowLayoutGenerator] = useState(false);
+
+  // 字段分类映射存储 key
+  const categoryMapStorageKey = useMemo(() => {
+    if (!currentProject) return null;
+    const userId = currentUser?.id || 'guest';
+    return `data_canvas_field_categories-${currentProject.id}-${userId}`;
+  }, [currentProject, currentUser?.id]);
+
+  // 布局模式存储 key
+  const layoutModeStorageKey = useMemo(() => {
+    if (!currentProject) return null;
+    const userId = currentUser?.id || 'guest';
+    return `data_canvas_layout_mode-${currentProject.id}-${userId}`;
+  }, [currentProject, currentUser?.id]);
+
+  // Widget 配置存储 key
+  const widgetSettingsStorageKey = useMemo(() => {
+    if (!currentProject) return null;
+    const userId = currentUser?.id || 'guest';
+    return `${WIDGET_SETTINGS_PREFIX}-${currentProject.id}-${userId}`;
+  }, [currentProject, currentUser?.id]);
+
+  // Widget 配置状态
+  const [widgetSettings, setWidgetSettings] = useState<WidgetSettings>({});
+
+  // 加载已保存的 Widget 配置
+  useEffect(() => {
+    if (!widgetSettingsStorageKey) return;
+    const stored = readWidgetSettings(widgetSettingsStorageKey);
+    if (stored) {
+      setWidgetSettings(stored);
+    }
+  }, [widgetSettingsStorageKey]);
+
+  // 保存 Widget 配置
+  const saveWidgetSettings = useCallback((newSettings: WidgetSettings) => {
+    setWidgetSettings(newSettings);
+    if (widgetSettingsStorageKey) {
+      writeWidgetSettings(widgetSettingsStorageKey, newSettings);
+    }
+  }, [widgetSettingsStorageKey]);
+
+  // 加载已保存的字段分类映射
+  const savedCategoryMap = useMemo<FieldCategoryMap>(() => {
+    if (!categoryMapStorageKey || typeof localStorage === 'undefined') return {};
+    try {
+      const data = localStorage.getItem(categoryMapStorageKey);
+      return data ? JSON.parse(data) : {};
+    } catch {
+      return {};
+    }
+  }, [categoryMapStorageKey]);
+
+  // 加载已保存的布局模式
+  const savedLayoutMode = useMemo<LayoutMode>(() => {
+    if (!layoutModeStorageKey || typeof localStorage === 'undefined') return 'three-column';
+    try {
+      const data = localStorage.getItem(layoutModeStorageKey);
+      return data ? (data as LayoutMode) : 'three-column';
+    } catch {
+      return 'three-column';
+    }
+  }, [layoutModeStorageKey]);
+
+  // 保存字段分类映射
+  const handleSaveCategoryMap = useCallback((categoryMap: FieldCategoryMap) => {
+    if (!categoryMapStorageKey || typeof localStorage === 'undefined') return;
+    try {
+      localStorage.setItem(categoryMapStorageKey, JSON.stringify(categoryMap));
+    } catch (e) {
+      console.warn('Failed to save category map:', e);
+    }
+  }, [categoryMapStorageKey]);
+
+  // 保存布局模式
+  const handleSaveLayoutMode = useCallback((layoutMode: LayoutMode) => {
+    if (!layoutModeStorageKey || typeof localStorage === 'undefined') return;
+    try {
+      localStorage.setItem(layoutModeStorageKey, layoutMode);
+    } catch (e) {
+      console.warn('Failed to save layout mode:', e);
+    }
+  }, [layoutModeStorageKey]);
+
+  // 加载共享布局列表
+  const loadSharedLayouts = useCallback(async () => {
+    if (!currentProject?.id || !currentUser?.id) return;
+    try {
+      const res = await fetch(`/api/projects/${currentProject.id}/shared-layouts`, {
+        headers: { 'x-user-id': currentUser.id },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setSharedLayouts(data);
+        // 检查当前用户是否已共享
+        const myLayout = data.find((l: any) => l.userId === currentUser.id);
+        setIsLayoutShared(!!myLayout);
+      }
+    } catch (e) {
+      console.error('Failed to load shared layouts:', e);
+    }
+  }, [currentProject?.id, currentUser?.id]);
+
+  // 初始化加载共享布局
+  useEffect(() => {
+    loadSharedLayouts();
+  }, [loadSharedLayouts]);
+
+  // 共享/取消共享布局
+  const handleToggleShare = async () => {
+    if (!currentProject?.id || !currentUser?.id || !layoutStorageKey || !containerStorageKey) return;
+    if (isSharing) return; // 防止重复点击
+
+    setIsSharing(true);
+    
+    if (isLayoutShared) {
+      // 取消共享
+      try {
+        const res = await fetch(`/api/projects/${currentProject.id}/shared-layouts`, {
+          method: 'DELETE',
+          headers: { 'x-user-id': currentUser.id },
+        });
+        if (res.ok) {
+          setIsLayoutShared(false);
+          notify.success('已取消共享布局');
+          await loadSharedLayouts();
+        } else {
+          throw new Error('取消失败');
+        }
+      } catch {
+        notify.error('取消共享失败');
+      }
+    } else {
+      // 共享布局
+      const layout = readLayoutStorage(layoutStorageKey) || {};
+      const containers = readContainersStorage(containerStorageKey) || [];
+      const fields = (currentProject?.fields || []).map(f => ({
+        id: f.id,
+        name: f.name,
+        type: f.type,
+        componentType: f.componentType,
+        options: f.config?.options || [],
+        config: f.config || {},
+      }));
+
+      try {
+        const res = await fetch(`/api/projects/${currentProject.id}/shared-layouts`, {
+          method: 'POST',
+          headers: { 
+            'Content-Type': 'application/json',
+            'x-user-id': currentUser.id,
+          },
+          body: JSON.stringify({
+            userName: currentUser.name,
+            layoutData: { fields, layout, containers },
+          }),
+        });
+        if (res.ok) {
+          setIsLayoutShared(true);
+          notify.success('布局已共享');
+          await loadSharedLayouts();
+        } else {
+          throw new Error('共享失败');
+        }
+      } catch {
+        notify.error('共享布局失败');
+      }
+    }
+    
+    setIsSharing(false);
+  };
 
   // Apply filters to determine available rows
   const filteredRows = useMemo(() => {
@@ -144,19 +607,538 @@ export function CanvasView() {
       : currentProject.fields;
   }, [currentProject, currentView]);
 
-  const layoutCookieKey = useMemo(() => {
+  const layoutStorageKey = useMemo(() => {
     if (!currentProject) return null;
     const userId = currentUser?.id || 'guest';
-    return `${LAYOUT_COOKIE_PREFIX}-${currentProject.id}-${userId}`;
+    return `${LAYOUT_STORAGE_PREFIX}-${currentProject.id}-${userId}`;
   }, [currentProject, currentUser?.id]);
+
+  // 容器存储 key
+  const containerStorageKey = useMemo(() => {
+    if (!currentProject) return null;
+    const userId = currentUser?.id || 'guest';
+    return `${CONTAINER_STORAGE_PREFIX}-${currentProject.id}-${userId}`;
+  }, [currentProject, currentUser?.id]);
+
+  // 键盘快捷键：撤回/前进
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // 忽略输入框内的快捷键
+      const target = e.target as HTMLElement;
+      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) {
+        return;
+      }
+
+      const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
+      const ctrlOrCmd = isMac ? e.metaKey : e.ctrlKey;
+
+      if (ctrlOrCmd && e.key === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        undoCellChange();
+      } else if (ctrlOrCmd && e.key === 'z' && e.shiftKey) {
+        e.preventDefault();
+        redoCellChange();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [undoCellChange, redoCellChange]);
+
+  // 容器状态
+  const [containers, setContainers] = useState<CanvasContainer[]>([]);
+
+  // 加载容器
+  useEffect(() => {
+    if (!containerStorageKey) return;
+    const stored = readContainersStorage(containerStorageKey);
+    if (stored) {
+      setContainers(stored);
+    }
+  }, [containerStorageKey]);
+
+  // 同步共享布局到服务器（当已开启共享时）
+  const syncSharedLayout = useCallback(async (newContainers?: CanvasContainer[]) => {
+    if (!isLayoutShared || !currentProject?.id || !currentUser?.id || !layoutStorageKey || !containerStorageKey) return;
+    
+    const layout = readLayoutStorage(layoutStorageKey) || {};
+    const containersToSync = newContainers || containers;
+    const fields = (currentProject?.fields || []).map(f => ({
+      id: f.id,
+      name: f.name,
+      type: f.type,
+      componentType: f.componentType,
+      options: f.config?.options || [],
+      config: f.config || {},
+    }));
+
+    try {
+      await fetch(`/api/projects/${currentProject.id}/shared-layouts`, {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          'x-user-id': currentUser.id,
+        },
+        body: JSON.stringify({
+          userName: currentUser.name,
+          layoutData: { fields, layout, containers: containersToSync },
+        }),
+      });
+    } catch (e) {
+      console.warn('Failed to sync shared layout:', e);
+    }
+  }, [isLayoutShared, currentProject?.id, currentProject?.fields, currentUser?.id, currentUser?.name, layoutStorageKey, containerStorageKey, containers]);
+
+  // 保存容器
+  const saveContainers = useCallback((newContainers: CanvasContainer[]) => {
+    setContainers(newContainers);
+    if (containerStorageKey) {
+      writeContainersStorage(containerStorageKey, newContainers);
+    }
+    // 如果已开启共享，自动同步到服务器
+    syncSharedLayout(newContainers);
+  }, [containerStorageKey, syncSharedLayout]);
+
+  // 通用布局导入处理函数：支持跨项目字段名称映射
+  const importLayoutData = useCallback((data: any, sourceName?: string) => {
+    if (!currentProject || !layoutStorageKey || !containerStorageKey) {
+      notify.error('导入失败');
+      return false;
+    }
+
+    try {
+      const importedFields = data.fields || [];
+      const currentFields = currentProject.fields || [];
+
+      // 创建字段名称 -> 新字段ID 的映射
+      const fieldNameToNewId: Record<string, string> = {};
+      currentFields.forEach(f => {
+        fieldNameToNewId[f.name] = f.id;
+      });
+
+      // 创建旧字段ID -> 新字段ID 的映射（通过名称匹配）
+      const oldIdToNewId: Record<string, string> = {};
+      importedFields.forEach((imported: any) => {
+        const newId = fieldNameToNewId[imported.name];
+        if (newId) {
+          oldIdToNewId[imported.id] = newId;
+        }
+      });
+
+      // 更新匹配字段的属性配置（type, componentType, config, width, isPinned）
+      // 注意：保护现有的 config 配置，避免被空配置覆盖
+      if (importedFields.length > 0) {
+        currentFields.forEach(f => {
+          const imported = importedFields.find((ff: any) => ff.name === f.name);
+          if (imported) {
+            const updates: any = {};
+            
+            // 只在导入的 type 有值时更新
+            if (imported.type) {
+              updates.type = imported.type;
+            }
+            
+            // 只在导入的 componentType 有值时更新
+            if (imported.componentType) {
+              updates.componentType = imported.componentType;
+            }
+            
+            // 配置合并策略：只有导入的 config 有实际内容时才合并/覆盖
+            // 如果导入的 config 为空对象，保留原有配置
+            const importedConfig = imported.config || {};
+            const hasImportedConfig = Object.keys(importedConfig).length > 0;
+            if (hasImportedConfig) {
+              // 合并配置：保留原有配置中导入数据没有的字段
+              const currentConfig = f.config || {};
+              updates.config = { ...currentConfig, ...importedConfig };
+            }
+            
+            // 同步宽度（如果有）
+            if (imported.width !== undefined) {
+              updates.width = imported.width;
+            }
+            // 同步固定状态（如果有）
+            if (imported.isPinned !== undefined) {
+              updates.isPinned = imported.isPinned;
+            }
+            
+            // 只在有实际更新时才调用
+            if (Object.keys(updates).length > 0) {
+              updateFieldDefinition(f.id, updates);
+            }
+          }
+        });
+      }
+
+      // 转换 layout 中的字段 ID
+      const newLayout: Record<string, any> = {};
+      const oldLayout = data.layout || {};
+      Object.entries(oldLayout).forEach(([oldKey, value]) => {
+        const newId = oldIdToNewId[oldKey];
+        if (newId) {
+          newLayout[newId] = value;
+        } else if (oldKey.startsWith('container-')) {
+          // 容器布局保持不变
+          newLayout[oldKey] = value;
+        }
+      });
+
+      // 转换 containers 中的字段引用
+      // 边界优化：清理无效的容器嵌套关系，防止孤儿容器
+      const containerIds = new Set((data.containers || []).map((c: CanvasContainer) => c.id));
+      
+      const newContainers: CanvasContainer[] = (data.containers || []).map((container: CanvasContainer) => {
+        // 验证父容器是否存在，不存在则清除引用（使其成为顶层容器）
+        const validParentId = container.parentContainerId && containerIds.has(container.parentContainerId) 
+          ? container.parentContainerId 
+          : undefined;
+        
+        // 过滤无效的子容器引用
+        const validChildIds = (container.childContainerIds || []).filter(id => containerIds.has(id));
+        const validChildLayouts = (container.childContainerLayouts || []).filter(
+          l => containerIds.has(l.containerId)
+        );
+        
+        return {
+          ...container,
+          parentContainerId: validParentId,
+          childContainerIds: validChildIds.length > 0 ? validChildIds : undefined,
+          childContainerLayouts: validChildLayouts.length > 0 ? validChildLayouts : undefined,
+          // 转换 fieldIds
+          fieldIds: container.fieldIds
+            .map(oldId => oldIdToNewId[oldId])
+            .filter(Boolean) as string[],
+          // 转换 fieldLayouts
+          fieldLayouts: container.fieldLayouts
+            ?.map(fl => {
+              const newId = oldIdToNewId[fl.fieldId];
+              return newId ? { ...fl, fieldId: newId } : null;
+            })
+            .filter(Boolean) as ContainerFieldLayout[] | undefined,
+        };
+      });
+
+      // 保存并应用
+      writeLayoutStorage(layoutStorageKey, newLayout);
+      writeContainersStorage(containerStorageKey, newContainers);
+      setUserLayoutSnapshot(newLayout);
+      setContainers(newContainers);
+
+      const msg = sourceName ? `已导入 ${sourceName} 的布局` : '布局已导入';
+      notify.success(msg);
+      return true;
+    } catch (e) {
+      console.error('Import layout error:', e);
+      notify.error('导入失败');
+      return false;
+    }
+  }, [currentProject, layoutStorageKey, containerStorageKey, updateFieldDefinition]);
+
+  // 从共享布局导入
+  const handleImportFromShared = useCallback((sharedLayout: any) => {
+    const success = importLayoutData(sharedLayout.layoutData, sharedLayout.userName);
+    if (success) {
+      setShowImportDialog(false);
+    }
+  }, [importLayoutData]);
+
+  // 应用布局生成器生成的布局
+  const handleApplyGeneratedLayout = useCallback((layoutData: CanvasLayoutExport) => {
+    importLayoutData(layoutData, '布局生成器');
+  }, [importLayoutData]);
+
+  // 添加容器
+  const handleAddContainer = () => {
+    const newContainer: CanvasContainer = {
+      id: `container-${Date.now()}`,
+      name: `容器 ${containers.length + 1}`,
+      layout: {
+        x: 0,
+        y: 0,
+        w: 12,
+        h: 4,
+      },
+      fieldIds: [],
+      scrollDirection: 'horizontal',
+      innerLayout: 'row',
+      style: {
+        gap: 12,
+        padding: 12,
+        borderRadius: 8,
+      },
+    };
+    saveContainers([...containers, newContainer]);
+    notify.success('已添加布局容器');
+  };
+
+  // 更新容器
+  const handleUpdateContainer = (updatedContainer: CanvasContainer) => {
+    const newContainers = containers.map(c => 
+      c.id === updatedContainer.id ? updatedContainer : c
+    );
+    saveContainers(newContainers);
+  };
+
+  // 删除容器
+  const handleDeleteContainer = (containerId: string) => {
+    const containerToDelete = containers.find(c => c.id === containerId);
+    if (!containerToDelete) return;
+    
+    // 收集所有需要释放的子容器 ID（递归）
+    const getDescendantIds = (id: string): string[] => {
+      const container = containers.find(c => c.id === id);
+      if (!container?.childContainerIds?.length) return [];
+      const descendants: string[] = [];
+      for (const childId of container.childContainerIds) {
+        descendants.push(childId);
+        descendants.push(...getDescendantIds(childId));
+      }
+      return descendants;
+    };
+    
+    const descendantIds = getDescendantIds(containerId);
+    const idsToRemove = new Set([containerId, ...descendantIds]);
+    
+    // 如果被删除的容器有父容器，从父容器中移除引用
+    let newContainers = containers;
+    if (containerToDelete.parentContainerId) {
+      newContainers = containers.map(c => {
+        if (c.id === containerToDelete.parentContainerId) {
+          return {
+            ...c,
+            childContainerIds: (c.childContainerIds || []).filter(id => id !== containerId),
+            childContainerLayouts: (c.childContainerLayouts || []).filter(l => l.containerId !== containerId),
+          };
+        }
+        return c;
+      });
+    }
+    
+    // 释放所有孤儿子容器：将它们变为顶层容器而非删除
+    // 这样用户不会丢失数据，只是需要重新整理布局
+    const orphanedChildren = containers.filter(c => 
+      c.parentContainerId === containerId && !idsToRemove.has(c.id)
+    );
+    
+    // 过滤被删除的容器，同时清理孤儿容器的父引用
+    const finalContainers = newContainers
+      .filter(c => !idsToRemove.has(c.id))
+      .map(c => {
+        // 孤儿子容器升级为顶层容器
+        if (orphanedChildren.some(o => o.id === c.id)) {
+          return { ...c, parentContainerId: undefined };
+        }
+        return c;
+      });
+    
+    saveContainers(finalContainers);
+    
+    const deletedCount = idsToRemove.size;
+    const orphanCount = orphanedChildren.length;
+    if (orphanCount > 0) {
+      notify.success(`已删除 ${deletedCount - orphanCount} 个容器，${orphanCount} 个子容器已释放为独立容器`);
+    } else {
+      notify.success('已删除容器');
+    }
+  };
+
+  // 从容器中移除字段
+  const handleRemoveFieldFromContainer = (containerId: string, fieldId: string) => {
+    const newContainers = containers.map(c => {
+      if (c.id === containerId) {
+        return { ...c, fieldIds: c.fieldIds.filter(id => id !== fieldId) };
+      }
+      return c;
+    });
+    saveContainers(newContainers);
+  };
+
+  // 添加子容器
+  const handleAddChildContainer = (parentContainerId: string) => {
+    const parentContainer = containers.find(c => c.id === parentContainerId);
+    if (!parentContainer) return;
+    
+    const childId = `container-${Date.now()}`;
+    const newChild: CanvasContainer = {
+      id: childId,
+      name: `子容器 ${(parentContainer.childContainerIds?.length || 0) + 1}`,
+      layout: { x: 0, y: 0, w: 6, h: 3 },
+      fieldIds: [],
+      scrollDirection: 'horizontal',
+      innerLayout: 'row',
+      style: { gap: 8, padding: 8, borderRadius: 6 },
+      parentContainerId,
+    };
+    
+    // 更新父容器的子容器列表
+    const updatedParent = {
+      ...parentContainer,
+      childContainerIds: [...(parentContainer.childContainerIds || []), childId],
+    };
+    
+    const newContainers = containers.map(c => 
+      c.id === parentContainerId ? updatedParent : c
+    );
+    saveContainers([...newContainers, newChild]);
+    notify.success('已添加子容器');
+  };
+
+  // 移除子容器
+  const handleRemoveChildContainer = (parentContainerId: string, childContainerId: string) => {
+    // 从父容器中移除子容器引用
+    const newContainers = containers
+      .map(c => {
+        if (c.id === parentContainerId) {
+          return {
+            ...c,
+            childContainerIds: (c.childContainerIds || []).filter(id => id !== childContainerId),
+            childContainerLayouts: (c.childContainerLayouts || []).filter(l => l.containerId !== childContainerId),
+          };
+        }
+        return c;
+      })
+      // 移除子容器本身（包括递归子容器）
+      .filter(c => c.id !== childContainerId && c.parentContainerId !== childContainerId);
+    
+    saveContainers(newContainers);
+    notify.success('已移除子容器');
+  };
+
+  // 容器拖放到另一个容器中（成为子容器）
+  const handleContainerDrop = (targetContainerId: string, droppedContainerId: string) => {
+    if (targetContainerId === droppedContainerId) return;
+    
+    const targetContainer = containers.find(c => c.id === targetContainerId);
+    const droppedContainer = containers.find(c => c.id === droppedContainerId);
+    if (!targetContainer || !droppedContainer) return;
+    
+    // 防止循环嵌套
+    if (droppedContainer.childContainerIds?.includes(targetContainerId)) {
+      notify.error('无法将父容器拖入子容器');
+      return;
+    }
+    
+    // 更新容器关系
+    const newContainers = containers.map(c => {
+      if (c.id === targetContainerId) {
+        return {
+          ...c,
+          childContainerIds: [...(c.childContainerIds || []), droppedContainerId],
+        };
+      }
+      if (c.id === droppedContainerId) {
+        return {
+          ...c,
+          parentContainerId: targetContainerId,
+        };
+      }
+      // 如果之前有父容器，从父容器中移除
+      if (c.childContainerIds?.includes(droppedContainerId)) {
+        return {
+          ...c,
+          childContainerIds: c.childContainerIds.filter(id => id !== droppedContainerId),
+        };
+      }
+      return c;
+    });
+    
+    saveContainers(newContainers);
+  };
+
+  // 将字段添加到容器
+  const handleFieldDropToContainer = (containerId: string, fieldId: string) => {
+    // 先从其他容器中移除
+    const newContainers = containers.map(c => {
+      if (c.id === containerId) {
+        // 添加到目标容器
+        if (!c.fieldIds.includes(fieldId)) {
+          return { ...c, fieldIds: [...c.fieldIds, fieldId] };
+        }
+        return c;
+      } else {
+        // 从其他容器中移除
+        return { ...c, fieldIds: c.fieldIds.filter(id => id !== fieldId) };
+      }
+    });
+    saveContainers(newContainers);
+    notify.success('已添加到容器');
+  };
+
+  // 批量将字段添加到容器
+  const handleAddFieldsToContainer = useCallback((containerId: string, fieldIds: string[]) => {
+    const newContainers = containers.map(c => {
+      if (c.id === containerId) {
+        // 添加到目标容器（去重）
+        const newFieldIds = [...c.fieldIds];
+        fieldIds.forEach(id => {
+          if (!newFieldIds.includes(id)) {
+            newFieldIds.push(id);
+          }
+        });
+        return { ...c, fieldIds: newFieldIds };
+      } else {
+        // 从其他容器中移除这些字段
+        return { ...c, fieldIds: c.fieldIds.filter(id => !fieldIds.includes(id)) };
+      }
+    });
+    saveContainers(newContainers);
+    notify.success(`已添加 ${fieldIds.length} 个字段到容器`);
+  }, [containers, saveContainers]);
+
+  // 右键菜单处理 - 画布顶层字段
+  const handleFieldContextMenu = useCallback((e: React.MouseEvent, fieldId: string) => {
+    // 只有存在容器时才显示右键菜单
+    if (containers.length === 0) return;
+    e.preventDefault();
+    setContextMenu({ x: e.clientX, y: e.clientY, fieldId });
+  }, [containers.length]);
+
+  // 右键菜单处理 - 容器内字段（添加到子容器）
+  const handleContainerFieldContextMenu = useCallback((e: React.MouseEvent, fieldId: string, sourceContainerId: string) => {
+    const sourceContainer = containers.find(c => c.id === sourceContainerId);
+    // 只有容器有子容器时才显示右键菜单
+    if (!sourceContainer || !sourceContainer.childContainerIds?.length) return;
+    e.preventDefault();
+    setContextMenu({ x: e.clientX, y: e.clientY, fieldId, sourceContainerId });
+  }, [containers]);
+
+  // 关闭右键菜单
+  const closeContextMenu = useCallback(() => {
+    setContextMenu(null);
+  }, []);
+
+  // 点击其他地方关闭菜单
+  useEffect(() => {
+    const handleClick = () => closeContextMenu();
+    if (contextMenu) {
+      document.addEventListener('click', handleClick);
+      return () => document.removeEventListener('click', handleClick);
+    }
+  }, [contextMenu, closeContextMenu]);
+
+  // 获取不在任何容器中的字段
+  const fieldsInContainers = useMemo(() => {
+    const ids = new Set<string>();
+    containers.forEach(c => c.fieldIds.forEach(id => ids.add(id)));
+    return ids;
+  }, [containers]);
+
+  // 顶层容器（没有 parentContainerId 的）
+  const topLevelContainers = useMemo(() => {
+    return containers.filter(c => !c.parentContainerId);
+  }, [containers]);
+
+  const standaloneFields = useMemo(() => {
+    return visibleFields.filter(f => !fieldsInContainers.has(f.id));
+  }, [visibleFields, fieldsInContainers]);
 
   useEffect(() => {
     setUserLayoutSnapshot({});
   }, [currentProject?.id]);
 
   useEffect(() => {
-    if (!layoutCookieKey) return;
-    const stored = readLayoutCookie(layoutCookieKey);
+    if (!layoutStorageKey) return;
+    const stored = readLayoutStorage(layoutStorageKey);
     if (!stored) return;
 
     setUserLayoutSnapshot(prev => {
@@ -174,7 +1156,7 @@ export function CanvasView() {
       });
       return changed ? next : prev;
     });
-  }, [layoutCookieKey]);
+  }, [layoutStorageKey]);
 
   // Convert field layouts to react-grid-layout format
   const layout: Layout[] = useMemo(() => {
@@ -191,366 +1173,6 @@ export function CanvasView() {
       };
     });
   }, [visibleFields, userLayoutSnapshot]);
-
-  // Early return AFTER all hooks
-  if (!currentProject || !activeRowId || !selectedRow) {
-    return (
-      <div className="flex-1 flex items-center justify-center text-gray-400 bg-gray-50">
-        <div className="text-center">
-          <p className="text-lg mb-2">No data available</p>
-          <p className="text-sm">
-            {currentProject?.data.length ? "No rows match current filters" : "Create a new entity in Build mode to get started"}
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  // Enhanced collision detection with overlap area calculation
-  // 增强的碰撞检测，支持重叠面积计算
-  const checkCollision = (item1: Layout, item2: Layout): boolean => {
-    // Basic boundary check with tolerance
-    const tolerance = 0.1; // Small tolerance for floating point precision
-    return !(
-      item1.x + item1.w <= item2.x + tolerance ||
-      item2.x + item2.w <= item1.x + tolerance ||
-      item1.y + item1.h <= item2.y + tolerance ||
-      item2.y + item2.h <= item1.y + tolerance
-    );
-  };
-
-  // Calculate overlap area between two items
-  // 计算两个组件的重叠面积
-  const calculateOverlapArea = (item1: Layout, item2: Layout): number => {
-    if (!checkCollision(item1, item2)) return 0;
-
-    const overlapWidth = Math.min(item1.x + item1.w, item2.x + item2.w) - Math.max(item1.x, item2.x);
-    const overlapHeight = Math.min(item1.y + item1.h, item2.y + item2.h) - Math.max(item1.y, item2.y);
-
-    return Math.max(0, overlapWidth) * Math.max(0, overlapHeight);
-  };
-
-  // Smart positioning with context-aware direction priority
-  // 智能定位：根据上下文选择方向优先级
-  const findNearestNonCollidingPosition = (
-    item: Layout,
-    allItems: Layout[],
-    maxCols: number,
-    context: 'resize' | 'drag' = 'drag'
-  ): Layout => {
-    const { x, y, w, h } = item;
-    const otherItems = allItems.filter(other => other.i !== item.i);
-
-    // Different direction priorities based on context
-    const directions = context === 'resize'
-      ? [
-        { dx: 1, dy: 0, name: 'right', priority: 1 },   // Highest priority for resize
-        { dx: -1, dy: 0, name: 'left', priority: 2 },   // Second priority for resize
-        { dx: 0, dy: 1, name: 'down', priority: 3 },    // Lower priority for resize
-        { dx: 0, dy: -1, name: 'up', priority: 4 }      // Lowest priority for resize
-      ]
-      : [
-        { dx: 1, dy: 0, name: 'right', priority: 1 },
-        { dx: 0, dy: 1, name: 'down', priority: 2 },
-        { dx: -1, dy: 0, name: 'left', priority: 3 },
-        { dx: 0, dy: -1, name: 'up', priority: 4 }
-      ];
-
-    let bestPosition = item;
-    let bestScore = -Infinity;
-
-    // For each direction, find the closest valid position
-    for (const direction of directions) {
-      const positions = calculatePositionsInDirection(item, otherItems, maxCols, direction);
-
-      for (const pos of positions) {
-        const distance = Math.abs(pos.x - x) + Math.abs(pos.y - y);
-        // Score considers both distance and direction priority
-        const score = 1000 / (distance + 1) + (5 - direction.priority) * 100;
-
-        if (score > bestScore) {
-          bestScore = score;
-          bestPosition = pos;
-        }
-      }
-    }
-
-    return bestPosition;
-  };
-
-  // Calculate available positions in a specific direction
-  // 计算特定方向上的可用位置
-  const calculatePositionsInDirection = (
-    item: Layout,
-    otherItems: Layout[],
-    maxCols: number,
-    direction: { dx: number; dy: number; name: string }
-  ): Layout[] => {
-    const positions: Layout[] = [];
-    const { x, y, w, h } = item;
-    const { dx, dy } = direction;
-
-    // Search in the specified direction
-    for (let step = 1; step <= Math.max(maxCols, 50); step++) {
-      const newX = Math.max(0, Math.min(maxCols - w, x + dx * step));
-      const newY = Math.max(0, y + dy * step);
-
-      const testItem = { ...item, x: newX, y: newY };
-
-      // Check if this position is valid (no collisions)
-      const hasCollision = otherItems.some(other => checkCollision(testItem, other));
-
-      if (!hasCollision) {
-        positions.push(testItem);
-        break; // Found the first valid position in this direction
-      }
-
-      // Stop if we've reached the boundary
-      if (newX === 0 || newX === maxCols - w || (dy < 0 && newY === 0)) {
-        break;
-      }
-    }
-
-    return positions;
-  };
-
-  // Calculate optimal position with context awareness
-  // 计算最佳位置，根据上下文调整策略
-  const calculateOptimalPosition = (
-    item: Layout,
-    allItems: Layout[],
-    maxCols: number,
-    context: 'resize' | 'drag' = 'drag'
-  ): { position: Layout; direction: string; score: number } => {
-    const otherItems = allItems.filter(other => other.i !== item.i);
-    const candidates: Array<{ position: Layout; direction: string; score: number }> = [];
-
-    // Different direction priorities and scoring based on context
-    const directions = context === 'resize'
-      ? [
-        { dx: 1, dy: 0, name: 'right', bonus: 50 },   // Bonus for horizontal movement in resize
-        { dx: -1, dy: 0, name: 'left', bonus: 40 },
-        { dx: 0, dy: 1, name: 'down', bonus: 10 },    // Less bonus for vertical movement
-        { dx: 0, dy: -1, name: 'up', bonus: 5 }
-      ]
-      : [
-        { dx: 1, dy: 0, name: 'right', bonus: 20 },
-        { dx: 0, dy: 1, name: 'down', bonus: 15 },
-        { dx: -1, dy: 0, name: 'left', bonus: 10 },
-        { dx: 0, dy: -1, name: 'up', bonus: 5 }
-      ];
-
-    for (const direction of directions) {
-      const positions = calculatePositionsInDirection(item, otherItems, maxCols, direction);
-
-      for (const pos of positions) {
-        const baseScore = calculatePositionScore(pos, item, otherItems, maxCols);
-        const contextScore = baseScore + direction.bonus;
-        candidates.push({ position: pos, direction: direction.name, score: contextScore });
-      }
-    }
-
-    // Sort by score (higher is better) and return the best option
-    candidates.sort((a, b) => b.score - a.score);
-
-    return candidates[0] || {
-      position: item,
-      direction: 'none',
-      score: 0
-    };
-  };
-
-  // Calculate a score for a position based on multiple factors
-  // 基于多个因素计算位置得分
-  const calculatePositionScore = (
-    position: Layout,
-    originalItem: Layout,
-    otherItems: Layout[],
-    maxCols: number
-  ): number => {
-    let score = 100; // Base score
-
-    // Distance penalty (closer to original position is better)
-    const distance = Math.abs(position.x - originalItem.x) + Math.abs(position.y - originalItem.y);
-    score -= distance * 2;
-
-    // Available space bonus (more space around is better)
-    const availableSpace = calculateAvailableSpace(position, otherItems, maxCols);
-    score += availableSpace * 5;
-
-    // Edge penalty (prefer positions not at the very edge)
-    if (position.x === 0 || position.x + position.w === maxCols) {
-      score -= 10;
-    }
-
-    // Alignment bonus (prefer positions that align with existing items)
-    const alignmentBonus = calculateAlignmentBonus(position, otherItems);
-    score += alignmentBonus;
-
-    return score;
-  };
-
-  // Grid alignment utilities
-  // 网格对齐工具函数
-  const snapToGrid = (value: number, gridSize: number = 1): number => {
-    return Math.round(value / gridSize) * gridSize;
-  };
-
-  const alignToGrid = (item: Layout): Layout => {
-    return {
-      ...item,
-      x: snapToGrid(item.x),
-      y: snapToGrid(item.y),
-      w: Math.max(2, snapToGrid(item.w)), // Minimum width of 2
-      h: Math.max(2, snapToGrid(item.h))  // Minimum height of 2
-    };
-  };
-
-  // Enhanced position calculation with grid alignment and context
-  // 增强的位置计算，包含网格对齐和上下文感知
-  const calculateGridAlignedPosition = (
-    item: Layout,
-    otherItems: Layout[],
-    maxCols: number,
-    context: 'resize' | 'drag' = 'drag'
-  ): Layout => {
-    // First align to grid
-    const gridAlignedItem = alignToGrid(item);
-
-    // Check if grid-aligned position has collisions
-    const hasCollision = otherItems.some(other => checkCollision(gridAlignedItem, other));
-
-    if (!hasCollision) {
-      return gridAlignedItem;
-    }
-
-    // If collision exists, find optimal grid-aligned position with context
-    const optimalResult = calculateOptimalPosition(gridAlignedItem, otherItems, maxCols, context);
-    return alignToGrid(optimalResult.position);
-  };
-
-  // Optimize layout after resize to allow components to move back to better positions
-  // 调整大小后优化布局，允许组件回到更好的位置
-  const optimizeLayoutAfterResize = useCallback((
-    layout: Layout[],
-    changedItem: Layout,
-    maxCols: number
-  ): Layout[] => {
-    const optimizedLayout = [...layout];
-
-    // Find items that might be able to move to better positions
-    const itemsToOptimize = layout.filter(item => {
-      if (item.i === changedItem.i) return false;
-
-      // Check if this item could potentially move to a better position
-      const currentPos = item;
-      const betterPosition = calculateOptimalPosition(currentPos, layout, maxCols, 'resize');
-
-      // If we found a significantly better position, include it for optimization
-      const currentDistance = Math.abs(currentPos.x) + Math.abs(currentPos.y);
-      const betterDistance = Math.abs(betterPosition.position.x) + Math.abs(betterPosition.position.y);
-
-      return betterPosition.score > 150 || betterDistance < currentDistance;
-    });
-
-    // Try to optimize positions for these items
-    for (const item of itemsToOptimize) {
-      const otherItems = optimizedLayout.filter(other => other.i !== item.i);
-      const betterPosition = calculateGridAlignedPosition(item, otherItems, maxCols, 'resize');
-
-      // Only update if the new position is actually better
-      const hasCollision = otherItems.some(other => checkCollision(betterPosition, other));
-      if (!hasCollision) {
-        const itemIndex = optimizedLayout.findIndex(layoutItem => layoutItem.i === item.i);
-        if (itemIndex !== -1) {
-          optimizedLayout[itemIndex] = betterPosition;
-        }
-      }
-    }
-
-    return optimizedLayout;
-  }, []);
-
-  // Calculate available space around a position
-  // 计算位置周围的可用空间
-  const calculateAvailableSpace = useMemo(() =>
-    (position: Layout, otherItems: Layout[], maxCols: number): number => {
-      let availableSpace = 0;
-
-      // Check space in all four directions
-      const directions = [
-        { dx: 1, dy: 0 }, // right
-        { dx: -1, dy: 0 }, // left
-        { dx: 0, dy: 1 }, // down
-        { dx: 0, dy: -1 } // up
-      ];
-
-      for (const { dx, dy } of directions) {
-        let space = 0;
-        for (let step = 1; step <= maxCols; step++) {
-          const testX = position.x + dx * step;
-          const testY = position.y + dy * step;
-
-          if (testX < 0 || testX >= maxCols || testY < 0) break;
-
-          const testItem = { ...position, x: testX, y: testY };
-          const hasCollision = otherItems.some(other => checkCollision(testItem, other));
-
-          if (hasCollision) break;
-          space++;
-        }
-        availableSpace += space;
-      }
-
-      return availableSpace;
-    }, []);
-
-  // Calculate alignment bonus for better visual organization (memoized for performance)
-  // 计算对齐奖励以获得更好的视觉组织（缓存以提升性能）
-  const calculateAlignmentBonus = useMemo(() =>
-    (position: Layout, otherItems: Layout[]): number => {
-      let bonus = 0;
-
-      for (const other of otherItems) {
-        // Horizontal alignment
-        if (position.x === other.x || position.x + position.w === other.x + other.w) {
-          bonus += 5;
-        }
-
-        // Vertical alignment
-        if (position.y === other.y || position.y + position.h === other.y + other.h) {
-          bonus += 5;
-        }
-
-        // Grid alignment bonus
-        if (position.x % 2 === 0 && position.y % 2 === 0) {
-          bonus += 2;
-        }
-      }
-
-      return bonus;
-    }, []);
-
-  // Calculate available width at a given position (enhanced version)
-  const calculateAvailableWidth = (item: Layout, allItems: Layout[]): number => {
-    let maxWidth = 24 - item.x; // Maximum width from current position to edge
-
-    // Check collision with other items on the same row
-    allItems.forEach(otherItem => {
-      if (otherItem.i === item.i) return;
-
-      // Check if items are on the same row (y-axis overlap)
-      const yOverlap = !(item.y + item.h <= otherItem.y || otherItem.y + otherItem.h <= item.y);
-
-      if (yOverlap && otherItem.x > item.x) {
-        // Item is to the right, limit width
-        const availableSpace = otherItem.x - item.x;
-        maxWidth = Math.min(maxWidth, availableSpace);
-      }
-    });
-
-    return Math.max(2, maxWidth); // Minimum width of 2
-  };
 
   const syncSnapshotWithLayout = useCallback((items: Layout[]) => {
     setUserLayoutSnapshot(prev => {
@@ -574,8 +1196,12 @@ export function CanvasView() {
     switch (field.componentType) {
       case 'image-viewer':
         return { w: 8, h: 6 };  // 图片需要较大展示区域
+      case 'image-gallery':
+        return { w: 12, h: 6 }; // 多图需要更宽的展示区域
       case 'video-player':
         return { w: 12, h: 6 }; // 视频需要更宽
+      case 'audio-player':
+        return { w: 8, h: 4 };  // 音频播放器（带波形图）
       case 'iframe-embed':
         return { w: 6, h: 24 }; // iframe 需要最大空间
       case 'markdown-editor':
@@ -656,41 +1282,53 @@ export function CanvasView() {
     return result;
   }, [getRecommendedSize]);
 
-  // Reset layout to smart default
-  const confirmResetLayout = () => {
-    // Review 模式下不同步布局改变 (千人千面)
-    if (viewMode === 'review') {
-      setShowResetConfirm(false);
-      return;
+  // 自动保存布局（debounce 1 秒）
+  useEffect(() => {
+    if (!layoutStorageKey || Object.keys(userLayoutSnapshot).length === 0) return;
+
+    // 检查是否有实际变化
+    const snapshotJson = JSON.stringify(userLayoutSnapshot);
+    if (snapshotJson === lastSavedSnapshotRef.current) return;
+
+    // 清除之前的定时器
+    if (autoSaveTimerRef.current) {
+      clearTimeout(autoSaveTimerRef.current);
     }
 
-    // 先清除 cookie，避免后续 effect 读取旧值
-    if (layoutCookieKey) {
-      deleteLayoutCookie(layoutCookieKey);
-    }
-
-    const freshSnapshot = calculateSmartLayout(visibleFields);
-
-    // 更新每个字段的布局
-    Object.entries(freshSnapshot).forEach(([fieldId, pos]) => {
-      updateFieldDefinition(fieldId, {
-        layout: {
-          x: pos.x,
-          y: pos.y,
-          w: pos.w,
-          h: pos.h
-        }
+    // 设置新的 debounce 定时器（1秒后自动保存）
+    autoSaveTimerRef.current = setTimeout(() => {
+      const snapshot: LayoutSnapshot = {};
+      visibleFields.forEach(field => {
+        const current = userLayoutSnapshot[field.id] || {
+          x: field.layout?.x ?? 0,
+          y: field.layout?.y ?? 0,
+          w: field.layout?.w ?? 4,
+          h: field.layout?.h ?? 4,
+        };
+        snapshot[field.id] = current;
       });
-    });
 
-    // 直接替换整个快照，确保不保留旧位置
-    setUserLayoutSnapshot(freshSnapshot);
-    setShowResetConfirm(false);
-    notify.success('布局已重置');
-  };
+      setSaveStatus('saving');
+      writeLayoutStorage(layoutStorageKey, snapshot);
+      lastSavedSnapshotRef.current = JSON.stringify(snapshot);
+      
+      // 短暂显示 saving 后切换到 saved
+      setTimeout(() => {
+        setSaveStatus('saved');
+        // 2秒后恢复 idle
+        setTimeout(() => setSaveStatus('idle'), 2000);
+      }, 300);
+    }, 1000);
+
+    return () => {
+      if (autoSaveTimerRef.current) {
+        clearTimeout(autoSaveTimerRef.current);
+      }
+    };
+  }, [userLayoutSnapshot, layoutStorageKey, visibleFields]);
 
   const handleSaveLayout = () => {
-    if (!layoutCookieKey) return;
+    if (!layoutStorageKey) return;
 
     const snapshot: LayoutSnapshot = {};
     visibleFields.forEach(field => {
@@ -703,32 +1341,17 @@ export function CanvasView() {
       snapshot[field.id] = current;
     });
 
-    writeLayoutCookie(layoutCookieKey, snapshot);
+    // 保存到 localStorage（每个用户独立的本地存储）
+    writeLayoutStorage(layoutStorageKey, snapshot);
+    lastSavedSnapshotRef.current = JSON.stringify(snapshot);
     setUserLayoutSnapshot(prev => ({ ...prev, ...snapshot }));
-    notify.success('布局已保存');
+    
+    // 如果已开启共享，同步到服务器
+    syncSharedLayout();
+    
+    setSaveStatus('saved');
+    setTimeout(() => setSaveStatus('idle'), 2000);
   };
-
-  // 智能排列（不清除 cookie，仅应用到当前视图）
-  const handleSmartArrange = () => {
-    const freshSnapshot = calculateSmartLayout(visibleFields);
-
-    // 更新每个字段的布局
-    Object.entries(freshSnapshot).forEach(([fieldId, pos]) => {
-      updateFieldDefinition(fieldId, {
-        layout: {
-          x: pos.x,
-          y: pos.y,
-          w: pos.w,
-          h: pos.h
-        }
-      });
-    });
-
-    setUserLayoutSnapshot(freshSnapshot);
-    notify.success('已智能排列');
-  };
-
-
 
   // 防抖保存布局变化 - 只在拖拽/调整结束后保存
   const handleLayoutChange = useCallback((newLayout: Layout[]) => {
@@ -736,7 +1359,39 @@ export function CanvasView() {
       return;
     }
 
-    syncSnapshotWithLayout(newLayout);
+    // 分离容器和字段的布局
+    const containerLayouts = newLayout.filter(l => l.i.startsWith('container-'));
+    const fieldLayouts = newLayout.filter(l => !l.i.startsWith('container-'));
+
+    // 更新容器布局
+    if (containerLayouts.length > 0) {
+      const updatedContainers = containers.map(c => {
+        const layoutItem = containerLayouts.find(l => l.i === c.id);
+        if (layoutItem) {
+          return {
+            ...c,
+            layout: {
+              x: layoutItem.x,
+              y: layoutItem.y,
+              w: layoutItem.w,
+              h: layoutItem.h,
+            }
+          };
+        }
+        return c;
+      });
+      // 检查是否有变化
+      const hasContainerChange = updatedContainers.some((c, i) => {
+        const orig = containers[i];
+        return c.layout.x !== orig.layout.x || c.layout.y !== orig.layout.y ||
+               c.layout.w !== orig.layout.w || c.layout.h !== orig.layout.h;
+      });
+      if (hasContainerChange) {
+        saveContainers(updatedContainers);
+      }
+    }
+
+    syncSnapshotWithLayout(fieldLayouts);
 
     if (viewMode === 'review') {
       return;
@@ -747,7 +1402,7 @@ export function CanvasView() {
     }
 
     layoutUpdateTimer.current = setTimeout(() => {
-      newLayout.forEach(item => {
+      fieldLayouts.forEach(item => {
         const field = currentProject?.fields.find(f => f.id === item.i);
         if (field) {
           const currentLayout = field.layout;
@@ -765,7 +1420,7 @@ export function CanvasView() {
         }
       });
     }, 300);
-  }, [currentProject?.fields, updateFieldDefinition, viewMode, syncSnapshotWithLayout]);
+  }, [currentProject?.fields, updateFieldDefinition, viewMode, syncSnapshotWithLayout, containers, saveContainers]);
 
   // Handle multiple collisions with intelligent resolution
   // 处理多组件重叠，智能解决冲突
@@ -1004,6 +1659,20 @@ export function CanvasView() {
     }
   }, []);
 
+  // Early return AFTER all hooks - MUST be after all useState, useEffect, useMemo, useCallback, useRef
+  if (!currentProject || !activeRowId || !selectedRow) {
+    return (
+      <div className="flex-1 flex items-center justify-center text-gray-400 bg-gray-50">
+        <div className="text-center">
+          <p className="text-lg mb-2">No data available</p>
+          <p className="text-sm">
+            {currentProject?.data.length ? "No rows match current filters" : "Create a new entity in Build mode to get started"}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   // Handle navigation with filters
   const handleNavigate = (direction: 'prev' | 'next') => {
     const currentIndex = filteredRows.findIndex(r => r.id === activeRowId);
@@ -1024,143 +1693,276 @@ export function CanvasView() {
 
   const renderWidget = (field: FieldDefinition) => {
     const value = String(selectedRow[field.id] || '');
-    const handleChange = (newValue: string) => {
-      updateRowData(activeRowId, field.id, newValue);
+    
+    // 检查持久锁定状态
+    const { canEditCell, isCellLocked, isLockedByMe } = useAppStore.getState();
+    const isPersistentLocked = isCellLocked(activeRowId, field.id);
+    const canEdit = canEditCell(activeRowId, field.id);
+    const lockedByMe = isLockedByMe(activeRowId, field.id);
+    
+    // 带锁保护的变更处理器
+    const handleChange = async (newValue: string) => {
+      // 先检查持久锁定 - 如果被他人锁定，直接拒绝
+      if (isPersistentLocked && !canEdit) {
+        notify.warning('此字段已被管理员锁定，无法编辑');
+        return;
+      }
+      
+      try {
+        // 尝试获取协作锁
+        const result = await collaborationManager.requestCellLock(activeRowId, field.id);
+        if (!result.success) {
+          notify.warning(`此字段正被 ${result.holder?.name || '其他用户'} 编辑中`);
+          return;
+        }
+        
+        // 执行更新
+        updateRowData(activeRowId, field.id, newValue);
+        
+        // 延迟释放锁（允许快速连续编辑）
+        setTimeout(() => {
+          collaborationManager.releaseCellLock(activeRowId, field.id);
+        }, 2000);
+      } catch (error) {
+        // 锁服务不可用，降级处理
+        console.warn('[CanvasView] 锁请求失败，降级为无锁模式', error);
+        updateRowData(activeRowId, field.id, newValue);
+      }
     };
 
-    switch (field.componentType) {
-      case 'image-viewer':
-        return (
-          <ImageWidget
-            fieldName={field.name}
-            value={value}
-            onChange={handleChange}
-          />
-        );
+    // 获取字段说明
+    const description = field.config?.description;
 
-      case 'video-player':
-        return (
-          <VideoWidget
-            fieldName={field.name}
-            value={value}
-            onChange={handleChange}
-          />
-        );
+    // 是否禁用编辑（不可编辑就禁用，包括 viewer 角色和被他人锁定的情况）
+    const isDisabled = !canEdit;
 
-      case 'iframe-embed':
-        return (
-          <IframeWidget
-            fieldName={field.name}
-            value={value}
-            onChange={handleChange}
-          />
-        );
-
-      case 'markdown-editor':
-        return (
-          <MarkdownWidget
-            fieldName={field.name}
-            value={value}
-            onChange={handleChange}
-          />
-        );
-
-      case 'json-editor':
-        return (
-          <JsonWidget
-            fieldName={field.name}
-            value={value}
-            onChange={handleChange}
-          />
-        );
-
-      case 'number-input':
-        return (
-          <NumberWidget
-            fieldName={field.name}
-            value={value}
-            onChange={handleChange}
-          />
-        );
-
-      case 'select':
-        return (
-          <SelectWidget
-            fieldName={field.name}
-            value={value}
-            onChange={handleChange}
-            options={field.config?.options || []}
-          />
-        );
-
-      case 'multi-select':
-        return (
-          <MultiSelectWidget
-            fieldName={field.name}
-            value={value}
-            onChange={handleChange}
-            options={field.config?.options || []}
-          />
-        );
-
-      case 'assignee-select':
-        return (
-          <AssigneeWidget
-            fieldName={field.name}
-            value={value}
-            onChange={handleChange}
-          />
-        );
-
-      case 'input':
-        // 根据字段类型决定渲染组件
-        // url 类型使用 UrlWidget
-        if (field.type === 'url') {
+    // 渲染具体 Widget
+    const widgetContent = (() => {
+      switch (field.componentType) {
+        case 'image-viewer':
           return (
-            <UrlWidget
+            <ImageWidget
               fieldName={field.name}
               value={value}
               onChange={handleChange}
             />
           );
+
+        case 'image-gallery':
+          return (
+            <ImageGalleryWidget
+              fieldName={field.name}
+              value={value}
+              onChange={handleChange}
+            />
+          );
+
+        case 'video-player':
+          return (
+            <VideoWidget
+              fieldName={field.name}
+              value={value}
+              onChange={handleChange}
+            />
+          );
+
+        case 'audio-player':
+          return (
+            <AudioWidget
+              fieldName={field.name}
+              value={value}
+              onChange={handleChange}
+              autoPlay={widgetSettings.audioAutoPlay}
+              onAutoPlayChange={(autoPlay) => saveWidgetSettings({ ...widgetSettings, audioAutoPlay: autoPlay })}
+            />
+          );
+
+        case 'iframe-embed':
+          return (
+            <IframeWidget
+              fieldName={field.name}
+              value={value}
+              onChange={handleChange}
+            />
+          );
+
+        case 'markdown-editor': {
+          // 高亮数据存储在 row 的 `${fieldId}__highlights` 字段中
+          const highlightsFieldKey = `${field.id}__highlights`;
+          const highlightsJson = selectedRow ? String(selectedRow[highlightsFieldKey] || '') : '';
+          return (
+            <MarkdownWidget
+              key={`${activeRowId}-${field.id}`} // 切换行时重新挂载组件
+              fieldName={field.name}
+              value={value}
+              onChange={handleChange}
+              highlightsJson={highlightsJson}
+              onHighlightsChange={(newHighlightsJson) => {
+                // 将高亮数据保存到数据库 metadata 字段，利用 WebSocket 同步
+                try {
+                  const highlights = newHighlightsJson ? JSON.parse(newHighlightsJson) : [];
+                  updateCellMetadata(activeRowId, field.id, { highlights });
+                } catch (e) {
+                  console.error('Failed to parse highlights:', e);
+                }
+              }}
+              disabled={isDisabled}
+            />
+          );
         }
-        // text 类型使用多行文本组件（支持换行显示）
-        // 其他类型使用单行文本组件
-        return (
-          <TextWidget
-            fieldName={field.name}
-            value={value}
-            onChange={handleChange}
-            isTextarea={field.type === 'text'}
-          />
-        );
 
-      case 'textarea':
-        // 多行输入框 - 可编辑
-        return (
-          <TextWidget
-            fieldName={field.name}
-            value={value}
-            onChange={handleChange}
-            isTextarea={true}
-          />
-        );
+        case 'json-editor':
+          return (
+            <JsonWidget
+              fieldName={field.name}
+              value={value}
+              onChange={handleChange}
+              disabled={isDisabled}
+            />
+          );
 
-      default:
-        // 默认：只读多行文本展示
-        return (
-          <ReadonlyTextWidget
-            fieldName={field.name}
-            value={value}
-          />
-        );
+        case 'number-input':
+          return (
+            <NumberWidget
+              fieldName={field.name}
+              value={value}
+              onChange={handleChange}
+              disabled={isDisabled}
+            />
+          );
+
+        case 'select':
+          return (
+            <SelectWidget
+              fieldName={field.name}
+              value={value}
+              onChange={handleChange}
+              options={field.config?.options || []}
+              disabled={isDisabled}
+            />
+          );
+
+        case 'multi-select':
+          return (
+            <MultiSelectWidget
+              fieldName={field.name}
+              value={value}
+              onChange={handleChange}
+              options={field.config?.options || []}
+              disabled={isDisabled}
+            />
+          );
+
+        case 'assignee-select':
+          return (
+            <AssigneeWidget
+              fieldName={field.name}
+              value={value}
+              onChange={handleChange}
+              disabled={isDisabled}
+            />
+          );
+
+        case 'input':
+          // 根据字段类型决定渲染组件
+          // url 类型使用 UrlWidget
+          if (field.type === 'url') {
+            return (
+              <UrlWidget
+                fieldName={field.name}
+                value={value}
+                onChange={handleChange}
+                disabled={isDisabled}
+              />
+            );
+          }
+          // text 类型使用多行文本组件（支持换行显示）
+          // 其他类型使用单行文本组件
+          return (
+            <TextWidget
+              key={`${activeRowId}-${field.id}`}
+              fieldName={field.name}
+              value={value}
+              onChange={handleChange}
+              isTextarea={field.type === 'text'}
+              disabled={isDisabled}
+            />
+          );
+
+        case 'textarea':
+          // 多行输入框 - 可编辑
+          // url 类型使用 UrlWidget（无论 componentType 是什么）
+          if (field.type === 'url') {
+            return (
+              <UrlWidget
+                fieldName={field.name}
+                value={value}
+                onChange={handleChange}
+                disabled={isDisabled}
+              />
+            );
+          }
+          return (
+            <TextWidget
+              key={`${activeRowId}-${field.id}`}
+              fieldName={field.name}
+              value={value}
+              onChange={handleChange}
+              isTextarea={true}
+              disabled={isDisabled}
+            />
+          );
+
+        default:
+          // 默认：只读多行文本展示
+          return (
+            <ReadonlyTextWidget
+              fieldName={field.name}
+              value={value}
+            />
+          );
+      }
+    })();
+
+    // 判断是否是可编辑的组件类型
+    const isEditableWidget = field.componentType && [
+      'input', 'textarea', 'markdown-editor', 'json-editor', 
+      'number-input', 'select', 'multi-select', 'assignee-select'
+    ].includes(field.componentType);
+    
+    // 使用锁包装器包装可编辑的 Widget
+    const wrappedContent = isEditableWidget ? (
+      <WidgetLockWrapper rowId={activeRowId} fieldId={field.id}>
+        {widgetContent}
+      </WidgetLockWrapper>
+    ) : widgetContent;
+
+    // 如果有说明，显示在字段值下方
+    if (description) {
+      return (
+        <div className="h-full flex flex-col">
+          {/* Widget 内容 */}
+          <div className="flex-1 min-h-0">
+            {wrappedContent}
+          </div>
+          {/* 字段说明提示 - 在底部 */}
+          <div className="px-3 py-1.5 bg-amber-50 border-t border-amber-200 rounded-b-lg">
+            <p className="text-xs text-amber-700 flex items-center gap-1">
+              <Info className="w-3 h-3 flex-shrink-0" />
+              <span className="line-clamp-2">{description}</span>
+            </p>
+          </div>
+        </div>
+      );
     }
+
+    return wrappedContent;
   };
 
   return (
     <div className="flex-1 flex flex-col bg-gray-50 overflow-hidden">
       {/* Top Toolbar */}
-      <div className="h-14 bg-white border-b border-gray-200 flex items-center justify-between px-4">
+      <div className="relative h-14 bg-white border-b border-gray-200 flex items-center justify-between px-4">
         <div className="flex items-center gap-3">
           {/* Row Navigation */}
           <div className="flex items-center gap-2 border-r pr-3">
@@ -1175,11 +1977,6 @@ export function CanvasView() {
             </Button>
             <span className="text-sm text-gray-600 min-w-[80px] text-center">
               {filteredRows.findIndex(r => r.id === activeRowId) + 1} / {filteredRows.length}
-              {rowsPagination.hasMore && (
-                <span className="text-xs text-gray-400 ml-1" title={`总共 ${rowsPagination.total} 行，点击加载更多`}>
-                  (+{rowsPagination.total - (currentProject?.data.length || 0)})
-                </span>
-              )}
             </span>
             <Button
               variant="ghost"
@@ -1190,74 +1987,270 @@ export function CanvasView() {
             >
               <ChevronRight className="w-4 h-4" />
             </Button>
-            {/* P1: 加载更多按钮 */}
-            {rowsPagination.hasMore && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={loadMoreRows}
-                disabled={rowsPagination.isLoadingMore}
-                className="text-xs h-7"
-              >
-                {rowsPagination.isLoadingMore ? '加载中...' : '加载更多'}
-              </Button>
-            )}
           </div>
-          <h3 className="font-medium text-sm text-gray-700">
-            Canvas View
-          </h3>
+
+          {/* 共享布局开关 */}
+          <div className="flex items-center gap-2 border-r pr-3">
+            <Share2 className={`w-4 h-4 ${isLayoutShared ? 'text-green-500' : 'text-gray-400'} ${isSharing ? 'animate-pulse' : ''}`} />
+            <span className="text-xs text-gray-500">{isSharing ? '同步中...' : '共享'}</span>
+            <Switch
+              checked={isLayoutShared}
+              onCheckedChange={handleToggleShare}
+              disabled={isSharing}
+              className="scale-75"
+            />
+          </div>
+
+          {/* 导出布局 */}
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-2"
+            title="导出当前布局JSON"
+            onClick={() => {
+              if (!layoutStorageKey || !containerStorageKey) return;
+              const layout = readLayoutStorage(layoutStorageKey) || {};
+              const containers = readContainersStorage(containerStorageKey) || [];
+              // 导出字段定义（包含所有属性：type, componentType, config, width, isPinned）
+              const fields = (currentProject?.fields || []).map(f => ({
+                id: f.id,
+                name: f.name,
+                type: f.type,
+                componentType: f.componentType,
+                width: f.width,
+                isPinned: f.isPinned,
+                options: f.config?.options || [],
+                config: f.config || {},
+              }));
+              const exportData = {
+                fields,
+                layout,
+                containers,
+                projectId: currentProject?.id,
+                userId: currentUser?.id,
+                exportedAt: new Date().toISOString()
+              };
+              const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement('a');
+              a.href = url;
+              a.download = `canvas-layout-${currentProject?.id}-${currentUser?.id}.json`;
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+              URL.revokeObjectURL(url);
+              notify.success('布局已导出');
+            }}
+          >
+            <LayoutGrid className="w-4 h-4" />
+            导出布局
+          </Button>
+
+          {/* 导入布局（弹窗选择） */}
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-2"
+            title="导入布局"
+            onClick={() => {
+              loadSharedLayouts();
+              setShowImportDialog(true);
+            }}
+          >
+            <Upload className="w-4 h-4" />
+            导入布局
+          </Button>
+
+          {/* 布局生成器 */}
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-2"
+            title="根据字段分类自动生成布局"
+            onClick={() => setShowLayoutGenerator(true)}
+          >
+            <Layers className="w-4 h-4" />
+            生成布局
+          </Button>
+
+          {/* 添加布局容器 */}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleAddContainer}
+            className="gap-2"
+            title="添加布局容器，可将多个字段卡片放入其中"
+          >
+            <Plus className="w-4 h-4" />
+            布局容器
+          </Button>
         </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleSmartArrange}
-            className="gap-2"
-            title="根据字段类型智能排列"
-          >
-            <Sparkles className="w-4 h-4" />
-            智能排列
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleSaveLayout}
-            className="gap-2"
-            title="保存当前布局到浏览器"
-          >
-            <Save className="w-4 h-4" />
-            保存布局
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setShowResetConfirm(true)}
-            className="gap-2"
-            title="重置并清除保存的布局"
-          >
-            <RotateCcw className="w-4 h-4" />
-            Reset
-          </Button>
+        
+        {/* 撤回/重做按钮 - 居中 */}
+        <div className="absolute left-1/2 -translate-x-1/2">
+          <UndoRedoButtons />
+        </div>
+        
+        {/* 右侧：自动保存状态 */}
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          {saveStatus === 'saving' && (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>保存中...</span>
+            </>
+          )}
+          {saveStatus === 'saved' && (
+            <>
+              <Check className="w-4 h-4 text-green-500" />
+              <span className="text-green-600">已保存</span>
+            </>
+          )}
+          {saveStatus === 'idle' && (
+            <span className="text-muted-foreground/60">自动保存</span>
+          )}
         </div>
       </div>
 
-      {/* Reset Confirmation Dialog */}
-      <Dialog open={showResetConfirm} onOpenChange={setShowResetConfirm}>
-        <DialogContent className="sm:max-w-[400px]">
+      {/* 导入布局弹窗 */}
+      <Dialog open={showImportDialog} onOpenChange={setShowImportDialog}>
+        <DialogContent className="sm:max-w-[500px]">
           <DialogHeader>
-            <DialogTitle>确认重置布局</DialogTitle>
+            <DialogTitle>导入布局</DialogTitle>
             <DialogDescription>
-              重置后将根据字段类型智能排列（图片/视频较大，文本/选择较紧凑），您保存的个人布局将被清除。
+              选择从已共享的布局导入，或上传本地 JSON 文件
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button variant="outline" onClick={() => setShowResetConfirm(false)}>
-              取消
-            </Button>
-            <Button variant="destructive" onClick={confirmResetLayout}>
-              确认重置
+          
+          <div className="space-y-4 py-4">
+            {/* 来源选择 */}
+            <div className="flex gap-2">
+              <Button
+                variant={importSource === 'shared' ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => setImportSource('shared')}
+                className="flex-1 gap-2"
+              >
+                <Users className="w-4 h-4" />
+                已共享布局
+              </Button>
+              <Button
+                variant={importSource === 'file' ? 'default' : 'outline'}
+                size="sm"
+                onClick={() => setImportSource('file')}
+                className="flex-1 gap-2"
+              >
+                <Upload className="w-4 h-4" />
+                本地文件
+              </Button>
+            </div>
+
+            {/* 共享布局列表 */}
+            {importSource === 'shared' && (
+              <div className="space-y-2">
+                {/* 刷新按钮 */}
+                <div className="flex justify-end">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={async () => {
+                      setIsRefreshingShared(true);
+                      await loadSharedLayouts();
+                      setIsRefreshingShared(false);
+                    }}
+                    disabled={isRefreshingShared}
+                    className="gap-1 text-xs"
+                  >
+                    <svg className={`w-3 h-3 ${isRefreshingShared ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    {isRefreshingShared ? '刷新中...' : '获取最新'}
+                  </Button>
+                </div>
+                <div className="max-h-[280px] overflow-y-auto space-y-2">
+                  {sharedLayouts.length === 0 ? (
+                    <div className="text-center text-gray-500 py-8">
+                      暂无共享布局
+                    </div>
+                  ) : (
+                    sharedLayouts
+                      .filter(l => l.userId !== currentUser?.id) // 排除自己的布局
+                      .map(layout => (
+                        <div
+                          key={layout.id}
+                          className="flex items-center justify-between p-3 border rounded-lg hover:bg-gray-50 cursor-pointer transition-colors"
+                          onClick={() => handleImportFromShared(layout)}
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
+                              <span className="text-blue-600 text-sm font-medium">
+                                {layout.userName?.charAt(0) || 'U'}
+                              </span>
+                            </div>
+                            <div>
+                              <div className="font-medium text-sm">{layout.userName}</div>
+                              <div className="text-xs text-gray-500">
+                                更新于 {new Date(layout.updatedAt).toLocaleString()}
+                              </div>
+                            </div>
+                          </div>
+                          <Button variant="ghost" size="sm">
+                            导入
+                          </Button>
+                        </div>
+                      ))
+                  )}
+                  {sharedLayouts.filter(l => l.userId !== currentUser?.id).length === 0 && sharedLayouts.length > 0 && (
+                    <div className="text-center text-gray-500 py-4">
+                      暂无其他人共享的布局
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* 本地文件上传 */}
+            {importSource === 'file' && (
+              <div className="space-y-4">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="application/json"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    try {
+                      const text = await file.text();
+                      const data = JSON.parse(text);
+                      if (!data.layout || !data.containers) {
+                        notify.error('布局文件格式错误');
+                        return;
+                      }
+                      const success = importLayoutData(data);
+                      if (success) {
+                        setShowImportDialog(false);
+                      }
+                    } catch {
+                      notify.error('导入失败，文件解析错误');
+                    }
+                    e.target.value = '';
+                  }}
+                />
+                <div 
+                  className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center cursor-pointer hover:border-blue-400 hover:bg-blue-50 transition-colors"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Upload className="w-8 h-8 mx-auto text-gray-400 mb-2" />
+                  <div className="text-sm text-gray-600">点击选择 JSON 文件</div>
+                  <div className="text-xs text-gray-400 mt-1">支持从「导出布局」生成的文件</div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowImportDialog(false)}>
+              关闭
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1277,10 +2270,25 @@ export function CanvasView() {
           </div>
         )}
 
+        {/* 统一网格布局（包含容器和独立字段） */}
         <div className="min-w-full relative">
           <ResponsiveGridLayout
             className="layout"
-            layout={layout}
+            layout={[
+              // 容器布局
+              // 顶层容器布局
+              ...topLevelContainers.map(c => ({
+                i: c.id,
+                x: c.layout.x,
+                y: c.layout.y,
+                w: c.layout.w,
+                h: c.layout.h,
+                minW: 4,
+                minH: 2,
+              })),
+              // 独立字段布局
+              ...layout.filter(l => standaloneFields.some(f => f.id === l.i))
+            ]}
             cols={24}
             rowHeight={60}
             onLayoutChange={handleLayoutChange}
@@ -1289,7 +2297,8 @@ export function CanvasView() {
             onDragStop={handleDragStop}
             onResize={handleResize}
             onResizeStop={handleResizeStop}
-            draggableHandle=".drag-handle"
+            draggableHandle=".drag-handle:not(:has(.no-drag)), .container-drag-handle"
+            draggableCancel=".no-drag"
             containerPadding={[0, 0]}
             margin={[16, 16]}
             compactType="vertical"
@@ -1298,52 +2307,183 @@ export function CanvasView() {
             isDraggable={true}
             useCSSTransforms={true}
           >
-            {visibleFields.map(field => {
+            {/* 渲染顶层容器 */}
+            {topLevelContainers.map(container => (
+              <div key={container.id} className="relative group">
+                {/* 容器拖拽手柄 - 直接在 grid item 顶层，保证拖拽生效 */}
+                <div
+                  className="container-drag-handle absolute left-2 top-2 flex items-center justify-center gap-1 bg-gray-100 dark:bg-gray-700 rounded cursor-move z-30 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
+                  style={{ width: 48, height: 24, userSelect: 'none' }}
+                  title="拖拽容器"
+                >
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-gray-400"><circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/></svg>
+                  <span className="text-[11px] text-gray-500 dark:text-gray-400">拖拽</span>
+                </div>
+                <div className="h-full">
+                  <CanvasContainerComponent
+                    container={container}
+                    fields={visibleFields}
+                    row={selectedRow || { id: '' }}
+                    onUpdate={handleUpdateContainer}
+                    onDelete={handleDeleteContainer}
+                    onRemoveField={handleRemoveFieldFromContainer}
+                    onFieldDrop={handleFieldDropToContainer}
+                    onAddFields={handleAddFieldsToContainer}
+                    allContainers={containers}
+                    availableFields={standaloneFields}
+                    nestLevel={0}
+                    onAddChildContainer={handleAddChildContainer}
+                    onContainerDrop={handleContainerDrop}
+                    onRemoveChildContainer={handleRemoveChildContainer}
+                    onFieldContextMenu={handleContainerFieldContextMenu}
+                    renderFieldCard={(field, inContainer) => (
+                      <div className="h-full">
+                        {renderWidget(field)}
+                      </div>
+                    )}
+                  />
+                </div>
+              </div>
+            ))}
+            {/* 渲染独立字段 */}
+            {standaloneFields.map(field => {
               const isColliding = collisionHighlight.includes(field.id);
               const isPreview = dragPreview && dragPreview.i === field.id;
 
               return (
                 <div
                   key={field.id}
-                  className={`relative group transition-all duration-200 ${isColliding ? 'ring-2 ring-red-400 ring-opacity-60 bg-red-50' : ''
-                    } ${isPreview ? 'ring-2 ring-blue-400 ring-opacity-60 bg-blue-50' : ''}`}
+                  data-field-id={field.id}
+                  className={`relative group transition-all duration-200 rounded-lg ${isColliding ? 'ring-1 ring-red-300' : ''
+                    } ${isPreview ? 'ring-1 ring-blue-300' : ''}`}
+                  onContextMenu={(e) => handleFieldContextMenu(e, field.id)}
                 >
-                  {/* Drag Handle */}
-                  <div className="drag-handle absolute top-0 left-0 right-0 h-8 bg-gradient-to-b from-gray-100/80 to-transparent opacity-0 group-hover:opacity-100 transition-opacity cursor-move rounded-t-lg z-10 flex items-center justify-center">
-                    <div className="w-8 h-1 bg-gray-400 rounded-full" />
+                  {/* Drag Handle - 全宽拖拽区域 */}
+                  <div className="drag-handle absolute top-0 left-0 right-0 h-6 bg-gradient-to-b from-gray-50/90 to-transparent opacity-0 group-hover:opacity-100 transition-opacity cursor-move rounded-t-lg z-10 flex items-center justify-center">
+                    <div className="w-6 h-0.5 bg-gray-300 rounded-full" />
                     {isColliding && (
-                      <div className="absolute right-2 top-1 w-2 h-2 bg-red-500 rounded-full animate-pulse" />
+                      <div className="absolute right-2 top-1 w-1.5 h-1.5 bg-red-400 rounded-full animate-pulse" />
                     )}
                   </div>
 
                   {/* Widget Content */}
-                  <div className="h-full">
+                  <div className="h-full overflow-hidden rounded-lg">
                     {renderWidget(field)}
                   </div>
 
-                  {/* Collision Warning Overlay */}
+                  {/* Collision Warning Overlay - 精简样式 */}
                   {isColliding && (
-                    <div className="absolute inset-0 bg-red-100 bg-opacity-20 border-2 border-red-300 border-dashed rounded pointer-events-none z-5">
-                      <div className="absolute top-2 right-2 bg-red-500 text-white text-xs px-2 py-1 rounded">
-                        Collision
-                      </div>
-                    </div>
+                    <div className="absolute inset-0 bg-red-50/50 border border-red-200 border-dashed rounded-lg pointer-events-none z-5" />
                   )}
 
-                  {/* Preview Position Indicator */}
+                  {/* Preview Position Indicator - 精简样式 */}
                   {isPreview && (
-                    <div className="absolute inset-0 bg-blue-100 bg-opacity-20 border-2 border-blue-300 border-dashed rounded pointer-events-none z-5">
-                      <div className="absolute top-2 right-2 bg-blue-500 text-white text-xs px-2 py-1 rounded">
-                        Suggested
-                      </div>
-                    </div>
+                    <div className="absolute inset-0 bg-blue-50/50 border border-blue-200 border-dashed rounded-lg pointer-events-none z-5" />
                   )}
                 </div>
               );
             })}
           </ResponsiveGridLayout>
         </div>
+
+        {/* 右键菜单 - 添加到容器/子容器 */}
+        {contextMenu && containers.length > 0 && (
+          <div
+            className="fixed bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 py-1 z-50 min-w-[200px] max-h-[400px] overflow-y-auto"
+            style={{ left: contextMenu.x, top: contextMenu.y }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {contextMenu.sourceContainerId ? (
+              // 容器内字段 -> 添加到子容器
+              <>
+                <div className="px-3 py-1.5 text-xs text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-gray-700">
+                  移动到子容器
+                </div>
+                {(() => {
+                  const sourceContainer = containers.find(c => c.id === contextMenu.sourceContainerId);
+                  const childContainers = sourceContainer?.childContainerIds
+                    ?.map(id => containers.find(c => c.id === id))
+                    .filter((c): c is typeof containers[0] => c !== undefined) || [];
+                  
+                  return childContainers.map(child => (
+                    <button
+                      key={child.id}
+                      className="w-full px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2 transition-colors"
+                      onClick={() => {
+                        handleFieldDropToContainer(child.id, contextMenu.fieldId);
+                        closeContextMenu();
+                      }}
+                    >
+                      <FolderInput className="w-4 h-4 text-blue-500" />
+                      <span className="truncate">{child.name}</span>
+                      <span className="ml-auto text-xs text-gray-400">
+                        {child.fieldIds.length} 字段
+                      </span>
+                    </button>
+                  ));
+                })()}
+              </>
+            ) : (
+              // 画布顶层字段 -> 添加到容器（支持嵌套显示子容器）
+              <>
+                <div className="px-3 py-1.5 text-xs text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-gray-700">
+                  添加到容器
+                </div>
+                {topLevelContainers.map(container => (
+                  <div key={container.id}>
+                    <button
+                      className="w-full px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2 transition-colors"
+                      onClick={() => {
+                        handleFieldDropToContainer(container.id, contextMenu.fieldId);
+                        closeContextMenu();
+                      }}
+                    >
+                      <FolderInput className="w-4 h-4 text-rose-500" />
+                      <span className="truncate">{container.name}</span>
+                      <span className="ml-auto text-xs text-gray-400">
+                        {container.fieldIds.length} 字段
+                      </span>
+                    </button>
+                    {/* 显示子容器 */}
+                    {container.childContainerIds?.map(childId => {
+                      const child = containers.find(c => c.id === childId);
+                      if (!child) return null;
+                      return (
+                        <button
+                          key={child.id}
+                          className="w-full pl-8 pr-3 py-1.5 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-700 flex items-center gap-2 transition-colors text-gray-600 dark:text-gray-400"
+                          onClick={() => {
+                            handleFieldDropToContainer(child.id, contextMenu.fieldId);
+                            closeContextMenu();
+                          }}
+                        >
+                          <FolderInput className="w-3.5 h-3.5 text-blue-400" />
+                          <span className="truncate text-xs">{child.name}</span>
+                          <span className="ml-auto text-xs text-gray-400">
+                            {child.fieldIds.length}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+        )}
       </div>
+
+      {/* 布局生成器 Sheet */}
+      <LayoutGeneratorSheet
+        open={showLayoutGenerator}
+        onOpenChange={setShowLayoutGenerator}
+        fields={visibleFields}
+        savedCategoryMap={savedCategoryMap}
+        savedLayoutMode={savedLayoutMode}
+        onApplyLayout={handleApplyGeneratedLayout}
+        onSaveCategoryMap={handleSaveCategoryMap}
+        onSaveLayoutMode={handleSaveLayoutMode}
+      />
     </div>
   );
 }

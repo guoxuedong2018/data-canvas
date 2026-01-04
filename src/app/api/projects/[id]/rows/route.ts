@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
+import { getAuthenticatedUserId } from '@/lib/auth'
 import { projectEventBus } from '@/lib/serverEvents'
 import type { DataRow } from '@/types'
+import { Prisma } from '@prisma/client'
+import { gzip } from 'node:zlib'
+import { promisify } from 'node:util'
+
+const gzipAsync = promisify(gzip)
 
 // ============= 权限检查缓存 =============
 const accessCache = new Map<string, { hasAccess: boolean; expireAt: number }>()
@@ -31,19 +37,14 @@ function setCachedAccess(projectId: string, userId: string, hasAccess: boolean) 
 }
 
 /**
- * 分页获取项目行数据 - 支持无限滚动
+ * 获取项目全量行数据（优化版）
  * 
- * GET /api/projects/[id]/rows?cursor=xxx&limit=50
+ * GET /api/projects/[id]/rows
  * 
- * 参数:
- *   - cursor: 游标（上一页最后一行的 ID），首次加载不传
- *   - limit: 每页数量，默认 50
- * 
- * 返回:
- *   - rows: 行数据数组
- *   - nextCursor: 下一页游标，null 表示没有更多
- *   - total: 总行数
- *   - hasMore: 是否还有更多数据
+ * 优化点：
+ * 1. 使用原生 SQL 聚合查询，避免 N+1 问题
+ * 2. 直接返回扁平化的行数据格式，减少 JSON 体积
+ * 3. 配合 gzip 压缩，大幅减少传输量
  */
 export async function GET(
   request: NextRequest,
@@ -51,7 +52,7 @@ export async function GET(
 ) {
   try {
     const { id: projectId } = await params
-    const userId = request.headers.get('x-user-id')
+    const userId = getAuthenticatedUserId(request)
     
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -61,20 +62,28 @@ export async function GET(
     let hasAccess = getCachedAccess(projectId, userId)
     
     if (hasAccess === null) {
-      const project = await prisma.project.findUnique({
-        where: { id: projectId },
-        select: {
-          id: true,
-          ownerId: true,
-          members: { select: { userId: true } }
-        }
-      })
+      // 并行查询用户和项目信息
+      const [user, project] = await Promise.all([
+        prisma.user.findUnique({
+          where: { id: userId },
+          select: { isAdmin: true }
+        }),
+        prisma.project.findUnique({
+          where: { id: projectId },
+          select: {
+            id: true,
+            ownerId: true,
+            members: { select: { userId: true } }
+          }
+        })
+      ])
 
       if (!project) {
         return NextResponse.json({ error: 'Project not found' }, { status: 404 })
       }
 
-      hasAccess = project.ownerId === userId || 
+      hasAccess = user?.isAdmin || 
+                  project.ownerId === userId || 
                   project.members.some(m => m.userId === userId)
       
       setCachedAccess(projectId, userId, hasAccess)
@@ -84,54 +93,120 @@ export async function GET(
       return NextResponse.json({ error: 'Access denied' }, { status: 403 })
     }
 
-    // 解析分页参数
-    const { searchParams } = new URL(request.url)
-    const cursor = searchParams.get('cursor') || undefined
-    const limit = Math.min(parseInt(searchParams.get('limit') || '50'), 100) // 最大 100
+    // ETag：基于项目 updatedAt（写接口会 bump updatedAt）
+    // 304 命中可直接跳过昂贵的 rows 聚合查询
+    const projectMeta = await prisma.project.findUnique({
+      where: { id: projectId },
+      select: { updatedAt: true }
+    })
+    if (!projectMeta) {
+      return NextResponse.json({ error: 'Project not found' }, { status: 404 })
+    }
+    const etag = `W/\"rows:${projectId}:${projectMeta.updatedAt.getTime()}\"`
+    const ifNoneMatch = request.headers.get('if-none-match')
+    const baseHeaders: Record<string, string> = {
+      'ETag': etag,
+      'Cache-Control': 'private, max-age=0, must-revalidate',
+      'Vary': 'Accept-Encoding',
+    }
+    if (ifNoneMatch === etag) {
+      return new NextResponse(null, { status: 304, headers: baseHeaders })
+    }
 
-    // 并行获取总数和行数据
-    const [total, rows] = await Promise.all([
-      prisma.row.count({ where: { projectId } }),
-      prisma.row.findMany({
-        where: { projectId },
-        orderBy: { order: 'asc' },
-        take: limit + 1, // 多取一条用于判断是否有下一页
-        include: { cells: true },
-        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {})
-      })
-    ])
+    // 使用原生 SQL 聚合查询，一次性获取所有数据
+    // 这比 Prisma 的 include 高效得多，避免了 N+1 问题
+    const rawRows = await prisma.$queryRaw<Array<{
+      id: string
+      order: number
+      cells: Record<string, string> | null
+      metadata: Record<string, unknown> | null
+    }>>`
+      SELECT 
+        r.id,
+        r."order",
+        COALESCE(
+          json_object_agg(c."fieldId", c.value) FILTER (WHERE c."fieldId" IS NOT NULL),
+          '{}'::json
+        ) as cells,
+        COALESCE(
+          json_object_agg(c."fieldId", c.metadata) FILTER (WHERE c."fieldId" IS NOT NULL AND c.metadata IS NOT NULL),
+          '{}'::json
+        ) as metadata
+      FROM "Row" r
+      LEFT JOIN "CellData" c ON c."rowId" = r.id
+      WHERE r."projectId" = ${projectId}
+      GROUP BY r.id, r."order"
+      ORDER BY r."order" ASC
+    `
 
-    // 判断是否有更多
-    const hasMore = rows.length > limit
-    const resultRows = hasMore ? rows.slice(0, limit) : rows
-
-    // 格式化行数据
-    const formattedRows: DataRow[] = resultRows.map((row) => {
+    // 格式化行数据（扁平化结构）
+    const formattedRows: DataRow[] = rawRows.map((row) => {
       const rowData: DataRow = { id: row.id }
-      row.cells.forEach((cell) => {
-        // 尝试解析 JSON 数组（用于多选字段）
-        let value: unknown = cell.value
-        if (typeof value === 'string' && value.startsWith('[') && value.endsWith(']')) {
-          try {
-            value = JSON.parse(value)
-          } catch {
-            // 保持原始字符串
+      
+      // 处理 cells
+      if (row.cells) {
+        for (const [fieldId, value] of Object.entries(row.cells)) {
+          // 尝试解析 JSON 值
+          let parsedValue: unknown = value
+          if (typeof value === 'string') {
+            const trimmed = value.trim()
+            if ((trimmed.startsWith('[') && trimmed.endsWith(']')) ||
+                (trimmed.startsWith('{') && trimmed.endsWith('}'))) {
+              try {
+                parsedValue = JSON.parse(trimmed)
+              } catch {
+                // 保持原始字符串
+              }
+            }
+          }
+          rowData[fieldId] = parsedValue
+        }
+      }
+      
+      // 处理 metadata（如高亮数据）
+      if (row.metadata) {
+        for (const [fieldId, meta] of Object.entries(row.metadata)) {
+          if (meta && typeof meta === 'object') {
+            const metaObj = meta as Record<string, unknown>
+            if (metaObj.highlights) {
+              rowData[`${fieldId}__highlights`] = JSON.stringify(metaObj.highlights)
+            }
           }
         }
-        rowData[cell.fieldId] = value
-      })
+      }
+      
       return rowData
     })
 
-    // 下一页游标
-    const nextCursor = hasMore && resultRows.length > 0 ? resultRows[resultRows.length - 1].id : null
-
-    return NextResponse.json({
+    const payload = {
       rows: formattedRows,
-      nextCursor,
-      total,
-      hasMore,
-      pageSize: limit
+      total: formattedRows.length,
+      nextCursor: null,
+      hasMore: false,
+    }
+
+    // gzip 压缩：显著降低 10MB+ JSON 的线上传输与解压成本
+    const acceptEncoding = request.headers.get('accept-encoding') || ''
+    const shouldGzip = acceptEncoding.includes('gzip')
+    if (shouldGzip) {
+      const json = JSON.stringify(payload)
+      const compressed = await gzipAsync(Buffer.from(json, 'utf-8'))
+      return new NextResponse(compressed, {
+        status: 200,
+        headers: {
+          ...baseHeaders,
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Encoding': 'gzip',
+        },
+      })
+    }
+
+    return new NextResponse(JSON.stringify(payload), {
+      status: 200,
+      headers: {
+        ...baseHeaders,
+        'Content-Type': 'application/json; charset=utf-8',
+      },
     })
   } catch (error) {
     console.error('Failed to fetch rows:', error)
@@ -146,7 +221,7 @@ export async function DELETE(
 ) {
   try {
     const { id: projectId } = await params
-    const userId = request.headers.get('x-user-id')
+    const userId = getAuthenticatedUserId(request)
     
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -198,14 +273,14 @@ export async function POST(
 ) {
   try {
     const { id: projectId } = await params
-    const userId = request.headers.get('x-user-id')
+    const userId = getAuthenticatedUserId(request)
     
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
     const body = await request.json()
-    const { rowId, cells } = body
+    const { rowId, cells, afterRowId } = body
 
     if (!rowId) {
       return NextResponse.json({ error: 'rowId is required' }, { status: 400 })
@@ -221,12 +296,49 @@ export async function POST(
       return NextResponse.json({ success: true, rowId, skipped: true })
     }
 
-    // 获取当前最大 order
-    const lastRow = await prisma.row.findFirst({
-      where: { projectId },
-      orderBy: { order: 'desc' }
-    })
-    const newOrder = (lastRow?.order ?? -1) + 1
+    let newOrder: number
+
+    if (afterRowId) {
+      // 在指定行后插入
+      const afterRow = await prisma.row.findUnique({
+        where: { id: afterRowId },
+        select: { order: true }
+      })
+      
+      if (afterRow) {
+        // 获取 afterRow 后面的第一行
+        const nextRow = await prisma.row.findFirst({
+          where: { 
+            projectId,
+            order: { gt: afterRow.order }
+          },
+          orderBy: { order: 'asc' },
+          select: { order: true }
+        })
+        
+        if (nextRow) {
+          // 在两行之间插入，取中间值
+          newOrder = (afterRow.order + nextRow.order) / 2
+        } else {
+          // 在最后一行后面插入
+          newOrder = afterRow.order + 1
+        }
+      } else {
+        // afterRowId 不存在，放到最后
+        const lastRow = await prisma.row.findFirst({
+          where: { projectId },
+          orderBy: { order: 'desc' }
+        })
+        newOrder = (lastRow?.order ?? -1) + 1
+      }
+    } else {
+      // 没有指定位置，放到最后
+      const lastRow = await prisma.row.findFirst({
+        where: { projectId },
+        orderBy: { order: 'desc' }
+      })
+      newOrder = (lastRow?.order ?? -1) + 1
+    }
 
     // 创建行
     await prisma.row.create({

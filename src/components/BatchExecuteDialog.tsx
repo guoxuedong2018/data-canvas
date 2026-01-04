@@ -11,7 +11,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { useAppStore } from '@/lib/store';
 import { notify } from '@/lib/notify';
-import { Play, Loader2, CheckCircle, XCircle, AlertCircle, Sparkles, Code } from 'lucide-react';
+import { Play, Loader2, CheckCircle, XCircle, AlertCircle, Sparkles, Code, Lock } from 'lucide-react';
 import type { FieldDefinition, AIModelConfig, PythonCodeConfig } from '@/types';
 
 interface BatchExecuteDialogProps {
@@ -44,24 +44,34 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
   const markCellExecuting = useAppStore((state) => state.markCellExecuting);
   const markCellComplete = useAppStore((state) => state.markCellComplete);
   const clearExecutionState = useAppStore((state) => state.clearExecutionState);
-  const loadAllRows = useAppStore((state) => state.loadAllRows);
-  const rowsPagination = useAppStore((state) => state.rowsPagination);
   const rows = currentProject?.data || [];
   
   const [mode, setMode] = useState<'test' | 'batch'>('test');
   const [isExecuting, setIsExecuting] = useState(false);
   const [results, setResults] = useState<ExecuteResult[]>([]);
+  
+  // 锁定检查相关
+  const isCellLocked = useAppStore((state) => state.isCellLocked);
+  const isOwner = useAppStore((state) => state.isOwner);
+  const [lockedRowIds, setLockedRowIds] = useState<string[]>([]);
+  const [lockConflictMode, setLockConflictMode] = useState<'skip' | 'all' | null>(null);
   const [summary, setSummary] = useState<ExecuteSummary | null>(null);
   const [testRowIndex, setTestRowIndex] = useState(0);
-  const [isLoadingAllData, setIsLoadingAllData] = useState(false);
   
-  // 打开对话框时，如果有未加载的数据，自动加载全量
+  // 执行中阻止页面离开（刷新、关闭、后退）
   useEffect(() => {
-    if (open && rowsPagination.hasMore) {
-      setIsLoadingAllData(true);
-      loadAllRows().finally(() => setIsLoadingAllData(false));
-    }
-  }, [open, rowsPagination.hasMore, loadAllRows]);
+    if (!isExecuting) return;
+    
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      // 现代浏览器会忽略自定义消息，显示默认提示
+      e.returnValue = '批量执行正在进行中，离开页面将中断执行。确定要离开吗？';
+      return e.returnValue;
+    };
+    
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [isExecuting]);
   
   // 重置状态（仅重置对话框内部状态，不影响后台执行状态）
   useEffect(() => {
@@ -72,6 +82,9 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
       setTestRowIndex(0);
       setProgress(null);
       setCurrentRowIndex(null);
+      // 重置锁定冲突状态
+      setLockedRowIds([]);
+      setLockConflictMode(null);
     }
     // 注意：对话框关闭时不清除 executingCells/pendingCells，因为后台任务可能还在执行
   }, [open]);
@@ -149,6 +162,8 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
                   // 标记当前行为执行中
                   if (field && event.data.rowId) {
                     markCellExecuting(event.data.rowId, field.id);
+                    // 更新当前行索引
+                    setCurrentRowIndex(event.data.index);
                   }
                   break;
                 case 'row_complete':
@@ -163,22 +178,44 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
                         value: event.data.output,
                       }]);
                     }
-                    // 更新进度
-                    setFieldExecutionProgress(
-                      field.id,
-                      (event.data.completed || 0) + (event.data.failed || 0),
-                      rows.length
-                    );
+                    // 更新进度（列头圆环 + 对话框进度条）
+                    const processed = event.data.processed || ((event.data.completed || 0) + (event.data.failed || 0));
+                    const total = event.data.total || rows.length;
+                    setFieldExecutionProgress(field.id, processed, total);
+                    setProgress({
+                      processed,
+                      total,
+                      percent: Math.round((processed / total) * 100),
+                    });
                   }
                   break;
                 case 'row_error':
                   // 标记完成（即使失败也要移除 loading）
                   if (field && event.data.rowId) {
                     markCellComplete(event.data.rowId, field.id);
+                    // 更新进度
+                    const processed = event.data.processed || ((event.data.completed || 0) + (event.data.failed || 0));
+                    const total = event.data.total || rows.length;
+                    setFieldExecutionProgress(field.id, processed, total);
+                    setProgress({
+                      processed,
+                      total,
+                      percent: Math.round((processed / total) * 100),
+                    });
                   }
                   break;
                 case 'progress':
-                  // 进度更新（弹窗已关闭，不需要更新 UI）
+                  // 进度更新事件
+                  if (field) {
+                    const processed = event.data.processed || 0;
+                    const total = event.data.total || rows.length;
+                    setFieldExecutionProgress(field.id, processed, total);
+                    setProgress({
+                      processed,
+                      total,
+                      percent: Math.round((processed / total) * 100),
+                    });
+                  }
                   break;
                 case 'complete':
                   finalResult = event.data;
@@ -270,6 +307,8 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
                 case 'row_start':
                   if (field && event.data.rowId) {
                     markCellExecuting(event.data.rowId, field.id);
+                    // 更新当前行索引
+                    setCurrentRowIndex(event.data.index);
                   }
                   break;
                 case 'row_complete':
@@ -284,23 +323,42 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
                         value: event.data.output,
                       }]);
                     }
-                    // 更新进度
-                    setFieldExecutionProgress(
-                      field.id,
-                      (event.data.completed || 0) + (event.data.failed || 0),
-                      rows.length
-                    );
+                    // 更新进度（列头圆环 + 对话框进度条）
+                    const processed = event.data.processed || ((event.data.completed || 0) + (event.data.failed || 0));
+                    const total = event.data.total || rows.length;
+                    setFieldExecutionProgress(field.id, processed, total);
+                    setProgress({
+                      processed,
+                      total,
+                      percent: Math.round((processed / total) * 100),
+                    });
                   }
                   break;
                 case 'row_error':
                   if (field && event.data.rowId) {
                     markCellComplete(event.data.rowId, field.id);
                     // 更新进度
-                    setFieldExecutionProgress(
-                      field.id,
-                      (event.data.completed || 0) + (event.data.failed || 0),
-                      rows.length
-                    );
+                    const processed = event.data.processed || ((event.data.completed || 0) + (event.data.failed || 0));
+                    const total = event.data.total || rows.length;
+                    setFieldExecutionProgress(field.id, processed, total);
+                    setProgress({
+                      processed,
+                      total,
+                      percent: Math.round((processed / total) * 100),
+                    });
+                  }
+                  break;
+                case 'progress':
+                  // 进度更新事件
+                  if (field) {
+                    const processed = event.data.processed || 0;
+                    const total = event.data.total || rows.length;
+                    setFieldExecutionProgress(field.id, processed, total);
+                    setProgress({
+                      processed,
+                      total,
+                      percent: Math.round((processed / total) * 100),
+                    });
                   }
                   break;
                 case 'complete':
@@ -366,13 +424,43 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
     }
     
     // 确定要处理的行
-    const targetRowIds = mode === 'test' 
+    let targetRowIds = mode === 'test' 
       ? [rows[testRowIndex]?.id].filter(Boolean)
       : rows.map(r => r.id);
     
     if (targetRowIds.length === 0) {
       notify.warning('没有可处理的数据行');
       return;
+    }
+    
+    // 批量模式下检查锁定冲突
+    if (mode === 'batch') {
+      const locked = targetRowIds.filter(rowId => isCellLocked(rowId, field.id));
+      
+      if (locked.length > 0) {
+        // 如果有锁定且未选择处理方式，显示选择界面
+        if (!lockConflictMode) {
+          setLockedRowIds(locked);
+          return; // 等待用户选择
+        }
+        
+        // 根据用户选择处理
+        if (lockConflictMode === 'skip') {
+          // 跳过锁定的行
+          targetRowIds = targetRowIds.filter(rowId => !locked.includes(rowId));
+          if (targetRowIds.length === 0) {
+            notify.warning('所有行均已被锁定，无法执行');
+            setLockConflictMode(null);
+            setLockedRowIds([]);
+            return;
+          }
+        }
+        // lockConflictMode === 'all' 时，保持原有 targetRowIds（仅 Owner 可选）
+      }
+      
+      // 重置锁定冲突状态
+      setLockConflictMode(null);
+      setLockedRowIds([]);
     }
 
     // 批量模式：立即关闭弹窗，在表格中显示 loading
@@ -520,6 +608,12 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
                 批量执行 ({rows.length} 条)
               </Button>
             </div>
+            {mode === 'batch' && (
+              <p className="text-xs text-amber-600 flex items-center gap-1">
+                <AlertCircle className="w-3 h-3" />
+                执行过程中请勿刷新页面，已处理的数据会自动保存
+              </p>
+            )}
           </div>
           
           {/* 测试模式：选择行 */}
@@ -610,11 +704,75 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
             </div>
           )}
           
-          {/* 加载全量数据提示 */}
-          {isLoadingAllData && (
-            <div className="flex items-center gap-2 p-3 bg-blue-50 text-blue-800 rounded-md text-sm">
-              <Loader2 className="w-4 h-4 animate-spin" />
-              <span>正在加载完整数据 ({rows.length}/{rowsPagination.total})...</span>
+          {/* 锁定冲突提示 */}
+          {lockedRowIds.length > 0 && mode === 'batch' && (
+            <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg space-y-3">
+              <div className="flex items-start gap-2">
+                <Lock className="w-5 h-5 text-amber-600 mt-0.5 shrink-0" />
+                <div>
+                  <div className="font-medium text-amber-800">检测到锁定冲突</div>
+                  <div className="text-sm text-amber-700 mt-1">
+                    目标列中有 <strong>{lockedRowIds.length}</strong> 个单元格被锁定，请选择处理方式：
+                  </div>
+                </div>
+              </div>
+              
+              <div className="space-y-2 ml-7">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="lockConflict"
+                    checked={lockConflictMode === 'skip'}
+                    onChange={() => setLockConflictMode('skip')}
+                    className="w-4 h-4 text-amber-600"
+                  />
+                  <span className="text-sm">
+                    跳过锁定单元格，执行其余 <strong>{rows.length - lockedRowIds.length}</strong> 行
+                  </span>
+                </label>
+                
+                {isOwner() && (
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="lockConflict"
+                      checked={lockConflictMode === 'all'}
+                      onChange={() => setLockConflictMode('all')}
+                      className="w-4 h-4 text-amber-600"
+                    />
+                    <span className="text-sm">
+                      无视锁定，执行全部 <strong>{rows.length}</strong> 行
+                      <span className="text-amber-600 ml-1">(Owner 权限)</span>
+                    </span>
+                  </label>
+                )}
+                
+                {!isOwner() && (
+                  <div className="text-xs text-gray-500 mt-1">
+                    只有 Owner 可以强制执行锁定的单元格
+                  </div>
+                )}
+              </div>
+              
+              <div className="flex justify-end gap-2 mt-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setLockedRowIds([]);
+                    setLockConflictMode(null);
+                  }}
+                >
+                  取消
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={!lockConflictMode}
+                  onClick={handleExecute}
+                >
+                  确认执行
+                </Button>
+              </div>
             </div>
           )}
           
@@ -636,14 +794,9 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
           </Button>
           <Button
             onClick={handleExecute}
-            disabled={isExecuting || isLoadingAllData || !isConfigValid()}
+            disabled={isExecuting || !isConfigValid()}
           >
-            {isLoadingAllData ? (
-              <>
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                加载数据中...
-              </>
-            ) : isExecuting ? (
+            {isExecuting ? (
               <>
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                 执行中...

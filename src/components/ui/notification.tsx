@@ -2,15 +2,21 @@
 import { useEffect, useState } from 'react';
 import type { NotifyPayload } from '@/lib/notify';
 
+// 全局递增计数器，确保每个消息 id 唯一
+let notificationIdCounter = 0;
+
 export function NotificationContainer() {
-  const [messages, setMessages] = useState<Array<NotifyPayload & { id: number }>>([]);
+  const [messages, setMessages] = useState<Array<NotifyPayload & { id: string }>>([]);
 
   useEffect(() => {
     const bc = new BroadcastChannel('notify');
     const handler = (ev: MessageEvent) => {
       const data = ev.data as NotifyPayload;
-      const id = Date.now() + Math.random();
+      // 使用递增计数器 + 时间戳确保唯一性
+      const id = `notify-${++notificationIdCounter}-${Date.now()}`;
+
       setMessages((prev) => [...prev, { ...data, id }]);
+
       setTimeout(() => {
         setMessages((prev) => prev.filter((m) => m.id !== id));
       }, 3000);

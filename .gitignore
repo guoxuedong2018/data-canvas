@@ -1,7 +1,6 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
-/node_modules
 /.pnp
 .pnp.*
 .yarn/*
@@ -43,4 +42,34 @@ next-env.d.ts
 /src/generated/prisma
 dev.db
 prisma/dev.db
-stress-test/node_modules/
+/stress-test
+/.github
+node_modules
+
+# Docker 构建时生成的数据库 SQL
+prisma/generated-schema.sql
+
+# 安全自检查审计报告
+security-audit-report.md
+security-audit.ts
+/docs/SECURITY_IMPACT_ASSESSMENT.md
+
+# 测试文件夹
+/public
+/docs/USER_MANUAL.md
+
+# debug 文件夹
+/src/app/debug
+package.json
+.vscode/settings.json
+# 忽略数据库备份（避免大文件被推送到远程）
+APP-META/docker-config/backups/
+APP-META/docker-config/backups/*.sql
+
+# 忽略数据库备份（避免大文件被推送到远程）
+APP-META/docker-config/backups/
+APP-META/docker-config/backups/*.sql
+
+# 忽略数据库备份（避免大文件被推送到远程）
+APP-META/docker-config/backups/
+APP-META/docker-config/backups/*.sql

@@ -5,6 +5,7 @@
 
 import type { DataRow, FieldDefinition } from '../types';
 import type { WidgetConfig, AggregatedData, AggregatedValue, AggregationType, WidgetFilter } from '../types/visualize';
+import { filterRows } from './filterRules';
 
 /**
  * 获取字段值（处理嵌套和类型转换）
@@ -26,37 +27,6 @@ function toNumber(value: unknown): number {
 }
 
 /**
- * 检查单个过滤条件
- */
-function checkFilter(row: DataRow, filter: WidgetFilter): boolean {
-  const value = getFieldValue(row, filter.fieldId);
-  const filterValue = filter.value;
-  
-  switch (filter.operator) {
-    case 'eq':
-      // eslint-disable-next-line eqeqeq
-      return value == filterValue;
-    case 'ne':
-      // eslint-disable-next-line eqeqeq
-      return value != filterValue;
-    case 'gt':
-      return toNumber(value) > toNumber(filterValue);
-    case 'lt':
-      return toNumber(value) < toNumber(filterValue);
-    case 'gte':
-      return toNumber(value) >= toNumber(filterValue);
-    case 'lte':
-      return toNumber(value) <= toNumber(filterValue);
-    case 'contains':
-      return String(value).toLowerCase().includes(String(filterValue).toLowerCase());
-    case 'not_contains':
-      return !String(value).toLowerCase().includes(String(filterValue).toLowerCase());
-    default:
-      return true;
-  }
-}
-
-/**
  * 将值转换为字符串标签
  */
 export function toLabel(value: unknown): string {
@@ -67,31 +37,16 @@ export function toLabel(value: unknown): string {
 }
 
 /**
- * 应用过滤条件
+ * 应用过滤条件（使用公共的 evaluateFilter）
+ * @param rows 原始数据行
+ * @param config Widget 配置（包含 filters）
+ * @param externalFilters 外部额外筛选条件（如来自容器）
  */
-export function applyFilters(rows: DataRow[], config: WidgetConfig): DataRow[] {
-  if (!config.filters || config.filters.length === 0) return rows;
+export function applyFilters(rows: DataRow[], config: WidgetConfig, externalFilters?: WidgetFilter[]): DataRow[] {
+  // 合并 widget 自身的 filters 和外部 filters
+  const allFilters = [...(config.filters || []), ...(externalFilters || [])];
   
-  return rows.filter(row => {
-    let result = true;
-    
-    for (let i = 0; i < config.filters!.length; i++) {
-      const filter = config.filters![i];
-      const isMatch = checkFilter(row, filter);
-      
-      if (i === 0) {
-        result = isMatch;
-      } else {
-        if (filter.logic === 'or') {
-          result = result || isMatch;
-        } else {
-          result = result && isMatch;
-        }
-      }
-    }
-    
-    return result;
-  });
+  return filterRows(rows, allFilters);
 }
 
 /**

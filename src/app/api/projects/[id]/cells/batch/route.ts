@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
+import { getAuthenticatedUserId } from '@/lib/auth'
 import { projectEventBus } from '@/lib/serverEvents'
 
 // 批量更新单元格数据 - 优化版：使用原生 SQL 批量 upsert
@@ -9,7 +10,7 @@ export async function PATCH(
 ) {
   try {
     const { id: projectId } = await params
-    const userId = request.headers.get('x-user-id')
+    const userId = getAuthenticatedUserId(request)
     
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })

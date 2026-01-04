@@ -1,346 +1,581 @@
-# 阿里云 SAE 部署指南
+# Data Canvas - SAE (UAE) 容器部署指南
 
-本文档详细说明如何将 Data Canvas 部署到阿里云 SAE（Serverless 应用引擎）。
-
-## 📋 目录
-
-- [架构说明](#架构说明)
-- [前置准备](#前置准备)
-- [阿里云资源创建](#阿里云资源创建)
-- [配置 GitHub Secrets](#配置-github-secrets)
-- [本地构建测试](#本地构建测试)
-- [部署验证](#部署验证)
-- [常见问题](#常见问题)
+> **文档版本**: 2025-12-23  
+> **适用平台**: 公司内部 SAE/UAE 容器部署平台  
+> **维护人员**: 请在更新功能或升级框架时同步更新此文档
 
 ---
 
-## 架构说明
+## 目录
+
+1. [架构概览](#架构概览)
+2. [部署模式选择](#部署模式选择)
+3. [环境变量配置](#环境变量配置)
+4. [Dockerfile (平台配置)](#dockerfile-平台配置)
+5. [编译脚本](#编译脚本)
+6. [启动脚本](#启动脚本)
+7. [双服务部署模式](#双服务部署模式)
+8. [常见问题排查](#常见问题排查)
+
+---
+
+## 架构概览
+
+本项目支持两种部署模式：
+
+### 模式一：合并模式（推荐，适用于只有全局路由的平台）
 
 ```
-                        ┌─────────────────────┐
-                        │    阿里云 SLB       │
-                        │   (负载均衡器)      │
-                        └──────────┬──────────┘
-                                   │
-                    ┌──────────────┼──────────────┐
-                    │              │              │
-                    ▼              ▼              ▼
-            ┌─────────────┐ ┌─────────────┐ ┌─────────────┐
-            │   SAE App   │ │SAE WebSocket│ │   (扩展)    │
-            │  (Next.js)  │ │   (ws)      │ │             │
-            │  Port 3000  │ │  Port 3001  │ │             │
-            └──────┬──────┘ └──────┬──────┘ └─────────────┘
-                   │               │
-                   └───────┬───────┘
-                           │
-                    ┌──────▼──────┐
-                    │ 阿里云 RDS  │
-                    │ PostgreSQL  │
-                    └─────────────┘
+┌─────────────────────────────────────────────────────────────────────┐
+│                        SAE 容器集群                                  │
+│  ┌──────────────────────────────────────────┐                       │
+│  │         Combined 容器 (N个)               │                       │
+│  │         SERVICE_TYPE=combined             │                       │
+│  │         PORT=3000                         │                       │
+│  │  ┌─────────────┐  ┌─────────────────┐    │                       │
+│  │  │  Next.js    │  │  WebSocket (/ws) │    │                       │
+│  │  │  HTTP 请求   │  │  WSS 长连接      │    │                       │
+│  │  └─────────────┘  └─────────────────┘    │                       │
+│  └──────────────────────┬───────────────────┘                       │
+│                         ▼                                            │
+│                 ┌─────────────────┐                                  │
+│                 │   PostgreSQL     │                                  │
+│                 └─────────────────┘                                  │
+└─────────────────────────────────────────────────────────────────────┘
 ```
 
-### 组件说明
+**优势**：
+- ✅ 无需独立 WS 域名，复用主域名的 HTTPS 证书
+- ✅ 部署简单，只需一个服务
+- ✅ 适用于只允许全局路由的容器平台
 
-| 组件 | 说明 | 端口 |
+### 模式二：双服务模式（适用于支持独立域名的平台）
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                        SAE 容器集群                                  │
+│  ┌─────────────────┐              ┌─────────────────┐               │
+│  │  App 容器 (N个)  │              │   WS 容器 (N个)  │               │
+│  │  SERVICE_TYPE=app│              │  SERVICE_TYPE=ws │               │
+│  │  PORT=3000       │              │  WS_PORT=3001    │               │
+│  │  Next.js 服务    │              │  WebSocket 服务   │               │
+│  └────────┬─────────┘              └────────┬─────────┘               │
+│           │                                  │                        │
+│           └──────────────┬───────────────────┘                        │
+│                          ▼                                            │
+│                 ┌─────────────────┐                                   │
+│                 │   PostgreSQL     │                                  │
+│                 │   数据库服务      │                                  │
+│                 └─────────────────┘                                   │
+└─────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 部署模式选择
+
+| 场景 | 推荐模式 | `SERVICE_TYPE` |
+|------|----------|----------------|
+| 平台只允许全局路由，无法配置独立 WS 域名 | **合并模式** | `combined` |
+| 平台支持独立域名，需要 WS 独立扩容 | 双服务模式 | `app` + `ws` |
+| 高并发协作（100+ 同时在线） | 双服务模式 | `app` + `ws` |
+| 快速上线、简化运维 | **合并模式** | `combined` |
+
+---
+
+## 环境变量配置
+
+### 合并模式（SERVICE_TYPE=combined）
+
+| 变量名 | 必需 | 示例值 | 说明 |
+|--------|------|--------|------|
+| `SERVICE_TYPE` | ✅ | `combined` | **关键**：启用合并模式 |
+| `NODE_ENV` | ✅ | `production` | 生产环境必须设为 production |
+| `DATABASE_URL` | ✅ | `postgresql://user:pass@host:5432/db` | PostgreSQL 连接串 |
+| `JWT_SECRET` | ✅ | 32位随机字符串 | Token 签名密钥 |
+| `PORT` | ✅ | `3000` | 服务端口（HTTP + WebSocket 共用） |
+
+> ⚠️ **合并模式下不需要配置 `NEXT_PUBLIC_WS_URL`**，客户端会自动使用同域名 `/ws` 路径。
+
+### 双服务模式
+
+| 变量名 | App 服务 | WS 服务 | 示例值 | 说明 |
+|--------|----------|---------|--------|------|
+| `SERVICE_TYPE` | `app` | `ws` | `app` 或 `ws` | **关键**：决定启动哪个服务 |
+| `NODE_ENV` | `production` | `production` | `production` | 生产环境必须设为 production |
+| `DATABASE_URL` | ✅ | ✅ | `postgresql://user:pass@host:5432/db` | PostgreSQL 连接串 |
+| `JWT_SECRET` | ✅ | ✅ | 32位随机字符串 | **两服务必须相同** |
+| `PORT` | ✅ | - | `3000` | Next.js 服务端口 |
+  | `WS_PORT` | - | ✅ | `3001` | WebSocket 服务端口 |
+| `NEXT_PUBLIC_WS_URL` | ✅ | - | `wss://ws.domain.com` | 客户端连接 WS 的地址 |
+
+### 数据库初始化控制（重要）
+
+| 变量名 | 默认值 | 说明 |
+|--------|--------|------|
+| `SKIP_DB_INIT` | `false` | **生产环境推荐设为 `true`**，跳过所有数据库初始化检查 |
+
+**⚠️ 生产环境重要提示：**
+- 首次部署后，建议设置 `SKIP_DB_INIT=true` 防止误操作
+- 数据库初始化只在 `User` 表不存在时执行
+- 如果 PostgreSQL 容器没有持久化存储，每次重启都会丢失数据
+
+### 可选环境变量
+
+| 变量名 | 默认值 | 说明 |
+|--------|--------|------|
+| `DEEPSEEK_API_KEY` | - | AI 字段功能所需 |
+| `DEEPSEEK_BASE_URL` | `https://api.deepseek.com` | DeepSeek API 地址 |
+
+### JWT_SECRET 生成方法
+
+```bash
+# 方法1: OpenSSL (推荐)
+openssl rand -base64 32
+
+# 方法2: Node.js
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+
+# 方法3: Python
+python3 -c "import secrets; print(secrets.token_urlsafe(32))"
+```
+
+> ⚠️ **重要**: App 和 WS 服务的 `JWT_SECRET` 必须完全相同，否则 WebSocket 认证会失败。
+
+---
+
+## Dockerfile (平台配置)
+
+以下是在 SAE 平台配置的 Dockerfile（基于 alinux3 基础镜像）：
+
+```dockerfile
+FROM ${BaseImageUri}
+
+USER root
+WORKDIR /home/admin/app
+
+# 安装系统依赖（使用 yum，适配 alinux3）
+RUN yum install -y python3 python3-pip curl nc postgresql procps && yum clean all
+
+# 安装 Python 依赖（使用阿里云镜像）
+RUN pip3 install --no-cache-dir --timeout 300 \
+    -i https://mirrors.aliyun.com/pypi/simple/ --trusted-host mirrors.aliyun.com \
+    requests pandas numpy httpx
+
+# 设置 Python 环境变量
+ENV PYTHON_PATH=/usr/bin/python3
+
+# 复制构建产物
+ADD tmp/pack.tgz .
+
+# 安装 Node.js 依赖
+RUN npm ci --legacy-peer-deps || npm install --legacy-peer-deps
+
+# 生成 Prisma Client
+RUN npx prisma generate
+
+# 设置环境变量
+ENV NODE_ENV=production
+ENV PORT=3000
+
+EXPOSE 3000
+
+# 启动应用
+CMD ["bash", "-c", "npm run start"]
+```
+
+### Dockerfile 说明
+
+| 配置项 | 说明 |
+|--------|------|
+| `${BaseImageUri}` | SAE 平台提供的基础镜像（含 Node.js） |
+| `ADD tmp/pack.tgz .` | 解压编译脚本生成的构建产物 |
+| `npm run start` | 调用 `scripts/start.js`，根据 `SERVICE_TYPE` 启动对应服务 |
+
+> **兼容性**: 此 Dockerfile 兼容 Next.js 15/16，standalone 模式由编译脚本处理。
+
+---
+
+## 编译脚本
+
+SAE 平台的编译脚本（在平台配置）：
+
+```bash
+#!/bin/bash
+set -e
+
+######## 1.下载代码 ###############
+cd /$HOME
+git clone ${gitUrl}
+cd /$HOME/${workDir}
+git checkout $TAG
+
+######## 2.编译 ###############
+npm install
+npx prisma generate
+npm run build
+
+######## 3.准备构建产物 ###############
+mkdir -p /tmp/build_output
+
+# 复制 standalone 目录内容（注意：cp -r 默认不复制隐藏文件）
+cp -r .next/standalone/* /tmp/build_output/
+
+# 【关键！】显式复制 standalone 内部的 .next 目录
+cp -r .next/standalone/.next /tmp/build_output/
+
+# 复制外层的 static 到 .next 目录
+cp -r .next/static /tmp/build_output/.next/
+
+# 调试输出
+echo "=== 验证 .next 目录 ==="
+ls -la /tmp/build_output/.next/
+
+# 复制公共资源
+cp -r public /tmp/build_output/
+
+# 复制项目配置文件
+cp package.json /tmp/build_output/
+cp package-lock.json /tmp/build_output/
+cp tsconfig.json /tmp/build_output/
+
+# 复制 Prisma
+cp -r prisma /tmp/build_output/ 2>/dev/null || true
+
+# 复制 WebSocket 服务
+cp -r server /tmp/build_output/
+
+# 复制启动脚本
+mkdir -p /tmp/build_output/scripts
+cp scripts/start.js /tmp/build_output/scripts/
+
+# 【修复】打包时显式包含 .next 隐藏目录
+cd /tmp/build_output && tar -czf pack.tgz * .next && cp pack.tgz /tmp/ && rm -rf /tmp/build_output
+```
+
+### 编译脚本关键点
+
+1. **隐藏目录复制**: `cp -r dir/*` 不会复制以 `.` 开头的目录，必须显式复制 `.next`
+2. **打包时包含隐藏目录**: `tar -czf pack.tgz * .next` 显式包含 `.next`
+3. **standalone 模式**: Next.js 使用 `output: 'standalone'` 配置，构建产物在 `.next/standalone/`
+
+---
+
+## 启动脚本
+
+启动脚本位于代码仓库中，编译脚本会自动复制到构建产物。
+
+| 脚本 | 路径 | 说明 |
 |------|------|------|
-| **SAE App** | Next.js 主应用，处理 Web 请求和 API | 3000 |
-| **SAE WebSocket** | WebSocket 服务，处理实时协作 | 3001 |
-| **RDS PostgreSQL** | 数据库服务 | 5432 |
+| 通用启动脚本 | `scripts/start.js` | 根据 `SERVICE_TYPE` 启动对应服务 |
 
 ---
 
-## 前置准备
+## 双服务部署模式
 
-### 1. 阿里云账号
+### SAE 平台配置示例
 
-- 开通以下服务：
-  - SAE（Serverless 应用引擎）
-  - ACR（容器镜像服务）
-  - RDS PostgreSQL
-  - SLB（负载均衡）
+#### App 服务配置
+| 配置项 | 值 |
+|--------|-----|
+| 服务名称 | data-canvas-app |
+| 镜像 | (同一镜像) |
+| 端口 | 3000 |
+| 环境变量 | `SERVICE_TYPE=app` |
+| 健康检查路径 | `/api/health` |
 
-### 2. 本地环境
+#### WebSocket 服务配置
+| 配置项 | 值 |
+|-----|---|-----|
+| 服务名称 | data-canvas-ws |
+| 镜像 | (同一镜像) |
+| 端口 | 3001 |
+| 环境变量 | `SERVICE_TYPE=ws` |
+| 协议 | WebSocket |
+
+### 域名配置示例
+
+```
+App 服务: https://data-canvas.your-domain.com → 内部 3000 端口
+WS  服务: wss://data-canvas-ws.your-domain.com → 内部 3001 端口
+```
+
+### NEXT_PUBLIC_WS_URL 配置说明
+
+`NEXT_PUBLIC_WS_URL` 在 SAE 平台的**环境变量**中配置。
+
+**SAE 内网部署配置**：
+```bash
+# 在 SAE 平台环境变量中设置
+NEXT_PUBLIC_WS_URL=ws://localhost:3001
+```
+
+---
+
+## 常见问题排查
+
+### 1. `.next 目录不存在` 错误
+
+**原因**: 编译脚本 `cp -r dir/*` 不会复制隐藏目录
+
+**解决**: 修改编译脚本，显式复制 `.next`:
+```bash
+cp -r .next/standalone/.next /tmp/build_output/
+```
+
+### 2. WebSocket 连接失败 (401)
+
+**原因**: App 和 WS 服务的 `JWT_SECRET` 不一致
+
+**解决**: 确保两个服务使用完全相同的 `JWT_SECRET`
+
+### 3. 数据库连接超时
+
+**原因**: 数据库服务未就绪或网络不通
+
+**排查步骤**:
+```bash
+# 进入容器检查
+nc -zv <db_host> <db_port>
+
+# 检查 DATABASE_URL 格式
+echo $DATABASE_URL
+```
+
+### 4. Prisma Client 错误
+
+**原因**: `node_modules/.prisma` 未正确复制
+
+**解决**: 确保编译脚本包含:
+```bash
+cp -r node_modules/.prisma /tmp/build_output/node_modules/
+cp -r node_modules/@prisma /tmp/build_output/node_modules/
+```
+
+### 5. Python 执行失败
+
+**原因**: 容器内未安装 Python 或路径不正确
+
+**解决**: Dockerfile 需包含:
+```dockerfile
+RUN yum install -y python3 python3-pip
+```
+
+### 6. ws服务端日志调用
+```shell
+# 方法1：查看后台进程的实时日志（如果 WebSocket 在后台运行）
+# 找到进程 ID
+lsof -i :3001
+
+# 方法2：重新启动 WebSocket 服务并在前台查看日志
+npm run dev:ws
+
+# 方法3：启动后台运行并用 tail 追踪日志文件（需要配置输出到文件）
+npm run dev:ws 2>&1 | tee ws.log &
+tail -f ws.log
+
+# 方法4：过滤只看锁相关日志
+npm run dev:ws 2>&1 | grep -E "\[Lock\]"
+```
+
+---
+
+## 数据库更新（生产环境安全策略）
+
+> ⚠️ **核心原则**：绝不直接执行可能破坏数据的命令，所有操作前先验证
+
+### 🔐 安全更新流程（5步法）
+
+#### 第1步：检查当前迁移状态
 
 ```bash
-# 确保安装 Docker
-docker --version
-
-# 确保安装 aliyun CLI（可选）
-aliyun --version
+# 查看哪些迁移已应用，哪些未应用
+npx prisma migrate status
 ```
 
-### 3. 域名（可选但推荐）
+**输出解读**：
+- ✅ `Applied` - 已应用的迁移
+- ❌ `Not yet applied` - 待应用的迁移
+- ⚠️ `Failed` - 失败的迁移（需要处理）
 
-- 备案域名用于生产环境
-- 配置 SSL 证书
-
----
-
-## 阿里云资源创建
-
-### Step 1: 创建 RDS PostgreSQL
-
-1. 登录阿里云控制台 → RDS
-2. 创建实例：
-   - **引擎**: PostgreSQL 16
-   - **规格**: 2核4G（可根据需求调整）
-   - **存储**: 50GB SSD
-   - **网络**: 选择 VPC
-3. 创建数据库：
-   - 数据库名: `data_canvas`
-   - 字符集: `UTF-8`
-4. 创建账号：
-   - 用户名: `data_canvas_user`
-   - 权限: 读写
-5. 配置白名单：
-   - 添加 SAE 应用所在 VPC 的网段
-
-**记录连接信息：**
-```
-DATABASE_URL=postgresql://data_canvas_user:密码@rm-xxx.pg.rds.aliyuncs.com:5432/data_canvas?schema=public&connection_limit=30
-```
-
-### Step 2: 创建 ACR 镜像仓库
-
-1. 登录阿里云控制台 → 容器镜像服务
-2. 创建命名空间: `data-canvas`
-3. 创建镜像仓库:
-   - `data-canvas-app` (Next.js 应用)
-   - `data-canvas-websocket` (WebSocket 服务)
-4. 记录仓库地址:
-   ```
-   registry.cn-hangzhou.aliyuncs.com/data-canvas/data-canvas-app
-   registry.cn-hangzhou.aliyuncs.com/data-canvas/data-canvas-websocket
-   ```
-
-### Step 3: 创建 SAE 应用
-
-#### 3.1 创建 Next.js 应用
-
-1. SAE 控制台 → 创建应用
-2. 基本信息：
-   - 应用名称: `data-canvas-app`
-   - 命名空间: 选择或创建
-3. 部署配置：
-   - 镜像来源: ACR
-   - 镜像地址: `registry.cn-hangzhou.aliyuncs.com/data-canvas/data-canvas-app:latest`
-4. 规格配置：
-   - CPU: 2核
-   - 内存: 4GB
-   - 实例数: 2（高可用）
-5. 环境变量：
-   ```
-   NODE_ENV=production
-   DATABASE_URL=postgresql://...（RDS 连接串）
-   NEXT_PUBLIC_WS_URL=wss://your-domain.com/ws
-   DEEPSEEK_API_KEY=your-api-key
-   ```
-6. 健康检查：
-   - 路径: `/api/health`
-   - 端口: 3000
-
-#### 3.2 创建 WebSocket 应用
-
-1. SAE 控制台 → 创建应用
-2. 基本信息：
-   - 应用名称: `data-canvas-websocket`
-3. 部署配置：
-   - 镜像地址: `registry.cn-hangzhou.aliyuncs.com/data-canvas/data-canvas-websocket:latest`
-4. 规格配置：
-   - CPU: 1核
-   - 内存: 2GB
-   - 实例数: 1（WebSocket 建议单实例，避免状态不一致）
-5. 环境变量：
-   ```
-   NODE_ENV=production
-   WS_PORT=3001
-   ```
-6. 健康检查：
-   - 路径: `/health`
-   - 端口: 3001
-
-### Step 4: 配置 SLB
-
-1. 创建 SLB 实例
-2. 配置监听：
-   - HTTP 80 → 重定向到 HTTPS
-   - HTTPS 443 → 转发到 SAE App (3000)
-   - WSS 443/ws → 转发到 SAE WebSocket (3001)
-3. 上传 SSL 证书
-4. 配置 WebSocket 超时：
-   - 连接超时: 300s
-   - 读超时: 300s
-
----
-
-## 配置 GitHub Secrets
-
-在 GitHub 仓库设置中添加以下 Secrets：
-
-| Secret 名称 | 说明 | 示例值 |
-|-------------|------|--------|
-| `ALIYUN_ACR_USERNAME` | ACR 用户名 | 阿里云账号或 RAM 用户 |
-| `ALIYUN_ACR_PASSWORD` | ACR 密码 | ACR 固定密码 |
-| `ALIYUN_ACCESS_KEY_ID` | 阿里云 AccessKey ID | LTAI5t... |
-| `ALIYUN_ACCESS_KEY_SECRET` | 阿里云 AccessKey Secret | xxx... |
-| `SAE_APP_ID` | SAE 应用 ID (Next.js) | 0b2c4d5e-... |
-| `SAE_WEBSOCKET_APP_ID` | SAE 应用 ID (WebSocket) | 1a2b3c4d-... |
-
-### 获取方式
-
-1. **ACR 凭证**: 容器镜像服务 → 访问凭证
-2. **AccessKey**: RAM 访问控制 → 用户 → 创建 AccessKey
-3. **SAE App ID**: SAE 控制台 → 应用详情 → 基本信息
-
----
-
-## 本地构建测试
-
-在推送到阿里云之前，先本地测试 Docker 构建：
-
-### 1. 构建镜像
+#### 第2步：对比 Schema 差异（只读操作）
 
 ```bash
-cd data-canvas-app
-
-# 构建 Next.js 应用
-docker build -t data-canvas-app:test .
-
-# 构建 WebSocket 服务
-docker build -t data-canvas-websocket:test -f Dockerfile.websocket .
+# 生成差异 SQL 但不执行（查看会发生什么变化）
+npx prisma migrate diff \
+  --from-schema-datasource prisma/schema.prisma \
+  --to-schema-datamodel prisma/schema.prisma \
+  --script
 ```
 
-### 2. 本地运行测试
+或者更简单的方式，直接查看 migration 文件：
 
 ```bash
-# 使用 docker-compose 启动完整环境
-docker-compose -f docker-compose.prod.yml up -d
-
-# 查看日志
-docker-compose -f docker-compose.prod.yml logs -f
-
-# 停止
-docker-compose -f docker-compose.prod.yml down
+# 查看待应用的迁移内容
+cat prisma/migrations/20251217000000_add_dashboard_template/migration.sql
 ```
 
-### 3. 验证
+**检查要点**：
+- ❌ `DROP TABLE` - 危险！会删除表
+- ❌ `DROP COLUMN` - 危险！会删除列
+- ❌ `ALTER COLUMN ... SET NOT NULL` - 可能失败（如果有 NULL 值）
+- ✅ `CREATE TABLE` - 安全，创建新表
+- ✅ `ADD COLUMN` - 安全，添加新列
+- ✅ `CREATE INDEX` - 安全，创建索引
 
-- 访问 http://localhost:3000
-- 检查 WebSocket 连接: ws://localhost:3001
+#### 第3步：备份关键数据（必做）
 
----
+```bash
+# 方法1：导出完整数据库
+pg_dump -h <host> -U <user> -d data_canvas > backup_$(date +%Y%m%d_%H%M%S).sql
 
-## 部署验证
+# 方法2：只导出关键表数据
+pg_dump -h <host> -U <user> -d data_canvas \
+  -t "User" -t "Project" -t "Row" -t "Cell" \
+  > backup_tables_$(date +%Y%m%d_%H%M%S).sql
 
-### 自动部署
+# 方法3：导出为 CSV（便于恢复单表）
+psql -h <host> -U <user> -d data_canvas \
+  -c "\COPY \"User\" TO 'users_backup.csv' WITH CSV HEADER"
+```
 
-推送代码到 `main` 分支后，GitHub Actions 会自动：
-1. 构建 Docker 镜像
-2. 推送到 ACR
-3. 部署到 SAE
+#### 第4步：执行迁移
 
-### 手动部署
+**情况A：首次部署或有完整迁移历史**
+```bash
+# 应用所有待执行的迁移
+npx prisma migrate deploy
+```
 
-也可以在 GitHub Actions 页面手动触发 `workflow_dispatch`。
+**情况B：遇到 P3005 错误（数据库已有表但无迁移记录）**
 
-### 验证步骤
+这是因为数据库表结构已存在，但 Prisma 没有迁移记录。需要建立基准：
 
-1. **检查 SAE 应用状态**
-   - 登录 SAE 控制台
-   - 确认实例状态为"运行中"
+```bash
+# 1. 查看已有的迁移文件名
+ls prisma/migrations/
 
-2. **检查应用日志**
-   ```bash
-   # 或在 SAE 控制台查看日志
-   ```
+# 2. 标记已存在的表结构为"已迁移"
+#    （告诉 Prisma：这些迁移对应的表已经存在，不要再执行）
+npx prisma migrate resolve --applied 20251128130727_init_postgres
+npx prisma migrate resolve --applied 20251130023033_add_field_pin
 
-3. **访问应用**
-   - 主应用: https://your-domain.com
-   - WebSocket: wss://your-domain.com/ws
+# 3. 再次检查状态
+npx prisma migrate status
 
-4. **功能测试**
-   - 登录/注册
-   - 创建项目
-   - 多人协作（开两个浏览器窗口）
+# 4. 应用剩余迁移（只会执行新的迁移）
+npx prisma migrate deploy
+```
 
----
+**情况C：只想同步 Schema，不关心迁移历史**
+```bash
+# ⚠️ 仅限于：确认没有破坏性变更后使用
+npx prisma db push --accept-data-loss=false
+```
 
-## 常见问题
+#### 第5步：验证数据完整性
 
-### Q1: 数据库连接失败
+```bash
+# 检查表是否存在
+psql -h <host> -U <user> -d data_canvas -c "\dt"
 
-**检查项：**
-- RDS 白名单是否包含 SAE VPC 网段
-- DATABASE_URL 格式是否正确
-- 数据库账号权限
+# 检查数据行数
+psql -h <host> -U <user> -d data_canvas -c "
+SELECT 
+  (SELECT COUNT(*) FROM \"User\") as users,
+  (SELECT COUNT(*) FROM \"Project\") as projects,
+  (SELECT COUNT(*) FROM \"Row\") as rows,
+  (SELECT COUNT(*) FROM \"Cell\") as cells;
+"
 
-### Q2: WebSocket 连接断开
-
-**检查项：**
-- SLB WebSocket 超时配置
-- NEXT_PUBLIC_WS_URL 是否正确
-- 客户端心跳间隔（当前 15s）
-
-### Q3: 冷启动慢
-
-**解决方案：**
-- SAE 设置最小实例数 ≥ 1
-- 使用预热机制
-
-### Q4: 镜像构建失败
-
-**检查项：**
-- package-lock.json 是否提交
-- Prisma schema 是否正确
-- Node.js 版本兼容性
-
----
-
-## 运维建议
-
-### 监控告警
-
-1. 配置 ARMS 应用监控
-2. 设置 CPU/内存告警阈值
-3. 配置错误率告警
-
-### 日志管理
-
-1. 对接 SLS 日志服务
-2. 配置日志保留策略
-3. 设置关键错误告警
-
-### 备份策略
-
-1. RDS 自动备份（每日）
-2. 配置跨地域备份（可选）
-
-### 扩容策略
-
-| 场景 | 建议配置 |
-|------|---------|
-| 日常使用 (< 30 人) | App: 1实例, WS: 1实例 |
-| 中等负载 (30-70 人) | App: 2实例, WS: 1实例 |
-| 高负载 (> 70 人) | App: 自动扩缩, WS: 考虑 Redis |
+# 检查新字段是否添加成功
+psql -h <host> -U <user> -d data_canvas -c "\d \"Project\""
+```
 
 ---
 
-## 成本估算
+### 📋 常见场景处理
 
-| 服务 | 规格 | 月费用（估算） |
-|------|------|---------------|
-| SAE App | 2核4G × 2 | ¥200-400 |
-| SAE WebSocket | 1核2G × 1 | ¥50-100 |
-| RDS PostgreSQL | 2核4G | ¥400-600 |
-| SLB | 按量 | ¥50-100 |
-| ACR | 基础版 | 免费 |
-| **合计** | | **¥700-1200/月** |
+#### 场景1：生产库已有数据，首次接入 Prisma 迁移
+
+```bash
+# 1. 标记所有现有迁移为已应用
+npx prisma migrate resolve --applied 20251128130727_init_postgres
+npx prisma migrate resolve --applied 20251130023033_add_field_pin
+npx prisma migrate resolve --applied 20251217000000_add_dashboard_template
+
+# 2. 确认状态
+npx prisma migrate status
+# 应该显示所有迁移都是 Applied
+```
+
+#### 场景2：新增字段/表的安全更新
+
+```bash
+# 1. 先检查迁移内容是否安全（没有 DROP 操作）
+## cat prisma/migrations/prisma/migrations/20251222000000_add_cell_lock_table/migration.sql
+cat prisma/migrations/<latest>/migration.sql
+
+# 2. 备份
+pg_dump ... > backup.sql
+
+# 3. 执行迁移
+npx prisma migrate deploy
+
+# 4. 验证
+psql -c "\d \"TableName\""
+```
+
+#### 场景3：迁移失败回滚
+
+```bash
+# 1. 标记迁移为回滚状态
+npx prisma migrate resolve --rolled-back <migration_name>
+
+# 2. 手动恢复数据（如果需要）
+psql -h <host> -U <user> -d data_canvas < backup.sql
+
+# 3. 修复迁移文件后重新执行
+npx prisma migrate deploy
+```
 
 ---
 
-## 联系支持
+### ❌ 绝对禁止的操作
 
-如遇到部署问题，请：
-1. 查看 SAE 应用日志
-2. 检查 GitHub Actions 执行日志
-3. 联系开发团队
+| 操作 | 风险 | 替代方案 |
+|------|------|----------|
+| `npx prisma migrate reset` | **删除所有数据** | 永远不要在生产环境执行 |
+| `npx prisma db push --force-reset` | **删除所有数据** | 永远不要在生产环境执行 |
+| 直接修改 `schema.prisma` 并 `db push` | 可能丢失列/表 | 先生成迁移文件并审查 |
+| 未备份直接执行迁移 | 无法回滚 | 始终先备份 |
+
+### 3. 初始化测试账号（可选）
+
+```bash
+# 方法1: 使用 psql 执行初始化 SQL
+psql -h localhost -p 5432 -U postgres -d data_canvas -f prisma/init-data.sql
+
+### 测试账号
+
+| 邮箱 | 密码 | 角色 |
+|------|------|------|
+| `a@test.com` | `123456` | 普通用户 |
+| `b@test.com` | `123456` | 普通用户 |
+| `c@test.com` | `123456` | 普通用户 |
+---
+
+## 版本变更记录
+
+| 日期 | 版本 | 变更内容 |
+|------|------|----------|
+| 2025-12-12 | 1.0 | 初始版本，包含完整部署配置 |
+
+---
+
+## 相关文档
+
+- [Docker 本地部署](./DOCKER_DEPLOYMENT.md)
+- [WebSocket 部署](./WEBSOCKET_DEPLOYMENT.md)
+- [安全加固](./SECURITY_IMPACT_ASSESSMENT.md)
+- [更新日志](./CHANGELOG.md)

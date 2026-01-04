@@ -1,12 +1,14 @@
 // 字段类型分类：
-// 1. 展示类：text、url、image、video、iframe
+// 1. 展示类：text、url、image、images、video、audio、iframe
 // 2. 输入类：markdown、json、single-select、multi-select、number
 export type FieldType =
   // 展示类组件
   | 'text'
   | 'url'
   | 'image'
+  | 'images'   // 多图展示
   | 'video'
+  | 'audio'    // 音频播放器
   | 'iframe'
   // 输入类组件
   | 'markdown'
@@ -21,7 +23,9 @@ export type ComponentType =
   | 'textarea'
   | 'markdown-editor'
   | 'image-viewer'
+  | 'image-gallery'   // 多图展示
   | 'video-player'
+  | 'audio-player'    // 音频播放器（带波形图）
   | 'iframe-embed'
   | 'select'
   | 'multi-select'
@@ -107,6 +111,8 @@ export interface FieldDefinition {
     aiCitations?: boolean;
     prompt?: string;
     options?: string[];
+    // 字段填写说明（在 Review 模式显示）
+    description?: string;
   };
   layout?: {
     x: number;
@@ -138,6 +144,7 @@ export interface User {
   name: string;
   avatar?: string;
   password?: string;
+  isAdmin?: boolean;
 }
 
 export interface RegisteredUser {
@@ -147,6 +154,7 @@ export interface RegisteredUser {
   password: string;
   avatar?: string;
   createdAt: string;
+  isAdmin?: boolean;
 }
 
 export interface ProjectMember {
@@ -180,19 +188,39 @@ export type HistoryActionType =
   | 'update_cell'
   | 'reorder_fields'
   | 'reorder_rows'
-  | 'batch_update';
+  | 'batch_update'
+  | 'lock_added'      // 新增：锁定操作
+  | 'lock_removed';   // 新增：解锁操作
+
+// 历史记录快照类型
+export type SnapshotType = 'full_snapshot' | 'affected_data' | 'fields_only';
 
 // 历史记录快照摘要（列表查询时返回）
 export interface HistorySnapshotSummary {
+  type?: SnapshotType;
   fieldsCount: number;
   rowsCount: number;
   truncated?: boolean;
+  // affected_data 类型的摘要
+  affectedType?: 'row' | 'field';
+  affectedId?: string;
+  affectedName?: string;
 }
 
 // 历史记录快照（按需加载时返回）
 export interface HistorySnapshot {
-  fields: FieldDefinition[];
-  data: DataRow[];
+  type?: SnapshotType;
+  // full_snapshot 类型
+  fields?: FieldDefinition[];
+  data?: DataRow[];
+  // affected_data 类型
+  actionType?: HistoryActionType;
+  affectedData?: {
+    rowId?: string;
+    rowData?: Record<string, unknown>;
+    field?: FieldDefinition;
+    columnData?: { rowId: string; value: unknown }[];
+  };
   _truncated?: boolean;
   _originalRowCount?: number;
 }
@@ -221,6 +249,96 @@ export interface Project {
   owner?: string;
   members?: ProjectMember[];
   isCollaborative?: boolean;
+  createdAt?: string;
   // 新增：历史记录
   history?: HistoryEntry[];
+  // 新增：Review 画布布局容器
+  canvasContainers?: CanvasContainer[];
+  // 新增：单元格锁定
+  cellLocks?: CellLock[];
+}
+
+// ============= 单元格锁定 =============
+
+// 锁定类型
+export type LockType = 'row' | 'column' | 'cell';
+
+// 锁定记录
+export interface CellLock {
+  id: string;
+  projectId: string;
+  lockType: LockType;
+  targetId: string;           // rowId | fieldId | "rowId:fieldId"
+  createdBy: string;          // 创建者用户ID
+  createdByName?: string;     // 用于前端显示
+  createdAt: string;
+  reason?: string;            // 锁定原因
+  batchId?: string;           // 批次ID（同一次批量锁定共享）
+}
+
+// 批量锁定请求
+export interface BatchLockRequest {
+  locks: Array<{
+    lockType: LockType;
+    targetId: string;
+  }>;
+  reason?: string;
+}
+
+// ============= Review 画布布局容器 =============
+
+export type ContainerScrollDirection = 'horizontal' | 'vertical' | 'both' | 'none';
+
+// 容器内字段的布局信息
+export interface ContainerFieldLayout {
+  fieldId: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+// 子容器的布局信息（用于嵌套）
+export interface ChildContainerLayout {
+  containerId: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface CanvasContainer {
+  id: string;
+  name: string;
+  // 容器在画布上的位置和大小
+  layout: {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+  };
+  // 容器内的字段ID列表（按顺序排列）
+  fieldIds: string[];
+  // 容器内字段的布局（支持自由拖拽）
+  fieldLayouts?: ContainerFieldLayout[];
+  // 子容器ID列表（支持嵌套）
+  childContainerIds?: string[];
+  // 子容器的布局
+  childContainerLayouts?: ChildContainerLayout[];
+  // 父容器ID（用于嵌套关系）
+  parentContainerId?: string;
+  // 滚动方向配置
+  scrollDirection: ContainerScrollDirection;
+  // 容器内字段的排列方式
+  innerLayout?: 'row' | 'column' | 'grid';
+  // 子容器同步滚动（鼠标滚轮联动）
+  syncChildScroll?: boolean;
+  // 容器样式配置
+  style?: {
+    backgroundColor?: string;
+    borderColor?: string;
+    borderRadius?: number;
+    padding?: number;
+    gap?: number;
+  };
 }

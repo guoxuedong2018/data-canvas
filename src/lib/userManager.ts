@@ -29,6 +29,15 @@ const TEST_ACCOUNTS: RegisteredUser[] = [
     avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=charlie',
     createdAt: '2024-01-01T00:00:00.000Z',
   },
+  {
+    id: 'user-admin',
+    email: 'admin@test.com',
+    name: 'Admin',
+    password: 'admin123',
+    avatar: 'https://api.dicebear.com/7.x/avataaars/svg?seed=admin',
+    createdAt: '2024-01-01T00:00:00.000Z',
+    isAdmin: true,
+  },
 ];
 
 export class UserManager {
