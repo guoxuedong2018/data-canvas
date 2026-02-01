@@ -51,7 +51,7 @@ export function LandingPage() {
             {/* 节点 */}
             <circle cx="12" cy="10" r="2" fill="#818cf8"/>
           </svg>
-          <span className="text-2xl font-bold tracking-tight">QIANJI</span>
+          <span className="text-2xl font-bold tracking-tight">DataCanvas</span>
         </div>
         <div className="flex items-center gap-4">
           <Button 
@@ -89,7 +89,7 @@ export function LandingPage() {
           </h1>
           
           <p className="text-xl text-slate-400 max-w-2xl mb-10 leading-relaxed">
-            Transform your data workflow with QIANJI — the collaborative platform that combines 
+            Transform your data workflow with DataCanvas — the collaborative platform that combines 
             spreadsheet flexibility with powerful visualization. Build, review, and visualize 
             in one unified workspace.
           </p>
@@ -264,7 +264,7 @@ export function LandingPage() {
             Ready to transform your data workflow?
           </h2>
           <p className="text-xl text-slate-400 mb-10 max-w-2xl mx-auto">
-            Join thousands of teams who have already made the switch to QIANJI.
+            Join thousands of teams who have already made the switch to DataCanvas.
           </p>
           <Button 
             size="lg"
@@ -287,10 +287,10 @@ export function LandingPage() {
               <path d="M17.5 13.5L12 17V24L17.5 20.5L23 17V10L17.5 13.5Z" stroke="#818cf8" strokeWidth="1.5" strokeLinejoin="round" strokeOpacity="0.6"/>
               <circle cx="12" cy="10" r="2" fill="#818cf8"/>
             </svg>
-            <span className="font-semibold">QIANJI</span>
+            <span className="font-semibold">DataCanvas</span>
           </div>
           <div className="text-slate-500 text-sm">
-            © {new Date().getFullYear()} QIANJI. All rights reserved.
+            © {new Date().getFullYear()} DataCanvas. All rights reserved.
           </div>
         </div>
       </footer>

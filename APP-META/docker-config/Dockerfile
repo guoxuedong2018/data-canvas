@@ -71,6 +71,24 @@ COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 COPY --from=builder /app/node_modules/prisma ./node_modules/prisma
 
+# 复制 WebSocket 服务所需的运行时依赖
+COPY --from=deps /app/node_modules/ws ./node_modules/ws
+COPY --from=deps /app/node_modules/jsonwebtoken ./node_modules/jsonwebtoken
+COPY --from=deps /app/node_modules/jws ./node_modules/jws
+COPY --from=deps /app/node_modules/jwa ./node_modules/jwa
+COPY --from=deps /app/node_modules/buffer-equal-constant-time ./node_modules/buffer-equal-constant-time
+COPY --from=deps /app/node_modules/ecdsa-sig-formatter ./node_modules/ecdsa-sig-formatter
+COPY --from=deps /app/node_modules/safe-buffer ./node_modules/safe-buffer
+COPY --from=deps /app/node_modules/semver ./node_modules/semver
+COPY --from=deps /app/node_modules/ms ./node_modules/ms
+COPY --from=deps /app/node_modules/lodash.includes ./node_modules/lodash.includes
+COPY --from=deps /app/node_modules/lodash.isboolean ./node_modules/lodash.isboolean
+COPY --from=deps /app/node_modules/lodash.isinteger ./node_modules/lodash.isinteger
+COPY --from=deps /app/node_modules/lodash.isnumber ./node_modules/lodash.isnumber
+COPY --from=deps /app/node_modules/lodash.isplainobject ./node_modules/lodash.isplainobject
+COPY --from=deps /app/node_modules/lodash.isstring ./node_modules/lodash.isstring
+COPY --from=deps /app/node_modules/lodash.once ./node_modules/lodash.once
+
 # 复制 WebSocket 服务代码
 COPY --from=builder /app/server ./server
 COPY --from=builder /app/tsconfig.json ./tsconfig.json
@@ -94,4 +112,14 @@ USER appuser
 EXPOSE 3000 3001
 
 ENTRYPOINT ["/sbin/tini", "--"]
+CMD ["/start.sh"]
+
+# ==================== App 服务（别名） ====================
+FROM runner AS app
+ENV SERVICE_TYPE=app
+CMD ["/start.sh"]
+
+# ==================== WebSocket 服务（别名） ====================
+FROM runner AS ws
+ENV SERVICE_TYPE=ws
 CMD ["/start.sh"]

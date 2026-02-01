@@ -127,7 +127,7 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
         <div className="h-14 px-4 border-b border-gray-200 flex items-center">
           <div className="flex items-center gap-2.5">
             {/* ===== 变体 A: 钻石/晶体造型 - 数据锻造成宝石 ===== */}
-            {/* <svg width="26" height="26" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" className="flex-shrink-0">
+            <svg width="26" height="26" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" className="flex-shrink-0">
               <path d="M16 3L28 12L16 29L4 12L16 3Z" fill="url(#diamond-a)"/>
               <path d="M16 3L28 12H4L16 3Z" fill="#818cf8"/>
               <path d="M16 12L28 12L16 29V12Z" fill="#6366f1" fillOpacity="0.7"/>
@@ -137,7 +137,7 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
                   <stop offset="100%" stopColor="#6366f1"/>
                 </linearGradient>
               </defs>
-            </svg> */}
+            </svg>
             {/* ===== 变体 C: 齿轮/机械感 - 简化版 ===== */}
             {/* <svg width="26" height="26" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" className="flex-shrink-0">
               <circle cx="16" cy="16" r="12" fill="#6366f1"/>
@@ -149,12 +149,12 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
             </svg> */}
 
             {/* ===== 变体 D: 数据流/连接 - 三点连线 ===== */}
-            <svg width="26" height="26" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" className="flex-shrink-0">
+            {/* <svg width="26" height="26" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" className="flex-shrink-0">
               <circle cx="8" cy="8" r="5" fill="#a78bfa"/>
               <circle cx="24" cy="8" r="5" fill="#818cf8"/>
               <circle cx="16" cy="24" r="6" fill="#6366f1"/>
               <path d="M11 11L14 20M21 11L18 20" stroke="#6366f1" strokeWidth="2.5" strokeLinecap="round"/>
-            </svg>
+            </svg> */}
 
             {/* ===== 变体 F: 抽象 Q + 数据点 ===== */}
             {/* <svg width="26" height="26" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" className="flex-shrink-0">
@@ -162,7 +162,7 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
               <circle cx="16" cy="16" r="3" fill="#818cf8"/>
             </svg> */}
 
-            {!collapsed && <span className="font-semibold text-slate-800">千机QIANJI</span>}
+            {!collapsed && <span className="font-semibold text-slate-800">DataCanvas</span>}
           </div>
         </div>
 

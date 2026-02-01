@@ -2,6 +2,10 @@ import { WebSocketServer, WebSocket } from 'ws';
 import http from 'http';
 import jwt, { Algorithm } from 'jsonwebtoken';
 import url from 'url';
+import { config } from 'dotenv';
+
+// 加载 .env 文件中的环境变量
+config();
 
 const PORT = process.env.WS_PORT ? parseInt(process.env.WS_PORT) : 3001;
 const INACTIVE_TIMEOUT = 30000; // 30秒无活动视为离线
