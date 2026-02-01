@@ -44,6 +44,7 @@ services:
       - NODE_ENV=production
       - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-data_canvas}?schema=public
       - NEXT_PUBLIC_WS_URL=${NEXT_PUBLIC_WS_URL:-ws://localhost:3001}
+      - JWT_SECRET=${JWT_SECRET:-data-canvas-jwt-secret-key-2024}
       - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY}
       - DEEPSEEK_BASE_URL=${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
     ports:
@@ -68,6 +69,7 @@ services:
     environment:
       - NODE_ENV=production
       - WS_PORT=3001
+      - JWT_SECRET=${JWT_SECRET:-data-canvas-jwt-secret-key-2024}
     ports:
       - "${WS_PORT:-3001}:3001"
     healthcheck:

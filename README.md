@@ -24,44 +24,75 @@
 
 ## 快速开始
 
-### 方式一：Docker 部署（推荐新手）
+### 方式一：Docker 部署（推荐）
 
 **前提**：安装 [Docker Desktop](https://www.docker.com/products/docker-desktop/) 或 [OrbStack](https://orbstack.dev/)（Mac 推荐）
 
 ```bash
-# 1. 克隆代码（将 <你的仓库地址> 替换为实际 Git 地址）
+# 1. 克隆代码
 git clone <你的仓库地址>
-cd data-canvas-app
+cd data-canvas
 
-# 2. 一键启动
+# 2. 创建环境变量文件
+cat > .env << 'EOF'
+DATABASE_URL="postgresql://postgres:postgres@localhost:5432/data_canvas"
+NEXT_PUBLIC_WS_URL=ws://localhost:3001
+JWT_SECRET=your-secure-jwt-secret-key-change-in-production
+EOF
+
+# 3. 一键启动
 ./scripts/docker-deploy.sh start
 
-# 3. 访问应用
+# 4. 访问应用（测试账号见下方）
 open http://localhost:3000
 ```
 
+**测试账号：**
+| 邮箱 | 密码 | 角色 |
+|------|------|------|
+| `a@test.com` | `123456` | 普通用户 |
+| `b@test.com` | `123456` | 普通用户 |
+| `c@test.com` | `123456` | 普通用户 |
+| `admin@test.com` | `admin123` | 管理员 |
+
 ### 方式二：本地开发
 
-**前提**：Node.js 18+、PostgreSQL 14+
+**前提**：Node.js 18+、PostgreSQL 14+（或通过 Docker 运行 PostgreSQL）
 
 ```bash
 # 1. 安装依赖
 npm install
 
-# 2. 配置环境变量
-cp .env.example .env
-# 编辑 .env，设置 DATABASE_URL
+# 2. 创建环境变量文件
+cat > .env << 'EOF'
+DATABASE_URL="postgresql://postgres:postgres@localhost:5432/data_canvas"
+NEXT_PUBLIC_WS_URL=ws://localhost:3001
+JWT_SECRET=dev-only-secret-do-not-use-in-prod
+EOF
 
-# 3. 初始化数据库
+# 3. 启动 PostgreSQL（二选一）
+# 方式 A: Docker（推荐）
+docker run -d --name data-canvas-postgres \
+  -e POSTGRES_USER=postgres \
+  -e POSTGRES_PASSWORD=postgres \
+  -e POSTGRES_DB=data_canvas \
+  -p 5432:5432 postgres:16-alpine
+
+# 方式 B: Homebrew (macOS)
+# brew install postgresql@16 && brew services start postgresql@16 && createdb data_canvas
+
+# 4. 初始化数据库
 npx prisma migrate dev
 npx prisma generate
 
-# 4. 启动开发服务器
-npm run dev:all    # Next.js + WebSocket（协作模式）
-# 或
-npm run dev        # 仅 Next.js（单人模式）
+# 5. 初始化测试账号
+docker exec -i data-canvas-postgres psql -U postgres -d data_canvas < prisma/init-data.sql
+# 或本地 PostgreSQL: psql -d data_canvas < prisma/init-data.sql
 
-# 5. 访问
+# 6. 启动开发服务器
+npm run dev:all    # Next.js + WebSocket（协作模式）
+
+# 7. 访问
 open http://localhost:3000
 ```
 
@@ -462,13 +493,34 @@ docker compose ps postgres
 cat .env | grep DATABASE
 ```
 
-**Q: WebSocket 连接失败？**
+**Q: WebSocket 连接失败（Authentication failed 1008）？**
 ```bash
-# 检查 WebSocket 服务
-curl http://localhost:3001/health
+# 原因: App 和 WebSocket 服务的 JWT_SECRET 必须相同
+# 检查 docker-compose.yml 中两个服务的 JWT_SECRET 配置是否一致
 
-# 检查客户端配置
-echo $NEXT_PUBLIC_WS_URL
+# 查看 WebSocket 日志
+docker logs data-canvas-ws --tail 20
+
+# 确保 .env 中配置了 JWT_SECRET
+cat .env | grep JWT_SECRET
+```
+
+**Q: 登录时报 500 Internal Server Error？**
+```bash
+# 原因: 生产环境必须配置 JWT_SECRET
+# 检查日志确认
+docker logs data-canvas-app | grep -i "jwt"
+
+# 解决: 在 .env 中添加
+# JWT_SECRET=your-secure-jwt-secret-key
+```
+
+**Q: WebSocket 服务启动失败（Cannot find module 'ws'）？**
+```bash
+# 原因: Docker 镜像构建时缺少运行时依赖
+# 解决: 重新构建镜像
+docker compose build websocket --no-cache
+docker compose up -d websocket
 ```
 
 **Q: 如何重置所有数据？**
@@ -480,6 +532,16 @@ docker compose down -v
 # 本地方式
 npx prisma migrate reset
 ```
+
+### 环境变量说明
+
+| 变量 | 必需 | 说明 |
+|------|------|------|
+| `DATABASE_URL` | ✅ | PostgreSQL 连接字符串 |
+| `JWT_SECRET` | ✅ | JWT 签名密钥（App 和 WS 必须相同） |
+| `NEXT_PUBLIC_WS_URL` | ✅ | WebSocket 服务地址 |
+| `DEEPSEEK_API_KEY` | ❌ | AI 字段功能（可选） |
+| `DEEPSEEK_BASE_URL` | ❌ | AI 服务地址（可选） |
 
 ---
 
