@@ -199,6 +199,80 @@ export async function DELETE(
   }
 }
 
+// 重排序字段（PUT 方法）
+export async function PUT(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id: projectId } = await params
+    const userId = getAuthenticatedUserId(request)
+    
+    if (!userId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    // 检查用户是否是项目所有者（只有 owner 可以调整字段顺序）
+    const project = await prisma.project.findUnique({
+      where: { id: projectId },
+      select: { ownerId: true }
+    })
+
+    if (!project) {
+      return NextResponse.json({ error: 'Project not found' }, { status: 404 })
+    }
+
+    // 检查是否是 owner 或 admin
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { isAdmin: true }
+    })
+
+    if (project.ownerId !== userId && !user?.isAdmin) {
+      return NextResponse.json({ error: 'Only project owner can reorder fields' }, { status: 403 })
+    }
+
+    const body = await request.json()
+    const { fieldIds } = body
+
+    if (!fieldIds || !Array.isArray(fieldIds)) {
+      return NextResponse.json({ error: 'fieldIds array is required' }, { status: 400 })
+    }
+
+    // 使用事务批量更新字段顺序
+    await prisma.$transaction(async (tx) => {
+      const updatePromises = fieldIds.map((fieldId: string, index: number) => 
+        tx.field.updateMany({
+          where: { 
+            id: fieldId,
+            projectId: projectId  // 确保字段属于当前项目
+          },
+          data: { order: index }
+        })
+      )
+      await Promise.all(updatePromises)
+      
+      // 更新项目的 updatedAt
+      await tx.project.update({
+        where: { id: projectId },
+        data: { updatedAt: new Date() }
+      })
+    })
+
+    // 使项目缓存失效，确保其他用户获取最新数据
+    invalidateProjectCache(projectId)
+
+    // 广播字段重排序事件
+    projectEventBus.emit(projectId, 'fields-reordered', { fieldIds })
+
+    return NextResponse.json({ success: true })
+  } catch (error) {
+    console.error('Failed to reorder fields:', error)
+    const errorMessage = error instanceof Error ? error.message : 'Failed to reorder fields'
+    return NextResponse.json({ error: errorMessage }, { status: 500 })
+  }
+}
+
 // 更新字段
 export async function PATCH(
   request: NextRequest,

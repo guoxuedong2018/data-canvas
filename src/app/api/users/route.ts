@@ -7,7 +7,7 @@ export async function GET(request: NextRequest) {
   try {
     // 验证请求者身份
     const userId = getAuthenticatedUserId(request)
-    if (!userId && process.env.NODE_ENV === 'production') {
+    if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 

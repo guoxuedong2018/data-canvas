@@ -5,7 +5,7 @@
 import { create } from 'zustand'
 import type { Project, ViewMode, DataRow, FieldDefinition, User, HistoryEntry, HistoryActionType, CellLock, LockType } from '../types'
 import type { WidgetFilter } from '../types/visualize'
-import { projectApi, userApi, historyApi, memberApi, cellApi, rowApi, fieldApi, viewApi, lockApi } from './api'
+import { projectApi, userApi, historyApi, memberApi, cellApi, rowApi, fieldApi, viewApi, lockApi, tokenManager } from './api'
 import { collaborationManager } from './collaborationManager'
 
 // ============= 项目列表排序工具函数 =============
@@ -213,6 +213,8 @@ interface AppState {
   currentUser: User | null
   registeredUsers: User[]
   isLoading: boolean
+  // 标记是否已加载过项目数据（用于区分首次加载和切换项目）
+  hasLoadedProject: boolean
   // UI 状态：回滚按钮局部 loading
   isRollingBack: boolean
   // 全局 Loading 覆盖层
@@ -272,6 +274,8 @@ interface AppState {
   setFieldsVisibility: (fieldIds: string[]) => void
   // 增量更新视图配置（用于跨用户同步，不触发全量重载）
   applyViewConfigChange: (viewId: string, config: { visibleFields?: string[] }) => void
+  // 增量更新字段顺序（用于接收其他用户的同步消息，避免全量重载导致闪回）
+  applyFieldsReorder: (fieldIds: string[]) => void
 
   // 数据操作
   updateRowData: (rowId: string, fieldId: string, value: unknown) => Promise<void>
@@ -281,6 +285,7 @@ interface AppState {
   applyRowDelete: (rowId: string) => void
   applyRowAdd: (rowId: string) => void
   addRow: () => Promise<void>
+  addRows: (count: number) => Promise<void>
   addRowAfter: (afterRowId: string) => Promise<void>
   deleteRow: (rowId: string) => Promise<void>
   deleteRows: (rowIds: string[]) => Promise<void>
@@ -357,6 +362,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   currentUser: null,
   registeredUsers: [],
   isLoading: false,
+  hasLoadedProject: false,
   isRollingBack: false,
   isGlobalLoading: false,
   filterState: {},
@@ -436,19 +442,20 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     // 防止并发切换：如果正在加载中，忽略新的切换请求
     if (state.isLoading) {
-      console.debug('Project switching in progress, ignoring duplicate request')
       return
     }
+
+    // 3秒超时：如果数据加载过慢，先让 PageLoading 消失，显示 TableView 的骨架屏
+    let timeoutId: ReturnType<typeof setTimeout> | null = null
 
     try {
       // 从本地 projects 列表中获取项目基础信息，立即显示项目名称
       const cachedProject = state.projects.find(p => p.id === projectId)
       
       // 立即更新 projectId 和 loading 状态，避免竞态条件
-      // 注意：minimal 模式的 cachedProject 只有 id/name/rowCount，不包含 fields/views
-      // 这里只用于 TopBar 显示项目名称，不设置 currentProject 以避免 TableView 报错
       set({ 
         isLoading: true,
+        hasLoadedProject: false,
         currentProjectId: projectId,
         // 仅保留名称用于 TopBar 显示，其他数据待 API 返回后填充
         currentProject: cachedProject ? {
@@ -465,25 +472,41 @@ export const useAppStore = create<AppState>((set, get) => ({
         } : null,
         selectedRowId: null,
         selectedFieldId: null,
-        // 清空旧项目的锁记录，避免切换项目后残留导致解锁报错
+        // 清空旧项目的锁记录
         cellLocks: []
       })
       
-      // 并行获取项目基础信息 + 行数据（减少总等待时间）
+      // 设置 3 秒超时：如果数据加载过慢，先让 PageLoading 消失
+      timeoutId = setTimeout(() => {
+        const currentState = get()
+        if (currentState.isLoading && !currentState.hasLoadedProject && currentState.currentProjectId === projectId) {
+          set({ hasLoadedProject: true })
+        }
+        timeoutId = null
+      }, 3000)
+      
+      // 并行获取项目基础信息 + 行数据
       const [project, rowsResponse] = await Promise.all([
         projectApi.getById(projectId, state.currentUser.id),
         fetch(`/api/projects/${projectId}/rows`, {
-          headers: { 'x-user-id': state.currentUser.id }
+          headers: { 'Authorization': `Bearer ${tokenManager.getAccessToken()}` }
         })
       ])
+      
+      // 数据返回，清除超时
+      if (timeoutId) {
+        clearTimeout(timeoutId)
+        timeoutId = null
+      }
       
       if (rowsResponse.ok) {
         const { rows, total } = await rowsResponse.json()
         project.data = rows
         
+        // 设置数据和项目信息，同时让 PageLoading 消失
         set({
           currentProject: project,
-          isLoading: false,
+          hasLoadedProject: true,
           rowsPagination: {
             nextCursor: null,
             hasMore: false,
@@ -491,11 +514,19 @@ export const useAppStore = create<AppState>((set, get) => ({
             isLoadingMore: false
           }
         })
+        
+        // 延迟隐藏 isLoading，给予大数据量足够的渲染时间
+        const delayMs = rows.length > 1000 ? 800 : rows.length > 500 ? 500 : 300
+        requestAnimationFrame(() => {
+          setTimeout(() => {
+            set({ isLoading: false })
+          }, delayMs)
+        })
       } else {
         // API 失败，使用空数据
         set({
           currentProject: project,
-          isLoading: false,
+          hasLoadedProject: true,
           rowsPagination: {
             nextCursor: null,
             hasMore: false,
@@ -503,12 +534,20 @@ export const useAppStore = create<AppState>((set, get) => ({
             isLoadingMore: false
           }
         })
+        setTimeout(() => {
+          set({ isLoading: false })
+        }, 100)
       }
     } catch (error) {
+      // 清除超时
+      if (timeoutId) {
+        clearTimeout(timeoutId)
+      }
       console.error('Failed to switch project:', error)
       // 出错时重置状态，允许用户重试
       set({ 
         isLoading: false,
+        hasLoadedProject: true,
         currentProject: null,
         currentProjectId: null
       })
@@ -668,12 +707,17 @@ export const useAppStore = create<AppState>((set, get) => ({
     const state = get()
     if (!state.currentUser || !state.currentProjectId) return
 
+    // 网络离线时跳过
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      return
+    }
+
     // 防抖：如果正在加载中，跳过
     if (state.rowsPagination?.isLoadingMore) {
       return
     }
     
-    // 标记正在加载
+    // 标记正在加载 - 使用 isLoadingMore，不用 isLoading（避免触发 PageLoading）
     set((s) => ({
       rowsPagination: { ...s.rowsPagination, isLoadingMore: true }
     }))
@@ -685,7 +729,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         projectApi.getById(state.currentProjectId, state.currentUser.id, true),
         fetch(
           `/api/projects/${state.currentProjectId}/rows`,
-          { headers: { 'x-user-id': state.currentUser.id } }
+          { headers: { 'Authorization': `Bearer ${tokenManager.getAccessToken()}` } }
         )
       ])
       
@@ -1009,8 +1053,12 @@ export const useAppStore = create<AppState>((set, get) => ({
     }))
 
     try {
-      // 后台保存到服务器
-      await projectApi.update(state.currentProject.id, updatedProject, state.currentUser.id)
+      // 使用轻量级 API 仅更新字段顺序（而非整个项目）
+      const fieldIds = fields.map(f => f.id)
+      await fieldApi.reorder(state.currentProject.id, fieldIds, state.currentUser.id)
+      
+      // 广播字段重排序事件，通知其他用户
+      collaborationManager.broadcastProjectUpdate('reorder-fields', { fieldIds })
     } catch (error) {
       console.error('Failed to reorder fields:', error)
       // 保存失败，回滚状态
@@ -1153,6 +1201,32 @@ export const useAppStore = create<AppState>((set, get) => ({
       const updatedProject = {
         ...s.currentProject,
         views: updatedViews
+      };
+      
+      return {
+        currentProject: updatedProject,
+        projects: s.projects.map(p => p.id === s.currentProjectId ? updatedProject : p)
+      };
+    });
+  },
+
+  // 增量更新字段顺序（用于接收其他用户的同步消息，避免全量重载导致闪回）
+  applyFieldsReorder: (fieldIds) => {
+    set((s) => {
+      if (!s.currentProject) return s;
+      
+      // 根据 fieldIds 顺序重排字段
+      const fieldMap = new Map(s.currentProject.fields.map(f => [f.id, f]));
+      const reorderedFields = fieldIds
+        .map(id => fieldMap.get(id))
+        .filter((f): f is FieldDefinition => f !== undefined);
+      
+      // 如果有字段未匹配（可能是并发新增），保留在末尾
+      const remainingFields = s.currentProject.fields.filter(f => !fieldIds.includes(f.id));
+      
+      const updatedProject = {
+        ...s.currentProject,
+        fields: [...reorderedFields, ...remainingFields]
       };
       
       return {
@@ -1489,6 +1563,87 @@ export const useAppStore = create<AppState>((set, get) => ({
       try {
         const { notify } = await import('./notify')
         notify.error('添加行失败，已恢复')
+      } catch {}
+    }
+  },
+
+  // 批量添加多行
+  addRows: async (count: number) => {
+    const state = get()
+    if (!state.currentUser || !state.currentProject) return
+    if (count <= 0 || count > 100) return // 限制最多一次添加100行
+    
+    // 只有 owner 可以添加行
+    const role = state.getUserRole()
+    if (role !== 'owner' && !state.currentUser.isAdmin) {
+      const { notify } = await import('./notify')
+      notify.warning('只有项目所有者可以添加行')
+      return
+    }
+
+    const projectId = state.currentProject.id
+    const userId = state.currentUser.id
+    const fields = state.currentProject.fields
+    const previousData = [...state.currentProject.data]
+    const previousPagination = { ...state.rowsPagination }
+
+    // 创建多个新行
+    const newRows: DataRow[] = []
+    for (let i = 0; i < count; i++) {
+      const newRow: DataRow = {
+        id: `row-${Date.now()}-${i}`
+      }
+      fields.forEach(field => {
+        newRow[field.id] = ''
+      })
+      newRows.push(newRow)
+    }
+
+    // 立即更新本地状态（乐观更新）
+    set((s) => {
+      if (!s.currentProject) return s
+
+      const updatedProject = {
+        ...s.currentProject,
+        data: [...s.currentProject.data, ...newRows]
+      }
+
+      return {
+        currentProject: updatedProject,
+        projects: s.projects.map(p => p.id === s.currentProjectId ? updatedProject : p),
+        rowsPagination: { ...s.rowsPagination, total: s.rowsPagination.total + count }
+      }
+    })
+
+    // 通过 WebSocket 广播添加行给其他用户
+    newRows.forEach(row => {
+      collaborationManager.broadcastRowUpdate('add', { rowId: row.id })
+    })
+
+    // 异步保存到数据库
+    try {
+      // 并行保存所有行
+      await Promise.all(newRows.map(newRow => {
+        const cells = fields.map(field => ({
+          fieldId: field.id,
+          value: ''
+        }))
+        return rowApi.add(projectId, newRow.id, cells, userId)
+      }))
+    } catch (error) {
+      console.error('Failed to add rows:', error)
+      // 回滚本地状态
+      set((s) => {
+        if (!s.currentProject) return s
+        return {
+          currentProject: { ...s.currentProject, data: previousData },
+          projects: s.projects.map(p => p.id === s.currentProjectId ? { ...p, data: previousData } : p),
+          rowsPagination: previousPagination
+        }
+      })
+      try {
+        const { notify } = await import('./notify')
+        notify.error('批量添加行失败，已恢复')
       } catch {}
     }
   },
@@ -1900,7 +2055,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       // 导入完整性校验：验证数据库中的行数是否与导入的数据一致
       const verifyResponse = await fetch(
         `/api/projects/${state.currentProject.id}/rows?limit=1`,
-        { headers: { 'x-user-id': state.currentUser.id } }
+        { headers: { 'Authorization': `Bearer ${tokenManager.getAccessToken()}` } }
       )
       
       if (verifyResponse.ok) {

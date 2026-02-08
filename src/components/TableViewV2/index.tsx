@@ -24,7 +24,6 @@ import type { DataRow, FieldDefinition } from '@/types';
 import { useAppStore } from '@/lib/store';
 import { fieldsToColumns, createIndexColumn } from './columns';
 import { CollaborationProvider, useCollaboration } from './hooks';
-import { useColumnDragIndicator } from './hooks/useColumnDragIndicator';
 import { notify } from '@/lib/notify';
 import { MAX_CELL_LENGTH, truncateToLimit, formatCharCount } from '@/lib/cellLimits';
 import { writeToClipboard, readFromClipboard, isSecureContext, getClipboardUnavailableReason } from '@/lib/clipboard';
@@ -303,11 +302,8 @@ function InnerGrid({
   // 获取行 key
   const rowKeyGetter = useCallback((row: DataRow) => row.id, []);
   
-  // 容器 ref（用于列拖拽指示器）
+  // 容器 ref
   const containerRef = useRef<HTMLDivElement>(null);
-  
-  // 启用列拖拽蓝色参考线
-  useColumnDragIndicator(containerRef);
   
   // 当退出多选模式时，手动清除 DOM 上残留的多选样式
   useEffect(() => {

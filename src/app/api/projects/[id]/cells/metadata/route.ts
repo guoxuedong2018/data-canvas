@@ -10,6 +10,12 @@ export async function GET(
 ) {
   try {
     const { id: projectId } = await params
+    const userId = getAuthenticatedUserId(request)
+    
+    if (!userId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    
     const { searchParams } = new URL(request.url)
     const rowId = searchParams.get('rowId')
     const fieldId = searchParams.get('fieldId')

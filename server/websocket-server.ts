@@ -389,9 +389,28 @@ const authenticatedUsers = new Map<WebSocket, string>();
 // 处理客户端连接
 wss.on('connection', (ws: WebSocket, req: http.IncomingMessage) => {
   // ============== WebSocket 认证 ==============
-  // 从 URL 查询参数获取 token: ws://host:port?token=xxx
-  const parsedUrl = url.parse(req.url || '', true);
-  const token = parsedUrl.query.token as string | undefined;
+  // 优先从 Sec-WebSocket-Protocol header 获取 token（代理友好）
+  // 格式: "auth, <jwt_token>" 或回退到 URL 查询参数
+  let token: string | undefined;
+  
+  const protocols = req.headers['sec-websocket-protocol'];
+  if (protocols) {
+    // Sec-WebSocket-Protocol: auth, eyJhbGciOiJIUzI1NiIs...
+    const parts = protocols.split(', ');
+    if (parts.length >= 2 && parts[0] === 'auth') {
+      token = parts[1];
+      console.log('[WS Auth] Token from Sec-WebSocket-Protocol header');
+    }
+  }
+  
+  // 回退: 从 URL 查询参数获取 token
+  if (!token) {
+    const parsedUrl = url.parse(req.url || '', true);
+    token = parsedUrl.query.token as string | undefined;
+    if (token) {
+      console.log('[WS Auth] Token from URL query parameter');
+    }
+  }
   
   if (!token) {
     console.warn('[WS Auth] Connection rejected: No token provided');

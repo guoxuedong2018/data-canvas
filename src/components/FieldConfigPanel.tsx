@@ -10,9 +10,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { useAppStore } from '@/lib/store';
+import { tokenManager } from '@/lib/api';
 import { generateUniqueFieldName } from '@/lib/utils';
 import { notify } from '@/lib/notify';
 import type { FieldType, FieldToolType, AIModelConfig, PythonCodeConfig, FieldDefinition, ComponentType } from '@/types';
+import { FieldTypeIcon, displayFieldTypes, inputFieldTypes } from '@/components/FieldTypeIcon';
 import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -372,24 +374,7 @@ const aiModelOptions = [
   { value: 'deepseek-coder', label: 'DeepSeek Coder', description: '代码生成模型' },
 ];
 
-const displayFieldTypes: { value: FieldType; label: string; icon: string }[] = [
-  { value: 'text', label: 'Text', icon: '📝' },
-  { value: 'url', label: 'URL', icon: '🔗' },
-  { value: 'image', label: 'Image', icon: '🖼️' },
-  { value: 'images', label: 'Image Gallery', icon: '🖼️' },
-  { value: 'video', label: 'Video', icon: '🎥' },
-  { value: 'audio', label: 'Audio', icon: '🎵' },
-  { value: 'iframe', label: 'iFrame', icon: '📺' },
-];
-
-const inputFieldTypes: { value: FieldType; label: string; icon: string }[] = [
-  { value: 'markdown', label: 'Markdown', icon: '📄' },
-  { value: 'json', label: 'JSON', icon: '{}' },
-  { value: 'single-select', label: 'Single Select', icon: '◎' },
-  { value: 'multi-select', label: 'Multi Select', icon: '☑' },
-  { value: 'number', label: 'Number', icon: '#' },
-  { value: 'assignee', label: 'Assignee', icon: '👤' },
-];
+// displayFieldTypes 和 inputFieldTypes 从 @/components/FieldTypeIcon 导入
 
 interface OptionsEditorProps {
   options: string[];
@@ -858,11 +843,12 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
         return;
       }
       
+      const token = tokenManager.getAccessToken();
       const response = await fetch('/api/execute/python', {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
-          'x-user-id': 'current-user',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           projectId: currentProject?.id,
@@ -1253,11 +1239,12 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
         return;
       }
       
+      const token = tokenManager.getAccessToken();
       const response = await fetch('/api/execute/ai', {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
-          'x-user-id': currentUser?.id || '',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           projectId: currentProject.id,
@@ -1359,16 +1346,20 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
               <DropdownMenuLabel className="px-2 py-1.5 text-xs font-semibold">信息展示</DropdownMenuLabel>
               {displayFieldTypes.map(option => (
                 <SelectItem key={option.value} value={option.value} className="text-xs">
-                  <span className="mr-2">{option.icon}</span>
-                  {option.label}
+                  <div className="flex items-center gap-2">
+                    <FieldTypeIcon type={option.value} size="sm" />
+                    <span>{option.label}</span>
+                  </div>
                 </SelectItem>
               ))}
               <DropdownMenuSeparator />
               <DropdownMenuLabel className="px-2 py-1.5 text-xs font-semibold">数据输入</DropdownMenuLabel>
               {inputFieldTypes.map(option => (
                 <SelectItem key={option.value} value={option.value} className="text-xs">
-                  <span className="mr-2">{option.icon}</span>
-                  {option.label}
+                  <div className="flex items-center gap-2">
+                    <FieldTypeIcon type={option.value} size="sm" />
+                    <span>{option.label}</span>
+                  </div>
                 </SelectItem>
               ))}
             </SelectContent>

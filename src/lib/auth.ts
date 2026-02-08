@@ -9,16 +9,14 @@ import { prisma } from './prisma';
 
 // ============== JWT 安全配置 ==============
 
-// 生产环境必须设置 JWT_SECRET 环境变量
-const JWT_SECRET = process.env.JWT_SECRET;
-
-// 检查函数（延迟到运行时调用）
+// 检查函数（运行时读取环境变量，避免构建时缓存问题）
 function getJwtSecret(): string {
-  if (!JWT_SECRET && process.env.NODE_ENV === 'production') {
+  const secret = process.env.JWT_SECRET;
+  if (!secret && process.env.NODE_ENV === 'production') {
     throw new Error('[Security] JWT_SECRET environment variable is required in production');
   }
   // 开发环境使用默认值（仅限开发）
-  return JWT_SECRET || 'dev-only-secret-do-not-use-in-prod';
+  return secret || 'dev-only-secret-do-not-use-in-prod';
 }
 
 // JWT 配置常量
@@ -196,9 +194,7 @@ export async function refreshAccessToken(refreshToken: string): Promise<{
 
 /**
  * 从请求中提取并验证用户身份
- * 支持两种方式：
  * 1. Authorization: Bearer <token> (推荐)
- * 2. x-user-id header (兼容旧版，将逐步废弃)
  */
 export async function authenticateRequest(request: Request): Promise<{
   authenticated: boolean;
@@ -229,13 +225,14 @@ export async function authenticateRequest(request: Request): Promise<{
     return { authenticated: true, userId: user.id, user };
   }
   
-  // 方式2: x-user-id header (兼容模式，仅开发环境)
+  // 方式2: x-user-id header (兼容模式，仅开发/预发环境)
+  // 正式环境通过 DISABLE_LEGACY_AUTH=true 禁用
   const userId = request.headers.get('x-user-id');
   if (userId) {
-    // 生产环境禁止使用 x-user-id，必须使用 JWT
-    if (process.env.NODE_ENV === 'production') {
-      console.warn('[Security] x-user-id header rejected in production - use JWT instead');
-      return { authenticated: false, error: 'x-user-id authentication is disabled in production' };
+    const disableLegacyAuth = process.env.DISABLE_LEGACY_AUTH === 'true';
+    if (disableLegacyAuth) {
+      console.warn('[Security] x-user-id header rejected - DISABLE_LEGACY_AUTH is enabled');
+      return { authenticated: false, error: 'x-user-id authentication is disabled' };
     }
     
     // 开发环境：验证用户是否存在
@@ -354,7 +351,7 @@ export function isStrongPassword(password: string): { valid: boolean; message?: 
 
 /**
  * 从 API 请求中提取并验证用户身份
- * 支持 JWT Bearer token 和兼容旧版 x-user-id header
+ * 支持 JWT Bearer token
  * 
  * @param request NextRequest 对象
  * @returns 用户ID 或 null（未认证）
@@ -370,10 +367,14 @@ export function getAuthenticatedUserId(request: { headers: { get(name: string): 
     }
   }
   
-  // 兼容旧版 x-user-id header（过渡期间）
-  const userId = request.headers.get('x-user-id');
-  if (userId) {
-    return userId;
+  // 兼容旧版 x-user-id header（仅开发/预发环境）
+  // 正式环境通过 DISABLE_LEGACY_AUTH=true 禁用
+  const disableLegacyAuth = process.env.DISABLE_LEGACY_AUTH === 'true';
+  if (!disableLegacyAuth) {
+    const userId = request.headers.get('x-user-id');
+    if (userId) {
+      return userId;
+    }
   }
   
   return null;

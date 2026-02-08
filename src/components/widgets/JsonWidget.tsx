@@ -4,13 +4,34 @@ import { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
-import { Code, Edit2, Check, X, Wand2 } from 'lucide-react';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Code, Edit2, Check, X, ChevronsUpDown, Minimize2, AlertCircle } from 'lucide-react';
 
 interface JsonWidgetProps {
   fieldName: string;
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;
+}
+
+/**
+ * 解析 JSON 字符串，返回解析结果和错误信息
+ */
+function parseJsonSafely(value: string): { 
+  parsed: unknown | null; 
+  error: string | null;
+  isValid: boolean;
+} {
+  if (!value || !value.trim()) {
+    return { parsed: null, error: null, isValid: true };
+  }
+  try {
+    const parsed = JSON.parse(value);
+    return { parsed, error: null, isValid: true };
+  } catch (e) {
+    const errorMessage = e instanceof Error ? e.message : '未知错误';
+    return { parsed: null, error: errorMessage, isValid: false };
+  }
 }
 
 /**
@@ -63,53 +84,114 @@ function JsonSyntaxHighlight({ json }: { json: string }) {
 }
 
 /**
+ * JSON 校验错误提示组件
+ */
+function JsonErrorIndicator({ error }: { error: string }) {
+  // 解析错误信息，提取更友好的提示
+  const friendlyError = useMemo(() => {
+    // 常见错误模式匹配
+    if (error.includes('Unexpected token')) {
+      const match = error.match(/Unexpected token '?(.)'? at position (\d+)/i) ||
+                    error.match(/Unexpected token (.)/i);
+      if (match) {
+        return `发现意外字符 "${match[1]}"${match[2] ? `，位置：${match[2]}` : ''}`;
+      }
+      return '存在意外字符，请检查 JSON 格式';
+    }
+    if (error.includes('Unexpected end')) {
+      return 'JSON 不完整，可能缺少闭合括号或引号';
+    }
+    if (error.includes('Expected')) {
+      return '格式不正确，请检查括号、引号和逗号';
+    }
+    if (error.includes('Bad control character') || error.includes('Bad string')) {
+      return '字符串中包含非法字符';
+    }
+    return error;
+  }, [error]);
+
+  return (
+    <TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <div className="inline-flex items-center gap-1 text-amber-600 cursor-help">
+            <AlertCircle className="w-3.5 h-3.5" />
+            <span className="text-xs">JSON 格式异常</span>
+          </div>
+        </TooltipTrigger>
+        <TooltipContent side="bottom" className="max-w-xs">
+          <p className="text-xs">{friendlyError}</p>
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
+
+/**
  * JSON 编辑器组件
  * 支持格式化展示和编辑 JSON 内容
  */
 export function JsonWidget({ fieldName, value, onChange, disabled = false }: JsonWidgetProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState(value);
+  // 默认展开显示
+  const [isExpanded, setIsExpanded] = useState(true);
 
-  // 格式化 JSON 用于展示
-  const formattedJson = useMemo(() => {
-    if (!value) return null;
-    try {
-      const parsed = JSON.parse(value);
-      return JSON.stringify(parsed, null, 2);
-    } catch {
-      // 如果不是有效 JSON，返回原始值
-      return value;
-    }
+  // 解析和校验 JSON
+  const { parsed, error: parseError, isValid: isValidJson } = useMemo(() => {
+    return parseJsonSafely(value);
   }, [value]);
 
-  // 检查是否为有效 JSON
-  const isValidJson = useMemo(() => {
-    if (!editValue) return true;
-    try {
-      JSON.parse(editValue);
-      return true;
-    } catch {
-      return false;
+  // 格式化 JSON（展开格式）
+  const formattedJson = useMemo(() => {
+    if (!value) return null;
+    if (parsed !== null) {
+      return JSON.stringify(parsed, null, 2);
     }
+    // 无效 JSON 返回原始值
+    return value;
+  }, [value, parsed]);
+
+  // 压缩 JSON（单行格式）
+  const compressedJson = useMemo(() => {
+    if (!value) return null;
+    if (parsed !== null) {
+      return JSON.stringify(parsed);
+    }
+    // 无效 JSON 返回原始值
+    return value;
+  }, [value, parsed]);
+
+  // 编辑时的校验
+  const editValidation = useMemo(() => {
+    return parseJsonSafely(editValue);
   }, [editValue]);
+
+  // 当前显示的 JSON（根据展开/收起状态）
+  const displayJson = useMemo(() => {
+    if (!value) return null;
+    if (!isValidJson) return value; // 无效 JSON 显示原始值
+    return isExpanded ? formattedJson : compressedJson;
+  }, [value, isValidJson, isExpanded, formattedJson, compressedJson]);
 
   const handleStartEdit = () => {
     if (disabled) return;
+    // 编辑时始终使用格式化版本，方便编辑
     setEditValue(formattedJson || value);
     setIsEditing(true);
   };
 
   const handleSave = () => {
-    if (isValidJson) {
-      // 保存时压缩 JSON
-      try {
-        const parsed = JSON.parse(editValue);
-        onChange(JSON.stringify(parsed));
-      } catch {
-        onChange(editValue);
-      }
-      setIsEditing(false);
+    // 允许保存任何内容，不阻止用户
+    const validation = parseJsonSafely(editValue);
+    if (validation.parsed !== null) {
+      // 有效 JSON：保存压缩格式（节省存储空间）
+      onChange(JSON.stringify(validation.parsed));
+    } else {
+      // 无效 JSON：保存原始输入
+      onChange(editValue);
     }
+    setIsEditing(false);
   };
 
   const handleCancel = () => {
@@ -117,46 +199,56 @@ export function JsonWidget({ fieldName, value, onChange, disabled = false }: Jso
     setIsEditing(false);
   };
 
-  // 检查 JSON 是否已经格式化（包含换行符）
-  const isCompressed = useMemo(() => {
-    if (!value) return false;
-    try {
-      JSON.parse(value);
-      // 如果没有换行符，认为是压缩的
-      return !value.includes('\n');
-    } catch {
-      return false;
-    }
-  }, [value]);
-
-  // 一键格式化并保存
-  const handleFormatAndSave = () => {
-    if (formattedJson) {
-      onChange(formattedJson);
-    }
+  // 切换展开/收起
+  const toggleExpand = () => {
+    setIsExpanded(!isExpanded);
   };
 
   return (
     <Card className="h-full flex flex-col overflow-hidden">
       <CardHeader className="pb-2 flex-shrink-0">
         <div className="flex items-center justify-between">
-          <CardTitle className="text-sm font-medium text-gray-700 flex items-center gap-2">
-            <Code className="w-4 h-4" />
-            {fieldName}
-          </CardTitle>
+          <div className="flex items-center gap-2">
+            <CardTitle className="text-sm font-medium text-gray-700 flex items-center gap-2">
+              <Code className="w-4 h-4" />
+              {fieldName}
+            </CardTitle>
+            {/* JSON 校验错误提示 */}
+            {!isEditing && parseError && (
+              <JsonErrorIndicator error={parseError} />
+            )}
+          </div>
           {!isEditing ? (
             <div className="flex items-center gap-1">
-              {isCompressed && !disabled && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleFormatAndSave}
-                  className="h-6 px-2 text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-                  title="格式化 JSON"
-                >
-                  <Wand2 className="w-3 h-3 mr-1" />
-                  格式化
-                </Button>
+              {/* 展开/收起按钮 - 对有效 JSON 显示 */}
+              {isValidJson && value && !disabled && (
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={toggleExpand}
+                        className="h-6 px-2 text-xs text-gray-600 hover:text-gray-700 hover:bg-gray-100"
+                      >
+                        {isExpanded ? (
+                          <>
+                            <Minimize2 className="w-3 h-3 mr-1" />
+                            收起
+                          </>
+                        ) : (
+                          <>
+                            <ChevronsUpDown className="w-3 h-3 mr-1" />
+                            展开
+                          </>
+                        )}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom">
+                      <p className="text-xs">{isExpanded ? '压缩为单行显示' : '展开结构化显示'}</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
               )}
               <Button
                 variant="ghost"
@@ -170,12 +262,13 @@ export function JsonWidget({ fieldName, value, onChange, disabled = false }: Jso
             </div>
           ) : (
             <div className="flex items-center gap-1">
+              {/* 保存按钮：始终可用，不阻止用户保存 */}
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={handleSave}
-                disabled={!isValidJson}
                 className="h-6 w-6 p-0 text-green-600 hover:text-green-700"
+                title="保存"
               >
                 <Check className="w-3 h-3" />
               </Button>
@@ -184,6 +277,7 @@ export function JsonWidget({ fieldName, value, onChange, disabled = false }: Jso
                 size="sm"
                 onClick={handleCancel}
                 className="h-6 w-6 p-0 text-red-600 hover:text-red-700"
+                title="取消"
               >
                 <X className="w-3 h-3" />
               </Button>
@@ -198,18 +292,21 @@ export function JsonWidget({ fieldName, value, onChange, disabled = false }: Jso
               value={editValue}
               onChange={(e) => setEditValue(e.target.value)}
               className={`flex-1 resize-none font-mono text-xs ${
-                !isValidJson ? 'border-red-300 focus:border-red-500' : ''
+                !editValidation.isValid ? 'border-amber-300 focus:border-amber-500' : ''
               }`}
               placeholder='{"key": "value"}'
             />
-            {!isValidJson && (
-              <p className="text-xs text-red-500 mt-1">JSON 格式无效</p>
+            {!editValidation.isValid && editValidation.error && (
+              <p className="text-xs text-amber-600 mt-1 flex items-center gap-1">
+                <AlertCircle className="w-3 h-3 flex-shrink-0" />
+                <span>JSON 格式可能有误（仍可保存）</span>
+              </p>
             )}
           </div>
         ) : (
           <div className="h-full overflow-auto">
-            {formattedJson ? (
-              <JsonSyntaxHighlight json={formattedJson} />
+            {displayJson ? (
+              <JsonSyntaxHighlight json={displayJson} />
             ) : (
               <div className="text-gray-400 text-sm italic flex items-center justify-center h-full">
                 暂无 JSON 数据

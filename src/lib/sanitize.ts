@@ -83,9 +83,9 @@ const MARKDOWN_CONFIG = {
 export function sanitizeHtml(dirty: string | null | undefined): string {
   if (!dirty) return '';
   
-  // 服务端渲染时返回空字符串（DOMPurify 需要 DOM）
+  // SSR 安全策略：不渲染，等客户端 hydration
   if (typeof window === 'undefined') {
-    return dirty; // 在 SSR 时暂时返回原值，客户端会再次清理
+    return '';
   }
   
   return DOMPurify.sanitize(dirty, DEFAULT_CONFIG);
@@ -96,7 +96,8 @@ export function sanitizeHtml(dirty: string | null | undefined): string {
  */
 export function sanitizeStrict(dirty: string | null | undefined): string {
   if (!dirty) return '';
-  if (typeof window === 'undefined') return dirty;
+  // SSR 安全策略：不渲染，等客户端 hydration
+  if (typeof window === 'undefined') return '';
   
   return DOMPurify.sanitize(dirty, STRICT_CONFIG);
 }
@@ -106,7 +107,8 @@ export function sanitizeStrict(dirty: string | null | undefined): string {
  */
 export function sanitizeMarkdown(dirty: string | null | undefined): string {
   if (!dirty) return '';
-  if (typeof window === 'undefined') return dirty;
+  // SSR 安全策略：不渲染，等客户端 hydration
+  if (typeof window === 'undefined') return '';
   
   return DOMPurify.sanitize(dirty, MARKDOWN_CONFIG);
 }
@@ -116,7 +118,8 @@ export function sanitizeMarkdown(dirty: string | null | undefined): string {
  */
 export function stripHtml(dirty: string | null | undefined): string {
   if (!dirty) return '';
-  if (typeof window === 'undefined') return dirty;
+  // SSR 安全策略：不渲染，等客户端 hydration
+  if (typeof window === 'undefined') return '';
   
   return DOMPurify.sanitize(dirty, { ALLOWED_TAGS: [] });
 }
@@ -129,7 +132,8 @@ export function sanitizeWithConfig(
   config: Record<string, unknown>
 ): string {
   if (!dirty) return '';
-  if (typeof window === 'undefined') return dirty;
+  // SSR 安全策略：不渲染，等客户端 hydration
+  if (typeof window === 'undefined') return '';
   
   return DOMPurify.sanitize(dirty, config);
 }

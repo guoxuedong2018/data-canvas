@@ -10,6 +10,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { LayoutDashboard, RotateCcw, BookTemplate, Check, Loader2, Cloud } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAppStore } from '@/lib/store';
+import { tokenManager } from '@/lib/api';
 import { DashboardCanvas } from './visualize/DashboardCanvas';
 import { WidgetToolbar } from './visualize/WidgetToolbar';
 import { WidgetConfigPanel } from './visualize/WidgetConfigPanel';
@@ -72,8 +73,9 @@ export function VisualizeView() {
     
     setIsLoading(true);
     try {
+      const token = tokenManager.getAccessToken();
       const response = await fetch(`/api/projects/${currentProject.id}/visualize`, {
-        headers: { 'x-user-id': currentUser.id },
+        headers: token ? { 'Authorization': `Bearer ${token}` } : {},
       });
       
       if (response.ok) {
@@ -153,11 +155,14 @@ export function VisualizeView() {
     
     setSaveStatus('saving');
     try {
+      const token = tokenManager.getAccessToken();
       const response = await fetch(`/api/projects/${currentProject.id}/visualize`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
-          userId: currentUser.id,
           config: configToSave,
         }),
       });

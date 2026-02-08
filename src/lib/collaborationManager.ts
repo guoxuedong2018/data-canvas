@@ -209,9 +209,9 @@ export class CollaborationManager {
     }
 
     try {
-      // 将 token 作为查询参数传递
-      const wsUrlWithToken = `${WS_URL}?token=${encodeURIComponent(token)}`;
-      this.ws = new WebSocket(wsUrlWithToken);
+      // 通过 Sec-WebSocket-Protocol 传递 token（避免代理丢弃 query string）
+      // 格式: ["auth", token] - 第一个是固定前缀，第二个是 JWT token
+      this.ws = new WebSocket(WS_URL, ['auth', token]);
 
       this.ws.onopen = () => {
         console.log('[WS] ✅ Connected to', WS_URL);
@@ -656,7 +656,18 @@ export class CollaborationManager {
     this.cachedUsers = [];
 
     // 加入新项目
-    this.sendJoin();
+    if (this.ws?.readyState === WebSocket.OPEN) {
+      this.sendJoin();
+    } else {
+      // WebSocket 还未连接，消息会入队
+      // 但需要确保连接后能发送，所以这里触发重连
+      if (DEBUG) console.log(`[WS] ⏳ WebSocket 未就绪，join 消息入队，尝试重连`);
+      this.sendJoin(); // 入队
+      // 如果没在连接中，触发连接
+      if (!this.isConnecting && (!this.ws || this.ws.readyState === WebSocket.CLOSED)) {
+        this.connect();
+      }
+    }
   }
 
   // 结束会话（用户下线）

@@ -9,11 +9,12 @@ import { CanvasView } from '@/components/CanvasView';
 import { VisualizeView } from '@/components/VisualizeView';
 import { LandingPage } from '@/components/LandingPage';
 import { EmptyProjectsGuide } from '@/components/EmptyProjectsGuide';
+import { PageLoading } from '@/components/ui/LoadingSpinner';
 import { useAppStore } from '@/lib/store';
 import { collaborationManager } from '@/lib/collaborationManager';
 
 export default function Home() {
-  const { viewMode, currentProject, projects, currentProjectId, switchProject, restoreSession, currentUser, reloadCurrentProject, loadHistory, applyCellChanges, applyRowDelete, applyRowAdd, restoreFilters, applyViewConfigChange, loadCellLocks, applyCellLockAdd, applyCellLockRemove } = useAppStore();
+  const { viewMode, currentProject, projects, currentProjectId, switchProject, restoreSession, currentUser, reloadCurrentProject, loadHistory, applyCellChanges, applyRowDelete, applyRowAdd, restoreFilters, applyViewConfigChange, applyFieldsReorder, loadCellLocks, applyCellLockAdd, applyCellLockRemove } = useAppStore();
   const sseRef = useRef<EventSource | null>(null)
   const [isMounted, setIsMounted] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
@@ -114,9 +115,12 @@ export default function Home() {
         }
       } else if (type === 'project-update') {
         // 检查是否为视图配置变更（增量更新，避免全量重载）
-        const { action, viewId, visibleFields } = payload as { action?: string; viewId?: string; visibleFields?: string[] };
+        const { action, viewId, visibleFields, fieldIds } = payload as { action?: string; viewId?: string; visibleFields?: string[]; fieldIds?: string[] };
         if (action === 'update-view' && viewId && Array.isArray(visibleFields)) {
           applyViewConfigChange(viewId, { visibleFields });
+        } else if (action === 'reorder-fields' && Array.isArray(fieldIds)) {
+          // 字段重排序：增量更新，避免全量重载导致闪回
+          applyFieldsReorder(fieldIds);
         } else {
           // 其他项目更新（字段增删等）仍需全量重载（防抖）
           if (reloadTimerRef.current) clearTimeout(reloadTimerRef.current);
@@ -143,7 +147,7 @@ export default function Home() {
       unsubscribe();
       if (reloadTimerRef.current) clearTimeout(reloadTimerRef.current);
     };
-  }, [currentUser, currentProjectId, applyCellChanges, applyRowDelete, applyRowAdd, reloadCurrentProject, applyViewConfigChange, applyCellLockAdd, applyCellLockRemove]);
+  }, [currentUser, currentProjectId, applyCellChanges, applyRowDelete, applyRowAdd, reloadCurrentProject, applyViewConfigChange, applyFieldsReorder, applyCellLockAdd, applyCellLockRemove]);
 
   // 订阅服务端事件（SSE）
   useEffect(() => {
@@ -185,6 +189,11 @@ export default function Home() {
           
           // 视图配置变更：不触发全量重载（WebSocket project-update 已处理增量更新）
           if (type === 'view-updated' || type === 'current-view-changed') {
+            return
+          }
+          
+          // 字段重排序：已通过 WebSocket project-update 增量处理，跳过避免闪回
+          if (type === 'fields-reordered') {
             return
           }
           
@@ -245,13 +254,7 @@ export default function Home() {
 
   // 避免 hydration 错误：仅在客户端挂载后渲染完整内容
   if (!isMounted) {
-    return (
-      <div className="h-screen flex bg-white">
-        <div className="flex-1 flex items-center justify-center">
-          <div className="text-gray-400">Loading...</div>
-        </div>
-      </div>
-    );
+    return <PageLoading text="加载中..." />;
   }
 
   // 未登录状态显示落地页
@@ -261,13 +264,7 @@ export default function Home() {
 
   // 登录中或加载项目中
   if (!currentUser || !isProjectsLoaded) {
-    return (
-      <div className="h-screen flex bg-white">
-        <div className="flex-1 flex items-center justify-center">
-          <div className="text-gray-400">Loading...</div>
-        </div>
-      </div>
-    );
+    return <PageLoading text="加载中..." />;
   }
 
   // 用户已登录但没有任何项目，显示引导页面

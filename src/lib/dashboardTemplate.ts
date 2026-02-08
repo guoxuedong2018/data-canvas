@@ -14,6 +14,7 @@ import type {
   WidgetConfig,
 } from '@/types/visualize';
 import { APP_VERSION, TEMPLATE_VERSION } from '@/types/visualize';
+import { tokenManager } from '@/lib/api';
 
 // ============= 类型定义 =============
 
@@ -680,7 +681,10 @@ export async function fetchTemplates(params?: {
     searchParams.set('offset', String(params.offset));
   }
 
-  const response = await fetch(`/api/templates?${searchParams.toString()}`);
+  const token = tokenManager.getAccessToken();
+  const response = await fetch(`/api/templates?${searchParams.toString()}`, {
+    headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+  });
   if (!response.ok) {
     throw new Error('Failed to fetch templates');
   }
@@ -691,7 +695,10 @@ export async function fetchTemplates(params?: {
  * 获取模板详情
  */
 export async function fetchTemplate(id: string): Promise<DashboardTemplate> {
-  const response = await fetch(`/api/templates/${id}`);
+  const token = tokenManager.getAccessToken();
+  const response = await fetch(`/api/templates/${id}`, {
+    headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+  });
   if (!response.ok) {
     throw new Error('Failed to fetch template');
   }
@@ -714,11 +721,12 @@ export async function publishTemplate(
     sourceProjectName?: string;
   }
 ): Promise<{ id: string }> {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('data_canvas_token') : null;
   const response = await fetch('/api/templates', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'x-user-id': userId,
+      ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
     },
     body: JSON.stringify(data),
   });
@@ -735,10 +743,11 @@ export async function publishTemplate(
 /**
  * 删除模板
  */
-export async function deleteTemplate(id: string, userId: string): Promise<void> {
+export async function deleteTemplate(id: string, _userId: string): Promise<void> {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('data_canvas_token') : null;
   const response = await fetch(`/api/templates/${id}`, {
     method: 'DELETE',
-    headers: { 'x-user-id': userId },
+    headers: token ? { 'Authorization': `Bearer ${token}` } : {},
   });
   
   if (!response.ok) {

@@ -7,7 +7,7 @@
 
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import GridLayout, { Layout } from 'react-grid-layout';
-import { Settings, X, GripVertical } from 'lucide-react';
+import { Settings, X, GripVertical, Copy } from 'lucide-react';
 import { WidgetRenderer } from './WidgetRenderer';
 import type { Widget, LayoutItem, DashboardConfig, DEFAULT_LAYOUT_SIZE } from '@/types/visualize';
 import { DEFAULT_LAYOUT_SIZE as layoutDefaults } from '@/types/visualize';
@@ -119,6 +119,39 @@ export function DashboardCanvas({
     });
   };
 
+  // 复制 Widget
+  const handleCopyWidget = (widget: Widget) => {
+    // 生成新的 Widget ID
+    const newWidgetId = `widget-${Date.now()}`;
+    
+    // 深拷贝 Widget 配置
+    const newWidget: Widget = {
+      ...widget,
+      id: newWidgetId,
+      title: `${widget.title} (副本)`,
+      config: JSON.parse(JSON.stringify(widget.config)),
+    };
+    
+    // 查找原 Widget 的布局信息
+    const originalLayout = config.layout.find(l => l.i === widget.id);
+    
+    // 计算新 Widget 的位置（放在原图表正下方）
+    const newLayoutItem: LayoutItem = {
+      i: newWidgetId,
+      x: originalLayout?.x ?? 0,
+      y: originalLayout ? originalLayout.y + originalLayout.h : 0,
+      w: originalLayout?.w ?? layoutDefaults[widget.type]?.w ?? 6,
+      h: originalLayout?.h ?? layoutDefaults[widget.type]?.h ?? 4,
+      minW: originalLayout?.minW ?? layoutDefaults[widget.type]?.minW ?? 2,
+      minH: originalLayout?.minH ?? layoutDefaults[widget.type]?.minH ?? 2,
+    };
+    
+    onConfigChange({
+      widgets: [...config.widgets, newWidget],
+      layout: [...config.layout, newLayoutItem],
+    });
+  };
+
   if (config.widgets.length === 0) {
     return (
       <div ref={containerRef} className="h-full w-full flex items-center justify-center text-gray-400">
@@ -174,6 +207,13 @@ export function DashboardCanvas({
               </div>
               {isEditing && (
                 <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => handleCopyWidget(widget)}
+                    className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded transition-colors"
+                    title="复制"
+                  >
+                    <Copy className="w-3.5 h-3.5 text-gray-500" />
+                  </button>
                   <button
                     onClick={() => onEditWidget(widget)}
                     className="p-1 hover:bg-gray-200 dark:hover:bg-gray-700 rounded transition-colors"

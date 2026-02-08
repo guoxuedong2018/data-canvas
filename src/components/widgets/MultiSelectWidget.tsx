@@ -1,11 +1,18 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { List, Edit2, Check, X } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { useMemo, useRef, useState } from 'react';
+import { List, ChevronDown, X } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { MultiSelect } from '@/components/ui/multi-select';
+import {
+  MultiSelectDropdown,
+  parseMultiSelectValue,
+  serializeMultiSelectValue,
+  getOptionColor,
+  type SingleSelectOption,
+} from '@/components/ui/select-core';
+import { cn } from '@/lib/utils';
 
 interface MultiSelectWidgetProps {
   fieldName: string;
@@ -16,123 +23,102 @@ interface MultiSelectWidgetProps {
 }
 
 export function MultiSelectWidget({ fieldName, value, onChange, options = [], disabled = false }: MultiSelectWidgetProps) {
-  const [isEditing, setIsEditing] = useState(false);
-  
+  const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
   // 解析当前值为数组
-  const selectedValues = useMemo(() => {
-    if (!value) return [];
-    try {
-      const parsed = JSON.parse(value);
-      return Array.isArray(parsed) ? parsed : [value];
-    } catch {
-      // 兼容逗号分隔的旧格式
-      return value.split(',').map(v => v.trim()).filter(Boolean);
-    }
-  }, [value]);
+  const selectedValues = useMemo(() => parseMultiSelectValue(value), [value]);
 
-  const [editValues, setEditValues] = useState<string[]>(selectedValues);
-
-  const handleStartEdit = () => {
-    if (disabled) return;
-    setEditValues(selectedValues);
-    setIsEditing(true);
-  };
-
-  const handleSave = () => {
-    onChange(JSON.stringify(editValues));
-    setIsEditing(false);
-  };
-
-  const handleCancel = () => {
-    setEditValues(selectedValues);
-    setIsEditing(false);
-  };
-
-  // 获取选项的显示颜色
-  const getOptionColor = (option: string, index: number) => {
-    const colors = [
-      'bg-blue-100 text-blue-800 border-blue-200',
-      'bg-green-100 text-green-800 border-green-200',
-      'bg-yellow-100 text-yellow-800 border-yellow-200',
-      'bg-purple-100 text-purple-800 border-purple-200',
-      'bg-pink-100 text-pink-800 border-pink-200',
-      'bg-indigo-100 text-indigo-800 border-indigo-200',
-      'bg-red-100 text-red-800 border-red-200',
-      'bg-orange-100 text-orange-800 border-orange-200',
-    ];
-    const optionIndex = options.indexOf(option);
-    return colors[(optionIndex >= 0 ? optionIndex : index) % colors.length];
-  };
-
-  // 转换为 MultiSelect 需要的格式
-  const multiSelectOptions = options.map(opt => ({
+  // 转换为通用格式
+  const selectOptions: SingleSelectOption[] = options.map(opt => ({
     label: opt,
     value: opt,
   }));
 
+  // 处理选中值变化
+  const handleChange = (newValues: string[]) => {
+    onChange(serializeMultiSelectValue(newValues));
+  };
+
+  // 清除全部
+  const handleClearAll = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    onChange(serializeMultiSelectValue([]));
+  };
+
   return (
     <Card className="h-full flex flex-col overflow-hidden">
       <CardHeader className="pb-2 flex-shrink-0">
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-sm font-medium text-gray-700 flex items-center gap-2">
-            <List className="w-4 h-4" />
-            {fieldName}
-          </CardTitle>
-          {!isEditing ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleStartEdit}
-              className="h-6 w-6 p-0"
-              disabled={disabled}
-            >
-              <Edit2 className="w-3 h-3" />
-            </Button>
-          ) : (
-            <div className="flex items-center gap-1">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleSave}
-                className="h-6 w-6 p-0 text-green-600 hover:text-green-700"
-              >
-                <Check className="w-3 h-3" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleCancel}
-                className="h-6 w-6 p-0 text-red-600 hover:text-red-700"
-              >
-                <X className="w-3 h-3" />
-              </Button>
-            </div>
+        <CardTitle className="text-sm font-medium text-gray-700 flex items-center gap-2">
+          <List className="w-4 h-4" />
+          {fieldName}
+          {selectedValues.length > 0 && (
+            <span className="text-xs font-normal text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded-full">
+              {selectedValues.length}
+            </span>
           )}
-        </div>
+        </CardTitle>
       </CardHeader>
-      <CardContent className="flex-1 min-h-0 overflow-auto">
-        {isEditing ? (
-          <MultiSelect
-            options={multiSelectOptions}
-            selected={editValues}
-            onChange={setEditValues}
-            placeholder="选择选项..."
-          />
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            {selectedValues.length > 0 ? (
-              selectedValues.map((val, index) => (
+      <CardContent className="flex-1 min-h-0 space-y-3">
+        {/* 下拉选择器 */}
+        <Button
+          ref={triggerRef}
+          type="button"
+          variant="outline"
+          onClick={() => !disabled && setOpen(!open)}
+          disabled={disabled}
+          className={cn(
+            'w-full justify-between h-9 text-sm font-normal',
+            selectedValues.length === 0 && 'text-muted-foreground'
+          )}
+        >
+          <span className="truncate">
+            {selectedValues.length === 0 
+              ? '选择选项...' 
+              : `已选择 ${selectedValues.length} 项`}
+          </span>
+          <div className="flex items-center gap-1">
+            {selectedValues.length > 0 && !disabled && (
+              <X
+                className="h-4 w-4 opacity-50 hover:opacity-100"
+                onClick={handleClearAll}
+              />
+            )}
+            <ChevronDown className="h-4 w-4 opacity-50" />
+          </div>
+        </Button>
+
+        <MultiSelectDropdown
+          options={selectOptions}
+          values={selectedValues}
+          onChange={handleChange}
+          open={open}
+          onOpenChange={setOpen}
+          triggerRef={triggerRef}
+          searchPlaceholder="搜索选项..."
+          emptyText="无匹配项"
+        />
+
+        {/* 已选中的标签展示 */}
+        {selectedValues.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {selectedValues.map(val => {
+              // 跳过空值（防御性编程）
+              if (!val || !val.trim()) return null;
+              
+              const index = options.indexOf(val);
+              // 传入原始 index，getOptionColor 会处理 -1 的情况（历史遗留数据）
+              const colorSet = getOptionColor(val, index);
+              return (
                 <Badge
                   key={val}
-                  variant="outline"
-                  className={`${getOptionColor(val, index)} border`}
+                  variant="secondary"
+                  className={cn(colorSet.bg, colorSet.text, 'border-0 text-xs')}
                 >
                   {val}
                 </Badge>
-              ))
-            ) : (
-              <span className="text-gray-400 italic text-sm">未选择</span>
-            )}
+              );
+            })}
           </div>
         )}
       </CardContent>

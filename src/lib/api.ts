@@ -84,15 +84,10 @@ async function request<T>(
     ...(options.headers as Record<string, string>),
   }
 
-  // 优先使用 JWT token
+  // 使用 JWT token 认证
   const token = tokenManager.getAccessToken()
-  if (token && !apiOptions.skipAuth) {
+  if (token) {
     headers['Authorization'] = `Bearer ${token}`
-  }
-  
-  // 兼容旧版 x-user-id（过渡期间）
-  if (apiOptions.userId) {
-    headers['x-user-id'] = apiOptions.userId
   }
 
   let response = await fetch(`${BASE_URL}${path}`, {
@@ -121,7 +116,9 @@ async function request<T>(
       })
     } else {
       tokenManager.clear()
-      throw new Error('Session expired, please login again')
+      // 使用自定义错误类型，便于 error.tsx 识别
+      const { AuthenticationError } = await import('./errors')
+      throw new AuthenticationError('会话已过期，请重新登录')
     }
   }
 
@@ -143,11 +140,28 @@ async function request<T>(
 export const userApi = {
   getAll: () => request<any[]>('/users'),
   
-  create: (data: { email: string; name: string; password: string }) =>
-    request<any>('/users', {
+  create: async (data: { email: string; name: string; password: string }) => {
+    // 先注册
+    const user = await request<any>('/users', {
       method: 'POST',
       body: JSON.stringify(data),
-    }),
+    }, { skipAuth: true })
+    
+    // 注册成功后自动登录获取 Token
+    const loginResult = await request<any>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email: data.email, password: data.password }),
+    }, { skipAuth: true })
+    
+    // 存储 Token
+    if (loginResult.accessToken) {
+      tokenManager.setTokens(loginResult.accessToken, loginResult.refreshToken)
+    } else if (loginResult.token) {
+      tokenManager.setTokens(loginResult.token)
+    }
+    
+    return user
+  },
   
   login: async (email: string, password: string) => {
     const result = await request<any>('/auth/login', {
@@ -216,6 +230,39 @@ export const projectApi = {
     request<void>(`/projects/${projectId}`, {
       method: 'DELETE',
     }, { userId }),
+
+  // 强制布局 API
+  getEnforcedLayout: (projectId: string, userId: string) =>
+    request<{
+      enforcedLayout: any;
+      enforcedLayoutEnabled: boolean;
+      isOwner: boolean;
+    }>(`/projects/${projectId}/enforced-layout`, {}, { userId }),
+
+  setEnforcedLayout: (
+    projectId: string,
+    data: {
+      enabled: boolean;
+      layout?: Record<string, { x: number; y: number; w: number; h: number }>;
+      containers?: any[];
+      fields?: any[];
+      userName?: string;
+    },
+    userId: string
+  ) =>
+    request<{
+      success: boolean;
+      enforcedLayout: any;
+      enforcedLayoutEnabled: boolean;
+    }>(`/projects/${projectId}/enforced-layout`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }, { userId }),
+
+  disableEnforcedLayout: (projectId: string, userId: string) =>
+    request<{ success: boolean }>(`/projects/${projectId}/enforced-layout`, {
+      method: 'DELETE',
+    }, { userId }),
 }
 
 // View API - 轻量级视图配置更新
@@ -276,6 +323,13 @@ export const fieldApi = {
     request<any>(`/projects/${projectId}/fields?fieldId=${fieldId}`, {
       method: 'DELETE',
     }, { userId }),
+  
+  // 重排序字段
+  reorder: (projectId: string, fieldIds: string[], userId: string) =>
+    request<{ success: boolean }>(`/projects/${projectId}/fields`, {
+      method: 'PUT',
+      body: JSON.stringify({ fieldIds }),
+    }, { userId }),
 }
 
 // 单元格更新响应类型
@@ -295,15 +349,16 @@ export const cellApi = {
     rowId: string, 
     fieldId: string, 
     value: unknown, 
-    userId: string
+    _userId: string  // 保留参数以兼容调用方，但不再使用
   ): Promise<CellUpdateResponse> => {
     const body: Record<string, unknown> = { rowId, fieldId, value };
+    const token = tokenManager.getAccessToken();
     
     const response = await fetch(`/api/projects/${projectId}/cells`, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',
-        'x-user-id': userId,
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
       },
       body: JSON.stringify(body),
     });
@@ -414,4 +469,86 @@ export const initApi = {
   
   getTestAccounts: () =>
     request<any[]>('/init'),
+}
+
+// Public Share API
+export interface PublicShareData {
+  token: string
+  url: string
+  expiresAt: string | null
+}
+
+export interface PublicShareView {
+  isValid: boolean
+  invalidReason?: string
+  projectId?: string
+  projectName?: string
+  rowId?: string
+  rowOrder?: number
+  values?: Record<string, unknown>
+  metadata?: Record<string, { highlights?: unknown[] } | unknown> // 包含 highlights 等 cell metadata
+  fields?: Array<{
+    id: string
+    name: string
+    type: string
+    componentType: string
+    config: unknown
+    layoutX: number
+    layoutY: number
+    layoutW: number
+    layoutH: number
+  }>
+  // 强制布局信息（如果项目启用了强制布局）
+  enforcedLayout?: {
+    layout: Record<string, { x: number; y: number; w: number; h: number }>
+    containers: Array<{
+      id: string
+      name: string
+      layout: { x: number; y: number; w: number; h: number }
+      fieldIds: string[]
+      fieldLayouts?: Array<{ fieldId: string; x: number; y: number; w: number; h: number }>
+      scrollDirection?: string
+      innerLayout?: string
+      style?: Record<string, unknown>
+      // 嵌套容器相关
+      childContainerIds?: string[]
+      childContainerLayouts?: Array<{ containerId: string; x: number; y: number; w: number; h: number }>
+      parentContainerId?: string
+      syncChildScroll?: boolean
+    }>
+    fields: Array<{ id: string; name: string; type: string; componentType?: string; config?: unknown }>
+  } | null
+  sharedBy?: string
+  createdAt?: string
+  expiresAt?: string | null
+  viewCount?: number
+  // 当前用户的项目成员状态（已登录时返回）
+  currentUserMembership?: {
+    isMember: boolean
+    role?: string
+    ownerName?: string
+  } | null
+}
+
+export const publicShareApi = {
+  // 创建公开分享链接
+  create: (projectId: string, rowId: string, expiresInDays?: number) =>
+    request<PublicShareData>('/shares', {
+      method: 'POST',
+      body: JSON.stringify({ projectId, rowId, expiresInDays }),
+    }),
+  
+  // 获取公开分享数据（无需登录）
+  get: (token: string) =>
+    request<PublicShareView>(`/shares/${token}`, {}, { skipAuth: true }),
+  
+  // 获取用户创建的分享列表
+  list: (projectId?: string) =>
+    request<Array<{ id: string; token: string; projectId: string; rowId: string; viewCount: number; createdAt: string; expiresAt: string | null; isActive: boolean }>>(
+      `/shares${projectId ? `?projectId=${projectId}` : ''}`
+    ),
+  
+  // 禁用分享链接
+  disable: (token: string) =>
+    request<void>(`/shares/${token}`, { method: 'DELETE' }),
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, Suspense } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Sidebar } from '@/components/Sidebar';
 import { TopBar } from '@/components/TopBar';
@@ -8,20 +8,26 @@ import { TableView } from '@/components/TableView';
 import { CanvasView } from '@/components/CanvasView';
 import { VisualizeView } from '@/components/VisualizeView';
 import { EmptyProjectsGuide } from '@/components/EmptyProjectsGuide';
+import { PageLoading } from '@/components/ui/LoadingSpinner';
 import { useAppStore } from '@/lib/store';
 import { collaborationManager } from '@/lib/collaborationManager';
+import { useUrlParams } from '@/lib/hooks/useUrlParams';
 
 export default function ProjectPage() {
   const params = useParams();
   const router = useRouter();
   const projectIdFromUrl = params.projectId as string;
   
-  const { viewMode, currentProject, projects, currentProjectId, switchProject, restoreSession, currentUser, reloadCurrentProject, loadHistory, applyCellChanges, applyRowDelete, applyRowAdd, restoreFilters, loadProjects, applyViewConfigChange, loadCellLocks, applyCellLockAdd, applyCellLockRemove } = useAppStore();
+  const { viewMode, currentProject, projects, currentProjectId, switchProject, restoreSession, currentUser, reloadCurrentProject, loadHistory, applyCellChanges, applyRowDelete, applyRowAdd, restoreFilters, loadProjects, applyViewConfigChange, applyFieldsReorder, loadCellLocks, applyCellLockAdd, applyCellLockRemove, isLoading, hasLoadedProject } = useAppStore();
   const sseRef = useRef<EventSource | null>(null)
   const [isMounted, setIsMounted] = useState(false)
   const [isProjectLoaded, setIsProjectLoaded] = useState(false)
   const [isSessionRestored, setIsSessionRestored] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  
+  // URL 参数同步（项目加载完成后启用）
+  const urlParamsEnabled = isProjectLoaded && !!currentProject;
+  useUrlParams(projectIdFromUrl, urlParamsEnabled);
 
   // 确保客户端已挂载
   useEffect(() => {
@@ -93,7 +99,8 @@ export default function ProjectPage() {
     return () => {
       collaborationManager.endSession();
     }
-  }, [currentUser]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentUser]); // 仅在用户变化时重新启动会话
 
   // 切换项目时更新协作会话
   useEffect(() => {
@@ -127,9 +134,12 @@ export default function ProjectPage() {
         }
       } else if (type === 'project-update') {
         // 检查是否为视图配置变更（增量更新，避免全量重载）
-        const { action, viewId, visibleFields } = payload as { action?: string; viewId?: string; visibleFields?: string[] };
+        const { action, viewId, visibleFields, fieldIds } = payload as { action?: string; viewId?: string; visibleFields?: string[]; fieldIds?: string[] };
         if (action === 'update-view' && viewId && Array.isArray(visibleFields)) {
           applyViewConfigChange(viewId, { visibleFields });
+        } else if (action === 'reorder-fields' && Array.isArray(fieldIds)) {
+          // 字段重排序：增量更新，避免全量重载导致闪回
+          applyFieldsReorder(fieldIds);
         } else {
           // 其他项目更新（字段增删等）仍需全量重载
           reloadCurrentProject?.();
@@ -192,6 +202,11 @@ export default function ProjectPage() {
             return
           }
           
+          // 字段重排序：已通过 WebSocket project-update 增量处理，跳过避免闪回
+          if (type === 'fields-reordered') {
+            return
+          }
+          
           // 行增删：已通过 WebSocket row-update 增量处理，无需全量重载
           if (type === 'rows-added' || type === 'rows-removed') {
             // 跳过，已通过 WebSocket row-update 处理
@@ -237,24 +252,15 @@ export default function ProjectPage() {
 
   // 避免 hydration 错误
   if (!isMounted) {
-    return (
-      <div className="h-screen flex bg-white">
-        <div className="flex-1 flex items-center justify-center">
-          <div className="text-gray-400">Loading...</div>
-        </div>
-      </div>
-    );
+    return <PageLoading text="加载中..." />;
   }
 
-  // 会话恢复中或项目加载中
-  if (!isSessionRestored || !isProjectLoaded) {
-    return (
-      <div className="h-screen flex bg-white">
-        <div className="flex-1 flex items-center justify-center">
-          <div className="text-gray-400">Loading...</div>
-        </div>
-      </div>
-    );
+  // 首次加载：会话恢复中、项目列表加载中、首次项目数据加载中 → 页面级 Loading
+  // hasLoadedProject 存在 store 中，切换路由不会重置
+  const showPageLoading = !isSessionRestored || !isProjectLoaded || (!hasLoadedProject && isLoading);
+  
+  if (showPageLoading) {
+    return <PageLoading text="加载中..." />;
   }
 
   // 用户已登录但没有任何项目，显示引导页面

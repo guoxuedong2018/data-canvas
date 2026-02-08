@@ -16,6 +16,8 @@ model User {
   isAdmin        Boolean         @default(false)
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
+
+  
   historyEntries HistoryEntry[]
   ownedProjects  Project[]       @relation("ProjectOwner")
   projectMembers ProjectMember[]
@@ -30,6 +32,11 @@ model Project {
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
   ownerId         String?
+  
+  // 强制布局配置（Owner 设置，所有成员强制应用）
+  enforcedLayout        Json?     // { layout, containers, fields, updatedAt, updatedBy }
+  enforcedLayoutEnabled Boolean   @default(false)
+  
   fields          Field[]
   history         HistoryEntry[]
   owner           User?           @relation("ProjectOwner", fields: [ownerId], references: [id])
@@ -37,6 +44,7 @@ model Project {
   rows            Row[]
   views           View[]
   cellLocks       CellLock[]
+  inviteLinks     ProjectInviteLink[]
 }
 
 model ProjectMember {
@@ -199,4 +207,42 @@ model DashboardTemplate {
   @@index([category])
   @@index([authorId])
   @@index([useCount])
+}
+
+// ============= 项目邀请链接 =============
+
+model ProjectInviteLink {
+  id          String    @id @default(cuid())
+  token       String    @unique @default(cuid())  // 邀请令牌
+  projectId   String
+  createdBy   String                               // 邀请人 userId
+  expiresAt   DateTime?                            // 过期时间（默认 3 天）
+  maxUses     Int?                                 // 最大使用次数（可选）
+  useCount    Int       @default(0)               // 已使用次数
+  isActive    Boolean   @default(true)            // 是否有效
+  createdAt   DateTime  @default(now())
+  
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  
+  @@index([projectId])
+  @@index([token])
+}
+
+// ============= 公开分享（无需登录查看） =============
+
+model PublicShare {
+  id          String    @id @default(cuid())
+  token       String    @unique @default(cuid())  // 短链接 token
+  projectId   String
+  rowId       String                               // 分享的行 ID
+  createdBy   String                               // 创建者 userId
+  createdByName String?                            // 创建者名称（冗余存储）
+  expiresAt   DateTime?                            // 过期时间（可选）
+  viewCount   Int       @default(0)               // 查看次数
+  isActive    Boolean   @default(true)            // 是否有效
+  createdAt   DateTime  @default(now())
+  
+  @@index([projectId])
+  @@index([token])
+  @@index([rowId])
 }
