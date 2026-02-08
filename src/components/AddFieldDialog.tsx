@@ -20,9 +20,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+} from '@/components/ui/dropdown-menu';
 import { useAppStore } from '@/lib/store';
 import { generateUniqueFieldName } from '@/lib/utils';
 import { notify } from '@/lib/notify';
+import { FieldTypeIcon, displayFieldTypes, inputFieldTypes } from '@/components/FieldTypeIcon';
 import type { FieldType, ComponentType, FieldDefinition } from '@/types';
 
 interface AddFieldDialogProps {
@@ -30,20 +35,22 @@ interface AddFieldDialogProps {
   trigger?: React.ReactNode;
 }
 
-const fieldTypeOptions: { value: FieldType; label: string; component: ComponentType }[] = [
-  { value: 'text', label: 'Text', component: 'textarea' },
-  { value: 'markdown', label: 'Markdown', component: 'markdown-editor' },
-  { value: 'url', label: 'URL', component: 'input' },
-  { value: 'image', label: 'Image', component: 'image-viewer' },
-  { value: 'images', label: 'Image Gallery', component: 'image-gallery' },
-  { value: 'video', label: 'Video', component: 'video-player' },
-  { value: 'audio', label: 'Audio', component: 'audio-player' },
-  { value: 'iframe', label: 'iFrame', component: 'iframe-embed' },
-  { value: 'number', label: 'Number', component: 'number-input' },
-  { value: 'single-select', label: 'Single Select', component: 'select' },
-  { value: 'multi-select', label: 'Multi Select', component: 'multi-select' },
-  { value: 'assignee', label: 'Assignee', component: 'assignee-select' },
-];
+// 类型到组件的映射
+const fieldTypeToComponent: Record<FieldType, ComponentType> = {
+  'text': 'textarea',
+  'markdown': 'markdown-editor',
+  'url': 'input',
+  'image': 'image-viewer',
+  'images': 'image-gallery',
+  'video': 'video-player',
+  'audio': 'audio-player',
+  'iframe': 'iframe-embed',
+  'number': 'number-input',
+  'single-select': 'select',
+  'multi-select': 'multi-select',
+  'json': 'json-editor',
+  'assignee': 'assignee-select',
+};
 
 export function AddFieldDialog({ onAddField, trigger }: AddFieldDialogProps) {
   const { currentProject } = useAppStore();
@@ -54,7 +61,7 @@ export function AddFieldDialog({ onAddField, trigger }: AddFieldDialogProps) {
   const handleSubmit = () => {
     if (!fieldName.trim()) return;
 
-    const selectedType = fieldTypeOptions.find(t => t.value === fieldType) || fieldTypeOptions[0];
+    const componentType = fieldTypeToComponent[fieldType] || 'textarea';
     
     // 检查字段名是否重复，自动生成唯一名称
     const existingNames = currentProject?.fields.map(f => f.name) || [];
@@ -69,7 +76,7 @@ export function AddFieldDialog({ onAddField, trigger }: AddFieldDialogProps) {
       id: `field-${Date.now()}`,
       name: uniqueName,
       type: fieldType,
-      componentType: selectedType.component,
+      componentType: componentType,
       isPinned: false,
       config: {
         tool: 'user-input',
@@ -132,9 +139,23 @@ export function AddFieldDialog({ onAddField, trigger }: AddFieldDialogProps) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {fieldTypeOptions.map(option => (
+                <DropdownMenuLabel className="px-2 py-1.5 text-xs font-semibold">信息展示</DropdownMenuLabel>
+                {displayFieldTypes.map(option => (
                   <SelectItem key={option.value} value={option.value}>
-                    {option.label}
+                    <div className="flex items-center gap-2">
+                      <FieldTypeIcon type={option.value} size="sm" />
+                      <span>{option.label}</span>
+                    </div>
+                  </SelectItem>
+                ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="px-2 py-1.5 text-xs font-semibold">数据输入</DropdownMenuLabel>
+                {inputFieldTypes.map(option => (
+                  <SelectItem key={option.value} value={option.value}>
+                    <div className="flex items-center gap-2">
+                      <FieldTypeIcon type={option.value} size="sm" />
+                      <span>{option.label}</span>
+                    </div>
                   </SelectItem>
                 ))}
               </SelectContent>

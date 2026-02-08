@@ -65,12 +65,14 @@ export async function PUT(
 ) {
   try {
     const { id } = await params
-    const body = await request.json()
-    const { userId, config } = body
+    const userId = getAuthenticatedUserId(request)
 
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
+
+    const body = await request.json()
+    const { config } = body
 
     // 检查项目是否存在及权限
     const project = await prisma.project.findUnique({

@@ -379,20 +379,9 @@ function formatProject(project: any) {
   const data: DataRow[] = (project.rows || []).map((row: any) => {
     const rowData: DataRow = { id: row.id }
     row.cells.forEach((cell: any) => {
-      // 尝试解析 JSON 值（数组用于多选字段，对象用于 Assignee 等复杂字段）
-      let value = cell.value;
-      if (typeof value === 'string') {
-        const trimmed = value.trim();
-        if ((trimmed.startsWith('[') && trimmed.endsWith(']')) ||
-            (trimmed.startsWith('{') && trimmed.endsWith('}'))) {
-          try {
-            value = JSON.parse(trimmed);
-          } catch {
-            // 保持原始字符串
-          }
-        }
-      }
-      rowData[cell.fieldId] = value;
+      // 保持原始字符串值，不自动解析 JSON
+      // 前端组件会根据需要自行解析和展示，避免对象被 String() 转换为 [object Object]
+      rowData[cell.fieldId] = cell.value;
     })
     return rowData
   })
@@ -498,6 +487,9 @@ function formatProjectWithoutRows(project: any, rowCount: number) {
     views,
     members,
     history,
+    // 强制布局配置
+    enforcedLayout: project.enforcedLayout || null,
+    enforcedLayoutEnabled: project.enforcedLayoutEnabled || false,
     // 额外元数据
     _rowCount: rowCount,
     _usePagination: true

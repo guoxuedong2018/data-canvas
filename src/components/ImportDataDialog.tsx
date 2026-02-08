@@ -34,7 +34,7 @@ interface ParsedCellValue {
 
 /**
  * 安全地将任意值转换为字符串
- * 处理各种边缘情况避免崩溃
+ * 处理各种边缘情况避免崩溃，特别是 SheetJS 超链接对象
  */
 function safeStringify(val: unknown): string {
   if (val === null || val === undefined) return '';
@@ -47,14 +47,25 @@ function safeStringify(val: unknown): string {
       return '';
     }
   }
-  // 对象类型尝试 JSON 序列化
+  // 对象类型处理
   if (typeof val === 'object') {
     try {
+      const obj = val as Record<string, unknown>;
+      
+      // 只处理 SheetJS 超链接特定格式: { Target: '...', Tooltip?: '...' }
+      // 这种格式是 SheetJS 内部解析超链接时产生的，不是用户数据
+      if ('Target' in obj && typeof obj.Target === 'string' && 
+          (Object.keys(obj).length <= 2) && 
+          (!('Tooltip' in obj) || typeof obj.Tooltip === 'string' || obj.Tooltip === undefined)) {
+        return obj.Target;
+      }
+      
       // 检查是否有 toString 方法且不是默认的 [object Object]
       const str = String(val);
       if (str && str !== '[object Object]') {
         return str;
       }
+      // 其他对象正常 JSON 序列化（保留用户存储的 JSON 内容）
       return JSON.stringify(val);
     } catch {
       return '';
@@ -89,45 +100,63 @@ function parseSheetJSCellValue(
       return { value: '', isHyperlink: false };
     }
 
-    // 获取显示文本
+    // 所见即所得：只提取 Excel 中显示的文本内容
     let displayText = '';
     
-    // SheetJS Cell 对象格式: { t: type, v: value, w: formatted }
+    // SheetJS Cell 对象格式: { t: type, v: value, w: formatted, l: hyperlink }
     if (typeof cellValue === 'object' && cellValue !== null && !Array.isArray(cellValue)) {
       const cell = cellValue as Record<string, unknown>;
-      // 优先使用格式化后的值 (w)，其次是原始值 (v)
-      if (cell.w !== undefined) {
-        displayText = safeStringify(cell.w);
-      } else if (cell.v !== undefined) {
-        displayText = safeStringify(cell.v);
+      
+      // 检查是否是 SheetJS Cell 格式（有 t, v, w 等属性）
+      const isSheetJSCell = 't' in cell || 'v' in cell || 'w' in cell;
+      
+      if (isSheetJSCell) {
+        // 优先使用格式化后的显示值 (w)，这就是 Excel 中用户看到的内容
+        if (cell.w !== undefined && typeof cell.w === 'string') {
+          displayText = cell.w;
+        } else if (cell.v !== undefined) {
+          // 其次使用原始值 (v)
+          if (typeof cell.v === 'string') {
+            displayText = cell.v;
+          } else if (typeof cell.v === 'number' || typeof cell.v === 'boolean') {
+            displayText = String(cell.v);
+          } else if (Array.isArray(cell.v)) {
+            // v 是数组时，JSON 序列化
+            displayText = JSON.stringify(cell.v);
+          } else if (typeof cell.v === 'object' && cell.v !== null) {
+            // v 是对象时（富文本等），尝试提取文本
+            const vObj = cell.v as Record<string, unknown>;
+            if ('richText' in vObj && Array.isArray(vObj.richText)) {
+              displayText = (vObj.richText as Array<{ text?: string }>)
+                .map(rt => rt.text || '')
+                .join('');
+            } else {
+              // 兜底：JSON 序列化
+              displayText = JSON.stringify(cell.v);
+            }
+          } else {
+            // 其他类型（如 Symbol 等），尝试转字符串
+            displayText = String(cell.v);
+          }
+        }
       } else {
-        displayText = safeStringify(cellValue);
+        // 非 SheetJS Cell 格式的对象（可能是用户的 JSON 数据），直接 JSON 序列化
+        displayText = JSON.stringify(cellValue);
       }
+    } else if (Array.isArray(cellValue)) {
+      // 数组类型，JSON 序列化
+      displayText = JSON.stringify(cellValue);
     } else {
+      // 非对象类型，直接转字符串
       displayText = safeStringify(cellValue);
     }
 
-    // 处理超链接
-    if (hyperlink && hyperlink.Target) {
-      const url = hyperlink.Target;
-      const text = displayText || url;
-      
-      // 如果显示文本和链接相同或文本为空，只返回 URL 字符串
-      if (!text || text === url) {
-        return { value: url, isHyperlink: true, text: url, url };
-      }
-      
-      // 显示文本和链接不同，返回 JSON 格式以保存两者
-      return {
-        value: JSON.stringify({ text, url }),
-        isHyperlink: true,
-        text,
-        url
-      };
-    }
+    // 标记是否有超链接（用于字段类型检测），但值始终是显示文本
+    const hasHyperlink = !!(hyperlink?.Target) || 
+      (typeof cellValue === 'object' && cellValue !== null && 
+       'l' in (cellValue as Record<string, unknown>));
 
-    // 无超链接，返回普通文本
-    return { value: displayText, isHyperlink: false };
+    return { value: displayText, isHyperlink: hasHyperlink };
     
   } catch (error) {
     // 任何解析错误都返回空值，不要让应用崩溃
@@ -338,14 +367,10 @@ export function ImportDataDialog({ onImport, trigger, disabled, currentProjectNa
       // Excel 文件处理 (.xlsx, .xls) - 使用 SheetJS
       const reader = new FileReader();
       reader.onload = async (e) => {
-        console.log('[Excel Import] Step 1: FileReader onload triggered');
-        
         try {
           const arrayBuffer = e.target?.result as ArrayBuffer;
-          console.log('[Excel Import] Step 2: ArrayBuffer size:', arrayBuffer?.byteLength);
           
           // 使用 SheetJS 读取 Excel 文件
-          console.log('[Excel Import] Step 3: Reading with SheetJS...');
           const data = new Uint8Array(arrayBuffer);
           const workbook = XLSX.read(data, { 
             type: 'array',
@@ -353,8 +378,6 @@ export function ImportDataDialog({ onImport, trigger, disabled, currentProjectNa
             cellFormula: false, // 不解析公式，只要值
             cellDates: true,    // 保留日期格式化文本 (cell.w)
           });
-          
-          console.log('[Excel Import] Step 4: Workbook loaded, sheets:', workbook.SheetNames);
           
           // 获取第一个工作表
           const sheetName = workbook.SheetNames[0];
@@ -364,8 +387,6 @@ export function ImportDataDialog({ onImport, trigger, disabled, currentProjectNa
             alert('Excel 文件为空');
             return;
           }
-          
-          console.log('[Excel Import] Step 5: Got worksheet:', sheetName);
           
           // 获取超链接映射 (SheetJS 存储超链接在 worksheet['!hyperlinks'] 或单元格的 l 属性)
           const hyperlinkMap = new Map<string, { Target?: string; Tooltip?: string }>();
@@ -389,11 +410,8 @@ export function ImportDataDialog({ onImport, trigger, disabled, currentProjectNa
             }
           });
           
-          console.log('[Excel Import] Step 6: Found hyperlinks:', hyperlinkMap.size);
-          
           // 获取工作表范围
           const range = XLSX.utils.decode_range(worksheet['!ref'] || 'A1');
-          console.log('[Excel Import] Step 7: Sheet range:', range);
           
           // 解析数据
           const parsedData: ParsedCellValue[][] = [];
@@ -408,14 +426,6 @@ export function ImportDataDialog({ onImport, trigger, disabled, currentProjectNa
               const cell = worksheet[cellRef];
               const hyperlink = hyperlinkMap.get(cellRef);
               
-              // 调试：打印前几行单元格信息
-              if (rowNum <= 2) {
-                console.log(`[Excel Import] Cell ${cellRef}:`, 
-                  'value:', cell?.v,
-                  'type:', cell?.t,
-                  'hyperlink:', hyperlink?.Target ? 'yes' : 'no');
-              }
-              
               const parsed = parseSheetJSCellValue(cell, hyperlink);
               parsedRow.push(parsed);
               rowData.push(parsed.value);
@@ -424,8 +434,6 @@ export function ImportDataDialog({ onImport, trigger, disabled, currentProjectNa
             parsedData.push(parsedRow);
             jsonData.push(rowData);
           }
-          
-          console.log('[Excel Import] Step 8: Parsing completed, total rows:', jsonData.length);
 
           if (jsonData.length === 0) {
             alert('Excel 文件为空');
@@ -495,7 +503,9 @@ export function ImportDataDialog({ onImport, trigger, disabled, currentProjectNa
 
             headers.forEach((_header, colIndex) => {
               const fieldId = fields[colIndex].id;
-              const cellValue = String((row as unknown[])[colIndex] || '');
+              const rawValue = (row as unknown[])[colIndex];
+              // 安全转换：对象需要 JSON 序列化，避免 [object Object]
+              const cellValue = safeStringify(rawValue);
               dataRow[fieldId] = cellValue;
             });
 
@@ -550,7 +560,9 @@ export function ImportDataDialog({ onImport, trigger, disabled, currentProjectNa
         excelHeaders.forEach((header, colIndex) => {
           const fieldId = fieldNameToId.get(header.toLowerCase().trim());
           if (fieldId) {
-            const cellValue = String((row as unknown[])[colIndex] || '');
+            const rawValue = (row as unknown[])[colIndex];
+            // 安全转换：对象需要 JSON 序列化，避免 [object Object]
+            const cellValue = safeStringify(rawValue);
             dataRow[fieldId] = cellValue;
           }
         });

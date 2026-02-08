@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import GridLayout, { Layout, WidthProvider } from 'react-grid-layout';
-import { ChevronLeft, ChevronRight, Save, LayoutGrid, Plus, FolderInput, Share2, Upload, Users, Info, Check, Loader2, Layers } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Save, LayoutGrid, Plus, FolderInput, Share2, Users, Info, Check, Loader2, Layers, Lock, AlertCircle, Globe, RefreshCw, Download, FileUp, Link2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -13,8 +13,21 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { notify } from '@/lib/notify';
 import { useAppStore } from '@/lib/store';
+import { publicShareApi, tokenManager } from '@/lib/api';
 import { ReadonlyTextWidget } from '@/components/widgets/ReadonlyTextWidget';
 import { TextWidget } from '@/components/widgets/TextWidget';
 import { ImageWidget } from '@/components/widgets/ImageWidget';
@@ -388,6 +401,16 @@ export function CanvasView() {
     sourceContainerId?: string;  // 字段来源容器ID（如果从容器内触发）
   } | null>(null);
 
+  // ============ 强制布局状态 ============
+  // 是否正在使用强制布局（Owner 设置的全局布局）
+  const [isEnforcedMode, setIsEnforcedMode] = useState(false);
+  // 是否正在切换强制布局状态
+  const [isTogglingEnforced, setIsTogglingEnforced] = useState(false);
+  // 当前用户是否为项目 Owner
+  const isOwner = useMemo(() => {
+    return currentProject?.owner === currentUser?.id;
+  }, [currentProject?.owner, currentUser?.id]);
+
   // 共享布局状态
   const [isLayoutShared, setIsLayoutShared] = useState(false);
   const [sharedLayouts, setSharedLayouts] = useState<Array<{ id: string; userId: string; userName: string; updatedAt: string; layoutData?: any }>>([])
@@ -487,8 +510,9 @@ export function CanvasView() {
   const loadSharedLayouts = useCallback(async () => {
     if (!currentProject?.id || !currentUser?.id) return;
     try {
+      const token = tokenManager.getAccessToken();
       const res = await fetch(`/api/projects/${currentProject.id}/shared-layouts`, {
-        headers: { 'x-user-id': currentUser.id },
+        headers: token ? { 'Authorization': `Bearer ${token}` } : {},
       });
       if (res.ok) {
         const data = await res.json();
@@ -517,9 +541,10 @@ export function CanvasView() {
     if (isLayoutShared) {
       // 取消共享
       try {
+        const token = tokenManager.getAccessToken();
         const res = await fetch(`/api/projects/${currentProject.id}/shared-layouts`, {
           method: 'DELETE',
-          headers: { 'x-user-id': currentUser.id },
+          headers: token ? { 'Authorization': `Bearer ${token}` } : {},
         });
         if (res.ok) {
           setIsLayoutShared(false);
@@ -545,11 +570,12 @@ export function CanvasView() {
       }));
 
       try {
+        const token = tokenManager.getAccessToken();
         const res = await fetch(`/api/projects/${currentProject.id}/shared-layouts`, {
           method: 'POST',
           headers: { 
             'Content-Type': 'application/json',
-            'x-user-id': currentUser.id,
+            ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
           },
           body: JSON.stringify({
             userName: currentUser.name,
@@ -593,11 +619,99 @@ export function CanvasView() {
   }, [currentProject, filterState]);
 
   // Use first row if no row is selected, but respect filters
-  const activeRowId = selectedRowId && filteredRows.find(r => r.id === selectedRowId) 
-    ? selectedRowId 
-    : filteredRows[0]?.id;
+  // 当存在筛选条件时，仅当 selectedRowId 在筛选结果中才恢复它
+  // 这样可以避免筛选条件与上次查看位置的冲突
+  const activeRowId = useMemo(() => {
+    if (!currentProject) return undefined;
+    
+    const filters = filterState[currentProject.id] || [];
+    const hasFilters = filters.length > 0;
+    
+    if (selectedRowId) {
+      if (hasFilters) {
+        // 有筛选条件时：只有当 selectedRowId 在筛选结果中才使用它
+        if (filteredRows.some(r => r.id === selectedRowId)) {
+          return selectedRowId;
+        }
+        // selectedRowId 不在筛选结果中，使用筛选后第一条
+        return filteredRows[0]?.id;
+      } else {
+        // 无筛选条件时：只要 selectedRowId 在完整数据中存在就使用它
+        if (currentProject.data.some(r => r.id === selectedRowId)) {
+          return selectedRowId;
+        }
+      }
+    }
+    
+    // 没有 selectedRowId 或不满足上述条件，使用筛选后的第一行
+    return filteredRows[0]?.id;
+  }, [selectedRowId, currentProject, filteredRows, filterState]);
 
   const selectedRow = currentProject?.data.find(row => row.id === activeRowId);
+  
+  // 分享状态
+  const [isCreatingPublicShare, setIsCreatingPublicShare] = useState(false);
+  
+  // 复制当前页链接（项目内分享）
+  const handleCopyPageLink = useCallback(async () => {
+    if (!currentProject || !activeRowId) return;
+    
+    const baseUrl = window.location.origin;
+    const link = `${baseUrl}/${currentProject.id}?mode=review&row=${activeRowId}`;
+    
+    try {
+      await navigator.clipboard.writeText(link);
+      notify.success('链接已复制到剪贴板');
+    } catch {
+      notify.error('复制失败，请手动复制');
+      console.error('Failed to copy link:', link);
+    }
+  }, [currentProject, activeRowId]);
+  
+  // 创建公开分享链接
+  const handleCreatePublicShare = useCallback(async () => {
+    if (!currentProject || !activeRowId) return;
+    
+    setIsCreatingPublicShare(true);
+    try {
+      const result = await publicShareApi.create(currentProject.id, activeRowId);
+      
+      // 尝试复制到剪贴板
+      try {
+        await navigator.clipboard.writeText(result.url);
+        notify.success('公开链接已复制到剪贴板');
+      } catch (clipboardError) {
+        // 剪贴板失败时（非 HTTPS 环境等），使用旧版 API 或提示手动复制
+        console.warn('Clipboard API failed, trying fallback:', clipboardError);
+        
+        // 尝试 execCommand 作为 fallback
+        const textArea = document.createElement('textarea');
+        textArea.value = result.url;
+        textArea.style.position = 'fixed';
+        textArea.style.left = '-9999px';
+        document.body.appendChild(textArea);
+        textArea.select();
+        
+        try {
+          const success = document.execCommand('copy');
+          if (success) {
+            notify.success('公开链接已复制到剪贴板');
+          } else {
+            notify.info(`分享链接: ${result.url}`);
+          }
+        } catch {
+          notify.info(`分享链接: ${result.url}`);
+        } finally {
+          document.body.removeChild(textArea);
+        }
+      }
+    } catch (error) {
+      notify.error('创建分享链接失败');
+      console.error('Failed to create public share:', error);
+    } finally {
+      setIsCreatingPublicShare(false);
+    }
+  }, [currentProject, activeRowId]);
 
   const currentView = currentProject?.views.find(v => v.id === currentProject.currentView);
   const visibleFields = useMemo(() => {
@@ -648,14 +762,7 @@ export function CanvasView() {
   // 容器状态
   const [containers, setContainers] = useState<CanvasContainer[]>([]);
 
-  // 加载容器
-  useEffect(() => {
-    if (!containerStorageKey) return;
-    const stored = readContainersStorage(containerStorageKey);
-    if (stored) {
-      setContainers(stored);
-    }
-  }, [containerStorageKey]);
+  // 注意：容器加载已合并到强制布局加载逻辑中
 
   // 同步共享布局到服务器（当已开启共享时）
   const syncSharedLayout = useCallback(async (newContainers?: CanvasContainer[]) => {
@@ -673,11 +780,12 @@ export function CanvasView() {
     }));
 
     try {
+      const token = tokenManager.getAccessToken();
       await fetch(`/api/projects/${currentProject.id}/shared-layouts`, {
         method: 'POST',
         headers: { 
           'Content-Type': 'application/json',
-          'x-user-id': currentUser.id,
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           userName: currentUser.name,
@@ -1132,31 +1240,199 @@ export function CanvasView() {
     return visibleFields.filter(f => !fieldsInContainers.has(f.id));
   }, [visibleFields, fieldsInContainers]);
 
+  // 重置布局快照（项目切换时）
   useEffect(() => {
     setUserLayoutSnapshot({});
+    setIsEnforcedMode(false);
   }, [currentProject?.id]);
 
+  // ============ 强制布局加载逻辑 ============
+  // 优先级：强制布局 > 本地缓存
   useEffect(() => {
-    if (!layoutStorageKey) return;
-    const stored = readLayoutStorage(layoutStorageKey);
-    if (!stored) return;
+    if (!currentProject || !layoutStorageKey || !containerStorageKey) return;
 
-    setUserLayoutSnapshot(prev => {
-      const next = { ...prev } as LayoutSnapshot;
-      let changed = false;
-      Object.entries(stored).forEach(([fieldId, position]) => {
-        if (next[fieldId]?.x === position.x &&
-          next[fieldId]?.y === position.y &&
-          next[fieldId]?.w === position.w &&
-          next[fieldId]?.h === position.h) {
-          return;
-        }
-        next[fieldId] = position;
-        changed = true;
+    // 检查是否有强制布局
+    const enforced = currentProject.enforcedLayout;
+    const enforcedEnabled = currentProject.enforcedLayoutEnabled;
+
+    if (enforcedEnabled && enforced) {
+      // 使用强制布局
+      setIsEnforcedMode(true);
+      
+      // 应用强制布局的字段位置（通过名称映射）
+      const currentFields = currentProject.fields || [];
+      const enforcedFields = enforced.fields || [];
+      
+      // 创建名称到当前字段ID的映射
+      const nameToCurrentId: Record<string, string> = {};
+      currentFields.forEach(f => {
+        nameToCurrentId[f.name] = f.id;
       });
-      return changed ? next : prev;
-    });
-  }, [layoutStorageKey]);
+      
+      // 创建旧ID到新ID的映射
+      const oldIdToNewId: Record<string, string> = {};
+      enforcedFields.forEach((ef: any) => {
+        const newId = nameToCurrentId[ef.name];
+        if (newId) {
+          oldIdToNewId[ef.id] = newId;
+        }
+      });
+      
+      // 转换布局数据
+      const enforcedLayout = enforced.layout || {};
+      const newSnapshot: LayoutSnapshot = {};
+      Object.entries(enforcedLayout).forEach(([oldId, pos]: [string, any]) => {
+        const newId = oldIdToNewId[oldId] || oldId;
+        // 只应用当前项目存在的字段
+        if (currentFields.some(f => f.id === newId)) {
+          newSnapshot[newId] = pos;
+        }
+      });
+      setUserLayoutSnapshot(newSnapshot);
+      
+      // 转换容器数据
+      const enforcedContainers = (enforced.containers || []).map((c: any) => ({
+        ...c,
+        fieldIds: (c.fieldIds || [])
+          .map((oldId: string) => oldIdToNewId[oldId] || oldId)
+          .filter((id: string) => currentFields.some(f => f.id === id)),
+      }));
+      setContainers(enforcedContainers);
+      
+      return; // 使用强制布局，不读取本地缓存
+    }
+
+    // 没有强制布局，使用本地缓存
+    setIsEnforcedMode(false);
+    
+    // 加载本地布局
+    const stored = readLayoutStorage(layoutStorageKey);
+    if (stored) {
+      setUserLayoutSnapshot(prev => {
+        const next = { ...prev } as LayoutSnapshot;
+        let changed = false;
+        Object.entries(stored).forEach(([fieldId, position]) => {
+          if (next[fieldId]?.x === position.x &&
+            next[fieldId]?.y === position.y &&
+            next[fieldId]?.w === position.w &&
+            next[fieldId]?.h === position.h) {
+            return;
+          }
+          next[fieldId] = position;
+          changed = true;
+        });
+        return changed ? next : prev;
+      });
+    }
+    
+    // 加载本地容器
+    const storedContainers = readContainersStorage(containerStorageKey);
+    if (storedContainers) {
+      setContainers(storedContainers);
+    }
+  }, [currentProject?.id, currentProject?.enforcedLayout, currentProject?.enforcedLayoutEnabled, currentProject?.fields, layoutStorageKey, containerStorageKey]);
+
+  // ============ 发布到项目（强制布局）控制函数 ============
+  
+  // 发布布局到项目（仅 Owner 可用）
+  const handlePublishLayout = useCallback(async () => {
+    if (!currentProject?.id || !currentUser?.id || !isOwner) return;
+    if (isTogglingEnforced) return;
+
+    setIsTogglingEnforced(true);
+
+    try {
+      const layout = readLayoutStorage(layoutStorageKey!) || userLayoutSnapshot;
+      const currentContainers = containers;
+      const fields = (currentProject.fields || []).map(f => ({
+        id: f.id,
+        name: f.name,
+        type: f.type,
+        componentType: f.componentType,
+        options: f.config?.options || [],
+        config: f.config || {},
+      }));
+
+      const token = tokenManager.getAccessToken();
+      const res = await fetch(`/api/projects/${currentProject.id}/enforced-layout`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          enabled: true,
+          layout,
+          containers: currentContainers,
+          fields,
+          userName: currentUser.name,
+        }),
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        console.error('Publish layout API error:', res.status, errorData);
+        throw new Error(errorData.error || '发布失败');
+      }
+      
+      setIsEnforcedMode(true);
+      notify.success('布局已发布到项目，所有成员将使用此布局');
+    } catch (e) {
+      console.error('Publish layout error:', e);
+      notify.error('发布布局失败');
+    } finally {
+      setIsTogglingEnforced(false);
+    }
+  }, [currentProject?.id, currentProject?.fields, currentUser?.id, currentUser?.name, isOwner, isTogglingEnforced, layoutStorageKey, userLayoutSnapshot, containers]);
+
+  // 取消发布（仅 Owner 可用）
+  const handleUnpublishLayout = useCallback(async () => {
+    if (!currentProject?.id || !currentUser?.id || !isOwner) return;
+    if (isTogglingEnforced) return;
+
+    setIsTogglingEnforced(true);
+
+    try {
+      const token = tokenManager.getAccessToken();
+      const res = await fetch(`/api/projects/${currentProject.id}/enforced-layout`, {
+        method: 'DELETE',
+        headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+      });
+
+      if (!res.ok) throw new Error('取消发布失败');
+      
+      setIsEnforcedMode(false);
+      notify.success('已取消发布，成员将使用各自本地布局');
+    } catch (e) {
+      console.error('Unpublish layout error:', e);
+      notify.error('取消发布失败');
+    } finally {
+      setIsTogglingEnforced(false);
+    }
+  }, [currentProject?.id, currentUser?.id, isOwner, isTogglingEnforced]);
+
+  // 获取发布时间（从 enforcedLayout 中提取）
+  const publishedAt = useMemo(() => {
+    if (!currentProject?.enforcedLayout || !currentProject?.enforcedLayoutEnabled) return null;
+    const layout = currentProject.enforcedLayout as any;
+    return layout?.updatedAt ? new Date(layout.updatedAt) : null;
+  }, [currentProject?.enforcedLayout, currentProject?.enforcedLayoutEnabled]);
+
+  // 格式化发布时间
+  const formatPublishedTime = (date: Date | null) => {
+    if (!date) return '';
+    const now = new Date();
+    const diff = now.getTime() - date.getTime();
+    const minutes = Math.floor(diff / 60000);
+    const hours = Math.floor(diff / 3600000);
+    const days = Math.floor(diff / 86400000);
+    
+    if (minutes < 1) return '刚刚';
+    if (minutes < 60) return `${minutes} 分钟前`;
+    if (hours < 24) return `${hours} 小时前`;
+    if (days < 7) return `${days} 天前`;
+    return date.toLocaleDateString('zh-CN');
+  };
 
   // Convert field layouts to react-grid-layout format
   const layout: Layout[] = useMemo(() => {
@@ -1659,22 +1935,8 @@ export function CanvasView() {
     }
   }, []);
 
-  // Early return AFTER all hooks - MUST be after all useState, useEffect, useMemo, useCallback, useRef
-  if (!currentProject || !activeRowId || !selectedRow) {
-    return (
-      <div className="flex-1 flex items-center justify-center text-gray-400 bg-gray-50">
-        <div className="text-center">
-          <p className="text-lg mb-2">No data available</p>
-          <p className="text-sm">
-            {currentProject?.data.length ? "No rows match current filters" : "Create a new entity in Build mode to get started"}
-          </p>
-        </div>
-      </div>
-    );
-  }
-
   // Handle navigation with filters
-  const handleNavigate = (direction: 'prev' | 'next') => {
+  const handleNavigate = useCallback((direction: 'prev' | 'next') => {
     const currentIndex = filteredRows.findIndex(r => r.id === activeRowId);
     if (currentIndex === -1) return;
 
@@ -1689,7 +1951,47 @@ export function CanvasView() {
     if (nextRow) {
       useAppStore.getState().setSelectedRow(nextRow.id);
     }
-  };
+  }, [filteredRows, activeRowId]);
+
+  // 快捷键：左右方向键切换数据
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // 如果焦点在输入框、文本域或可编辑元素内，不触发切换
+      const target = e.target as HTMLElement;
+      const isEditing = 
+        target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.isContentEditable ||
+        target.closest('[contenteditable="true"]');
+      
+      if (isEditing) return;
+      
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        handleNavigate('prev');
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleNavigate('next');
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [handleNavigate]);
+
+  // Early return AFTER all hooks - MUST be after all useState, useEffect, useMemo, useCallback, useRef
+  if (!currentProject || !activeRowId || !selectedRow) {
+    return (
+      <div className="flex-1 flex items-center justify-center text-gray-400 bg-gray-50">
+        <div className="text-center">
+          <p className="text-lg mb-2">No data available</p>
+          <p className="text-sm">
+            {currentProject?.data.length ? "No rows match current filters" : "Create a new entity in Build mode to get started"}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   const renderWidget = (field: FieldDefinition) => {
     const value = String(selectedRow[field.id] || '');
@@ -1988,78 +2290,266 @@ export function CanvasView() {
               <ChevronRight className="w-4 h-4" />
             </Button>
           </div>
+          
+          {/* 分享按钮 */}
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-2"
+              >
+                <Link2 className="w-4 h-4" />
+                分享
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-72" align="start">
+              <div className="space-y-3">
+                <div className="text-sm font-medium">分享当前数据</div>
+                
+                {/* 项目内分享 */}
+                <div className="p-3 border rounded-lg hover:bg-gray-50 cursor-pointer" onClick={handleCopyPageLink}>
+                  <div className="flex items-center gap-2 mb-1">
+                    <Users className="w-4 h-4 text-blue-500" />
+                    <span className="font-medium text-sm">项目内分享</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    复制链接，成员登录后可查看并编辑
+                  </p>
+                </div>
+                
+                {/* 公开分享 */}
+                <div 
+                  className="p-3 border rounded-lg hover:bg-gray-50 cursor-pointer"
+                  onClick={handleCreatePublicShare}
+                >
+                  <div className="flex items-center gap-2 mb-1">
+                    <Globe className="w-4 h-4 text-green-500" />
+                    <span className="font-medium text-sm">公开分享</span>
+                    {isCreatingPublicShare && <Loader2 className="w-3 h-3 animate-spin" />}
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    无需登录即可查看，仅当前行数据，7天有效
+                  </p>
+                </div>
+              </div>
+            </PopoverContent>
+          </Popover>
 
-          {/* 共享布局开关 */}
-          <div className="flex items-center gap-2 border-r pr-3">
-            <Share2 className={`w-4 h-4 ${isLayoutShared ? 'text-green-500' : 'text-gray-400'} ${isSharing ? 'animate-pulse' : ''}`} />
-            <span className="text-xs text-gray-500">{isSharing ? '同步中...' : '共享'}</span>
-            <Switch
-              checked={isLayoutShared}
-              onCheckedChange={handleToggleShare}
-              disabled={isSharing}
-              className="scale-75"
-            />
-          </div>
+          {/* 共享/发布布局 - 非 Owner 且已发布时显示锁图标 */}
+          {isEnforcedMode && !isOwner ? (
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-2 cursor-default text-amber-600"
+                  >
+                    <Lock className="w-4 h-4" />
+                    布局已锁定
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom" className="max-w-xs">
+                  <p>布局由管理员统一设置</p>
+                  <p className="text-xs text-muted-foreground mt-1">如需自定义，请联系管理员解除发布</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          ) : (
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-2"
+                >
+                  {isEnforcedMode ? (
+                    <Globe className="w-4 h-4 text-blue-500" />
+                  ) : isLayoutShared ? (
+                    <Share2 className="w-4 h-4 text-green-500" />
+                  ) : (
+                    <Share2 className="w-4 h-4" />
+                  )}
+                  共享布局
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-80" align="start">
+                <Tabs defaultValue={isOwner ? "publish" : "share"}>
+                  <TabsList className="grid w-full grid-cols-2">
+                    <TabsTrigger value="share">个人共享</TabsTrigger>
+                    {isOwner && <TabsTrigger value="publish">发布到项目</TabsTrigger>}
+                    {!isOwner && <TabsTrigger value="publish" disabled>发布到项目</TabsTrigger>}
+                  </TabsList>
+                  
+                  {/* 个人共享 Tab */}
+                  <TabsContent value="share" className="space-y-3 pt-3">
+                    <div className="text-sm text-muted-foreground">
+                      共享布局后，其他成员可以选择导入你的布局
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium">共享我的布局</span>
+                        {isLayoutShared && <Check className="w-4 h-4 text-green-500" />}
+                      </div>
+                      <Switch
+                        checked={isLayoutShared}
+                        onCheckedChange={handleToggleShare}
+                        disabled={isSharing}
+                      />
+                    </div>
+                    {isSharing && (
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        同步中...
+                      </div>
+                    )}
+                  </TabsContent>
+                  
+                  {/* 发布到项目 Tab */}
+                  <TabsContent value="publish" className="space-y-3 pt-3">
+                    {isOwner ? (
+                      <>
+                        <div className="text-sm text-muted-foreground">
+                          发布后，所有项目成员将强制使用此布局
+                        </div>
+                        
+                        {isEnforcedMode ? (
+                          <div className="space-y-3">
+                            <div className="flex items-center gap-2 p-2 bg-blue-50 rounded-md">
+                              <Globe className="w-4 h-4 text-blue-500" />
+                              <div className="flex-1">
+                                <div className="text-sm font-medium text-blue-700">已发布</div>
+                                {publishedAt && (
+                                  <div className="text-xs text-blue-600">
+                                    {formatPublishedTime(publishedAt)}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                            <div className="flex gap-2">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="flex-1 gap-1"
+                                onClick={handlePublishLayout}
+                                disabled={isTogglingEnforced}
+                              >
+                                {isTogglingEnforced ? (
+                                  <Loader2 className="w-4 h-4 animate-spin" />
+                                ) : (
+                                  <RefreshCw className="w-4 h-4" />
+                                )}
+                                更新发布
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                                onClick={handleUnpublishLayout}
+                                disabled={isTogglingEnforced}
+                              >
+                                取消发布
+                              </Button>
+                            </div>
+                          </div>
+                        ) : (
+                          <Button
+                            size="sm"
+                            className="w-full gap-2"
+                            onClick={handlePublishLayout}
+                            disabled={isTogglingEnforced}
+                          >
+                            {isTogglingEnforced ? (
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <Globe className="w-4 h-4" />
+                            )}
+                            发布当前布局
+                          </Button>
+                        )}
+                      </>
+                    ) : (
+                      <div className="text-sm text-muted-foreground text-center py-2">
+                        仅项目管理员可发布布局
+                      </div>
+                    )}
+                  </TabsContent>
+                </Tabs>
+              </PopoverContent>
+            </Popover>
+          )}
 
-          {/* 导出布局 */}
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-2"
-            title="导出当前布局JSON"
-            onClick={() => {
-              if (!layoutStorageKey || !containerStorageKey) return;
-              const layout = readLayoutStorage(layoutStorageKey) || {};
-              const containers = readContainersStorage(containerStorageKey) || [];
-              // 导出字段定义（包含所有属性：type, componentType, config, width, isPinned）
-              const fields = (currentProject?.fields || []).map(f => ({
-                id: f.id,
-                name: f.name,
-                type: f.type,
-                componentType: f.componentType,
-                width: f.width,
-                isPinned: f.isPinned,
-                options: f.config?.options || [],
-                config: f.config || {},
-              }));
-              const exportData = {
-                fields,
-                layout,
-                containers,
-                projectId: currentProject?.id,
-                userId: currentUser?.id,
-                exportedAt: new Date().toISOString()
-              };
-              const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement('a');
-              a.href = url;
-              a.download = `canvas-layout-${currentProject?.id}-${currentUser?.id}.json`;
-              document.body.appendChild(a);
-              a.click();
-              document.body.removeChild(a);
-              URL.revokeObjectURL(url);
-              notify.success('布局已导出');
-            }}
-          >
-            <LayoutGrid className="w-4 h-4" />
-            导出布局
-          </Button>
-
-          {/* 导入布局（弹窗选择） */}
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-2"
-            title="导入布局"
-            onClick={() => {
-              loadSharedLayouts();
-              setShowImportDialog(true);
-            }}
-          >
-            <Upload className="w-4 h-4" />
-            导入布局
-          </Button>
+          {/* 导入/导出布局 - 合并为一个按钮 */}
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-2"
+              >
+                <LayoutGrid className="w-4 h-4" />
+                导入/导出
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-48 p-2" align="start">
+              <div className="flex flex-col gap-1">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="justify-start gap-2"
+                  onClick={() => {
+                    if (!layoutStorageKey || !containerStorageKey) return;
+                    const layout = readLayoutStorage(layoutStorageKey) || {};
+                    const containersData = readContainersStorage(containerStorageKey) || [];
+                    const fields = (currentProject?.fields || []).map(f => ({
+                      id: f.id,
+                      name: f.name,
+                      type: f.type,
+                      componentType: f.componentType,
+                      width: f.width,
+                      isPinned: f.isPinned,
+                      options: f.config?.options || [],
+                      config: f.config || {},
+                    }));
+                    const exportData = {
+                      fields,
+                      layout,
+                      containers: containersData,
+                      projectId: currentProject?.id,
+                      userId: currentUser?.id,
+                      exportedAt: new Date().toISOString()
+                    };
+                    const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `canvas-layout-${currentProject?.id}-${currentUser?.id}.json`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                    notify.success('布局已导出');
+                  }}
+                >
+                  <Download className="w-4 h-4" />
+                  导出布局
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="justify-start gap-2"
+                  onClick={() => {
+                    loadSharedLayouts();
+                    setShowImportDialog(true);
+                  }}
+                >
+                  <FileUp className="w-4 h-4" />
+                  导入布局
+                </Button>
+              </div>
+            </PopoverContent>
+          </Popover>
 
           {/* 布局生成器 */}
           <Button
@@ -2086,28 +2576,26 @@ export function CanvasView() {
           </Button>
         </div>
         
-        {/* 撤回/重做按钮 - 居中 */}
-        <div className="absolute left-1/2 -translate-x-1/2">
+        {/* 右侧：撤回/重做 + 自动保存状态 */}
+        <div className="flex items-center gap-4">
           <UndoRedoButtons />
-        </div>
-        
-        {/* 右侧：自动保存状态 */}
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          {saveStatus === 'saving' && (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" />
-              <span>保存中...</span>
-            </>
-          )}
-          {saveStatus === 'saved' && (
-            <>
-              <Check className="w-4 h-4 text-green-500" />
-              <span className="text-green-600">已保存</span>
-            </>
-          )}
-          {saveStatus === 'idle' && (
-            <span className="text-muted-foreground/60">自动保存</span>
-          )}
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            {saveStatus === 'saving' && (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>保存中...</span>
+              </>
+            )}
+            {saveStatus === 'saved' && (
+              <>
+                <Check className="w-4 h-4 text-green-500" />
+                <span className="text-green-600">已保存</span>
+              </>
+            )}
+            {saveStatus === 'idle' && (
+              <span className="text-muted-foreground/60">自动保存</span>
+            )}
+          </div>
         </div>
       </div>
 
@@ -2139,7 +2627,7 @@ export function CanvasView() {
                 onClick={() => setImportSource('file')}
                 className="flex-1 gap-2"
               >
-                <Upload className="w-4 h-4" />
+                <FileUp className="w-4 h-4" />
                 本地文件
               </Button>
             </div>
@@ -2240,7 +2728,7 @@ export function CanvasView() {
                   className="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center cursor-pointer hover:border-blue-400 hover:bg-blue-50 transition-colors"
                   onClick={() => fileInputRef.current?.click()}
                 >
-                  <Upload className="w-8 h-8 mx-auto text-gray-400 mb-2" />
+                  <FileUp className="w-8 h-8 mx-auto text-gray-400 mb-2" />
                   <div className="text-sm text-gray-600">点击选择 JSON 文件</div>
                   <div className="text-xs text-gray-400 mt-1">支持从「导出布局」生成的文件</div>
                 </div>

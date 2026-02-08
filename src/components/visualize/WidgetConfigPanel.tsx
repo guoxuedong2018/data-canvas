@@ -933,6 +933,40 @@ export function WidgetConfigPanel({
 
     return (
       <>
+        {/* 展示模式切换 */}
+        <div>
+          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
+            展示模式
+          </label>
+          <div className="flex gap-2">
+            <button
+              onClick={() => updateLocalConfig({ aggregationDisplayMode: 'table' })}
+              className={`flex-1 px-3 py-2 text-sm rounded-md border transition-colors ${
+                (localConfig.aggregationDisplayMode || 'table') === 'table'
+                  ? 'bg-blue-500 text-white border-blue-500'
+                  : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-blue-300'
+              }`}
+            >
+              📊 表格
+            </button>
+            <button
+              onClick={() => updateLocalConfig({ aggregationDisplayMode: 'stacked-bar' })}
+              className={`flex-1 px-3 py-2 text-sm rounded-md border transition-colors ${
+                localConfig.aggregationDisplayMode === 'stacked-bar'
+                  ? 'bg-blue-500 text-white border-blue-500'
+                  : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-blue-300'
+              }`}
+            >
+              📈 堆叠柱状图
+            </button>
+          </div>
+          <p className="text-xs text-gray-400 mt-1">
+            {localConfig.aggregationDisplayMode === 'stacked-bar' 
+              ? '按百分比堆叠展示各列分布' 
+              : '表格形式展示详细数据'}
+          </p>
+        </div>
+
         {/* 行维度来源字段 */}
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
@@ -1483,6 +1517,36 @@ export function WidgetConfigPanel({
           </div>
         </div>
 
+        {/* 显示合计行开关 */}
+        <div className="pt-3 border-t border-gray-100 dark:border-gray-800">
+          <div className="p-3 bg-gray-50 dark:bg-gray-800 rounded-md">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-medium text-gray-700 dark:text-gray-300">显示合计行</span>
+                <TooltipProvider delayDuration={200}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="inline-flex items-center justify-center flex-shrink-0 w-4 h-4 rounded-full bg-gray-200 dark:bg-gray-700 cursor-help">
+                        <Info className="w-3 h-3 text-gray-500 dark:text-gray-400" />
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent side="right" className="max-w-xs">
+                      <div className="text-xs">
+                        <p>显示各聚合行量级的简单求和（未去重）。</p>
+                        <p className="mt-1 text-gray-400">注：表格默认显示"有效总计"行（去重后的有效数据量），占比基于有效总计计算。</p>
+                      </div>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              </div>
+              <Switch
+                checked={localConfig.showRawSumRow || false}
+                onCheckedChange={(checked) => updateLocalConfig({ showRawSumRow: checked })}
+              />
+            </div>
+          </div>
+        </div>
+
         {/* 差值计算配置 */}
         {aggregationColumns.length >= 2 && (
           <div className="pt-3 border-t border-gray-100 dark:border-gray-800">
@@ -1529,8 +1593,8 @@ export function WidgetConfigPanel({
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="__placeholder__" disabled>选择参考列</SelectItem>
-                        {aggregationColumns.filter(col => col.fieldId).map((col) => (
-                          <SelectItem key={col.fieldId} value={col.fieldId}>
+                        {aggregationColumns.filter(col => col.fieldId).map((col, idx) => (
+                          <SelectItem key={`ref-col-${idx}`} value={col.fieldId}>
                             {col.label || fields.find(f => f.id === col.fieldId)?.name || col.fieldId}
                           </SelectItem>
                         ))}

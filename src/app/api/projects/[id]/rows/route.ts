@@ -36,6 +36,12 @@ function setCachedAccess(projectId: string, userId: string, hasAccess: boolean) 
   accessCache.set(key, { hasAccess, expireAt: Date.now() + ACCESS_CACHE_TTL_MS })
 }
 
+// 导出清除缓存函数，供其他模块调用（如加入项目后）
+export function clearAccessCache(projectId: string, userId: string) {
+  const key = `${projectId}:${userId}`
+  accessCache.delete(key)
+}
+
 /**
  * 获取项目全量行数据（优化版）
  * 
@@ -143,23 +149,12 @@ export async function GET(
     const formattedRows: DataRow[] = rawRows.map((row) => {
       const rowData: DataRow = { id: row.id }
       
-      // 处理 cells
+      // 处理 cells - 保持字符串格式，不自动解析 JSON
+      // 前端组件会根据需要自行解析和展示
       if (row.cells) {
         for (const [fieldId, value] of Object.entries(row.cells)) {
-          // 尝试解析 JSON 值
-          let parsedValue: unknown = value
-          if (typeof value === 'string') {
-            const trimmed = value.trim()
-            if ((trimmed.startsWith('[') && trimmed.endsWith(']')) ||
-                (trimmed.startsWith('{') && trimmed.endsWith('}'))) {
-              try {
-                parsedValue = JSON.parse(trimmed)
-              } catch {
-                // 保持原始字符串
-              }
-            }
-          }
-          rowData[fieldId] = parsedValue
+          // 保持原始字符串值，避免对象被前端 String() 转换为 [object Object]
+          rowData[fieldId] = value
         }
       }
       

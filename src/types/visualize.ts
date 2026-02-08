@@ -117,6 +117,10 @@ export interface WidgetConfig {
   aggregationRulesV2?: AggregationRule[];  // 行聚合规则（新格式，支持多种匹配方式）
   aggregationSourceFieldId?: string; // 聚合来源字段ID（行维度）
   showAggregationSummary?: boolean;  // 是否显示汇总统计行
+  /** 是否显示未去重的合计行（默认不显示，只显示有效总计） */
+  showRawSumRow?: boolean;
+  /** 聚合表展示模式：table=表格（默认）, stacked-bar=堆叠百分比柱状图 */
+  aggregationDisplayMode?: 'table' | 'stacked-bar';
   summaryMetrics?: Array<{        // 汇总指标配置
     label: string;                // 指标名称（如"3分+2分比例"）
     type: 'sum' | 'percentage';   // 指标类型

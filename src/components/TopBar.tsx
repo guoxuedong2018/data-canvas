@@ -1,11 +1,13 @@
 'use client';
 
-import { ChevronRight, Circle } from 'lucide-react';
+import { ChevronRight, Circle, Headphones, MessageCircle, FileText } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
 import { ImportDataDialog } from '@/components/ImportDataDialog';
 import { ExportDataDialog } from '@/components/ExportDataDialog';
 import { UserMenu } from '@/components/UserMenu';
 import { CollaboratorsPanel } from '@/components/CollaboratorsPanel';
+import { KeyboardShortcutsHelp } from '@/components/KeyboardShortcutsHelp';
+import { Button } from '@/components/ui/button';
 import type { ViewMode } from '@/types';
 
 export function TopBar() {
@@ -20,46 +22,82 @@ export function TopBar() {
   ];
 
   return (
-    <div className="h-14 border-b border-gray-200 bg-white flex items-center justify-between px-4">
-      {/* Left: Breadcrumb */}
-      <div className="flex items-center gap-2 text-sm">
-        <Circle className="w-2.5 h-2.5 fill-current text-gray-400" />
-        <span className="text-gray-500">Home</span>
-        <ChevronRight className="w-4 h-4 text-gray-400" />
-        <span className="font-medium">{currentProject?.name || ''}</span>
-        {/* 显示行数 */}
-        {currentProject && (
-          <span className="text-xs text-gray-400 ml-2">
-            ({currentProject.data?.length || 0} 行)
-          </span>
-        )}
+    <div className="h-14 border-b border-gray-200 bg-white flex items-center px-4">
+      {/* Left: Breadcrumb - 固定宽度，防止Tab栏位置跳动 */}
+      <div className="w-72 flex items-center gap-2 text-sm min-w-0">
+        <Circle className="w-2.5 h-2.5 fill-current text-gray-400 flex-shrink-0" />
+        <span className="text-gray-500 flex-shrink-0">Home</span>
+        <ChevronRight className="w-4 h-4 text-gray-400 flex-shrink-0" />
+        <span className="font-medium truncate max-w-[160px]" title={currentProject?.name}>
+          {currentProject?.name || ''}
+        </span>
         {/* 只读标识 */}
         {readOnly && (
-          <span className="ml-2 px-1.5 py-0.5 text-xs bg-gray-100 text-gray-500 rounded">
+          <span className="px-1.5 py-0.5 text-xs bg-gray-100 text-gray-500 rounded flex-shrink-0">
             只读
           </span>
         )}
       </div>
 
-      {/* Center: View Mode Tabs */}
-      <div className="flex gap-6">
-        {viewModes.map(mode => (
-          <button
-            key={mode.id}
-            onClick={() => setViewMode(mode.id)}
-            className={`px-3 py-1.5 text-sm font-medium transition-colors ${
-              viewMode === mode.id
-                ? 'text-gray-900 border-b-2 border-gray-900'
-                : 'text-gray-500 hover:text-gray-700'
-            }`}
-          >
-            {mode.label}
-          </button>
-        ))}
+      {/* Center: View Mode Tabs - 居中显示 */}
+      <div className="flex-1 flex justify-center">
+        <div className="flex gap-6">
+          {viewModes.map(mode => (
+            <button
+              key={mode.id}
+              onClick={() => setViewMode(mode.id)}
+              className={`px-3 py-1.5 text-sm font-medium transition-colors ${
+                viewMode === mode.id
+                  ? 'text-gray-900 border-b-2 border-gray-900'
+                  : 'text-gray-500 hover:text-gray-700'
+              }`}
+            >
+              {mode.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* Right: Actions */}
-      <div className="flex gap-2 items-center">
+      {/* Right: Actions - 固定宽度与左侧对称 */}
+      <div className="w-72 flex gap-2 items-center justify-end">
+        {/* 快捷键提示 */}
+        <KeyboardShortcutsHelp />
+        
+        {/* 帮助按钮 - hover 展开 */}
+        <div className="relative group">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 px-2 hover:bg-gray-100 transition-colors flex items-center gap-1"
+            title="支持"
+          >
+            <Headphones className="w-4 h-4 text-gray-600" />
+            <span className="text-sm text-gray-600">客服</span>
+          </Button>
+          {/* Hover 浮窗 */}
+          <div className="absolute right-0 top-full mt-1 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-[9999]">
+            <div className="bg-white border rounded-lg shadow-lg p-1 w-36">
+              <button
+                onClick={() => window.open('dingtalk://dingtalkclient/page/singleconversation?uid=5695241982', '_blank')}
+                className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md transition-colors text-left w-full"
+              >
+                <MessageCircle className="w-4 h-4" />
+                联系客服
+              </button>
+              <button
+                onClick={() => window.open('https://alidocs.dingtalk.com/notable/share/form/v01Pd6l2Z7yb7g4Vl7M_hERWDMS_yvAaXg1', '_blank')}
+                className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md transition-colors text-left w-full"
+              >
+                <FileText className="w-4 h-4" />
+                问题反馈
+              </button>
+            </div>
+          </div>
+        </div>
+        
+        {/* 分隔符 */}
+        <div className="h-6 w-px bg-gray-300 mx-1" />
+        
         {/* Viewer 不显示导入按钮 */}
         {!readOnly && (
           <ImportDataDialog

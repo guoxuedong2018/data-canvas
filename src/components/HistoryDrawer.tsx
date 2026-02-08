@@ -310,9 +310,6 @@ export function HistoryDrawer({ open, onClose }: HistoryDrawerProps) {
 // 历史记录按钮组件
 export function HistoryButton() {
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const { getProjectHistory, historyPagination } = useAppStore();
-  // 优先使用 API 返回的总数，否则使用已加载的记录数
-  const historyCount = historyPagination.total || getProjectHistory().length;
 
   return (
     <>
@@ -324,11 +321,6 @@ export function HistoryButton() {
       >
         <History className="h-4 w-4" />
         历史
-        {historyCount > 0 && (
-          <span className="ml-1 bg-gray-200 text-gray-600 text-xs px-1.5 py-0.5 rounded-full">
-            {historyCount}
-          </span>
-        )}
       </Button>
       <HistoryDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
     </>

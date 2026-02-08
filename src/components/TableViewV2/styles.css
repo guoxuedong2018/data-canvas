@@ -118,6 +118,31 @@
   cursor: grabbing;
 }
 
+/* ===== 纯 CSS 列拖拽指示器 ===== */
+
+/* 正在被拖拽的列 - 半透明效果 */
+.rdg-header-row .rdg-cell.rdg-cell-dragging {
+  opacity: 0.5;
+}
+
+/* 拖拽目标列 - 左侧蓝色指示线 */
+.rdg-header-row .rdg-cell.rdg-cell-drag-over {
+  position: relative;
+}
+
+.rdg-header-row .rdg-cell.rdg-cell-drag-over::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background-color: #3b82f6;
+  box-shadow: 0 0 6px rgba(59, 130, 246, 0.8);
+  z-index: 10;
+  pointer-events: none;
+}
+
 /* ========== 多单元格选择样式 ========== */
 
 /* 多选高亮 - 使用明显的蓝色背景 */

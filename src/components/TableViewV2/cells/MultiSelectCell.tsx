@@ -18,47 +18,11 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ChevronDown, Check, X } from 'lucide-react';
 import { optimisticUpdateManager } from '@/lib/optimisticUpdateManager';
 import { useAppStore } from '@/lib/store';
+import { getOptionColor, parseMultiSelectValue } from '@/components/ui/select-core';
 
 interface MultiSelectCellProps extends RenderCellProps<DataRow> {
   field: FieldDefinition;
   onCellUpdate?: (rowId: string, fieldId: string, value: unknown) => void;
-}
-
-// 标签颜色列表
-const TAG_COLORS = [
-  { bg: 'bg-blue-100', text: 'text-blue-700' },
-  { bg: 'bg-purple-100', text: 'text-purple-700' },
-  { bg: 'bg-green-100', text: 'text-green-700' },
-  { bg: 'bg-orange-100', text: 'text-orange-700' },
-  { bg: 'bg-pink-100', text: 'text-pink-700' },
-  { bg: 'bg-cyan-100', text: 'text-cyan-700' },
-  { bg: 'bg-red-100', text: 'text-red-700' },
-  { bg: 'bg-yellow-100', text: 'text-yellow-700' },
-];
-
-function getTagColor(value: string, options: string[]) {
-  const index = options.indexOf(value);
-  return TAG_COLORS[(index >= 0 ? index : 0) % TAG_COLORS.length];
-}
-
-// 解析值的辅助函数
-function parseValue(val: unknown): string[] {
-  if (Array.isArray(val)) {
-    return val.map(String).filter(Boolean);
-  } else if (typeof val === 'string' && val) {
-    try {
-      const parsed = JSON.parse(val);
-      if (Array.isArray(parsed)) {
-        return parsed.map(String).filter(Boolean);
-      }
-    } catch {
-      // 非 JSON，按逗号分隔处理
-    }
-    return val.split(',').map(s => s.trim()).filter(Boolean);
-  } else if (val != null) {
-    return [String(val)];
-  }
-  return [];
 }
 
 export function MultiSelectCell({ row, column, field, onCellUpdate }: MultiSelectCellProps) {
@@ -91,9 +55,9 @@ export function MultiSelectCell({ row, column, field, onCellUpdate }: MultiSelec
   const effectiveValue = useMemo(() => {
     const pendingValue = optimisticUpdateManager.getPendingValue(rowId, fieldId);
     if (pendingValue !== null) {
-      return parseValue(pendingValue);
+      return parseMultiSelectValue(pendingValue);
     }
-    return [...new Set(parseValue(value))];
+    return [...new Set(parseMultiSelectValue(value))];
   }, [value, rowId, fieldId]);
   
   // 本地状态用于即时 UI 反馈
@@ -170,7 +134,9 @@ export function MultiSelectCell({ row, column, field, onCellUpdate }: MultiSelec
           {currentValues.length > 0 ? (
             <div className="flex items-center gap-1 overflow-hidden">
               {displayTags.map((tag) => {
-                const color = getTagColor(tag, options);
+                const tagIndex = options.indexOf(tag);
+                // 传入原始 tagIndex，getOptionColor 会处理 -1 的情况（历史遗留数据）
+                const color = getOptionColor(tag, tagIndex);
                 return (
                   <Badge
                     key={tag}
@@ -240,7 +206,9 @@ export function MultiSelectCell({ row, column, field, onCellUpdate }: MultiSelec
             ) : (
               filteredOptions.map((option: string) => {
                 const isChecked = currentValues.includes(option);
-                const color = getTagColor(option, options);
+                const optIndex = options.indexOf(option);
+                // 传入原始 optIndex，getOptionColor 会处理 -1 的情况
+                const color = getOptionColor(option, optIndex);
                 return (
                   <div
                     key={option}

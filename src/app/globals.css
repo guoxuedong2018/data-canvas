@@ -222,3 +222,129 @@ html, body {
   border-right: 1px solid #ddd;
   margin-right: 1em;
 }
+
+/* ============ 表格加载进度条动画 ============ */
+@keyframes progress-bar {
+  0% {
+    width: 0%;
+    margin-left: 0%;
+  }
+  50% {
+    width: 60%;
+    margin-left: 20%;
+  }
+  100% {
+    width: 0%;
+    margin-left: 100%;
+  }
+}
+
+.animate-progress-bar {
+  animation: progress-bar 1.5s ease-in-out infinite;
+}
+
+/* ============ Landing Page Animations ============ */
+
+/* 渐变文字动画 */
+@keyframes gradient-shift {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+.animate-gradient {
+  animation: gradient-shift 3s ease-in-out infinite;
+}
+
+/* 柱状图增长动画 */
+@keyframes bar-grow {
+  0% {
+    transform: scaleY(0);
+    opacity: 0;
+  }
+  100% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.animate-bar-grow {
+  animation: bar-grow 0.8s ease-out forwards;
+  transform-origin: bottom;
+}
+
+/* 表格行滑入动画 */
+@keyframes row-slide {
+  0% {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-row-slide {
+  animation: row-slide 0.5s ease-out forwards;
+}
+
+/* 头像弹出动画 */
+@keyframes avatar-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  70% {
+    transform: scale(1.1);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-avatar-pop {
+  animation: avatar-pop 0.4s ease-out forwards;
+}
+
+/* 流动虚线动画 - 类似工作流编辑器效果 */
+@keyframes flow-dash {
+  0% {
+    stroke-dashoffset: 28;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-flow-dash {
+  animation: flow-dash 1s linear infinite;
+}
+
+/* 粒子流动动画 */
+@keyframes particle-flow {
+  0% {
+    transform: translateY(100vh) scale(0);
+    opacity: 0;
+  }
+  10% {
+    opacity: 1;
+    transform: translateY(90vh) scale(1);
+  }
+  90% {
+    opacity: 1;
+    transform: translateY(10vh) scale(1);
+  }
+  100% {
+    transform: translateY(0) scale(0);
+    opacity: 0;
+  }
+}
+
+.animate-particle-flow {
+  animation: particle-flow 4s ease-in-out infinite;
+}

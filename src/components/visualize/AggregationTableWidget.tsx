@@ -6,6 +6,10 @@
  * - aggregationRulesV2: 新格式，支持多种匹配方式（prefix/suffix/contains/regex/range）
  * - aggregationRules: 旧格式，仅支持精确匹配（兼容）
  * - autoAggregation: 自动前缀聚合（根据分隔符自动分组）
+ * 
+ * 支持两种展示模式：
+ * - table: 表格模式（默认）
+ * - stacked-bar: 堆叠百分比柱状图
  */
 
 'use client';
@@ -21,6 +25,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { AggregationStackedChart } from './AggregationStackedChart';
 import type { Widget, AggregationRule, WidgetFilter } from '@/types/visualize';
 
 /**
@@ -83,9 +88,10 @@ interface ColumnData {
   fieldId: string;
   label: string;
   showPercentage: boolean;
-  total: number;
-  values: Map<string, number>; // aggregated label -> count
-  rawValues: Map<string, number>; // original value -> count
+  total: number;                   // 未去重的合计（聚合行量级之和）
+  effectiveTotal: number;          // 有效总计（去重后的有效行数）
+  values: Map<string, number>;     // aggregated label -> count
+  rawValues: Map<string, number>;  // original value -> count
 }
 
 interface AggregatedRow {
@@ -306,11 +312,35 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
         total += matchedRowCount;
       }
 
+      // 计算有效总计（去重后的行数）：匹配任一聚合规则的所有行（每行最多计一次）
+      // 收集所有聚合行覆盖的原始选项值
+      const allOriginalValues = new Set<string>();
+      for (const aggRow of aggregatedRows) {
+        for (const v of aggRow.originalValues) {
+          allOriginalValues.add(v);
+          allOriginalValues.add(v.trim());
+        }
+      }
+      
+      let effectiveTotal = 0;
+      for (const row of filteredRows) {
+        const colValue = row[colConfig.fieldId];
+        if (colValue === undefined || colValue === null || colValue === '') {
+          continue;
+        }
+        const colOptions = splitCellValue(colValue);
+        // 只要列值包含任一有效选项值，就计入有效总计（每行最多计一次）
+        if (colOptions.some(opt => allOriginalValues.has(opt))) {
+          effectiveTotal++;
+        }
+      }
+
       columnsData.push({
         fieldId: colConfig.fieldId,
         label: colConfig.label || field?.name || colConfig.fieldId,
         showPercentage: colConfig.showPercentage !== false,
         total,
+        effectiveTotal,
         values: aggregatedValues,
         rawValues,
       });
@@ -350,7 +380,7 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
           }
           value = sum.toLocaleString();
         } else if (metric.type === 'percentage') {
-          // 计算指定值占总数的比例
+          // 计算指定值占总数的比例（基于有效行数 effectiveTotal）
           let sum = 0;
           for (const v of metric.includeValues || []) {
             const aggRow = aggregatedRows.find(r => r.label === v);
@@ -360,7 +390,7 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
               sum += col.rawValues.get(v) || 0;
             }
           }
-          const pct = col.total > 0 ? (sum / col.total * 100) : 0;
+          const pct = col.effectiveTotal > 0 ? (sum / col.effectiveTotal * 100) : 0;
           value = `${pct.toFixed(2)}%`;
         }
         columnValues.push({ label: col.label, value });
@@ -404,6 +434,18 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
     onDrillDown(`${column.label} - ${aggRow.label}`, drillRows);
   };
 
+  // 处理图表点击（用于堆叠图模式）
+  const handleChartSegmentClick = (columnLabel: string, rowLabel: string) => {
+    if (!onDrillDown) return;
+    
+    const column = columns.find(col => col.label === columnLabel);
+    const aggRow = aggregatedRows.find(row => row.label === rowLabel);
+    
+    if (column && aggRow) {
+      handleRowClick(aggRow, column);
+    }
+  };
+
   if (columns.length === 0) {
     return (
       <div className="h-full flex items-center justify-center text-gray-400">
@@ -412,6 +454,20 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
           <p className="text-xs mt-1 text-gray-500">在配置面板中设置 aggregationColumns 和 aggregationSourceFieldId</p>
         </div>
       </div>
+    );
+  }
+
+  // 获取展示模式
+  const displayMode = widget.config.aggregationDisplayMode || 'table';
+
+  // 堆叠百分比柱状图模式
+  if (displayMode === 'stacked-bar') {
+    return (
+      <AggregationStackedChart
+        aggregatedRows={aggregatedRows}
+        columns={columns}
+        onSegmentClick={onDrillDown ? handleChartSegmentClick : undefined}
+      />
     );
   }
 
@@ -434,9 +490,9 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
                 {fields.find(f => f.id === widget.config.aggregationSourceFieldId)?.name || '分组'}
               </span>
             </th>
-            {columns.map((col) => (
+            {columns.map((col, colIdx) => (
               <th
-                key={col.fieldId}
+                key={`col-${colIdx}`}
                 colSpan={getColSpan(col)}
                 className="text-center py-2 px-3 font-semibold text-gray-700 dark:text-gray-200 bg-gray-50 dark:bg-gray-800 border-l border-gray-200 dark:border-gray-700"
               >
@@ -449,17 +505,17 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
             <th className="text-left py-1 px-3 text-xs font-medium text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800 sticky left-0">
               
             </th>
-            {columns.map((col) => (
-              <React.Fragment key={`${col.fieldId}-header`}>
+            {columns.map((col, colIdx) => (
+              <React.Fragment key={`header-${colIdx}`}>
                 <th
-                  key={`${col.fieldId}-count`}
+                  key={`count-${colIdx}`}
                   className="text-right py-1 px-3 text-xs font-medium text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800 border-l border-gray-200 dark:border-gray-700"
                 >
                   量级
                 </th>
                 {col.showPercentage && (
                   <th
-                    key={`${col.fieldId}-pct`}
+                    key={`pct-${colIdx}`}
                     className="text-right py-1 px-3 text-xs font-medium text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800"
                   >
                     占比
@@ -467,7 +523,7 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
                 )}
                 {diffReferenceColumn && col.fieldId !== diffReferenceColumn.fieldId && (
                   <th
-                    key={`${col.fieldId}-diff`}
+                    key={`diff-${colIdx}`}
                     className="text-right py-1 px-3 text-xs font-medium text-purple-600 dark:text-purple-400 bg-gray-50 dark:bg-gray-800"
                   >
                     差值
@@ -511,9 +567,10 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
                   )}
                 </div>
               </td>
-              {columns.map((col) => {
+              {columns.map((col, colIdx) => {
                 const count = col.values.get(aggRow.label) || 0;
-                const percentage = col.total > 0 ? (count / col.total * 100) : 0;
+                // 占比按有效行数（effectiveTotal）计算，更具严谨性
+                const percentage = col.effectiveTotal > 0 ? (count / col.effectiveTotal * 100) : 0;
                 const bgColor = getPercentageColor(percentage, isDarkMode);
                 const textColor = getPercentageTextColor(percentage, isDarkMode);
                 
@@ -523,7 +580,7 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
                 const showDiffCol = diffReferenceColumn && col.fieldId !== diffReferenceColumn.fieldId;
                 
                 return (
-                  <React.Fragment key={`${col.fieldId}-${aggRow.label}`}>
+                  <React.Fragment key={`${colIdx}-${aggRow.label}`}>
                     <td
                       className="py-2 px-3 text-right font-mono border-l border-gray-100 dark:border-gray-800 cursor-pointer hover:brightness-110 transition-all"
                       style={{ backgroundColor: bgColor, color: textColor }}
@@ -560,17 +617,90 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
           ))}
         </tbody>
         <tfoot>
-          {/* 合计行 */}
-          <tr className="bg-gray-100 dark:bg-gray-800 font-semibold border-t-2 border-gray-300 dark:border-gray-600">
-            <td className="py-2 px-3 text-gray-700 dark:text-gray-200 sticky left-0 bg-gray-100 dark:bg-gray-800">
-              有效Q合计
+          {/* 有效总计行（去重后的有效数据量） */}
+          <tr className="bg-emerald-50 dark:bg-emerald-900/20 font-semibold border-t-2 border-emerald-300 dark:border-emerald-700">
+            <td className="py-2 px-3 text-emerald-700 dark:text-emerald-300 sticky left-0 bg-emerald-50 dark:bg-emerald-900/20">
+              <div className="flex items-center gap-1.5">
+                <span>有效总计</span>
+                <TooltipProvider delayDuration={200}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="inline-flex items-center justify-center flex-shrink-0 w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-800/50 cursor-help">
+                        <Info className="w-3 h-3 text-emerald-500 dark:text-emerald-400" />
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent side="right" className="max-w-xs">
+                      <div className="text-xs">
+                        去重后的有效数据行数，占比基于此值计算
+                      </div>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              </div>
             </td>
-            {columns.map((col) => {
+            {columns.map((col, colIdx) => {
+              const effectiveDiff = diffReferenceColumn ? col.effectiveTotal - diffReferenceColumn.effectiveTotal : 0;
+              const showDiffCol = diffReferenceColumn && col.fieldId !== diffReferenceColumn.fieldId;
+              
+              return (
+              <React.Fragment key={`effective-${colIdx}`}>
+                <td
+                  className="py-2 px-3 text-right font-mono text-emerald-900 dark:text-emerald-100 border-l border-emerald-200 dark:border-emerald-700"
+                >
+                  {col.effectiveTotal.toLocaleString()}
+                </td>
+                {col.showPercentage && (
+                  <td
+                    className="py-2 px-3 text-right font-mono text-emerald-600 dark:text-emerald-400"
+                  >
+                    100%
+                  </td>
+                )}
+                {showDiffCol && (
+                  <td
+                    className={`py-2 px-3 text-right font-mono text-xs ${
+                      effectiveDiff > 0 
+                        ? 'text-green-600 dark:text-green-400' 
+                        : effectiveDiff < 0 
+                        ? 'text-red-600 dark:text-red-400' 
+                        : 'text-gray-400'
+                    }`}
+                  >
+                    {effectiveDiff > 0 ? '+' : ''}{effectiveDiff.toLocaleString()}
+                  </td>
+                )}
+              </React.Fragment>
+            );})}
+          </tr>
+          
+          {/* 合计行（未去重，可选显示） */}
+          {widget.config.showRawSumRow && (
+          <tr className="bg-gray-100 dark:bg-gray-800 font-semibold border-t border-gray-300 dark:border-gray-600">
+            <td className="py-2 px-3 text-gray-700 dark:text-gray-200 sticky left-0 bg-gray-100 dark:bg-gray-800">
+              <div className="flex items-center gap-1.5">
+                <span>合计</span>
+                <TooltipProvider delayDuration={200}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="inline-flex items-center justify-center flex-shrink-0 w-4 h-4 rounded-full bg-gray-200 dark:bg-gray-700 cursor-help">
+                        <Info className="w-3 h-3 text-gray-500 dark:text-gray-400" />
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent side="right" className="max-w-xs">
+                      <div className="text-xs">
+                        各聚合行量级的简单求和（未去重，同一行可能被多次计入）
+                      </div>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              </div>
+            </td>
+            {columns.map((col, colIdx) => {
               const totalDiff = diffReferenceColumn ? col.total - diffReferenceColumn.total : 0;
               const showDiffCol = diffReferenceColumn && col.fieldId !== diffReferenceColumn.fieldId;
               
               return (
-              <React.Fragment key={`${col.fieldId}-total`}>
+              <React.Fragment key={`total-${colIdx}`}>
                 <td
                   className="py-2 px-3 text-right font-mono text-gray-900 dark:text-gray-100 border-l border-gray-200 dark:border-gray-700"
                 >
@@ -580,7 +710,7 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
                   <td
                     className="py-2 px-3 text-right font-mono text-gray-600 dark:text-gray-400"
                   >
-                    100%
+                    -
                   </td>
                 )}
                 {showDiffCol && (
@@ -599,6 +729,7 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
               </React.Fragment>
             );})}
           </tr>
+          )}
           
           {/* 汇总指标行 */}
           {summaryMetrics.map((metric, idx) => (

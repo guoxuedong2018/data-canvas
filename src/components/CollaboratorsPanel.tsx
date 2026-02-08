@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { useAppStore } from '@/lib/store';
 import { collaborationManager } from '@/lib/collaborationManager';
 import { InviteUserDialog } from '@/components/InviteUserDialog';
+import { ShareLinkButton } from '@/components/ShareLinkButton';
 import {
   Popover,
   PopoverContent,
@@ -127,7 +128,10 @@ export function CollaboratorsPanel() {
               <Users className="w-4 h-4" />
               Collaborators
             </h4>
-            <InviteUserDialog />
+            <div className="flex items-center gap-1">
+              <ShareLinkButton />
+              <InviteUserDialog />
+            </div>
           </div>
 
           {/* 用户列表区域 - 限制高度，超出滚动 */}

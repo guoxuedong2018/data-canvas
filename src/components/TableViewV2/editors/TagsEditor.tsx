@@ -11,40 +11,32 @@ import type { RenderEditCellProps } from 'react-data-grid';
 import type { DataRow, FieldDefinition } from '@/types';
 import { useEditorBase } from './useEditorBase';
 import { Check } from 'lucide-react';
+import { getOptionColor } from '@/components/ui/select-core';
 
 interface TagsEditorProps extends RenderEditCellProps<DataRow> {
   field: FieldDefinition;
   options: string[];
 }
 
-// 标签颜色
-const TAG_COLORS = [
-  { bg: 'bg-blue-100', text: 'text-blue-700' },
-  { bg: 'bg-purple-100', text: 'text-purple-700' },
-  { bg: 'bg-green-100', text: 'text-green-700' },
-  { bg: 'bg-orange-100', text: 'text-orange-700' },
-  { bg: 'bg-pink-100', text: 'text-pink-700' },
-  { bg: 'bg-cyan-100', text: 'text-cyan-700' },
-];
-
-// 默认颜色（用于未在 options 中的标签）
-const DEFAULT_TAG_COLOR = { bg: 'bg-gray-100', text: 'text-gray-700' };
-
-/**
- * 获取标签颜色（安全版本）
- */
+// 使用统一的颜色配置 (从 select-core 导入)
+// 保留本地 getTagColor 函数作为适配器，保持接口兼容
 function getTagColor(tag: string, options: string[]): { bg: string; text: string } {
   const index = options.indexOf(tag);
-  if (index === -1) return DEFAULT_TAG_COLOR;
-  return TAG_COLORS[index % TAG_COLORS.length];
+  return getOptionColor(tag, index);
 }
 
 export function TagsEditor({ row, column, onRowChange, onClose, options }: TagsEditorProps) {
   const placeholderRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [focusedIndex, setFocusedIndex] = useState(-1);
+  const [searchTerm, setSearchTerm] = useState('');
   const [position, setPosition] = useState<{ top: number; left: number; width: number } | null>(null);
   const fieldId = column.key as string;
+  
+  // 过滤选项
+  const filteredOptions = options.filter(option =>
+    option.toLowerCase().includes(searchTerm.toLowerCase())
+  );
   
   // 使用统一的编辑器基类
   const { getLatestRow, recordOptimisticUpdate } = useEditorBase({
@@ -110,7 +102,7 @@ export function TagsEditor({ row, column, onRowChange, onClose, options }: TagsE
     switch (e.key) {
       case 'ArrowDown':
         e.preventDefault();
-        setFocusedIndex(prev => Math.min(prev + 1, options.length - 1));
+        setFocusedIndex(prev => Math.min(prev + 1, filteredOptions.length - 1));
         break;
       case 'ArrowUp':
         e.preventDefault();
@@ -118,14 +110,14 @@ export function TagsEditor({ row, column, onRowChange, onClose, options }: TagsE
         break;
       case 'Enter':
         e.preventDefault();
-        if (focusedIndex >= 0 && focusedIndex < options.length) {
-          toggleTag(options[focusedIndex]);
+        if (focusedIndex >= 0 && focusedIndex < filteredOptions.length) {
+          toggleTag(filteredOptions[focusedIndex]);
         }
         break;
       case ' ':
         e.preventDefault();
-        if (focusedIndex >= 0 && focusedIndex < options.length) {
-          toggleTag(options[focusedIndex]);
+        if (focusedIndex >= 0 && focusedIndex < filteredOptions.length) {
+          toggleTag(filteredOptions[focusedIndex]);
         }
         break;
       case 'Escape':
@@ -144,6 +136,7 @@ export function TagsEditor({ row, column, onRowChange, onClose, options }: TagsE
         top: position.top,
         left: position.left,
         minWidth: position.width,
+        maxWidth: 320,
         zIndex: 2147483647,
       }}
       onKeyDown={handleKeyDown}
@@ -154,6 +147,22 @@ export function TagsEditor({ row, column, onRowChange, onClose, options }: TagsE
         }
       }}
     >
+      {/* 搜索框 */}
+      <div className="p-2 border-b">
+        <input
+          type="text"
+          placeholder="搜索选项..."
+          className="w-full px-2 py-1.5 text-sm border rounded outline-none focus:border-blue-500"
+          value={searchTerm}
+          onChange={(e) => {
+            setSearchTerm(e.target.value);
+            setFocusedIndex(-1);
+          }}
+          onClick={(e) => e.stopPropagation()}
+          autoFocus
+        />
+      </div>
+      
       {/* 已选标签预览 */}
       {selectedTags.length > 0 && (
         <div className="px-3 py-2 border-b bg-gray-50 flex flex-wrap gap-1">
@@ -173,10 +182,11 @@ export function TagsEditor({ row, column, onRowChange, onClose, options }: TagsE
       
       {/* 选项列表 */}
       <div className="py-1">
-        {options.map((option, index) => {
+        {filteredOptions.map((option) => {
           const isSelected = selectedTags.includes(option);
-          const isFocused = index === focusedIndex;
-          const color = TAG_COLORS[index % TAG_COLORS.length];
+          const originalIndex = options.indexOf(option);
+          const isFocused = filteredOptions.indexOf(option) === focusedIndex;
+          const color = getOptionColor(option, originalIndex);
           
           return (
             <button
@@ -200,9 +210,9 @@ export function TagsEditor({ row, column, onRowChange, onClose, options }: TagsE
             </button>
           );
         })}
-        {options.length === 0 && (
+        {filteredOptions.length === 0 && (
           <div className="px-3 py-2 text-sm text-gray-400">
-            暂无选项
+            {options.length === 0 ? '暂无选项' : '没有匹配的选项'}
           </div>
         )}
       </div>

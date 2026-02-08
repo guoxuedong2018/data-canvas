@@ -10,29 +10,26 @@ import { createPortal } from 'react-dom';
 import type { RenderEditCellProps } from 'react-data-grid';
 import type { DataRow, FieldDefinition } from '@/types';
 import { useEditorBase } from './useEditorBase';
+import { getOptionColor } from '@/components/ui/select-core';
 
 interface SelectEditorProps extends RenderEditCellProps<DataRow> {
   field: FieldDefinition;
   options: string[];
 }
 
-// 选项颜色
-const OPTION_COLORS = [
-  { bg: 'bg-blue-100', text: 'text-blue-700', hover: 'hover:bg-blue-50' },
-  { bg: 'bg-purple-100', text: 'text-purple-700', hover: 'hover:bg-purple-50' },
-  { bg: 'bg-green-100', text: 'text-green-700', hover: 'hover:bg-green-50' },
-  { bg: 'bg-orange-100', text: 'text-orange-700', hover: 'hover:bg-orange-50' },
-  { bg: 'bg-pink-100', text: 'text-pink-700', hover: 'hover:bg-pink-50' },
-  { bg: 'bg-cyan-100', text: 'text-cyan-700', hover: 'hover:bg-cyan-50' },
-];
-
 export function SelectEditor({ row, column, onRowChange, onClose, options }: SelectEditorProps) {
   const placeholderRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [focusedIndex, setFocusedIndex] = useState(-1);
+  const [searchTerm, setSearchTerm] = useState('');
   const [position, setPosition] = useState<{ top: number; left: number; width: number } | null>(null);
   const rawValue = row[column.key];
   const currentValue = rawValue != null ? String(rawValue) : '';
+  
+  // 过滤选项
+  const filteredOptions = options.filter(option =>
+    option.toLowerCase().includes(searchTerm.toLowerCase())
+  );
   const fieldId = column.key as string;
   
   // 使用统一的编辑器基类
@@ -77,7 +74,7 @@ export function SelectEditor({ row, column, onRowChange, onClose, options }: Sel
     switch (e.key) {
       case 'ArrowDown':
         e.preventDefault();
-        setFocusedIndex(prev => Math.min(prev + 1, options.length - 1));
+        setFocusedIndex(prev => Math.min(prev + 1, filteredOptions.length - 1));
         break;
       case 'ArrowUp':
         e.preventDefault();
@@ -85,15 +82,16 @@ export function SelectEditor({ row, column, onRowChange, onClose, options }: Sel
         break;
       case 'Enter':
         e.preventDefault();
-        if (focusedIndex >= 0 && focusedIndex < options.length) {
-          handleSelect(options[focusedIndex]);
+        if (focusedIndex >= 0 && focusedIndex < filteredOptions.length) {
+          handleSelect(filteredOptions[focusedIndex]);
         }
         break;
       case 'Escape':
         onClose(false);
         break;
       case 'Backspace':
-        if (currentValue) {
+        // 仅在搜索框为空时清除选择
+        if (!searchTerm && currentValue) {
           handleClear();
         }
         break;
@@ -110,6 +108,7 @@ export function SelectEditor({ row, column, onRowChange, onClose, options }: Sel
         top: position.top,
         left: position.left,
         minWidth: position.width,
+        maxWidth: 320,
         zIndex: 2147483647,
       }}
       onKeyDown={handleKeyDown}
@@ -120,6 +119,21 @@ export function SelectEditor({ row, column, onRowChange, onClose, options }: Sel
         }
       }}
     >
+      {/* 搜索框 */}
+      <div className="p-2 border-b">
+        <input
+          type="text"
+          placeholder="搜索选项..."
+          className="w-full px-2 py-1.5 text-sm border rounded outline-none focus:border-blue-500"
+          value={searchTerm}
+          onChange={(e) => {
+            setSearchTerm(e.target.value);
+            setFocusedIndex(-1);
+          }}
+          onClick={(e) => e.stopPropagation()}
+          autoFocus
+        />
+      </div>
       {currentValue && (
         <button
           type="button"
@@ -129,10 +143,11 @@ export function SelectEditor({ row, column, onRowChange, onClose, options }: Sel
           清除选择
         </button>
       )}
-      {options.map((option, index) => {
-        const color = OPTION_COLORS[index % OPTION_COLORS.length];
+      {filteredOptions.map((option) => {
+        const originalIndex = options.indexOf(option);
+        const color = getOptionColor(option, originalIndex);
         const isSelected = option === currentValue;
-        const isFocused = index === focusedIndex;
+        const isFocused = filteredOptions.indexOf(option) === focusedIndex;
         
         return (
           <button
@@ -141,7 +156,7 @@ export function SelectEditor({ row, column, onRowChange, onClose, options }: Sel
             className={`
               w-full px-3 py-2 text-left text-sm flex items-center gap-2
               ${isFocused ? 'bg-gray-100' : ''}
-              ${color.hover}
+              ${color.hover || 'hover:bg-gray-50'}
             `}
             onClick={() => handleSelect(option)}
           >
@@ -154,9 +169,9 @@ export function SelectEditor({ row, column, onRowChange, onClose, options }: Sel
           </button>
         );
       })}
-      {options.length === 0 && (
+      {filteredOptions.length === 0 && (
         <div className="px-3 py-2 text-sm text-gray-400">
-          暂无选项
+          {options.length === 0 ? '暂无选项' : '没有匹配的选项'}
         </div>
       )}
     </div>

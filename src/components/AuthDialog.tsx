@@ -1,17 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { LogIn, UserPlus, Mail, Lock, User as UserIcon } from 'lucide-react';
+import { LogIn, UserPlus, Mail, Lock, User as UserIcon, Sparkles, Eye, EyeOff } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { VisuallyHidden } from '@radix-ui/react-visually-hidden';
 import { useAppStore } from '@/lib/store';
 import { collaborationManager } from '@/lib/collaborationManager';
 import type { User } from '@/types';
@@ -20,22 +18,18 @@ interface AuthDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   defaultMode?: 'login' | 'register';
+  /** 登录/注册成功后的回调 */
+  onSuccess?: (user: User) => void;
 }
 
-// 测试账号信息
-const TEST_ACCOUNTS = [
-  { email: 'a@test.com', password: '123456', name: 'Alice' },
-  { email: 'b@test.com', password: '123456', name: 'Bob' },
-  { email: 'c@test.com', password: '123456', name: 'Charlie' },
-];
-
-export function AuthDialog({ open, onOpenChange, defaultMode = 'login' }: AuthDialogProps) {
+export function AuthDialog({ open, onOpenChange, defaultMode = 'login', onSuccess }: AuthDialogProps) {
   const [mode, setMode] = useState<'login' | 'register'>(defaultMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [loading, setLoading] = useState(false);
   const [passwordError, setPasswordError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const { registerUser, loginUser } = useAppStore();
 
   // 当 defaultMode 变化时更新 mode
@@ -59,34 +53,24 @@ export function AuthDialog({ open, onOpenChange, defaultMode = 'login' }: AuthDi
 
     try {
       if (mode === 'register') {
-        // 使用新的 API 注册
         const user = await registerUser(email, name || email.split('@')[0], password);
         
         if (user) {
-          // 启动协作会话
-          collaborationManager.startSession(
-            user.id,
-            user.name,
-            user.avatar
-          );
+          collaborationManager.startSession(user.id, user.name, user.avatar);
           onOpenChange(false);
           resetForm();
+          onSuccess?.(user);
         } else {
           alert('注册失败，请重试');
         }
       } else {
-        // 使用新的 API 登录
         const user = await loginUser(email, password);
 
         if (user) {
-          // 启动协作会话
-          collaborationManager.startSession(
-            user.id,
-            user.name,
-            user.avatar
-          );
+          collaborationManager.startSession(user.id, user.name, user.avatar);
           onOpenChange(false);
           resetForm();
+          onSuccess?.(user);
         } else {
           alert('邮箱或密码错误');
         }
@@ -104,173 +88,179 @@ export function AuthDialog({ open, onOpenChange, defaultMode = 'login' }: AuthDi
     setPassword('');
     setName('');
     setPasswordError('');
-  };
-
-  // 快速填充测试账号
-  const fillTestAccount = (account: { email: string; password: string }) => {
-    setEmail(account.email);
-    setPassword(account.password);
+    setShowPassword(false);
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            {mode === 'login' ? (
-              <>
-                <LogIn className="w-5 h-5" />
-                登录
-              </>
-            ) : (
-              <>
-                <UserPlus className="w-5 h-5" />
-                注册账号
-              </>
-            )}
-          </DialogTitle>
-          <DialogDescription>
-            {mode === 'login'
-              ? '登录后可以使用多人协作功能'
-              : '注册新账号开始协作'}
-          </DialogDescription>
-        </DialogHeader>
-
-        <form onSubmit={handleSubmit} className="space-y-4 py-4">
-          {mode === 'register' && (
-            <div className="space-y-2">
-              <label className="text-sm font-medium flex items-center gap-2">
-                <UserIcon className="w-4 h-4" />
-                用户名
-              </label>
-              <Input
-                type="text"
-                placeholder="你的名字"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-              />
-            </div>
-          )}
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium flex items-center gap-2">
-              <Mail className="w-4 h-4" />
-              邮箱
-            </label>
-            <Input
-              type="email"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="space-y-2">
-            <label className="text-sm font-medium flex items-center gap-2">
-              <Lock className="w-4 h-4" />
-              密码
-              {mode === 'register' && (
-                <span className="text-xs text-gray-500 font-normal ml-auto">至少 8 位</span>
-              )}
-            </label>
-            <Input
-              type="password"
-              placeholder={mode === 'register' ? '输入至少 8 位密码' : '••••••'}
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                if (passwordError && e.target.value.length >= 8) {
-                  setPasswordError('');
-                }
-              }}
-              required
-              minLength={mode === 'register' ? 8 : 1}
-              className={passwordError ? 'border-red-500 focus-visible:ring-red-500' : ''}
-            />
-            {passwordError && (
-              <p className="text-xs text-red-600 flex items-center gap-1">
-                <span>⚠️</span>
-                {passwordError}
-              </p>
-            )}
-            {mode === 'register' && !passwordError && password.length > 0 && password.length < 8 && (
-              <p className="text-xs text-amber-600 flex items-center gap-1">
-                <span>⚠️</span>
-                还需要 {8 - password.length} 个字符
-              </p>
-            )}
-            {mode === 'register' && password.length >= 8 && (
-              <p className="text-xs text-green-600 flex items-center gap-1">
-                <span>✓</span>
-                密码强度符合要求
-              </p>
-            )}
-          </div>
-
-          {/* 测试账号快捷按钮 */}
-          {mode === 'login' && (
-            <div className="p-3 bg-blue-50 rounded-lg border border-blue-200">
-              <p className="text-xs font-medium text-blue-800 mb-2">🧪 测试账号 (点击快速填充):</p>
-              <div className="flex flex-wrap gap-2">
-                {TEST_ACCOUNTS.map((account) => (
-                  <button
-                    key={account.email}
-                    type="button"
-                    onClick={() => fillTestAccount(account)}
-                    className="px-2 py-1 bg-white border border-blue-200 rounded text-xs text-blue-700 hover:bg-blue-100 transition-colors"
-                  >
-                    {account.name}
-                  </button>
-                ))}
-              </div>
-              <p className="text-xs text-blue-600 mt-2">密码都是: 123456</p>
-            </div>
-          )}
-
-          {mode === 'register' && (
-            <div className="p-3 bg-green-50 rounded-lg text-sm text-green-800 border border-green-200">
-              <p className="font-medium mb-1">✨ 多账号协作：</p>
-              <p className="text-xs">
-                在不同的浏览器标签页中使用不同账号登录，即可体验实时协作功能。
-              </p>
-            </div>
-          )}
-
-          <DialogFooter className="flex-col gap-3">
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? (
-                '请稍候...'
-              ) : mode === 'login' ? (
-                <>
-                  <LogIn className="w-4 h-4 mr-2" />
-                  登录
-                </>
+      <DialogContent className="sm:max-w-[420px] p-0 gap-0 overflow-hidden border-0 shadow-2xl">
+        {/* 无障碍标题 - 对屏幕阅读器可见 */}
+        <VisuallyHidden>
+          <DialogTitle>{mode === 'login' ? '登录' : '注册'}</DialogTitle>
+        </VisuallyHidden>
+        
+        {/* 顶部渐变装饰 - 与落地页配色统一 */}
+        <div className="h-1.5 bg-gradient-to-r from-blue-500 via-cyan-400 to-emerald-400" />
+        
+        <div className="p-6 pb-2">
+          {/* 头部 */}
+          <div className="text-center mb-6">
+            <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-cyan-500 mb-4 shadow-lg shadow-cyan-500/25">
+              {mode === 'login' ? (
+                <LogIn className="w-6 h-6 text-white" />
               ) : (
-                <>
-                  <UserPlus className="w-4 h-4 mr-2" />
-                  注册
-                </>
+                <UserPlus className="w-6 h-6 text-white" />
+              )}
+            </div>
+            <h2 className="text-xl font-semibold text-gray-900">
+              {mode === 'login' ? '欢迎回来' : '创建账号'}
+            </h2>
+            <p className="text-sm text-gray-500 mt-1">
+              {mode === 'login' ? '登录以继续使用千机平台' : '注册新账号，开启协作之旅'}
+            </p>
+          </div>
+
+          {/* 表单 */}
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {mode === 'register' && (
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium text-slate-700">用户名</label>
+                <div className="relative">
+                  <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                  <Input
+                    type="text"
+                    placeholder="输入你的名字"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="pl-10 h-11 border-slate-200 focus:border-cyan-400 focus:ring-cyan-400/20 transition-colors"
+                    required
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium text-slate-700">邮箱地址</label>
+              <div className="relative">
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Input
+                  type="email"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="pl-10 h-11 border-slate-200 focus:border-cyan-400 focus:ring-cyan-400/20 transition-colors"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-medium text-slate-700">密码</label>
+                {mode === 'register' && (
+                  <span className="text-xs text-slate-400">至少 8 位</span>
+                )}
+              </div>
+              <div className="relative">
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Input
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder={mode === 'register' ? '设置登录密码' : '输入密码'}
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (passwordError && e.target.value.length >= 8) {
+                      setPasswordError('');
+                    }
+                  }}
+                  className={`pl-10 pr-10 h-11 border-slate-200 focus:border-cyan-400 focus:ring-cyan-400/20 transition-colors ${
+                    passwordError ? 'border-red-400 focus:border-red-400 focus:ring-red-400/20' : ''
+                  }`}
+                  required
+                  minLength={mode === 'register' ? 8 : 1}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              
+              {/* 密码强度提示 */}
+              {mode === 'register' && password.length > 0 && (
+                <div className="flex items-center gap-2 mt-2">
+                  <div className="flex-1 h-1 rounded-full bg-slate-100 overflow-hidden">
+                    <div
+                      className={`h-full transition-all duration-300 ${
+                        password.length >= 8
+                          ? 'w-full bg-emerald-500'
+                          : password.length >= 4
+                          ? 'w-1/2 bg-amber-500'
+                          : 'w-1/4 bg-red-400'
+                      }`}
+                    />
+                  </div>
+                  <span className={`text-xs ${
+                    password.length >= 8 ? 'text-emerald-600' : password.length >= 4 ? 'text-amber-600' : 'text-red-500'
+                  }`}>
+                    {password.length >= 8 ? '强度良好' : `还需 ${8 - password.length} 位`}
+                  </span>
+                </div>
+              )}
+              {passwordError && (
+                <p className="text-xs text-red-500 mt-1">{passwordError}</p>
+              )}
+            </div>
+
+            {/* 注册提示 */}
+            {mode === 'register' && (
+              <div className="flex items-start gap-2 p-3 rounded-lg bg-gradient-to-r from-cyan-50 to-emerald-50 border border-cyan-100">
+                <Sparkles className="w-4 h-4 text-cyan-500 mt-0.5 flex-shrink-0" />
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  注册后即可使用<span className="text-cyan-600 font-medium">多人实时协作</span>功能，
+                  快速开展你的项目。
+                </p>
+              </div>
+            )}
+
+            {/* 提交按钮 */}
+            <Button
+              type="submit"
+              className="w-full h-11 bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 shadow-lg shadow-cyan-500/25 transition-all duration-200"
+              disabled={loading}
+            >
+              {loading ? (
+                <span className="flex items-center gap-2">
+                  <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  处理中...
+                </span>
+              ) : mode === 'login' ? (
+                '登录'
+              ) : (
+                '创建账号'
               )}
             </Button>
+          </form>
+        </div>
 
-            <div className="text-center w-full">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode(mode === 'login' ? 'register' : 'login');
-                  resetForm();
-                }}
-                className="text-sm text-blue-600 hover:underline"
-              >
-                {mode === 'login'
-                  ? '没有账号？立即注册'
-                  : '已有账号？去登录'}
-              </button>
-            </div>
-          </DialogFooter>
-        </form>
+        {/* 底部切换 */}
+        <div className="px-6 py-4 bg-slate-50/80 border-t border-slate-100">
+          <p className="text-center text-sm text-slate-500">
+            {mode === 'login' ? '还没有账号？' : '已有账号？'}
+            <button
+              type="button"
+              onClick={() => {
+                setMode(mode === 'login' ? 'register' : 'login');
+                resetForm();
+              }}
+              className="ml-1 text-cyan-600 hover:text-cyan-700 font-medium hover:underline transition-colors"
+            >
+              {mode === 'login' ? '立即注册' : '去登录'}
+            </button>
+          </p>
+        </div>
       </DialogContent>
     </Dialog>
   );

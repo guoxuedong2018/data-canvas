@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { FieldConfigPanel } from '@/components/FieldConfigPanel';
+import { FieldTypeIcon } from '@/components/FieldTypeIcon';
 import { useAppStore } from '@/lib/store';
 import { generateUniqueFieldName } from '@/lib/utils';
 import { notify } from '@/lib/notify';
@@ -109,12 +110,15 @@ export function FieldHeader({ column, field, onOpenConfig, onBatchExecute }: Fie
 
   return (
     <div className="flex items-center justify-between w-full h-full px-2 group">
-      <span className="truncate flex-1 text-sm font-medium">
-        {column.name}
-      </span>
+      <div className="flex items-center gap-1.5 truncate flex-1 min-w-0">
+        <FieldTypeIcon type={field.type} size="sm" className="flex-shrink-0" />
+        <span className="truncate text-sm font-medium">
+          {column.name}
+        </span>
+      </div>
       
-      <div className="flex items-center gap-0.5">
-        {/* AI/Python 工具：显示进度或执行按钮 */}
+      <div className="flex items-center gap-0.5 flex-shrink-0">
+        {/* AI/Python 工具：显示进度或执行按钮（常驻显示） */}
         {isToolField && onBatchExecute && (
           executionProgress ? (
             // 执行中：显示进度圆环
@@ -139,13 +143,13 @@ export function FieldHeader({ column, field, onOpenConfig, onBatchExecute }: Fie
               </TooltipContent>
             </Tooltip>
           ) : (
-            // 未执行：hover 显示图标
+            // 未执行：常驻显示工具图标
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="h-6 w-6 p-0 opacity-0 group-hover:opacity-100 transition-opacity text-purple-500 hover:text-purple-600 hover:bg-purple-50"
+                  className="h-6 w-6 p-0 text-purple-500 hover:text-purple-600 hover:bg-purple-50"
                   onClick={handleBatchExecute}
                 >
                   {isAiTool ? (

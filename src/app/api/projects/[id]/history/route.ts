@@ -16,6 +16,12 @@ export async function GET(
 ) {
   let projectId: string | null = null
   try {
+    const userId = getAuthenticatedUserId(request)
+    
+    if (!userId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    
     const resolved = await params
     projectId = resolved?.id || null
     if (!projectId) {

@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { useAppStore } from '@/lib/store';
+import { tokenManager } from '@/lib/api';
 import { notify } from '@/lib/notify';
 import { Play, Loader2, CheckCircle, XCircle, AlertCircle, Sparkles, Code, Lock } from 'lucide-react';
 import type { FieldDefinition, AIModelConfig, PythonCodeConfig } from '@/types';
@@ -115,11 +116,12 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
 
     // 流式模式
     if (useStream && rowIds.length > 1) {
+      const token = tokenManager.getAccessToken();
       const response = await fetch('/api/execute/ai', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-id': 'current-user',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           projectId: currentProject.id,
@@ -232,11 +234,12 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
     }
 
     // 非流式模式（单行测试或后备）
+    const token = tokenManager.getAccessToken();
     const response = await fetch('/api/execute/ai', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-user-id': 'current-user',
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
       },
       body: JSON.stringify({
         projectId: currentProject.id,
@@ -262,11 +265,12 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
     
     // 流式模式
     if (useStream && rowIds.length > 1) {
+      const token = tokenManager.getAccessToken();
       const response = await fetch('/api/execute/python', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-user-id': 'current-user',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           projectId: currentProject.id,
@@ -383,11 +387,12 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
     }
     
     // 非流式模式（单行测试）
+    const token = tokenManager.getAccessToken();
     const response = await fetch('/api/execute/python', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-user-id': 'current-user',
+        ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
       },
       body: JSON.stringify({
         projectId: currentProject.id,

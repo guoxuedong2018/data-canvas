@@ -15,39 +15,11 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { ChevronDown, Check, X } from 'lucide-react';
 import { optimisticUpdateManager } from '@/lib/optimisticUpdateManager';
 import { useAppStore } from '@/lib/store';
+import { getOptionColor } from '@/components/ui/select-core';
 
 interface SelectCellProps extends RenderCellProps<DataRow> {
   field: FieldDefinition;
   onCellUpdate?: (rowId: string, fieldId: string, value: unknown) => void;
-}
-
-// 选项颜色映射
-const OPTION_COLORS: Record<string, { bg: string; text: string }> = {
-  'High': { bg: 'bg-red-100', text: 'text-red-700' },
-  'Medium': { bg: 'bg-yellow-100', text: 'text-yellow-700' },
-  'Low': { bg: 'bg-green-100', text: 'text-green-700' },
-  'Todo': { bg: 'bg-gray-100', text: 'text-gray-700' },
-  'In Progress': { bg: 'bg-blue-100', text: 'text-blue-700' },
-  'Done': { bg: 'bg-green-100', text: 'text-green-700' },
-  'Blocked': { bg: 'bg-red-100', text: 'text-red-700' },
-};
-
-// 默认颜色列表（按索引循环使用）
-const DEFAULT_COLORS = [
-  { bg: 'bg-blue-100', text: 'text-blue-700' },
-  { bg: 'bg-purple-100', text: 'text-purple-700' },
-  { bg: 'bg-green-100', text: 'text-green-700' },
-  { bg: 'bg-orange-100', text: 'text-orange-700' },
-  { bg: 'bg-pink-100', text: 'text-pink-700' },
-  { bg: 'bg-cyan-100', text: 'text-cyan-700' },
-];
-
-function getOptionColor(value: string, index: number = 0): { bg: string; text: string } {
-  if (OPTION_COLORS[value]) {
-    return OPTION_COLORS[value];
-  }
-  const safeIndex = Math.max(0, index);
-  return DEFAULT_COLORS[safeIndex % DEFAULT_COLORS.length];
 }
 
 export function SelectCell({ row, column, field, onCellUpdate }: SelectCellProps) {
@@ -78,7 +50,8 @@ export function SelectCell({ row, column, field, onCellUpdate }: SelectCellProps
   
   const displayValue = value != null && value !== '' ? String(value) : null;
   const optionIndex = displayValue ? options.indexOf(displayValue) : -1;
-  const color = displayValue ? getOptionColor(displayValue, optionIndex >= 0 ? optionIndex : 0) : null;
+  // 传入原始 optionIndex，getOptionColor 会处理 -1 的情况（历史遗留数据）
+  const color = displayValue ? getOptionColor(displayValue, optionIndex) : null;
   
   // 筛选选项
   const filteredOptions = useMemo(() => {

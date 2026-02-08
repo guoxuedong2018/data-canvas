@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
+import remarkBreaks from 'remark-breaks';
 import remarkMath from 'remark-math';
 import remarkRehype from 'remark-rehype';
 import rehypeKatex from 'rehype-katex';
@@ -14,7 +15,7 @@ import * as prod from 'react/jsx-runtime';
 import type { Root, Text, Parent } from 'mdast';
 import type { Node } from 'unist';
 import { Button } from '@/components/ui/button';
-import { Eye, Edit3, Hash, Highlighter, X, Type, Info } from 'lucide-react';
+import { Eye, Edit3, Hash, Highlighter, X, Type, Info, Copy, Check, Scissors } from 'lucide-react';
 import { 
   MAX_CELL_LENGTH, 
   truncateToLimit, 
@@ -22,15 +23,217 @@ import {
   formatCharCount 
 } from '@/lib/cellLimits';
 import { notify } from '@/lib/notify';
+import DOMPurify from 'dompurify';
 
 // KaTeX 样式（公式渲染）
 import 'katex/dist/katex.min.css';
 // highlight.js 代码高亮样式（使用 GitHub 风格）
 import 'highlight.js/styles/github.css';
 
+// ============ 特殊标签块解析器（与 Markdown 解耦） ============
+
+/**
+ * 内容块类型
+ * - markdown: 普通 Markdown 内容，使用标准渲染器
+ * - svg: SVG 图形标签，使用独立安全渲染
+ * - 后续可扩展：canvas, video, audio, iframe 等
+ */
+type ContentBlockType = 'markdown' | 'svg';
+
+interface ContentBlock {
+  type: ContentBlockType;
+  content: string;
+  id: string;
+  /** 在原始内容中的起始位置 */
+  startOffset: number;
+  /** 在原始内容中的结束位置 */
+  endOffset: number;
+}
+
+/**
+ * 特殊标签配置（统一定义，用于内容解析和划词跳过）
+ * 
+ * 扩展新标签只需在此处添加配置：
+ * 1. type: 标签类型（需同步更新 ContentBlockType）
+ * 2. pattern: 匹配正则（全局+多行），用于解析内容块
+ * 3. skipPattern: 划词跳过正则（非全局，用于 positionMap 构建）
+ * 
+ * 然后在 PreviewMode 的 renderedBlocks switch 中添加对应渲染器
+ */
+const SPECIAL_TAG_CONFIGS: Array<{
+  type: ContentBlockType;
+  /** 匹配完整标签的正则（全局，支持多行）- 用于 parseContentBlocks */
+  pattern: RegExp;
+  /** 划词时跳过的正则（非全局，从头匹配）- 用于 positionMap 构建 */
+  skipPattern: RegExp;
+}> = [
+  {
+    type: 'svg',
+    pattern: /<svg\s+[^>]*viewBox\s*=\s*["'][^"']*["'][^>]*>[\s\S]*?<\/svg>/gi,
+    skipPattern: /^<svg\s+[^>]*viewBox\s*=\s*["'][^"']*["'][^>]*>[\s\S]*?<\/svg>/i,
+  },
+  // 扩展示例（取消注释即可启用）：
+  // {
+  //   type: 'video',
+  //   pattern: /<video\s[^>]*>[\s\S]*?<\/video>/gi,
+  //   skipPattern: /^<video\s[^>]*>[\s\S]*?<\/video>/i,
+  // },
+];
+
+// 兼容旧代码的别名（后续可移除）
+const SPECIAL_TAG_PATTERNS = SPECIAL_TAG_CONFIGS;
+
+/**
+ * 内容跳过规则（统一定义，用于渲染预处理和 positionMap 构建）
+ * 
+ * 规则：渲染时移除 = positionMap 时跳过，确保划词定位一致
+ * 
+ * 每个规则包含：
+ * - name: 规则名称（调试用）
+ * - removePattern: 渲染预处理时的移除正则（全局）
+ * - skipPattern: positionMap 构建时的跳过正则（非全局，从头匹配）
+ * - contextCheck: 可选的上下文检查函数（如行首检查）
+ */
+const CONTENT_SKIP_RULES: Array<{
+  name: string;
+  removePattern: RegExp;
+  skipPattern: RegExp;
+  contextCheck?: (content: string, index: number) => boolean;
+}> = [
+  {
+    name: 'html-open-tag',
+    // 移除开始标签 <tag ...> 或自闭合 <tag ... />（后面可选换行）
+    removePattern: /<[a-zA-Z][a-zA-Z0-9_-]*(?:\s+[^>]*)?\/?>\n?/g,
+    skipPattern: /^<[a-zA-Z][a-zA-Z0-9_-]*(?:\s+[^>]*)?\/?>\n?/,
+  },
+  {
+    name: 'html-close-tag',
+    // 移除结束标签 </tag>（后面可选换行）
+    removePattern: /<\/[a-zA-Z][a-zA-Z0-9_-]*>\n?/g,
+    skipPattern: /^<\/[a-zA-Z][a-zA-Z0-9_-]*>\n?/,
+  },
+  {
+    name: 'markdown-heading',
+    // Markdown 标题语法 # ## ### 等（仅行首）
+    removePattern: /^#{1,6}\s+/gm,  // 多行模式，每行行首
+    skipPattern: /^#{1,6}\s+/,
+    contextCheck: (content, i) => i === 0 || content[i - 1] === '\n',
+  },
+];
+
+/**
+ * 解析内容为多个块（Markdown 块 + 特殊标签块）
+ * 保持原始顺序，便于正确渲染
+ */
+function parseContentBlocks(content: string): ContentBlock[] {
+  if (!content) return [];
+  
+  // 收集所有特殊标签的匹配结果
+  const matches: Array<{
+    type: ContentBlockType;
+    start: number;
+    end: number;
+    content: string;
+  }> = [];
+  
+  for (const { type, pattern } of SPECIAL_TAG_PATTERNS) {
+    // 重置 lastIndex（全局正则需要）
+    pattern.lastIndex = 0;
+    let match;
+    while ((match = pattern.exec(content)) !== null) {
+      matches.push({
+        type,
+        start: match.index,
+        end: match.index + match[0].length,
+        content: match[0],
+      });
+    }
+  }
+  
+  // 按位置排序
+  matches.sort((a, b) => a.start - b.start);
+  
+  // 如果没有特殊标签，直接返回整个内容作为 Markdown
+  if (matches.length === 0) {
+    return [{ type: 'markdown', content, id: 'md-0', startOffset: 0, endOffset: content.length }];
+  }
+  
+  // 拆分内容为多个块
+  const blocks: ContentBlock[] = [];
+  let lastEnd = 0;
+  let blockId = 0;
+  
+  for (const match of matches) {
+    // 添加特殊标签之前的 Markdown 内容
+    if (match.start > lastEnd) {
+      const mdContent = content.slice(lastEnd, match.start);
+      if (mdContent.trim()) {
+        blocks.push({
+          type: 'markdown',
+          content: mdContent,
+          id: `md-${blockId++}`,
+          startOffset: lastEnd,
+          endOffset: match.start,
+        });
+      }
+    }
+    
+    // 添加特殊标签块
+    blocks.push({
+      type: match.type,
+      content: match.content,
+      id: `${match.type}-${blockId++}`,
+      startOffset: match.start,
+      endOffset: match.end,
+    });
+    
+    lastEnd = match.end;
+  }
+  
+  // 添加最后一个特殊标签之后的 Markdown 内容
+  if (lastEnd < content.length) {
+    const mdContent = content.slice(lastEnd);
+    if (mdContent.trim()) {
+      blocks.push({
+        type: 'markdown',
+        content: mdContent,
+        id: `md-${blockId++}`,
+        startOffset: lastEnd,
+        endOffset: content.length,
+      });
+    }
+  }
+  
+  return blocks;
+}
+
+// ============ 特殊标签渲染器 ============
+
+/**
+ * SVG 安全渲染器
+ * 使用 DOMPurify 过滤恶意代码
+ */
+function SvgBlockRenderer({ content }: { content: string }) {
+  const sanitizedSvg = useMemo(() => {
+    return DOMPurify.sanitize(content, {
+      USE_PROFILES: { svg: true, svgFilters: true },
+      ADD_TAGS: ['use'],
+      ADD_ATTR: ['xlink:href', 'href'],
+    });
+  }, [content]);
+  
+  return (
+    <div 
+      className="my-4 flex justify-center"
+      dangerouslySetInnerHTML={{ __html: sanitizedSvg }}
+    />
+  );
+}
+
 // ============ 类型定义 ============
 
-// 新的标记数据模型 - 基于字符位置
+// 标记数据模型 - 基于 W3C Web Annotation TextQuoteSelector 模式
+// 同时保存位置和文本，确保即使内容变化也能可靠定位
 export interface TextMark {
   id: string;
   startOffset: number;  // 在源 Markdown 中的起始位置
@@ -40,9 +243,13 @@ export interface TextMark {
     backgroundColor?: string;
     color?: string;
   };
+  // W3C TextQuoteSelector 字段（可选，向后兼容）
+  exact?: string;       // 标记的精确文本
+  prefix?: string;      // 前缀上下文（用于消歧）
+  suffix?: string;      // 后缀上下文（用于消歧）
 }
 
-// 兼容旧的高亮数据格式
+// 旧版高亮数据格式（仅用于读取兼容，不再写入）
 interface LegacyHighlight {
   id: string;
   text: string;
@@ -100,36 +307,74 @@ function countWords(text: string): number {
   return (plainText.match(/[a-zA-Z]+/g) || []).length;
 }
 
-// 将旧格式转换为新格式
-function convertLegacyHighlights(legacy: LegacyHighlight[], sourceText: string): TextMark[] {
-  return legacy.map(hl => {
-    const searchText = hl.pureText || hl.text;
-    const startOffset = sourceText.indexOf(searchText);
-    return {
-      id: hl.id,
-      startOffset: startOffset >= 0 ? startOffset : 0,
-      endOffset: startOffset >= 0 ? startOffset + searchText.length : 0,
-      type: 'highlight' as const,
-      style: {
-        backgroundColor: hl.color,
-        color: hl.textColor,
+// 解析存储的高亮数据（兼容新旧格式）
+function parseHighlightsJson(json: string | undefined, sourceText: string): TextMark[] {
+  if (!json) return [];
+  
+  try {
+    const data = JSON.parse(json);
+    if (!Array.isArray(data)) return [];
+    
+    return data.map((item: TextMark | LegacyHighlight) => {
+      // 新格式：直接有 startOffset/endOffset/type/style
+      if ('type' in item && 'style' in item && item.style) {
+        return {
+          id: item.id,
+          startOffset: item.startOffset,
+          endOffset: item.endOffset,
+          type: item.type,
+          style: {
+            backgroundColor: item.style.backgroundColor,
+            color: item.style.color,
+          }
+        } as TextMark;
       }
-    };
-  }).filter(m => m.startOffset !== m.endOffset);
+      
+      // 旧格式：有 text/color/textColor
+      const legacy = item as LegacyHighlight;
+      const searchText = legacy.pureText || legacy.text;
+      
+      // 如果旧格式中有位置信息，验证后使用
+      if ('startOffset' in legacy && 'endOffset' in legacy && 
+          typeof legacy.startOffset === 'number' && typeof legacy.endOffset === 'number') {
+        const textAtPosition = sourceText.slice(legacy.startOffset, legacy.endOffset);
+        if (textAtPosition === searchText) {
+          return {
+            id: legacy.id,
+            startOffset: legacy.startOffset,
+            endOffset: legacy.endOffset,
+            type: 'highlight' as const,
+            style: {
+              backgroundColor: legacy.color || '#fef08a',
+              color: legacy.textColor || '#713f12',
+            }
+          };
+        }
+      }
+      
+      // 回退：使用 indexOf 查找
+      const startOffset = sourceText.indexOf(searchText);
+      if (startOffset === -1) return null;
+      
+      return {
+        id: legacy.id,
+        startOffset,
+        endOffset: startOffset + searchText.length,
+        type: 'highlight' as const,
+        style: {
+          backgroundColor: legacy.color || '#fef08a',
+          color: legacy.textColor || '#713f12',
+        }
+      };
+    }).filter((m): m is TextMark => m !== null && m.startOffset !== m.endOffset);
+  } catch {
+    return [];
+  }
 }
 
-// 将新格式转换回旧格式（兼容存储）
-function convertToLegacyFormat(marks: TextMark[], sourceText: string): LegacyHighlight[] {
-  return marks.map(mark => {
-    const text = sourceText.slice(mark.startOffset, mark.endOffset);
-    return {
-      id: mark.id,
-      text: text,
-      pureText: text,
-      color: mark.style.backgroundColor || '#fef08a',
-      textColor: mark.style.color || '#713f12',
-    };
-  });
+// 序列化标记数据（直接使用 TextMark 格式）
+function serializeMarks(marks: TextMark[]): string {
+  return JSON.stringify(marks);
 }
 
 // ============ AST 处理 ============
@@ -193,10 +438,11 @@ function remarkInjectMarks(marks: TextMark[]) {
             mark.startOffset <= segStart && mark.endOffset >= segEnd
           );
 
-          if (coveringMark) {
+          if (coveringMark && coveringMark.style) {
+            const markStyle = coveringMark.style;
             const style = coveringMark.type === 'textColor'
-              ? `color: ${coveringMark.style.color}; font-weight: 500;`
-              : `background-color: ${coveringMark.style.backgroundColor || 'transparent'}; color: ${coveringMark.style.color || 'inherit'}; padding: 1px 2px; border-radius: 2px; cursor: pointer;`;
+              ? `color: ${markStyle.color || '#dc2626'}; font-weight: 500;`
+              : `background-color: ${markStyle.backgroundColor || '#fef08a'}; color: ${markStyle.color || '#713f12'}; padding: 1px 2px; border-radius: 2px; cursor: pointer;`;
             
             newNodes.push({
               type: 'mark',
@@ -357,7 +603,7 @@ function EditMode({ value, onChange, marks, onMarkClick, onTextSelect }: EditMod
     if (start !== end && end > start) {
       const selectedText = internalValue.slice(start, end);
       const x = Math.max(8, e.clientX - 100);
-      const y = Math.max(8, e.clientY - 130);
+      const y = Math.max(8, e.clientY - 50);
       onTextSelect(start, end, selectedText, x, y);
     }
   }, [internalValue, onTextSelect]);
@@ -378,7 +624,7 @@ function EditMode({ value, onChange, marks, onMarkClick, onTextSelect }: EditMod
   }, [marks, onMarkClick]);
 
   return (
-    <div ref={containerRef} className="relative flex-1 min-h-0 h-full overflow-hidden">
+    <div ref={containerRef} className="relative flex-1 min-h-0 h-full overflow-hidden bg-gray-50">
       {/* 背景层 - 显示高亮 */}
       <div
         className="absolute inset-0 pointer-events-none font-mono text-sm p-3 whitespace-pre-wrap break-words overflow-auto"
@@ -443,8 +689,150 @@ interface PreviewModeProps {
   onTextSelect: (startOffset: number, endOffset: number, text: string, x: number, y: number) => void;
 }
 
-function PreviewMode({ content, marks, onMarkClick, onTextSelect }: PreviewModeProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
+/**
+ * Markdown 渲染器（纯 Markdown 内容）
+ * 与特殊标签渲染完全解耦
+ */
+function MarkdownBlockRenderer({ 
+  content, 
+  marks,
+  onMarkClick,
+  blockStartOffset,
+  blockEndOffset,
+  originalContent,
+}: { 
+  content: string; 
+  marks: TextMark[];
+  onMarkClick: (mark: TextMark, e: React.MouseEvent) => void;
+  /** block 在原始内容中的起始位置 */
+  blockStartOffset: number;
+  /** block 在原始内容中的结束位置 */
+  blockEndOffset: number;
+  /** 完整的原始内容（用于提取标记文本） */
+  originalContent: string;
+}) {
+  // ============ 内容预处理 ============
+  const normalizedContent = useMemo(() => {
+    let processed = content
+      .replace(/｀/g, '`')
+      .replace(/ˋ/g, '`')
+      .replace(/ʻ/g, '`');
+    
+    for (const rule of CONTENT_SKIP_RULES) {
+      processed = processed.replace(rule.removePattern, '');
+    }
+    
+    return processed;
+  }, [content]);
+
+  // ============ 基于 W3C TextQuoteSelector 模式定位标记（优先文本匹配）============
+  const adjustedMarks = useMemo(() => {
+    // 筛选与当前 block 有交集的 marks
+    const blockMarks = marks.filter(mark => {
+      return mark.startOffset < blockEndOffset && mark.endOffset > blockStartOffset;
+    });
+    
+    if (blockMarks.length === 0) return [];
+    
+    // 辅助函数：清理文本（移除会被预处理删除的内容）
+    const cleanText = (text: string): string => {
+      let cleaned = text;
+      for (const rule of CONTENT_SKIP_RULES) {
+        cleaned = cleaned.replace(rule.removePattern, '');
+      }
+      return cleaned;
+    };
+    
+    const result: TextMark[] = [];
+    
+    for (const mark of blockMarks) {
+      // 优先使用保存的 exact 文本，否则从原始内容提取
+      const markText = mark.exact || originalContent.slice(mark.startOffset, mark.endOffset);
+      const cleanedMarkText = cleanText(markText);
+      
+      if (!cleanedMarkText) continue; // 标记内容完全被删除
+      
+      // 优先使用保存的上下文，否则从原始内容提取
+      const CONTEXT_LEN = 30;
+      const beforeContext = mark.prefix !== undefined 
+        ? mark.prefix 
+        : originalContent.slice(Math.max(0, mark.startOffset - CONTEXT_LEN), mark.startOffset);
+      const afterContext = mark.suffix !== undefined 
+        ? mark.suffix 
+        : originalContent.slice(mark.endOffset, Math.min(originalContent.length, mark.endOffset + CONTEXT_LEN));
+      
+      const cleanedBefore = cleanText(beforeContext);
+      const cleanedAfter = cleanText(afterContext);
+      
+      // 尝试用上下文精确定位
+      let foundIdx = -1;
+      
+      // 策略1：完整上下文匹配（最可靠）
+      if (cleanedBefore.length > 0 && cleanedAfter.length > 0) {
+        const fullPattern = cleanedBefore + cleanedMarkText + cleanedAfter;
+        const fullIdx = normalizedContent.indexOf(fullPattern);
+        if (fullIdx !== -1) {
+          foundIdx = fullIdx + cleanedBefore.length;
+        }
+      }
+      
+      // 策略2：只用前上下文
+      if (foundIdx === -1 && cleanedBefore.length > 0) {
+        const beforePattern = cleanedBefore + cleanedMarkText;
+        const beforeIdx = normalizedContent.indexOf(beforePattern);
+        if (beforeIdx !== -1) {
+          foundIdx = beforeIdx + cleanedBefore.length;
+        }
+      }
+      
+      // 策略3：只用后上下文
+      if (foundIdx === -1 && cleanedAfter.length > 0) {
+        const afterPattern = cleanedMarkText + cleanedAfter;
+        const afterIdx = normalizedContent.indexOf(afterPattern);
+        if (afterIdx !== -1) {
+          foundIdx = afterIdx;
+        }
+      }
+      
+      // 策略4：无上下文，用相对位置选择最佳匹配
+      if (foundIdx === -1) {
+        const allMatches: number[] = [];
+        let searchStart = 0;
+        while (true) {
+          const idx = normalizedContent.indexOf(cleanedMarkText, searchStart);
+          if (idx === -1) break;
+          allMatches.push(idx);
+          searchStart = idx + 1;
+        }
+        
+        if (allMatches.length === 1) {
+          foundIdx = allMatches[0];
+        } else if (allMatches.length > 1) {
+          // 用相对位置比例选择最接近的
+          const markRelativePos = (mark.startOffset - blockStartOffset) / (blockEndOffset - blockStartOffset);
+          let minDiff = Infinity;
+          for (const matchIdx of allMatches) {
+            const matchRelativePos = matchIdx / normalizedContent.length;
+            const diff = Math.abs(matchRelativePos - markRelativePos);
+            if (diff < minDiff) {
+              minDiff = diff;
+              foundIdx = matchIdx;
+            }
+          }
+        }
+      }
+      
+      if (foundIdx === -1) continue; // 未找到匹配
+      
+      result.push({
+        ...mark,
+        startOffset: foundIdx,
+        endOffset: foundIdx + cleanedMarkText.length,
+      });
+    }
+    
+    return result;
+  }, [marks, blockStartOffset, blockEndOffset, originalContent, normalizedContent]);
 
   const renderedContent = useMemo(() => {
     try {
@@ -564,29 +952,71 @@ function PreviewMode({ content, marks, onMarkClick, onTextSelect }: PreviewModeP
 
       // 代码块容器 - 参考 react-markdown 的 .markdown-body pre 样式
       const CustomPre = ({ children, ...props }: React.HTMLAttributes<HTMLPreElement>) => {
+        const [copied, setCopied] = useState(false);
+        
         // 从子元素的 className 中提取语言
         let language: string | null = null;
+        let codeContent = '';
+        
         if (React.isValidElement(children)) {
-          const codeElement = children as React.ReactElement<{ className?: string }>;
+          const codeElement = children as React.ReactElement<{ className?: string; children?: React.ReactNode }>;
           const className = codeElement.props.className || '';
           const match = /language-(\w+)/.exec(className);
           language = match ? match[1] : null;
+          
+          // 提取代码文本内容
+          const extractText = (node: React.ReactNode): string => {
+            if (typeof node === 'string') return node;
+            if (typeof node === 'number') return String(node);
+            if (Array.isArray(node)) return node.map(extractText).join('');
+            if (React.isValidElement(node)) {
+              const props = node.props as { children?: React.ReactNode };
+              return extractText(props.children);
+            }
+            return '';
+          };
+          codeContent = extractText(codeElement.props.children);
         }
+        
+        const handleCopy = async (e: React.MouseEvent) => {
+          e.stopPropagation();
+          try {
+            await navigator.clipboard.writeText(codeContent);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+          } catch (err) {
+            console.error('复制失败:', err);
+          }
+        };
         
         return (
           <pre 
-            className="relative my-4 p-4 overflow-auto text-sm leading-relaxed rounded-md"
+            className="group relative my-4 p-4 overflow-auto text-sm leading-relaxed rounded-md"
             style={{ 
               backgroundColor: 'var(--bgColor-muted, #f6f8fa)',
               fontFamily: 'var(--fontStack-monospace, ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace)'
             }}
             {...props}
           >
-            {language && (
-              <span className="absolute top-2 right-2 text-xs text-gray-500 pointer-events-none select-none">
-                {language}
-              </span>
-            )}
+            {/* 顶部工具栏：语言标识 + 复制按钮 */}
+            <div className="absolute top-2 right-2 flex items-center gap-2">
+              {language && (
+                <span className="text-xs text-gray-500 select-none">
+                  {language}
+                </span>
+              )}
+              <button
+                onClick={handleCopy}
+                className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded hover:bg-gray-200 text-gray-500 hover:text-gray-700"
+                title={copied ? '已复制' : '复制代码'}
+              >
+                {copied ? (
+                  <Check className="w-4 h-4 text-green-500" />
+                ) : (
+                  <Copy className="w-4 h-4" />
+                )}
+              </button>
+            </div>
             {children}
           </pre>
         );
@@ -774,11 +1204,14 @@ function PreviewMode({ content, marks, onMarkClick, onTextSelect }: PreviewModeP
       );
 
       // ============ 处理器配置 ============
+      // 注意：remarkInjectMarks 必须在 remarkBreaks 之前，
+      // 因为 remarkBreaks 会改变 AST 结构，导致 position 偏移失效
       const processor = unified()
         .use(remarkParse)
         .use(remarkGfm)  // GFM 扩展：表格、任务列表、删除线、自动链接、脚注等
         .use(remarkMath)  // 数学公式解析
-        .use(remarkInjectMarks, marks)
+        .use(remarkInjectMarks, adjustedMarks)  // 使用调整后的标记
+        .use(remarkBreaks)  // 单换行转 <br>（GitHub/大模型风格）
         .use(remarkRehype, { allowDangerousHtml: false })
         .use(rehypeKatex)  // KaTeX 公式渲染
         .use(rehypeHighlight, { detect: true, ignoreMissing: true })  // 代码高亮
@@ -826,15 +1259,20 @@ function PreviewMode({ content, marks, onMarkClick, onTextSelect }: PreviewModeP
           },
         });
 
-      // ============ 内容预处理 ============
-      // 标准化反引号
-      let normalizedContent = content
-        .replace(/｀/g, '`')  // 全角反引号
-        .replace(/ˋ/g, '`')  // 修饰符号
-        .replace(/ʻ/g, '`'); // 修饰字母
+      // ============ 内容预处理（已在上面完成）============
+      let processedContent = normalizedContent;
+      
+      // ============ 表格行末尾索引标记修复 ============
+      // 问题：表格行末尾的索引标记 [1][2] 或 【1】【2】 会破坏表格语法
+      // 解决：将行末的索引标记移除或移到下一行
+      // 匹配：以 | 开头的行，末尾跟着索引标记
+      processedContent = processedContent.replace(
+        /^(\|[^\n]*\|)\s*((?:[\[【]\d+(?:[,，]\s*\d+)*[\]】]\s*)+)$/gm,
+        '$1'  // 移除表格行末尾的索引标记
+      );
       
       // 修复单行代码块
-      normalizedContent = normalizedContent.replace(
+      processedContent = processedContent.replace(
         /```\s*([^`]+?)\s*```/g,
         (match, codeContent) => {
           if (codeContent.includes('\n')) return match;
@@ -843,22 +1281,22 @@ function PreviewMode({ content, marks, onMarkClick, onTextSelect }: PreviewModeP
       );
 
       // 修复表格空行问题
-      normalizedContent = normalizedContent.replace(
+      processedContent = processedContent.replace(
         /^(\s*\|[^|\n]+(?:\|[^|\n]+)*\|[ \t]*)(\n[ \t]*\n+)([ \t]*\|[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|[ \t]*)$/gm,
         '$1\n$3'
       );
-      normalizedContent = normalizedContent.replace(
+      processedContent = processedContent.replace(
         /^([ \t]*\|[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|[ \t]*)(\n[ \t]*\n+)([ \t]*\|)/gm,
         '$1\n$3'
       );
       
-      const result = processor.processSync(normalizedContent);
+      const result = processor.processSync(processedContent);
       return result.result;
     } catch (error) {
       console.error('Markdown processing error:', error);
       return <div className="text-red-500">渲染错误</div>;
     }
-  }, [content, marks]);
+  }, [normalizedContent, adjustedMarks]);
 
   const handleClick = useCallback((e: React.MouseEvent) => {
     const target = e.target as HTMLElement;
@@ -871,6 +1309,49 @@ function PreviewMode({ content, marks, onMarkClick, onTextSelect }: PreviewModeP
     }
   }, [marks, onMarkClick]);
 
+  return (
+    <div onClick={handleClick}>
+      {renderedContent}
+    </div>
+  );
+}
+
+/**
+ * PreviewMode - 混合内容预览模式
+ * 支持 Markdown + 特殊标签（SVG 等）的混合渲染
+ */
+function PreviewMode({ content, marks, onMarkClick, onTextSelect }: PreviewModeProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  // 解析内容为多个块
+  const contentBlocks = useMemo(() => parseContentBlocks(content), [content]);
+
+  // 渲染内容块
+  const renderedBlocks = useMemo(() => {
+    return contentBlocks.map((block) => {
+      switch (block.type) {
+        case 'svg':
+          // SVG 使用独立渲染器
+          return <SvgBlockRenderer key={block.id} content={block.content} />;
+        case 'markdown':
+        default:
+          // Markdown 使用标准渲染器
+          // 传入原始内容用于提取标记文本进行匹配定位
+          return (
+            <MarkdownBlockRenderer 
+              key={block.id} 
+              content={block.content} 
+              marks={marks}
+              onMarkClick={onMarkClick}
+              blockStartOffset={block.startOffset}
+              blockEndOffset={block.endOffset}
+              originalContent={content}
+            />
+          );
+      }
+    });
+  }, [contentBlocks, marks, onMarkClick, content]);
+
   const handleMouseUp = useCallback(() => {
     const selection = window.getSelection();
     if (!selection || selection.isCollapsed) return;
@@ -878,92 +1359,239 @@ function PreviewMode({ content, marks, onMarkClick, onTextSelect }: PreviewModeP
     const selectedText = selection.toString().trim();
     if (!selectedText || selectedText.length > 500) return;
 
-    // 先获取选区位置
+    // 获取选区位置（用于显示工具栏）
     let x = 100, y = 60;
     if (selection.rangeCount > 0) {
       const range = selection.getRangeAt(0);
       const rect = range.getBoundingClientRect();
       x = Math.max(8, rect.left + rect.width / 2 - 100);
-      y = Math.max(8, rect.top - 130);
+      y = Math.max(8, rect.top - 50);
       if (x + 200 > window.innerWidth) {
         x = window.innerWidth - 210;
       }
     }
 
-    // 在源文本中查找选中文本的位置
-    // 需要处理 Markdown 语法：渲染后的文本不包含 **、*、`、~~ 等语法标记
+    // ============ 基于 DOM 位置的精确定位 ============
+    const range = selection.getRangeAt(0);
+    const container = containerRef.current;
+    if (!container) return;
+
+    // 计算选区在 DOM 纯文本中的精确起始偏移量
+    const getDomTextOffset = (): number => {
+      let offset = 0;
+      const walkNode = (node: globalThis.Node): boolean => {
+        if (node === range.startContainer) {
+          if (node.nodeType === globalThis.Node.TEXT_NODE) {
+            offset += range.startOffset;
+          }
+          return true;
+        }
+        if (node.nodeType === globalThis.Node.TEXT_NODE) {
+          offset += node.textContent?.length || 0;
+        } else if (node.nodeType === globalThis.Node.ELEMENT_NODE) {
+          for (const child of Array.from(node.childNodes)) {
+            if (walkNode(child)) return true;
+          }
+        }
+        return false;
+      };
+      walkNode(container);
+      return offset;
+    };
+
+    const domTextOffset = getDomTextOffset();
+    const domFullText = container.textContent || '';
+
+    // ============ 构建源文本的纯文本映射 ============
+    const positionMap: number[] = [];
+    let plainText = '';
+    let i = 0;
+    
+    while (i < content.length) {
+      const remaining = content.slice(i);
+      
+      // 检查链接语法 [text](url)
+      const linkMatch = remaining.match(/^\[([^\]]*)\]\([^)]*\)/);
+      if (linkMatch) {
+        const linkText = linkMatch[1];
+        i++;
+        for (let j = 0; j < linkText.length; j++) {
+          positionMap.push(i + j);
+          plainText += linkText[j];
+        }
+        i += linkMatch[0].length - 1;
+        continue;
+      }
+      
+      // 检查图片语法 ![alt](url) - 完全跳过
+      const imgMatch = remaining.match(/^!\[[^\]]*\]\([^)]*\)/);
+      if (imgMatch) {
+        i += imgMatch[0].length;
+        continue;
+      }
+      
+      // 检查特殊标签（SVG 等）- 完全跳过（渲染为图形，无文本）
+      // 使用统一配置 SPECIAL_TAG_CONFIGS，确保与 parseContentBlocks 一致
+      let specialTagMatched = false;
+      for (const config of SPECIAL_TAG_CONFIGS) {
+        const specialMatch = remaining.match(config.skipPattern);
+        if (specialMatch) {
+          i += specialMatch[0].length;
+          specialTagMatched = true;
+          break;
+        }
+      }
+      if (specialTagMatched) continue;
+      
+      // 检查内容跳过规则（HTML 标签、Markdown 标题等）
+      // 使用统一配置 CONTENT_SKIP_RULES，确保与渲染预处理一致
+      let contentSkipped = false;
+      for (const rule of CONTENT_SKIP_RULES) {
+        // 检查上下文条件（如行首）
+        if (rule.contextCheck && !rule.contextCheck(content, i)) {
+          continue;
+        }
+        const skipMatch = remaining.match(rule.skipPattern);
+        if (skipMatch) {
+          i += skipMatch[0].length;
+          contentSkipped = true;
+          break;
+        }
+      }
+      if (contentSkipped) continue;
+      
+      // 检查代码块 ```...``` - 保留内容
+      const codeBlockMatch = remaining.match(/^```[^\n]*\n([\s\S]*?)```/);
+      if (codeBlockMatch) {
+        const codeContent = codeBlockMatch[1];
+        const codeStartInSource = i + codeBlockMatch[0].indexOf(codeContent);
+        for (let j = 0; j < codeContent.length; j++) {
+          positionMap.push(codeStartInSource + j);
+          plainText += codeContent[j];
+        }
+        i += codeBlockMatch[0].length;
+        continue;
+      }
+      
+      // 检查 Markdown 格式语法 (**、__、*、_、~~、`)
+      const syntaxMatch = remaining.match(/^(\*\*|__|~~|`|\*|_)/);
+      if (syntaxMatch) {
+        i += syntaxMatch[0].length;
+        continue;
+      }
+      
+      // 普通字符
+      positionMap.push(i);
+      plainText += content[i];
+      i++;
+    }
+
+    // ============ 在源文本中找到所有匹配 ============
+    const allMatches: number[] = [];
+    let searchStart = 0;
+    while (true) {
+      const idx = plainText.indexOf(selectedText, searchStart);
+      if (idx === -1) break;
+      allMatches.push(idx);
+      searchStart = idx + 1;
+    }
+
     let startOffset = -1;
     let endOffset = -1;
 
-    // 方法1：直接匹配
-    const directIndex = content.indexOf(selectedText);
-    if (directIndex !== -1) {
-      startOffset = directIndex;
-      endOffset = directIndex + selectedText.length;
-    } else {
-      // 方法2：构建纯文本到源文本的位置映射
-      // 移除 Markdown 语法后进行匹配
-      // 构建映射：纯文本位置 -> 源文本位置
-      const positionMap: number[] = [];
-      let plainText = '';
-      let i = 0;
+    if (allMatches.length === 1) {
+      // 只有一个匹配，直接使用
+      const matchIdx = allMatches[0];
+      if (matchIdx < positionMap.length) {
+        startOffset = positionMap[matchIdx];
+        const plainEndIndex = matchIdx + selectedText.length - 1;
+        endOffset = plainEndIndex < positionMap.length 
+          ? positionMap[plainEndIndex] + 1 
+          : content.length;
+      }
+    } else if (allMatches.length > 1) {
+      // ============ 多个匹配：使用综合评分策略 ============
+      // 策略1: DOM 上下文相似度
+      // 策略2: 在 DOM 全文中找到选中文本的第 N 次出现
       
-      while (i < content.length) {
-        const remaining = content.slice(i);
+      // 首先确定用户选中的是 DOM 全文中的第几个匹配
+      let domMatchIndex = 0;
+      let domSearchStart = 0;
+      while (domSearchStart < domTextOffset) {
+        const idx = domFullText.indexOf(selectedText, domSearchStart);
+        if (idx === -1 || idx >= domTextOffset) break;
+        domMatchIndex++;
+        domSearchStart = idx + 1;
+      }
+      
+      // 如果 DOM 中的第 N 个匹配在 plainText 中也存在，优先使用
+      if (domMatchIndex < allMatches.length) {
+        const matchIdx = allMatches[domMatchIndex];
+        if (matchIdx < positionMap.length) {
+          startOffset = positionMap[matchIdx];
+          const plainEndIndex = matchIdx + selectedText.length - 1;
+          endOffset = plainEndIndex < positionMap.length 
+            ? positionMap[plainEndIndex] + 1 
+            : content.length;
+        }
+      }
+      
+      // 如果上述方法失败，使用上下文相似度作为备选
+      if (startOffset === -1) {
+        const CONTEXT_LENGTH = 50;
+        const domContextBefore = domFullText.slice(Math.max(0, domTextOffset - CONTEXT_LENGTH), domTextOffset);
+        const domContextAfter = domFullText.slice(domTextOffset + selectedText.length, domTextOffset + selectedText.length + CONTEXT_LENGTH);
         
-        // 检查链接语法 [text](url)
-        const linkMatch = remaining.match(/^\[([^\]]*)\]\([^)]*\)/);
-        if (linkMatch) {
-          // 保留链接文本，跳过 [ 和 ](url)
-          const linkText = linkMatch[1];
-          i++; // 跳过 [
-          // 记录链接文本的每个字符
-          for (let j = 0; j < linkText.length; j++) {
-            positionMap.push(i + j);
-            plainText += linkText[j];
+        const normalizeText = (s: string) => s.replace(/\s+/g, '').toLowerCase();
+        const domBeforeNorm = normalizeText(domContextBefore);
+        const domAfterNorm = normalizeText(domContextAfter);
+        
+        let bestMatch = allMatches[0];
+        let bestScore = -1;
+        
+        for (const matchIdx of allMatches) {
+          const plainBefore = plainText.slice(Math.max(0, matchIdx - CONTEXT_LENGTH), matchIdx);
+          const plainAfterStart = matchIdx + selectedText.length;
+          const plainAfter = plainText.slice(plainAfterStart, plainAfterStart + CONTEXT_LENGTH);
+          
+          const plainBeforeNorm = normalizeText(plainBefore);
+          const plainAfterNorm = normalizeText(plainAfter);
+          
+          // 计算 LCS（最长公共子序列）长度作为相似度
+          let score = 0;
+          
+          // 后向匹配
+          const minBeforeLen = Math.min(domBeforeNorm.length, plainBeforeNorm.length);
+          for (let j = 0; j < minBeforeLen; j++) {
+            if (domBeforeNorm[domBeforeNorm.length - 1 - j] === plainBeforeNorm[plainBeforeNorm.length - 1 - j]) {
+              score++;
+            } else {
+              break;
+            }
           }
-          i += linkMatch[0].length - 1; // 跳过整个链接语法
-          continue;
+          
+          // 前向匹配
+          const minAfterLen = Math.min(domAfterNorm.length, plainAfterNorm.length);
+          for (let j = 0; j < minAfterLen; j++) {
+            if (domAfterNorm[j] === plainAfterNorm[j]) {
+              score++;
+            } else {
+              break;
+            }
+          }
+          
+          if (score > bestScore) {
+            bestScore = score;
+            bestMatch = matchIdx;
+          }
         }
         
-        // 检查图片语法 ![alt](url) - 完全跳过
-        const imgMatch = remaining.match(/^!\[[^\]]*\]\([^)]*\)/);
-        if (imgMatch) {
-          i += imgMatch[0].length;
-          continue;
-        }
-        
-        // 检查 Markdown 格式语法 (**、__、*、_、~~、`)
-        const syntaxMatch = remaining.match(/^(\*\*|__|~~|`|\*|_)/);
-        if (syntaxMatch) {
-          // 跳过语法标记
-          i += syntaxMatch[0].length;
-          continue;
-        }
-        
-        // 普通字符，记录映射
-        positionMap.push(i);
-        plainText += content[i];
-        i++;
-      }
-      
-      // 在纯文本中查找
-      const normalizedSelected = selectedText.replace(/\s+/g, ' ');
-      const normalizedPlain = plainText.replace(/\s+/g, ' ');
-      
-      let plainIndex = plainText.indexOf(selectedText);
-      if (plainIndex === -1) {
-        plainIndex = normalizedPlain.indexOf(normalizedSelected);
-      }
-      
-      if (plainIndex !== -1 && plainIndex < positionMap.length) {
-        startOffset = positionMap[plainIndex];
-        // 计算结束位置：需要找到纯文本结束位置对应的源文本位置
-        const plainEndIndex = plainIndex + selectedText.length - 1;
-        if (plainEndIndex < positionMap.length) {
-          endOffset = positionMap[plainEndIndex] + 1;
-        } else {
-          endOffset = content.length;
+        if (bestMatch < positionMap.length) {
+          startOffset = positionMap[bestMatch];
+          const plainEndIndex = bestMatch + selectedText.length - 1;
+          endOffset = plainEndIndex < positionMap.length 
+            ? positionMap[plainEndIndex] + 1 
+            : content.length;
         }
       }
     }
@@ -971,18 +1599,16 @@ function PreviewMode({ content, marks, onMarkClick, onTextSelect }: PreviewModeP
     if (startOffset !== -1 && endOffset !== -1) {
       onTextSelect(startOffset, endOffset, selectedText, x, y);
     }
-
-    selection.removeAllRanges();
+    // 不清除选区，保持蓝色高亮直到用户操作
   }, [content, onTextSelect]);
 
   return (
     <div
       ref={containerRef}
       className="h-full overflow-auto prose prose-sm max-w-none p-3 bg-white select-text"
-      onClick={handleClick}
       onMouseUp={handleMouseUp}
     >
-      {renderedContent}
+      {renderedBlocks}
     </div>
   );
 }
@@ -1007,21 +1633,7 @@ export function MarkdownWidget({
 
   // 解析标记数据（兼容新旧格式）
   const marks = useMemo<TextMark[]>(() => {
-    if (!highlightsJson) return [];
-    try {
-      const parsed = JSON.parse(highlightsJson);
-      if (!Array.isArray(parsed)) return [];
-      
-      // 检查是否是新格式（有 startOffset）
-      if (parsed.length > 0 && 'startOffset' in parsed[0]) {
-        return parsed as TextMark[];
-      }
-      
-      // 旧格式转换
-      return convertLegacyHighlights(parsed as LegacyHighlight[], value || '');
-    } catch {
-      return [];
-    }
+    return parseHighlightsJson(highlightsJson, value || '');
   }, [highlightsJson, value]);
 
   const stats = useMemo(() => ({
@@ -1031,16 +1643,25 @@ export function MarkdownWidget({
     words: countWords(value),
   }), [value]);
 
-  // 保存标记
+  // 保存标记（直接使用 TextMark 格式）
   const saveMarks = useCallback((newMarks: TextMark[]) => {
-    // 转换为旧格式存储（保持向后兼容）
-    const legacy = convertToLegacyFormat(newMarks, value || '');
-    onHighlightsChange?.(JSON.stringify(legacy));
+    onHighlightsChange?.(serializeMarks(newMarks));
   }, [onHighlightsChange, value]);
 
-  // 添加标记
+  // 添加标记 - 采用 W3C TextQuoteSelector 模式，同时保存位置和文本
   const addMark = useCallback((colorOption: typeof HIGHLIGHT_COLORS[0] | typeof TEXT_COLORS[0]) => {
     if (!selectedRange) return;
+
+    // 提取上下文用于消歧义定位
+    const CONTEXT_LEN = 30;
+    const prefix = value.slice(
+      Math.max(0, selectedRange.start - CONTEXT_LEN),
+      selectedRange.start
+    );
+    const suffix = value.slice(
+      selectedRange.end,
+      Math.min(value.length, selectedRange.end + CONTEXT_LEN)
+    );
 
     const newMark: TextMark = {
       id: `mark-${Date.now()}`,
@@ -1049,18 +1670,51 @@ export function MarkdownWidget({
       type: 'type' in colorOption && colorOption.type === 'textColor' ? 'textColor' : 'highlight',
       style: colorOption.type === 'textColor'
         ? { color: colorOption.color }
-        : { backgroundColor: colorOption.color, color: colorOption.textColor }
+        : { backgroundColor: colorOption.color, color: colorOption.textColor },
+      // W3C TextQuoteSelector 字段
+      exact: selectedRange.text,
+      prefix: prefix || undefined,
+      suffix: suffix || undefined,
     };
 
     saveMarks([...marks, newMark]);
     setSelectedRange(null);
-  }, [selectedRange, marks, saveMarks]);
+  }, [selectedRange, marks, saveMarks, value]);
 
   // 删除标记
   const removeMark = useCallback((id: string) => {
     saveMarks(marks.filter(m => m.id !== id));
     setDeletePopup({ visible: false, x: 0, y: 0, mark: null });
   }, [marks, saveMarks]);
+
+  // 复制选中文本
+  const copySelectedText = useCallback(async () => {
+    if (!selectedRange) return;
+    try {
+      await navigator.clipboard.writeText(selectedRange.text);
+      notify.success('已复制到剪贴板');
+      setSelectedRange(null);
+      window.getSelection()?.removeAllRanges();
+    } catch (err) {
+      notify.error('复制失败');
+    }
+  }, [selectedRange]);
+
+  // 剪切选中文本（仅编辑模式有效）
+  const cutSelectedText = useCallback(async () => {
+    if (!selectedRange || !isEditing) return;
+    try {
+      await navigator.clipboard.writeText(selectedRange.text);
+      // 从内容中移除选中部分
+      const newValue = value.slice(0, selectedRange.start) + value.slice(selectedRange.end);
+      onChange(newValue);
+      notify.success('已剪切到剪贴板');
+      setSelectedRange(null);
+      window.getSelection()?.removeAllRanges();
+    } catch (err) {
+      notify.error('剪切失败');
+    }
+  }, [selectedRange, isEditing, value, onChange]);
 
   // 处理文本选择 - 位置已由子组件计算好
   const handleTextSelect = useCallback((start: number, end: number, text: string, x: number, y: number) => {
@@ -1080,9 +1734,12 @@ export function MarkdownWidget({
 
   // 关闭弹窗 - 在 mousedown 时关闭，这样 mouseup 设置的新选区不会被影响
   const closePopupsOnMouseDown = useCallback(() => {
-    setSelectedRange(null);
+    if (selectedRange) {
+      setSelectedRange(null);
+      window.getSelection()?.removeAllRanges();
+    }
     setDeletePopup(prev => ({ ...prev, visible: false }));
-  }, []);
+  }, [selectedRange]);
 
   const displayContent = useMemo(() => {
     if (!value) return '*No content*';
@@ -1090,7 +1747,7 @@ export function MarkdownWidget({
   }, [value]);
 
   return (
-    <div ref={containerRef} className="h-full flex flex-col" onMouseDown={closePopupsOnMouseDown}>
+    <div ref={containerRef} className="h-full flex flex-col rounded-xl border bg-card text-card-foreground shadow overflow-hidden" onMouseDown={closePopupsOnMouseDown}>
       {/* Header - 仅字段名，保留拖拽区域 */}
       <div className="flex-shrink-0 px-3 pt-2 pb-1 bg-white">
         <span className="text-xs font-medium text-gray-600 truncate block">{fieldName}</span>
@@ -1176,10 +1833,10 @@ export function MarkdownWidget({
         )}
       </div>
 
-      {/* 颜色选择浮窗 - 选中文本后自动显示在选中文本上方 */}
+      {/* 划词工具栏 - 选中文本后自动显示在选中文本上方，横向紧凑样式 */}
       {selectedRange && typeof document !== 'undefined' && createPortal(
         <div
-          className="fixed z-[99999] bg-white rounded-lg shadow-2xl border border-gray-200 p-3 animate-in fade-in zoom-in-95 duration-150"
+          className="fixed z-[99999] flex items-center gap-0.5 bg-white rounded-lg shadow-lg border border-gray-200 px-1.5 py-1 animate-in fade-in zoom-in-95 duration-100"
           style={{
             left: selectedRange.x,
             top: selectedRange.y,
@@ -1187,43 +1844,70 @@ export function MarkdownWidget({
           onMouseDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="text-xs font-medium text-gray-500 mb-2 flex items-center gap-1">
-            <Highlighter className="h-3 w-3" />
-            高亮背景
-          </div>
-          <div className="flex gap-1.5 mb-3">
-            {HIGHLIGHT_COLORS.map((c) => (
-              <button
-                key={c.name}
-                className="w-7 h-7 rounded-md border-2 border-transparent hover:border-gray-400 hover:scale-110 transition-all shadow-sm"
-                style={{ backgroundColor: c.color }}
-                title={c.name}
-                onClick={() => addMark(c)}
-              />
-            ))}
-          </div>
-          <div className="text-xs font-medium text-gray-500 mb-2 flex items-center gap-1">
-            <Type className="h-3 w-3" />
-            文字颜色
-          </div>
-          <div className="flex gap-1.5">
-            {TEXT_COLORS.map((c) => (
-              <button
-                key={c.name}
-                className="w-7 h-7 rounded-md border-2 border-transparent hover:border-gray-400 hover:scale-110 transition-all flex items-center justify-center bg-gray-50"
-                style={{ color: c.color }}
-                title={c.name}
-                onClick={() => addMark(c)}
-              >
-                <Type className="h-4 w-4" />
-              </button>
-            ))}
-          </div>
+          {/* 复制 */}
           <button
-            className="absolute top-1.5 right-1.5 p-1 hover:bg-gray-100 rounded-full transition-colors"
-            onClick={() => setSelectedRange(null)}
+            className="p-1.5 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded transition-colors"
+            onClick={copySelectedText}
+            title="复制"
           >
-            <X className="h-3.5 w-3.5 text-gray-400" />
+            <Copy className="h-4 w-4" />
+          </button>
+          
+          {/* 剪切 - 仅编辑模式 */}
+          {isEditing && (
+            <button
+              className="p-1.5 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded transition-colors"
+              onClick={cutSelectedText}
+              title="剪切"
+            >
+              <Scissors className="h-4 w-4" />
+            </button>
+          )}
+          
+          {/* 分隔线 */}
+          <div className="w-px h-5 bg-gray-200 mx-1" />
+          
+          {/* 高亮背景色 */}
+          {HIGHLIGHT_COLORS.map((c) => (
+            <button
+              key={c.name}
+              className="w-6 h-6 rounded hover:scale-110 transition-all flex items-center justify-center border border-gray-200"
+              style={{ backgroundColor: c.color }}
+              title={c.name}
+              onClick={() => addMark(c)}
+            >
+              <Highlighter className="h-3 w-3" style={{ color: c.textColor }} />
+            </button>
+          ))}
+          
+          {/* 分隔线 */}
+          <div className="w-px h-5 bg-gray-200 mx-1" />
+          
+          {/* 文字颜色 */}
+          {TEXT_COLORS.map((c) => (
+            <button
+              key={c.name}
+              className="w-6 h-6 rounded hover:bg-gray-100 transition-colors flex items-center justify-center"
+              title={c.name}
+              onClick={() => addMark(c)}
+            >
+              <Type className="h-3.5 w-3.5" style={{ color: c.color }} />
+            </button>
+          ))}
+          
+          {/* 分隔线 */}
+          <div className="w-px h-5 bg-gray-200 mx-1" />
+          
+          {/* 关闭按钮 */}
+          <button
+            className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded transition-colors"
+            onClick={() => {
+              setSelectedRange(null);
+              window.getSelection()?.removeAllRanges();
+            }}
+            title="关闭"
+          >
+            <X className="h-4 w-4" />
           </button>
         </div>,
         document.body
@@ -1249,3 +1933,45 @@ export function MarkdownWidget({
     </div>
   );
 }
+
+// ============ 只读预览组件（用于分享页等场景）============
+
+interface MarkdownPreviewProps {
+  /** Markdown 内容 */
+  content: string;
+  /** 高亮数据 JSON 字符串 */
+  highlightsJson?: string;
+  /** 自定义 className */
+  className?: string;
+}
+
+/**
+ * MarkdownPreview - 只读 Markdown 预览组件
+ * 用于分享页等不需要编辑功能的场景
+ * 支持划词高亮的显示
+ */
+export function MarkdownPreview({ content, highlightsJson, className = '' }: MarkdownPreviewProps) {
+  // 解析标记数据
+  const marks = useMemo<TextMark[]>(() => {
+    return parseHighlightsJson(highlightsJson, content || '');
+  }, [highlightsJson, content]);
+
+  // 空操作函数（只读模式不需要交互）
+  const noop = useCallback(() => {}, []);
+  const noopMark = useCallback((_mark: TextMark, _e: React.MouseEvent) => {}, []);
+  const noopSelect = useCallback((_start: number, _end: number, _text: string, _x: number, _y: number) => {}, []);
+
+  return (
+    <div className={`prose prose-sm max-w-none ${className}`}>
+      <PreviewMode
+        content={content}
+        marks={marks}
+        onMarkClick={noopMark}
+        onTextSelect={noopSelect}
+      />
+    </div>
+  );
+}
+
+// 导出解析函数，供外部使用
+export { parseHighlightsJson };

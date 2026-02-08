@@ -239,6 +239,23 @@ export interface HistoryEntry {
   snapshot?: HistorySnapshot;
 }
 
+// 强制布局数据结构
+export interface EnforcedLayoutData {
+  layout: Record<string, { x: number; y: number; w: number; h: number }>;
+  containers: CanvasContainer[];
+  fields: Array<{
+    id: string;
+    name: string;
+    type: string;
+    componentType: string;
+    options?: string[];
+    config?: Record<string, unknown>;
+  }>;
+  updatedAt: string;
+  updatedBy: string;
+  updatedByName: string;
+}
+
 export interface Project {
   id: string;
   name: string;
@@ -256,6 +273,9 @@ export interface Project {
   canvasContainers?: CanvasContainer[];
   // 新增：单元格锁定
   cellLocks?: CellLock[];
+  // 新增：强制布局（Owner 设置，所有成员强制应用）
+  enforcedLayout?: EnforcedLayoutData | null;
+  enforcedLayoutEnabled?: boolean;
 }
 
 // ============= 单元格锁定 =============

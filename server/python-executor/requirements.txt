@@ -1,0 +1,14 @@
+# Python Executor Service Dependencies
+# FastAPI 轻量服务框架
+fastapi>=0.104.0
+uvicorn>=0.24.0
+
+# 数据处理（用户代码可能用到）
+numpy>=1.24.0
+
+# HTTP 客户端（用户代码可能用到）
+httpx>=0.25.0
+requests>=2.31.0
+
+# 类型验证
+pydantic>=2.0.0

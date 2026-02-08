@@ -12,6 +12,7 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { Plus, Eye, Check, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { notify } from '@/lib/notify';
@@ -23,6 +24,7 @@ import { TableViewV2 } from '@/components/TableViewV2';
 import { FieldConfigPanel } from '@/components/FieldConfigPanel';
 import { LockRegionPanel } from '@/components/LockRegionPanel';
 import { UndoRedoButtons } from '@/components/UndoRedoButtons';
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { filterRows } from '@/lib/filterRules';
 import type { WidgetFilter } from '@/types/visualize';
 import type { FieldDefinition } from '@/types';
@@ -141,8 +143,10 @@ export function TableView() {
   const currentProject = useAppStore(state => state.currentProject);
   const currentUser = useAppStore(state => state.currentUser);
   const isLoading = useAppStore(state => state.isLoading);
+  const isLoadingMore = useAppStore(state => state.rowsPagination?.isLoadingMore);
   const updateRowData = useAppStore(state => state.updateRowData);
   const addRow = useAppStore(state => state.addRow);
+  const addRows = useAppStore(state => state.addRows);
   const addRowAfter = useAppStore(state => state.addRowAfter);
   const deleteRows = useAppStore(state => state.deleteRows);
   const reorderFields = useAppStore(state => state.reorderFields);
@@ -198,6 +202,7 @@ export function TableView() {
   
   // Local state
   const [batchExecuteFieldId, setBatchExecuteFieldId] = useState<string | null>(null);
+  const [addRowCount, setAddRowCount] = useState(1);
   
   // 筛选状态
   const currentProjectId = currentProject?.id ?? null;
@@ -297,21 +302,17 @@ export function TableView() {
     }, 100);
   }, []);
   
-  // 加载状态 - 简洁的 Loading 提示
-  if (isLoading && !currentProject) {
-    return (
-      <div className="flex-1 flex items-center justify-center bg-gray-50/50">
-        <div className="flex flex-col items-center gap-3">
-          <div className="animate-spin h-8 w-8 border-2 border-primary border-t-transparent rounded-full" />
-          <span className="text-sm text-muted-foreground">加载中...</span>
-        </div>
-      </div>
-    );
-  }
-  
+  // 无项目时不渲染
   if (!currentProject) {
     return null;
   }
+
+  // 表格加载状态判断：
+  // 1. isLoading（首次加载/切换项目）且数据为空 → 显示骨架屏
+  // 2. isLoadingMore（刷新数据）且数据为空 → 显示骨架屏
+  // 注意：即使有 fields（表头），只要数据行为空也显示骨架屏，避免空白表格闪现
+  const hasNoData = !currentProject?.data || currentProject.data.length === 0;
+  const shouldShowSkeleton = (isLoading || isLoadingMore) && hasNoData;
   
   return (
     <TooltipProvider>
@@ -343,20 +344,27 @@ export function TableView() {
             {isOwner() && <HistoryButton />}
           </div>
           
-          {/* 撤回/重做按钮 - 居中 */}
-          <div className="absolute left-1/2 -translate-x-1/2">
+          {/* 右侧：撤回/重做按钮 */}
+          <div className="flex items-center">
             <UndoRedoButtons />
           </div>
-          
-          <div /> {/* 占位保持 justify-between 布局 */}
         </div>
         
         {/* 主表格区域 */}
-        <div className="flex-1 flex flex-col overflow-hidden">
+        <div className="flex-1 flex flex-col overflow-hidden relative">
           <div className="flex-1 flex overflow-hidden relative pr-12">
             {/* DataGrid 核心 */}
             <div ref={tableContainerRef} className="flex-1 min-h-0 w-full max-w-full">
-              <TableViewV2
+              {/* 数据加载中：显示骨架屏 */}
+              {shouldShowSkeleton ? (
+                <div className="flex flex-col items-center justify-center h-full bg-gray-50/50">
+                  <LoadingSpinner size="md" text="数据加载中..." />
+                  <div className="mt-4 text-sm text-gray-400">
+                    正在加载表格数据，大数据量可能需要较长时间
+                  </div>
+                </div>
+              ) : (
+                <TableViewV2
                 projectId={currentProject.id}
                 fields={visibleFields}
                 rows={filteredData}
@@ -369,10 +377,11 @@ export function TableView() {
                 onInsertRowAfter={isOwner() ? handleInsertRowAfter : undefined}
                 onDeleteRows={handleDeleteRows}
               />
+              )}
             </div>
             
             {/* 右侧添加字段按钮 */}
-            <div className="absolute right-0 top-0 bottom-0 w-12 flex items-start pt-2 justify-center border-l bg-background z-30">
+            <div className="absolute right-0 top-0 bottom-0 w-12 flex flex-col items-center pt-2 border-l bg-background z-30">
               <Popover open={isNewFieldPanelOpen} onOpenChange={setIsNewFieldPanelOpen}>
                 <PopoverTrigger asChild>
                   <Button
@@ -403,20 +412,46 @@ export function TableView() {
                   />
                 </PopoverContent>
               </Popover>
+              
             </div>
           </div>
           
-          {/* 底部添加行按钮 */}
-          <div className="h-12 px-2 border-t flex items-center">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="w-full h-8 justify-start text-muted-foreground hover:text-foreground"
-              onClick={handleAddRow}
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              新增行
-            </Button>
+          {/* 底部状态栏 */}
+          <div className="h-10 px-4 border-t bg-gray-50 flex items-center justify-between text-sm flex-shrink-0">
+            {/* 左侧：行数统计 */}
+            <div className="text-gray-500">
+              共 <span className="font-medium text-gray-700">{currentProject?.data?.length || 0}</span> 行
+              {tableFilters.length > 0 && (
+                <span className="ml-2">
+                  （筛选显示 <span className="font-medium text-gray-700">{filteredData.length}</span> 行）
+                </span>
+              )}
+            </div>
+            
+            {/* 右侧：批量添加行 */}
+            {isOwner() && (
+              <div className="flex items-center gap-2">
+                <Plus className="w-4 h-4 text-gray-400" />
+                <span className="text-gray-500">添加</span>
+                <Input
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={addRowCount}
+                  onChange={(e) => setAddRowCount(Math.max(1, Math.min(100, parseInt(e.target.value) || 1)))}
+                  className="w-14 h-7 text-center px-1"
+                />
+                <span className="text-gray-500">行</span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 px-3"
+                  onClick={() => addRows(addRowCount)}
+                >
+                  确定
+                </Button>
+              </div>
+            )}
           </div>
         </div>
       </div>
