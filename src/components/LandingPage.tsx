@@ -1,25 +1,24 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { AuthDialog } from '@/components/AuthDialog';
 import { QianjiLogo } from '@/components/QianjiLogo';
-import { 
-  Zap, 
-  BarChart3, 
-  Users, 
-  Table2, 
-  Layers, 
+import {
   ArrowRight,
-  Database,
-  LineChart,
-  Shield
+  Table2,
+  Layers,
+  BarChart3,
+  Users,
+  Zap,
+  Globe,
+  Lock,
+  Sparkles,
 } from 'lucide-react';
 
-// ============ 动画 Hooks ============
+// ============ Scroll Animation Hook ============
 
-// 滚动触发动画 Hook
-function useScrollAnimation(threshold = 0.1) {
+function useScrollAnimation(threshold = 0.15) {
   const ref = useRef<HTMLDivElement>(null);
   const [isVisible, setIsVisible] = useState(false);
 
@@ -33,296 +32,41 @@ function useScrollAnimation(threshold = 0.1) {
       },
       { threshold }
     );
-
-    if (ref.current) {
-      observer.observe(ref.current);
-    }
-
+    if (ref.current) observer.observe(ref.current);
     return () => observer.disconnect();
   }, [threshold]);
 
   return { ref, isVisible };
 }
 
-// 数字递增动画 Hook
-function useCountUp(end: number, duration = 2000, start = 0, isActive = true) {
-  const [count, setCount] = useState(start);
+// ============ Reusable Components ============
 
-  useEffect(() => {
-    if (!isActive) return;
-
-    let startTime: number | null = null;
-    let animationFrame: number;
-
-    const animate = (timestamp: number) => {
-      if (!startTime) startTime = timestamp;
-      const progress = Math.min((timestamp - startTime) / duration, 1);
-      
-      // easeOutExpo 缓动函数
-      const easeProgress = progress === 1 ? 1 : 1 - Math.pow(2, -10 * progress);
-      setCount(Math.floor(easeProgress * (end - start) + start));
-
-      if (progress < 1) {
-        animationFrame = requestAnimationFrame(animate);
-      }
-    };
-
-    animationFrame = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(animationFrame);
-  }, [end, duration, start, isActive]);
-
-  return count;
-}
-
-// ============ 动画组件 ============
-
-// 滚动渐入组件
-function FadeInSection({ 
-  children, 
-  className = '', 
+function FadeIn({
+  children,
+  className = '',
   delay = 0,
-  direction = 'up' 
-}: { 
-  children: React.ReactNode; 
+}: {
+  children: React.ReactNode;
   className?: string;
   delay?: number;
-  direction?: 'up' | 'down' | 'left' | 'right';
 }) {
   const { ref, isVisible } = useScrollAnimation();
-  
-  const directionStyles = {
-    up: 'translate-y-8',
-    down: '-translate-y-8',
-    left: 'translate-x-8',
-    right: '-translate-x-8',
-  };
-
   return (
     <div
       ref={ref}
       className={`transition-all duration-700 ease-out ${className}`}
-      style={{ 
+      style={{
         transitionDelay: `${delay}ms`,
         opacity: isVisible ? 1 : 0,
-        transform: isVisible ? 'translate(0, 0)' : undefined,
+        transform: isVisible ? 'translateY(0)' : 'translateY(24px)',
       }}
-    >
-      <div className={`${!isVisible ? directionStyles[direction] : ''} transition-transform duration-700 ease-out`} style={{ transitionDelay: `${delay}ms` }}>
-        {children}
-      </div>
-    </div>
-  );
-}
-
-// 统计数字组件
-function AnimatedStat({ 
-  icon: Icon, 
-  value, 
-  label, 
-  color,
-  delay = 0 
-}: { 
-  icon: React.ComponentType<{ className?: string }>;
-  value: string;
-  label: string;
-  color: string;
-  delay?: number;
-}) {
-  const { ref, isVisible } = useScrollAnimation();
-  
-  // 解析数字和后缀
-  const numMatch = value.match(/^([\d.]+)(.*)$/);
-  const numValue = numMatch ? parseFloat(numMatch[1]) : 0;
-  const suffix = numMatch ? numMatch[2] : value;
-  const isPercentage = value.includes('%') || value.includes('.');
-  
-  const animatedValue = useCountUp(
-    isPercentage ? numValue * 10 : numValue, 
-    2000, 
-    0, 
-    isVisible
-  );
-  
-  const displayValue = isPercentage 
-    ? (animatedValue / 10).toFixed(1) 
-    : animatedValue.toLocaleString();
-
-  return (
-    <div 
-      ref={ref}
-      className="p-6 group"
-      style={{ transitionDelay: `${delay}ms` }}
-    >
-      <Icon className={`w-8 h-8 ${color} mx-auto mb-4 opacity-80 group-hover:scale-110 transition-transform duration-300`} />
-      <div className="text-3xl font-bold mb-1">
-        {numMatch ? displayValue + suffix : value}
-      </div>
-      <div className="text-slate-500 text-sm">{label}</div>
-    </div>
-  );
-}
-
-// 浮动卡片组件
-function FloatingCard({ 
-  children, 
-  className = '',
-  delay = 0,
-  amplitude = 10,
-}: { 
-  children: React.ReactNode; 
-  className?: string;
-  delay?: number;
-  amplitude?: number;
-}) {
-  const [offset, setOffset] = useState(0);
-
-  useEffect(() => {
-    let animationFrame: number;
-    const startTime = Date.now() + delay;
-    
-    const animate = () => {
-      const elapsed = Date.now() - startTime;
-      const newOffset = Math.sin(elapsed / 2000) * amplitude;
-      setOffset(newOffset);
-      animationFrame = requestAnimationFrame(animate);
-    };
-
-    animationFrame = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(animationFrame);
-  }, [delay, amplitude]);
-
-  return (
-    <div 
-      className={className}
-      style={{ transform: `translateY(${offset}px)` }}
     >
       {children}
     </div>
   );
 }
 
-// 流动连接线组件 - 类似工作流编辑器效果
-function FlowingConnections() {
-  return (
-    <svg 
-      className="absolute inset-0 w-full h-full pointer-events-none"
-      style={{ overflow: 'visible' }}
-    >
-      <defs>
-        {/* 流动渐变 */}
-        <linearGradient id="flowGradient1" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="rgba(59, 130, 246, 0)" />
-          <stop offset="50%" stopColor="rgba(59, 130, 246, 0.6)" />
-          <stop offset="100%" stopColor="rgba(59, 130, 246, 0)" />
-        </linearGradient>
-        <linearGradient id="flowGradient2" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="rgba(139, 92, 246, 0)" />
-          <stop offset="50%" stopColor="rgba(139, 92, 246, 0.6)" />
-          <stop offset="100%" stopColor="rgba(139, 92, 246, 0)" />
-        </linearGradient>
-        <linearGradient id="flowGradient3" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="rgba(6, 182, 212, 0)" />
-          <stop offset="50%" stopColor="rgba(6, 182, 212, 0.6)" />
-          <stop offset="100%" stopColor="rgba(6, 182, 212, 0)" />
-        </linearGradient>
-      </defs>
-      
-      {/* 连接线1: 数据分析卡片 -> 数据表格卡片 */}
-      <path
-        d="M 80 80 Q 120 120, 160 100"
-        fill="none"
-        stroke="url(#flowGradient1)"
-        strokeWidth="2"
-        strokeDasharray="8 4"
-        className="animate-flow-dash"
-        style={{ animationDelay: '0s' }}
-      />
-      
-      {/* 连接线2: 数据表格卡片 -> 团队协作卡片 */}
-      <path
-        d="M 180 130 Q 140 180, 100 200"
-        fill="none"
-        stroke="url(#flowGradient2)"
-        strokeWidth="2"
-        strokeDasharray="8 4"
-        className="animate-flow-dash"
-        style={{ animationDelay: '0.5s' }}
-      />
-      
-      {/* 连接线3: 循环回到顶部 */}
-      <path
-        d="M 60 200 Q 20 150, 40 80"
-        fill="none"
-        stroke="url(#flowGradient3)"
-        strokeWidth="2"
-        strokeDasharray="8 4"
-        className="animate-flow-dash"
-        style={{ animationDelay: '1s' }}
-      />
-
-      {/* 流动的光点 */}
-      <circle r="3" fill="#3b82f6" className="animate-flow-dot-1">
-        <animateMotion
-          dur="3s"
-          repeatCount="indefinite"
-          path="M 80 80 Q 120 120, 160 100"
-        />
-      </circle>
-      <circle r="3" fill="#8b5cf6" className="animate-flow-dot-2">
-        <animateMotion
-          dur="3s"
-          repeatCount="indefinite"
-          path="M 180 130 Q 140 180, 100 200"
-        />
-      </circle>
-      <circle r="3" fill="#06b6d4" className="animate-flow-dot-3">
-        <animateMotion
-          dur="3s"
-          repeatCount="indefinite"
-          path="M 60 200 Q 20 150, 40 80"
-        />
-      </circle>
-    </svg>
-  );
-}
-
-// 数据流动粒子效果
-function DataFlowParticles() {
-  return (
-    <div className="absolute inset-0 overflow-hidden pointer-events-none">
-      {/* 流动的数据粒子 */}
-      {[...Array(6)].map((_, i) => (
-        <div
-          key={i}
-          className="absolute w-1 h-1 bg-cyan-400/60 rounded-full animate-particle-flow"
-          style={{
-            left: `${10 + i * 15}%`,
-            animationDelay: `${i * 0.5}s`,
-            animationDuration: `${3 + i * 0.5}s`,
-          }}
-        />
-      ))}
-      {/* 脉冲节点 */}
-      {[
-        { top: '20%', left: '15%', color: 'bg-blue-400' },
-        { top: '60%', left: '25%', color: 'bg-violet-400' },
-        { top: '40%', left: '75%', color: 'bg-cyan-400' },
-        { top: '80%', left: '60%', color: 'bg-emerald-400' },
-      ].map((node, i) => (
-        <div
-          key={i}
-          className={`absolute w-2 h-2 ${node.color} rounded-full`}
-          style={{ top: node.top, left: node.left }}
-        >
-          <div 
-            className={`absolute inset-0 ${node.color} rounded-full animate-ping`}
-            style={{ animationDelay: `${i * 0.3}s`, animationDuration: '2s' }}
-          />
-        </div>
-      ))}
-    </div>
-  );
-}
+// ============ Main Component ============
 
 export function LandingPage() {
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
@@ -339,396 +83,443 @@ export function LandingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-white overflow-hidden">
-      {/* Ambient background effects */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-1/4 -left-32 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl" />
-        <div className="absolute bottom-1/4 -right-32 w-96 h-96 bg-violet-500/10 rounded-full blur-3xl" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-cyan-500/5 rounded-full blur-3xl" />
-      </div>
-
-      {/* Navigation */}
-      <nav className="relative z-10 flex items-center justify-between px-8 py-6 max-w-7xl mx-auto">
-        <div className="flex items-center gap-2">
-<QianjiLogo />
-          <span className="text-2xl font-bold tracking-tight">千机</span>
+    <div className="min-h-screen bg-[#0a0a0f] text-white antialiased">
+      {/* ===== Global Grid + Particles ===== */}
+      <div className="fixed inset-0 pointer-events-none z-0">
+        <div
+          className="absolute inset-0 opacity-[0.2]"
+          style={{
+            backgroundImage:
+              'linear-gradient(rgba(255,255,255,0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.08) 1px, transparent 1px)',
+            backgroundSize: '120px 120px',
+          }}
+        />
+        <div className="absolute inset-0 overflow-hidden">
+          {[...Array(10)].map((_, i) => (
+            <div
+              key={i}
+              className="absolute w-1 h-1 bg-cyan-400/50 rounded-full animate-particle-flow"
+              style={{
+                left: `${5 + i * 9}%`,
+                animationDelay: `${i * 0.4}s`,
+                animationDuration: `${3.5 + (i % 4) * 0.6}s`,
+              }}
+            />
+          ))}
         </div>
-        <div className="flex items-center gap-4">
-          <Button 
-            variant="ghost" 
-            className="text-slate-300 hover:text-white hover:bg-white/10"
-            onClick={handleLogin}
-          >
-            登录
-          </Button>
-          <Button 
-            className="bg-white text-slate-900 hover:bg-slate-100 font-medium"
-            onClick={handleGetStarted}
-          >
-            开始使用
-          </Button>
+      </div>
+      {/* ===== Navigation ===== */}
+      <nav className="fixed top-0 left-0 right-0 z-50 backdrop-blur-xl bg-[#0a0a0f]/80 border-b border-white/[0.06]">
+        <div className="max-w-6xl mx-auto flex items-center justify-between px-6 h-16">
+          <div className="flex items-center gap-2.5">
+            <QianjiLogo />
+            <span className="text-lg font-semibold tracking-tight">Coala</span>
+          </div>
+          <div className="flex items-center gap-3">
+            <Button
+              variant="ghost"
+              className="text-sm text-zinc-400 hover:text-white hover:bg-white/[0.06] rounded-lg"
+              onClick={handleLogin}
+            >
+              Sign in
+            </Button>
+            <Button
+              className="text-sm bg-white text-zinc-900 hover:bg-zinc-200 font-medium rounded-lg px-4"
+              onClick={handleGetStarted}
+            >
+              Get started free
+            </Button>
+          </div>
         </div>
       </nav>
 
-      {/* Hero Section */}
-      <section className="relative z-10 px-8 pt-20 pb-32 max-w-7xl mx-auto">
-        <div className="max-w-4xl">
-          <FadeInSection delay={0}>
-            <div className="inline-flex items-center gap-2 px-4 py-2 bg-white/5 border border-white/10 rounded-full text-sm text-slate-300 mb-8 hover:bg-white/10 transition-colors cursor-default">
-              <Zap className="w-4 h-4 text-cyan-400 animate-pulse" />
-              <span>实时协作 · 极速响应</span>
+      {/* ===== Hero Section ===== */}
+      <section className="relative pt-32 pb-24 overflow-hidden">
+        {/* Ambient glow */}
+        <div className="absolute inset-0 pointer-events-none overflow-hidden">
+          <div className="absolute top-[-20%] left-1/2 -translate-x-1/2 w-[800px] h-[600px] bg-gradient-to-b from-blue-600/[0.08] via-violet-600/[0.05] to-transparent rounded-full blur-3xl" />
+        </div>
+        {/* Grid overlay */}
+        <div
+          className="absolute inset-0 pointer-events-none opacity-[0.16]"
+          style={{
+            backgroundImage:
+              'linear-gradient(rgba(255,255,255,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.1) 1px, transparent 1px)',
+            backgroundSize: '120px 120px',
+          }}
+        />
+
+        <div className="relative z-10 max-w-4xl mx-auto px-6 text-center">
+          <FadeIn>
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] text-[13px] text-zinc-400 mb-8 backdrop-blur-sm">
+              <Zap className="w-3.5 h-3.5 text-blue-400" />
+              Real-time collaboration · AI-powered
             </div>
-          </FadeInSection>
-          
-          <FadeInSection delay={100}>
-            <h1 className="text-5xl md:text-7xl font-bold leading-tight tracking-tight mb-6">
-              <span className="bg-gradient-to-r from-white via-white to-slate-400 bg-clip-text text-transparent">
-                敏捷数据
-              </span>
-              <span>  </span>
-              <span className="bg-gradient-to-r from-blue-400 via-cyan-400 to-emerald-400 bg-clip-text text-transparent animate-gradient bg-[length:200%_auto]">
-                可视洞察
+          </FadeIn>
+
+          <FadeIn delay={80}>
+            <h1 className="text-5xl md:text-7xl font-bold leading-[1.08] tracking-tight mb-6">
+              The platform for
+              <br />
+              <span className="bg-gradient-to-r from-blue-400 via-cyan-400 to-emerald-400 bg-clip-text text-transparent">
+                agile data teams
               </span>
             </h1>
-          </FadeInSection>
-          
-<FadeInSection delay={200}>
-            <p className="text-xl text-slate-400 max-w-2xl mb-10 leading-relaxed">
-              千机，为LLM数据服务而生。融合表格特性、AI自动化处理与强大可视化分析能力的敏捷生产平台。
-              在统一工作空间中完成数据构建、审阅与分析。
-            </p>
-          </FadeInSection>
+          </FadeIn>
 
-          <FadeInSection delay={300}>
-            <div className="flex items-center gap-4">
-              <Button 
+          <FadeIn delay={160}>
+            <p className="text-lg md:text-xl text-zinc-400 max-w-2xl mx-auto mb-10 leading-relaxed">
+              Build, review, and visualize your data — all in one workspace.
+              <br className="hidden md:block" />
+              Coala combines spreadsheets, AI automation, and interactive dashboards.
+            </p>
+          </FadeIn>
+
+          <FadeIn delay={240}>
+            <div className="flex items-center justify-center gap-3">
+              <Button
                 size="lg"
-                className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white font-semibold px-8 py-6 text-lg shadow-lg shadow-blue-500/25 hover:shadow-blue-500/40 hover:scale-105 transition-all duration-300"
+                className="bg-white text-zinc-900 hover:bg-zinc-200 font-semibold px-7 py-5 text-[15px] rounded-xl shadow-lg shadow-white/[0.05] transition-all duration-200"
                 onClick={handleGetStarted}
               >
-                立即开始
-                <ArrowRight className="w-5 h-5 ml-2 group-hover:translate-x-1 transition-transform" />
+                Get started free
+                <ArrowRight className="w-4 h-4 ml-1.5" />
               </Button>
-              <Button 
+              <Button
                 size="lg"
                 variant="outline"
-                className="border-slate-700 text-slate-300 hover:bg-white/5 hover:text-white hover:border-slate-500 px-8 py-6 text-lg transition-all duration-300"
+                className="border-zinc-700 text-zinc-300 hover:bg-white/[0.05] hover:text-white hover:border-zinc-500 px-7 py-5 text-[15px] rounded-xl transition-all duration-200"
                 onClick={handleLogin}
               >
-                查看演示
+                Live demo
               </Button>
             </div>
-          </FadeInSection>
-        </div>
+          </FadeIn>
 
-        {/* Hero Visual - Floating Cards */}
-        <div className="absolute top-20 right-0 w-[500px] h-[400px] opacity-80 hidden lg:block">
-          <div className="relative w-full h-full">
-            {/* 流动连接线 SVG */}
-            <svg 
-              className="absolute inset-0 w-full h-full pointer-events-none"
-              viewBox="0 0 500 400"
-              style={{ overflow: 'visible' }}
-            >
-              <defs>
-                <linearGradient id="flowGrad1" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="rgba(6, 182, 212, 0.1)" />
-                  <stop offset="50%" stopColor="rgba(6, 182, 212, 0.5)" />
-                  <stop offset="100%" stopColor="rgba(6, 182, 212, 0.1)" />
-                </linearGradient>
-                <linearGradient id="flowGrad2" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="rgba(59, 130, 246, 0.1)" />
-                  <stop offset="50%" stopColor="rgba(59, 130, 246, 0.5)" />
-                  <stop offset="100%" stopColor="rgba(59, 130, 246, 0.1)" />
-                </linearGradient>
-                <linearGradient id="flowGrad3" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="rgba(16, 185, 129, 0.1)" />
-                  <stop offset="50%" stopColor="rgba(16, 185, 129, 0.5)" />
-                  <stop offset="100%" stopColor="rgba(16, 185, 129, 0.1)" />
-                </linearGradient>
-              </defs>
-              
-              {/* 连接线: 数据分析 -> 数据表格 */}
-              <path
-                d="M 280 100 C 320 100, 380 130, 400 160"
-                fill="none"
-                stroke="rgba(6, 182, 212, 0.3)"
-                strokeWidth="2"
-                strokeDasharray="8 6"
-                className="animate-flow-dash"
-              />
-              
-              {/* 连接线: 数据表格 -> 团队协作 */}
-              <path
-                d="M 360 200 C 340 260, 280 300, 240 320"
-                fill="none"
-                stroke="rgba(59, 130, 246, 0.3)"
-                strokeWidth="2"
-                strokeDasharray="8 6"
-                className="animate-flow-dash"
-                style={{ animationDelay: '-1s' }}
-              />
-              
-              {/* 连接线: 团队协作 -> 数据分析 (形成循环) */}
-              <path
-                d="M 180 290 C 120 250, 140 150, 200 80"
-                fill="none"
-                stroke="rgba(16, 185, 129, 0.3)"
-                strokeWidth="2"
-                strokeDasharray="8 6"
-                className="animate-flow-dash"
-                style={{ animationDelay: '-2s' }}
-              />
-
-              {/* 流动光点 1 */}
-              <circle r="4" fill="#06b6d4" filter="url(#glow)" opacity="0.8">
-                <animateMotion
-                  dur="3s"
-                  repeatCount="indefinite"
-                  path="M 280 100 C 320 100, 380 130, 400 160"
-                />
-              </circle>
-              
-              {/* 流动光点 2 */}
-              <circle r="4" fill="#3b82f6" filter="url(#glow)" opacity="0.8">
-                <animateMotion
-                  dur="3s"
-                  repeatCount="indefinite"
-                  path="M 360 200 C 340 260, 280 300, 240 320"
-                  begin="1s"
-                />
-              </circle>
-              
-              {/* 流动光点 3 */}
-              <circle r="4" fill="#10b981" filter="url(#glow)" opacity="0.8">
-                <animateMotion
-                  dur="3s"
-                  repeatCount="indefinite"
-                  path="M 180 290 C 120 250, 140 150, 200 80"
-                  begin="2s"
-                />
-              </circle>
-
-              {/* 光晕滤镜 */}
-              <defs>
-                <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
-                  <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
-                  <feMerge>
-                    <feMergeNode in="coloredBlur"/>
-                    <feMergeNode in="SourceGraphic"/>
-                  </feMerge>
-                </filter>
-              </defs>
-            </svg>
-
-            {/* Floating cards with animation */}
-            <FloatingCard delay={0} amplitude={8} className="absolute top-0 right-20">
-              <div className="w-64 h-40 bg-gradient-to-br from-slate-800/80 to-slate-900/80 backdrop-blur-sm rounded-2xl border border-slate-700/50 p-4 shadow-2xl transform rotate-3 hover:rotate-0 hover:scale-105 transition-all duration-500 cursor-default">
-                <div className="flex items-center gap-2 mb-3">
-                  <BarChart3 className="w-5 h-5 text-cyan-400" />
-                  <span className="text-sm font-medium text-slate-300">数据分析</span>
-                </div>
-                <div className="flex gap-2 h-20">
-                  {[40, 65, 45, 80, 55, 70, 90].map((h, i) => (
-                    <div 
-                      key={i} 
-                      className="flex-1 bg-gradient-to-t from-cyan-500/40 to-cyan-400/20 rounded animate-bar-grow" 
-                      style={{ 
-                        height: `${h}%`, 
-                        marginTop: 'auto',
-                        animationDelay: `${i * 100}ms`
-                      }} 
-                    />
-                  ))}
-                </div>
-              </div>
-            </FloatingCard>
-            
-            <FloatingCard delay={500} amplitude={6} className="absolute top-32 right-0">
-              <div className="w-56 h-32 bg-gradient-to-br from-slate-800/80 to-slate-900/80 backdrop-blur-sm rounded-2xl border border-slate-700/50 p-4 shadow-2xl transform -rotate-2 hover:rotate-0 hover:scale-105 transition-all duration-500 cursor-default">
-                <div className="flex items-center gap-2 mb-2">
-                  <Table2 className="w-5 h-5 text-blue-400" />
-                  <span className="text-sm font-medium text-slate-300">数据表格</span>
-                </div>
-                <div className="space-y-1.5">
-                  {[1, 2, 3].map((i) => (
-                    <div key={i} className="flex gap-2 animate-row-slide" style={{ animationDelay: `${i * 150}ms` }}>
-                      <div className="h-2 w-16 bg-slate-700 rounded" />
-                      <div className="h-2 w-12 bg-slate-700/60 rounded" />
-                      <div className="h-2 w-20 bg-blue-500/30 rounded" />
+          {/* Hero visual – frosted glass product preview */}
+          <FadeIn delay={400} className="mt-16">
+            <div className="relative mx-auto max-w-3xl">
+              {/* Outer glow ring */}
+              <div className="absolute -inset-px rounded-2xl bg-gradient-to-b from-white/[0.12] to-white/[0.02]" />
+              <div className="relative rounded-2xl bg-[#111118]/90 backdrop-blur-xl border border-white/[0.08] p-1">
+                {/* Mock product UI */}
+                <div className="rounded-xl bg-[#15151e] overflow-hidden">
+                  {/* Title bar */}
+                  <div className="flex items-center gap-2 px-4 py-3 border-b border-white/[0.06]">
+                    <div className="flex gap-1.5">
+                      <div className="w-2.5 h-2.5 rounded-full bg-red-500/70" />
+                      <div className="w-2.5 h-2.5 rounded-full bg-yellow-500/70" />
+                      <div className="w-2.5 h-2.5 rounded-full bg-green-500/70" />
                     </div>
-                  ))}
-                </div>
-              </div>
-            </FloatingCard>
-
-            <FloatingCard delay={1000} amplitude={10} className="absolute bottom-10 right-32">
-              <div className="w-48 h-28 bg-gradient-to-br from-slate-800/80 to-slate-900/80 backdrop-blur-sm rounded-2xl border border-slate-700/50 p-4 shadow-2xl transform rotate-1 hover:rotate-0 hover:scale-105 transition-all duration-500 cursor-default">
-                <div className="flex items-center gap-2 mb-2">
-                  <Users className="w-5 h-5 text-emerald-400" />
-                  <span className="text-sm font-medium text-slate-300">团队协作</span>
-                </div>
-                <div className="flex -space-x-2">
-                  {['bg-blue-500', 'bg-emerald-500', 'bg-violet-500', 'bg-amber-500'].map((bg, i) => (
-                    <div 
-                      key={i} 
-                      className={`w-8 h-8 ${bg} rounded-full border-2 border-slate-900 flex items-center justify-center text-xs font-medium animate-avatar-pop`}
-                      style={{ animationDelay: `${i * 100}ms` }}
-                    >
-                      {String.fromCharCode(65 + i)}
+                    <div className="flex-1 flex justify-center">
+                      <div className="px-4 py-1 bg-white/[0.04] rounded-md text-[11px] text-zinc-500">
+                        coala.app/project/data-pipeline
+                      </div>
                     </div>
-                  ))}
-                  <div className="w-8 h-8 bg-slate-700 rounded-full border-2 border-slate-900 flex items-center justify-center text-xs text-slate-400 animate-avatar-pop" style={{ animationDelay: '400ms' }}>
-                    +3
+                  </div>
+                  {/* Mock table content */}
+                  <div className="p-4 space-y-0">
+                    {/* Header row */}
+                    <div className="grid grid-cols-5 gap-3 pb-2.5 mb-2 border-b border-white/[0.06]">
+                      {['Name', 'Status', 'Priority', 'Assignee', 'Score'].map((h) => (
+                        <div key={h} className="text-[11px] font-medium text-zinc-500 uppercase tracking-wider">
+                          {h}
+                        </div>
+                      ))}
+                    </div>
+                    {/* Data rows */}
+                    {[
+                      { name: 'Data Pipeline', status: 'Active', statusColor: 'bg-emerald-500', priority: 'High', assignee: 'Alex', score: '94' },
+                      { name: 'ML Training', status: 'Review', statusColor: 'bg-blue-500', priority: 'Medium', assignee: 'Sarah', score: '87' },
+                      { name: 'API Gateway', status: 'Active', statusColor: 'bg-emerald-500', priority: 'High', assignee: 'James', score: '91' },
+                      { name: 'Dashboard v2', status: 'Draft', statusColor: 'bg-zinc-500', priority: 'Low', assignee: 'Emily', score: '76' },
+                    ].map((row, i) => (
+                      <div
+                        key={row.name}
+                        className="grid grid-cols-5 gap-3 py-2.5 border-b border-white/[0.03] last:border-0 group hover:bg-white/[0.02] rounded transition-colors"
+                        style={{ animationDelay: `${i * 100}ms` }}
+                      >
+                        <div className="text-sm text-zinc-200 font-medium">{row.name}</div>
+                        <div className="flex items-center gap-1.5">
+                          <div className={`w-1.5 h-1.5 rounded-full ${row.statusColor}`} />
+                          <span className="text-sm text-zinc-400">{row.status}</span>
+                        </div>
+                        <div className="text-sm text-zinc-400">{row.priority}</div>
+                        <div className="text-sm text-zinc-400">{row.assignee}</div>
+                        <div className="text-sm text-zinc-300 font-medium">{row.score}</div>
+                      </div>
+                    ))}
                   </div>
                 </div>
               </div>
-            </FloatingCard>
-          </div>
+              {/* Floating collaboration avatars */}
+              <div className="absolute -right-4 top-8 flex flex-col gap-1.5">
+                {['bg-blue-500', 'bg-emerald-500', 'bg-violet-500'].map((bg, i) => (
+                  <div
+                    key={i}
+                    className={`w-7 h-7 ${bg} rounded-full border-2 border-[#0a0a0f] flex items-center justify-center text-[10px] font-semibold shadow-lg`}
+                  >
+                    {String.fromCharCode(65 + i)}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </FadeIn>
         </div>
       </section>
 
-      {/* Features Section */}
-      <section className="relative z-10 px-8 py-24 bg-slate-900/50 border-y border-slate-800">
-        <div className="max-w-7xl mx-auto">
-          <FadeInSection className="text-center mb-16">
-            <h2 className="text-3xl md:text-4xl font-bold mb-4">三大视图，一个平台</h2>
-            <p className="text-slate-400 text-lg max-w-2xl mx-auto">
-              在构建、审阅与可视化分析之间自由切换，数据管理从未如此流畅。
+      {/* ===== Three Views Section – White Background ===== */}
+      <section className="relative bg-white text-zinc-900 py-28">
+        <div className="max-w-6xl mx-auto px-6">
+          <FadeIn className="text-center mb-16">
+            <p className="text-sm font-medium text-blue-600 tracking-wide uppercase mb-3">
+              Three Views, One Platform
             </p>
-          </FadeInSection>
+            <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-5">
+              Everything your data needs
+            </h2>
+            <p className="text-zinc-500 text-lg max-w-2xl mx-auto">
+              Seamlessly switch between building, reviewing, and analyzing — no context switching, no friction.
+            </p>
+          </FadeIn>
 
-          <div className="grid md:grid-cols-3 gap-6">
+          <div className="grid md:grid-cols-3 gap-5">
             {/* Build */}
-            <FadeInSection delay={0} direction="up">
-              <div className="group p-8 bg-gradient-to-br from-slate-800/50 to-slate-900/50 rounded-2xl border border-slate-700/50 hover:border-blue-500/50 hover:shadow-lg hover:shadow-blue-500/10 transition-all duration-500 h-full">
-                <div className="w-14 h-14 bg-blue-500/10 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 group-hover:bg-blue-500/20 transition-all duration-300">
-                  <Table2 className="w-7 h-7 text-blue-400" />
+            <FadeIn delay={0}>
+              <div className="group relative p-7 rounded-2xl border border-zinc-200 bg-zinc-50/50 hover:border-blue-300 hover:shadow-xl hover:shadow-blue-500/[0.04] transition-all duration-300 h-full">
+                <div className="w-11 h-11 bg-blue-100 rounded-xl flex items-center justify-center mb-5 group-hover:bg-blue-500 group-hover:text-white transition-all duration-300">
+                  <Table2 className="w-5 h-5 text-blue-600 group-hover:text-white transition-colors" />
                 </div>
-                <h3 className="text-xl font-semibold mb-3 group-hover:text-blue-300 transition-colors">构建</h3>
-                <p className="text-slate-400 leading-relaxed">
-                  强大的表格界面，支持实时协作。
-                  自定义字段类型，灵活导入数据，高效组织信息结构。
+                <h3 className="text-lg font-semibold mb-2">Build</h3>
+                <p className="text-zinc-500 text-[15px] leading-relaxed mb-5">
+                  A powerful grid editor with real-time collaboration. Custom field types, smart imports, and advanced filtering — all at your fingertips.
                 </p>
-                <div className="mt-6 flex flex-wrap gap-2">
-                  {['自定义字段', 'AI自动化', '高级筛选'].map((tag, i) => (
-                    <span 
-                      key={tag} 
-                      className="px-3 py-1 text-xs bg-blue-500/10 text-blue-300 rounded-full group-hover:bg-blue-500/20 transition-colors"
-                      style={{ transitionDelay: `${i * 50}ms` }}
+                <div className="flex flex-wrap gap-1.5">
+                  {['Custom Fields', 'AI Automation', 'Smart Filters'].map((tag) => (
+                    <span
+                      key={tag}
+                      className="px-2.5 py-1 text-xs bg-blue-50 text-blue-600 rounded-full font-medium"
                     >
                       {tag}
                     </span>
                   ))}
                 </div>
               </div>
-            </FadeInSection>
+            </FadeIn>
 
             {/* Review */}
-            <FadeInSection delay={150} direction="up">
-              <div className="group p-8 bg-gradient-to-br from-slate-800/50 to-slate-900/50 rounded-2xl border border-slate-700/50 hover:border-violet-500/50 hover:shadow-lg hover:shadow-violet-500/10 transition-all duration-500 h-full">
-                <div className="w-14 h-14 bg-violet-500/10 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 group-hover:bg-violet-500/20 transition-all duration-300">
-                  <Layers className="w-7 h-7 text-violet-400" />
+            <FadeIn delay={120}>
+              <div className="group relative p-7 rounded-2xl border border-zinc-200 bg-zinc-50/50 hover:border-violet-300 hover:shadow-xl hover:shadow-violet-500/[0.04] transition-all duration-300 h-full">
+                <div className="w-11 h-11 bg-violet-100 rounded-xl flex items-center justify-center mb-5 group-hover:bg-violet-500 group-hover:text-white transition-all duration-300">
+                  <Layers className="w-5 h-5 text-violet-600 group-hover:text-white transition-colors" />
                 </div>
-                <h3 className="text-xl font-semibold mb-3 group-hover:text-violet-300 transition-colors">审阅</h3>
-                <p className="text-slate-400 leading-relaxed">
-                  沉浸式记录详情视图，深度审阅每条数据。
-                  流畅导航，贴合LLM-Markdown文本内容完美呈现。
+                <h3 className="text-lg font-semibold mb-2">Review</h3>
+                <p className="text-zinc-500 text-[15px] leading-relaxed mb-5">
+                  An immersive detail view for deep record review. Rich Markdown rendering, auto layouts, and fluid navigation for every row.
                 </p>
-                <div className="mt-6 flex flex-wrap gap-2">
-                  {['多媒体渲染', '自动布局', 'Markdown支持'].map((tag, i) => (
-                    <span 
-                      key={tag} 
-                      className="px-3 py-1 text-xs bg-violet-500/10 text-violet-300 rounded-full group-hover:bg-violet-500/20 transition-colors"
-                      style={{ transitionDelay: `${i * 50}ms` }}
+                <div className="flex flex-wrap gap-1.5">
+                  {['Rich Rendering', 'Auto Layout', 'Markdown'].map((tag) => (
+                    <span
+                      key={tag}
+                      className="px-2.5 py-1 text-xs bg-violet-50 text-violet-600 rounded-full font-medium"
                     >
                       {tag}
                     </span>
                   ))}
                 </div>
               </div>
-            </FadeInSection>
+            </FadeIn>
 
             {/* Visualize */}
-            <FadeInSection delay={300} direction="up">
-              <div className="group p-8 bg-gradient-to-br from-slate-800/50 to-slate-900/50 rounded-2xl border border-slate-700/50 hover:border-cyan-500/50 hover:shadow-lg hover:shadow-cyan-500/10 transition-all duration-500 h-full">
-                <div className="w-14 h-14 bg-cyan-500/10 rounded-2xl flex items-center justify-center mb-6 group-hover:scale-110 group-hover:bg-cyan-500/20 transition-all duration-300">
-                  <BarChart3 className="w-7 h-7 text-cyan-400" />
+            <FadeIn delay={240}>
+              <div className="group relative p-7 rounded-2xl border border-zinc-200 bg-zinc-50/50 hover:border-cyan-300 hover:shadow-xl hover:shadow-cyan-500/[0.04] transition-all duration-300 h-full">
+                <div className="w-11 h-11 bg-cyan-100 rounded-xl flex items-center justify-center mb-5 group-hover:bg-cyan-500 group-hover:text-white transition-all duration-300">
+                  <BarChart3 className="w-5 h-5 text-cyan-600 group-hover:text-white transition-colors" />
                 </div>
-                <h3 className="text-xl font-semibold mb-3 group-hover:text-cyan-300 transition-colors">分析</h3>
-                <p className="text-slate-400 leading-relaxed">
-                  将数据转化为可执行的洞察。
-                  可定制仪表盘与交互式图表，实时呈现业务全貌。
+                <h3 className="text-lg font-semibold mb-2">Visualize</h3>
+                <p className="text-zinc-500 text-[15px] leading-relaxed mb-5">
+                  Turn your data into actionable insights. Customizable dashboards, interactive charts, and real-time metrics — all live.
                 </p>
-                <div className="mt-6 flex flex-wrap gap-2">
-                  {['数据看板', '实时更新', 'AI报告'].map((tag, i) => (
-                    <span 
-                      key={tag} 
-                      className="px-3 py-1 text-xs bg-cyan-500/10 text-cyan-300 rounded-full group-hover:bg-cyan-500/20 transition-colors"
-                      style={{ transitionDelay: `${i * 50}ms` }}
+                <div className="flex flex-wrap gap-1.5">
+                  {['Dashboards', 'Live Charts', 'AI Reports'].map((tag) => (
+                    <span
+                      key={tag}
+                      className="px-2.5 py-1 text-xs bg-cyan-50 text-cyan-600 rounded-full font-medium"
                     >
                       {tag}
                     </span>
                   ))}
                 </div>
               </div>
-            </FadeInSection>
+            </FadeIn>
           </div>
         </div>
       </section>
 
-      {/* Stats/Trust Section */}
-      <section className="relative z-10 px-8 py-20">
-        <div className="max-w-7xl mx-auto">
-          <div className="grid md:grid-cols-4 gap-8 text-center">
+      {/* ===== Capabilities Section – Dark ===== */}
+      <section className="relative py-28 bg-[#0a0a0f]">
+        {/* Subtle grid texture */}
+        <div
+          className="absolute inset-0 opacity-[0.03] pointer-events-none"
+          style={{
+            backgroundImage:
+              'linear-gradient(rgba(255,255,255,.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.1) 1px, transparent 1px)',
+            backgroundSize: '64px 64px',
+          }}
+        />
+
+        <div className="relative z-10 max-w-6xl mx-auto px-6">
+          <FadeIn className="text-center mb-16">
+            <p className="text-sm font-medium text-emerald-400 tracking-wide uppercase mb-3">
+              Built for scale
+            </p>
+            <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-5">
+              Why teams choose Coala
+            </h2>
+            <p className="text-zinc-400 text-lg max-w-2xl mx-auto">
+              From solo researchers to enterprise teams — the infrastructure you need without the complexity you don&apos;t.
+            </p>
+          </FadeIn>
+
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
             {[
-              { icon: Database, value: '1000万+', label: '数据处理量', color: 'text-blue-400' },
-              { icon: Users, value: '1000+', label: '活跃团队', color: 'text-emerald-400' },
-              { icon: LineChart, value: '99.9%', label: '服务可用性', color: 'text-cyan-400' },
-              { icon: Shield, value: '企业级', label: '安全合规', color: 'text-violet-400' },
-            ].map((stat, i) => (
-              <AnimatedStat key={i} {...stat} delay={i * 100} />
+              {
+                icon: Users,
+                title: 'Real-Time Collaboration',
+                desc: 'Multiple teammates editing simultaneously with live cursors, cell locking, and instant sync.',
+                color: 'text-blue-400',
+                bg: 'bg-blue-500/10',
+              },
+              {
+                icon: Sparkles,
+                title: 'AI Automation',
+                desc: 'Python and LLM-powered field types that auto-process your data with a single click.',
+                color: 'text-violet-400',
+                bg: 'bg-violet-500/10',
+              },
+              {
+                icon: Globe,
+                title: 'Public Sharing',
+                desc: 'Share live views publicly or via invite links. Granular permissions built in.',
+                color: 'text-cyan-400',
+                bg: 'bg-cyan-500/10',
+              },
+              {
+                icon: Lock,
+                title: 'Enterprise Ready',
+                desc: 'Self-hostable, SOC-ready architecture with role-based access and audit history.',
+                color: 'text-emerald-400',
+                bg: 'bg-emerald-500/10',
+              },
+            ].map((item, i) => (
+              <FadeIn key={item.title} delay={i * 80}>
+                <div className="group p-6 rounded-2xl bg-white/[0.02] border border-white/[0.06] hover:bg-white/[0.04] hover:border-white/[0.1] transition-all duration-300 h-full backdrop-blur-sm">
+                  <div className={`w-10 h-10 ${item.bg} rounded-xl flex items-center justify-center mb-4`}>
+                    <item.icon className={`w-5 h-5 ${item.color}`} />
+                  </div>
+                  <h3 className="text-[15px] font-semibold mb-2 text-zinc-100">{item.title}</h3>
+                  <p className="text-sm text-zinc-500 leading-relaxed">{item.desc}</p>
+                </div>
+              </FadeIn>
             ))}
           </div>
         </div>
       </section>
 
-      {/* CTA Section */}
-      <section className="relative z-10 px-8 py-24">
-        <FadeInSection className="max-w-4xl mx-auto text-center">
-          <h2 className="text-3xl md:text-5xl font-bold mb-6">
-            准备好革新您的数据工作流了吗？
-          </h2>
-          <p className="text-xl text-slate-400 mb-10 max-w-2xl mx-auto">
-加入数千个已选择千机的团队，开启高效协作新体验。
-          </p>
-          <Button 
-            size="lg"
-            className="bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 text-white font-semibold px-10 py-6 text-lg shadow-lg shadow-blue-500/25 hover:shadow-blue-500/40 hover:scale-105 transition-all duration-300"
-            onClick={handleGetStarted}
-          >
-            免费开始使用
-            <ArrowRight className="w-5 h-5 ml-2" />
-          </Button>
-        </FadeInSection>
+      {/* ===== Social Proof Section – White ===== */}
+      <section className="bg-white text-zinc-900 py-24">
+        <div className="max-w-6xl mx-auto px-6">
+          <FadeIn className="text-center mb-14">
+            <h2 className="text-3xl md:text-4xl font-bold tracking-tight mb-4">
+              Trusted by teams everywhere
+            </h2>
+            <p className="text-zinc-500 text-lg">
+              Researchers, engineers, and analysts use Coala to move faster.
+            </p>
+          </FadeIn>
+
+          <FadeIn delay={100}>
+            <div className="grid md:grid-cols-3 gap-5">
+              {[
+                {
+                  quote: 'Coala replaced 3 different tools for us. The real-time collaboration alone saved our team hours every week.',
+                  name: 'Alex Chen',
+                  role: 'Data Engineering Lead',
+                },
+                {
+                  quote: 'The Canvas view is a game changer for reviewing LLM outputs. Markdown rendering plus custom layouts — exactly what we needed.',
+                  name: 'Sarah Kim',
+                  role: 'ML Research Scientist',
+                },
+                {
+                  quote: 'We went from raw spreadsheets to interactive dashboards in minutes. The visualization layer is incredibly intuitive.',
+                  name: 'James Wu',
+                  role: 'Product Manager',
+                },
+              ].map((testimonial) => (
+                <div
+                  key={testimonial.name}
+                  className="p-6 rounded-2xl border border-zinc-200 bg-zinc-50/50"
+                >
+                  <p className="text-[15px] text-zinc-600 leading-relaxed mb-5">
+                    &ldquo;{testimonial.quote}&rdquo;
+                  </p>
+                  <div>
+                    <p className="font-semibold text-sm text-zinc-900">{testimonial.name}</p>
+                    <p className="text-sm text-zinc-400">{testimonial.role}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </FadeIn>
+        </div>
       </section>
 
-      {/* Footer */}
-      <footer className="relative z-10 px-8 py-8 border-t border-slate-800">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-<QianjiLogo />
-            <span className="font-semibold">千机</span>
+      {/* ===== CTA Section ===== */}
+      <section className="relative py-28 bg-[#0a0a0f] overflow-hidden">
+        {/* Ambient glow */}
+        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-gradient-to-t from-blue-600/[0.06] to-transparent rounded-full blur-3xl pointer-events-none" />
+
+        <div className="relative z-10 max-w-3xl mx-auto px-6 text-center">
+          <FadeIn>
+            <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-5">
+              Start building with Coala today
+            </h2>
+          </FadeIn>
+          <FadeIn delay={80}>
+            <p className="text-lg text-zinc-400 mb-10 max-w-xl mx-auto">
+              Free for individuals and small teams. No credit card required.
+            </p>
+          </FadeIn>
+          <FadeIn delay={160}>
+            <Button
+              size="lg"
+              className="bg-white text-zinc-900 hover:bg-zinc-200 font-semibold px-8 py-5 text-[15px] rounded-xl shadow-lg shadow-white/[0.05] transition-all duration-200"
+              onClick={handleGetStarted}
+            >
+              Get started free
+              <ArrowRight className="w-4 h-4 ml-1.5" />
+            </Button>
+          </FadeIn>
+        </div>
+      </section>
+
+      {/* ===== Footer ===== */}
+      <footer className="border-t border-white/[0.06] bg-[#0a0a0f]">
+        <div className="max-w-6xl mx-auto px-6 py-8 flex flex-col md:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5">
+            <QianjiLogo />
+            <span className="font-semibold text-sm">Coala</span>
           </div>
-          <div className="text-slate-500 text-sm">
-            © {new Date().getFullYear()} 千机 QIANJI. 保留所有权利。
-          </div>
+          <p className="text-zinc-500 text-sm">
+            © {new Date().getFullYear()} Coala QIANJI. All rights reserved.
+          </p>
         </div>
       </footer>
 
-      {/* Auth Dialog */}
-      <AuthDialog 
-        open={authDialogOpen} 
+      {/* ===== Auth Dialog ===== */}
+      <AuthDialog
+        open={authDialogOpen}
         onOpenChange={setAuthDialogOpen}
         defaultMode={authMode}
       />

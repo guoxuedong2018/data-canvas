@@ -23,8 +23,8 @@ const FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="192" height=
 const FAVICON_DATA_URI = `data:image/svg+xml,${encodeURIComponent(FAVICON_SVG)}`;
 
 export const metadata: Metadata = {
-  title: "千机 - AI驱动敏捷数据生产与分析平台",
-  description: "面向夸克数据运营团队，提供轻松交付、人机协作数据自动化生产交付平台。",
+  title: "DataCanvas - AI驱动敏捷数据生产与分析平台",
+  description: "面向数据团队，提供轻松交付、人机协作数据自动化生产交付平台。",
   icons: {
     icon: FAVICON_DATA_URI,
     shortcut: FAVICON_DATA_URI,

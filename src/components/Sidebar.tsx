@@ -46,7 +46,7 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
   const { projects, currentProjectId, createProject, switchProject, deleteProject, renameProject, currentUser } = useAppStore();
 
   // 帮助文档链接
-  const DOC_URL = 'https://alidocs.dingtalk.com/i/nodes/Qnp9zOoBVBDEydnQU0GzvegL81DK0g6l';
+  const DOC_URL = '';
 
   // 检查用户是否已查看过文档（用于新用户引导小蓝点）
   useEffect(() => {
@@ -145,7 +145,7 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
         <div className="h-14 px-4 border-b border-gray-200 flex items-center">
           <div className="flex items-center gap-2.5">
             <QianjiLogo />
-            {!collapsed && <span className="font-semibold text-slate-800">千机QIANJI</span>}
+            {!collapsed && <span className="font-semibold text-slate-800">Coala</span>}
           </div>
         </div>
 
