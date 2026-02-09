@@ -78,14 +78,14 @@ export function TopBar() {
           <div className="absolute right-0 top-full mt-1 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-[9999]">
             <div className="bg-white border rounded-lg shadow-lg p-1 w-36">
               <button
-                onClick={() => window.open('dingtalk://dingtalkclient/page/singleconversation?uid=5695241982', '_blank')}
+                onClick={() => window.open('mailto:guo_xuedong@163.com', '_blank')}
                 className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md transition-colors text-left w-full"
               >
                 <MessageCircle className="w-4 h-4" />
                 联系客服
               </button>
               <button
-                onClick={() => window.open('https://alidocs.dingtalk.com/notable/share/form/v01Pd6l2Z7yb7g4Vl7M_hERWDMS_yvAaXg1', '_blank')}
+                onClick={() => window.open('mailto:guo_xuedong@163.com', '_blank')}
                 className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md transition-colors text-left w-full"
               >
                 <FileText className="w-4 h-4" />
