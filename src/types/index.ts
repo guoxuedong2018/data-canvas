@@ -276,6 +276,10 @@ export interface Project {
   // 新增：强制布局（Owner 设置，所有成员强制应用）
   enforcedLayout?: EnforcedLayoutData | null;
   enforcedLayoutEnabled?: boolean;
+  // 新增：项目状态生命周期 active（进行中）/ completed（已完成）
+  status?: 'active' | 'completed';
+  completedAt?: string;
+  completedBy?: string;
 }
 
 // ============= 单元格锁定 =============

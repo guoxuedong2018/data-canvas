@@ -15,12 +15,14 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAppStore } from '@/lib/store';
 import { AuthDialog } from '@/components/AuthDialog';
+import { UserSettingsDialog } from '@/components/UserSettingsDialog';
 import { collaborationManager } from '@/lib/collaborationManager';
 
 export function UserMenu() {
   const router = useRouter();
   const { currentUser, logout } = useAppStore();
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
   const handleLogout = () => {
     // 结束协作会话
@@ -77,7 +79,7 @@ export function UserMenu() {
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem className="cursor-pointer">
+        <DropdownMenuItem className="cursor-pointer" onClick={() => setSettingsOpen(true)}>
           <Settings className="mr-2 h-4 w-4" />
           <span>设置</span>
         </DropdownMenuItem>
@@ -87,6 +89,7 @@ export function UserMenu() {
           <span>退出登录</span>
         </DropdownMenuItem>
       </DropdownMenuContent>
+      <UserSettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
     </DropdownMenu>
   );
 }

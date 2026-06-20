@@ -36,7 +36,12 @@ model Project {
   // 强制布局配置（Owner 设置，所有成员强制应用）
   enforcedLayout        Json?     // { layout, containers, fields, updatedAt, updatedBy }
   enforcedLayoutEnabled Boolean   @default(false)
-  
+
+  // 项目状态生命周期：active（进行中）/ completed（已完成）
+  status          String          @default("active")
+  completedAt     DateTime?
+  completedBy     String?
+
   fields          Field[]
   history         HistoryEntry[]
   owner           User?           @relation("ProjectOwner", fields: [ownerId], references: [id])
