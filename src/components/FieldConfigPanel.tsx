@@ -1068,6 +1068,7 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
       'multi-select': 'multi-select',
       'assignee': 'assignee-select',
       'json': 'json-editor',
+      'attachment': 'attachment-uploader',
     };
     return typeMap[fieldType] || 'input';
   };

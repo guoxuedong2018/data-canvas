@@ -17,6 +17,7 @@ import { AssigneeCell } from './cells/AssigneeCell';
 import { NumberCell } from './cells/NumberCell';
 import { UrlCell } from './cells/UrlCell';
 import { MediaCell } from './cells/MediaCell';
+import { AttachmentCell } from './cells/AttachmentCell';
 import { FieldHeader } from './cells/FieldHeader';
 
 import { TextEditor } from './editors/TextEditor';
@@ -66,10 +67,13 @@ function getCellRenderer(field: FieldDefinition) {
     
     case 'number':
       return NumberCell;
-    
+
     case 'assignee':
       return AssigneeCell;
-    
+
+    case 'attachment':
+      return AttachmentCell;  // Popover 式上传/管理
+
     default:
       return TextCell;
   }
@@ -81,8 +85,8 @@ function getCellRenderer(field: FieldDefinition) {
 function getEditor(field: FieldDefinition) {
   const type = field.type;
   
-  // iframe 类型不需要编辑器（在表格中只读）
-  if (type === 'iframe') {
+  // iframe / attachment 类型不走 editor 机制（iframe 只读；attachment 用 Popover 自管理）
+  if (type === 'iframe' || type === 'attachment') {
     return undefined;
   }
   
@@ -153,7 +157,7 @@ export function fieldToColumn(
     
     // 单元格渲染器（包含协作高亮）
     renderCell: (props) => {
-      const cellContent = (field.type === 'single-select' || field.type === 'multi-select' || field.type === 'assignee')
+      const cellContent = (field.type === 'single-select' || field.type === 'multi-select' || field.type === 'assignee' || field.type === 'attachment')
         ? <CellRenderer {...props} field={field} onCellUpdate={options?.onCellUpdate} />
         : <CellRenderer {...props} field={field} />;
       

@@ -1,6 +1,6 @@
 // 字段类型分类：
 // 1. 展示类：text、url、image、images、video、audio、iframe、html
-// 2. 输入类：markdown、json、single-select、multi-select、number
+// 2. 输入类：markdown、json、single-select、multi-select、number、attachment
 export type FieldType =
   // 展示类组件
   | 'text'
@@ -17,6 +17,7 @@ export type FieldType =
   | 'single-select'
   | 'multi-select'
   | 'number'
+  | 'attachment'  // 文件附件（上传+预览，本地磁盘存储）
   | 'assignee';
 
 export type ComponentType =
@@ -33,6 +34,7 @@ export type ComponentType =
   | 'multi-select'
   | 'number-input'
   | 'json-editor'
+  | 'attachment-uploader'  // 文件附件上传器
   | 'assignee-select';
 
 // ============= 字段工具类型 =============
