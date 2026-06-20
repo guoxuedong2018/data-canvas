@@ -174,6 +174,7 @@ export interface DashboardTab {
 export interface DashboardConfig {
   widgets: Widget[];
   layout: LayoutItem[];
+  globalFilters?: WidgetFilter[];
 }
 
 // 完整的多 Tab 看板配置 (用于存储)

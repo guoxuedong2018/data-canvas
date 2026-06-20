@@ -46,6 +46,7 @@ import type { Widget, WidgetFilter, DashboardConfig } from '@/types/visualize';
 interface SortableWidgetItemProps {
   childWidget: Widget;
   containerFilters: WidgetFilter[];
+  globalFilters?: WidgetFilter[];
   onDrillDown?: (title: string, rows: any[]) => void;
   onEditWidget?: (widget: Widget) => void;
   canDrag: boolean;
@@ -54,6 +55,7 @@ interface SortableWidgetItemProps {
 function SortableWidgetItem({
   childWidget,
   containerFilters,
+  globalFilters,
   onDrillDown,
   onEditWidget,
   canDrag,
@@ -113,6 +115,7 @@ function SortableWidgetItem({
           widget={childWidget}
           onDrillDown={onDrillDown}
           externalFilters={containerFilters}
+          globalFilters={globalFilters}
         />
       </div>
     </div>
@@ -126,6 +129,7 @@ interface ContainerWidgetProps {
   onEditWidget?: (widget: Widget) => void;
   dashboardConfig?: DashboardConfig;
   onConfigChange?: (config: DashboardConfig) => void;
+  globalFilters?: WidgetFilter[];
 }
 
 /**
@@ -138,6 +142,7 @@ export function ContainerWidget({
   onEditWidget,
   dashboardConfig,
   onConfigChange,
+  globalFilters,
 }: ContainerWidgetProps) {
   const fields = useAppStore((state) => state.currentProject?.fields || []);
   const rows = useAppStore((state) => state.currentProject?.data || []);
@@ -372,6 +377,7 @@ export function ContainerWidget({
                   key={childWidget.id}
                   childWidget={childWidget}
                   containerFilters={containerFilters}
+                  globalFilters={globalFilters}
                   onDrillDown={onDrillDown}
                   onEditWidget={onEditWidget}
                   canDrag={!!onConfigChange && childWidgets.length > 1}

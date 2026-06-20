@@ -1061,6 +1061,7 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
       'video': 'video-player',
       'audio': 'audio-player',
       'iframe': 'iframe-embed',
+      'html': 'html-viewer',
       'number': 'number-input',
       'single-select': 'select',
       'multi-select': 'multi-select',
