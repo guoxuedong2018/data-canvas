@@ -43,7 +43,7 @@ API Key 在「设置 → API Keys」页面自助生成。
 **错误格式**：所有错误响应均遵循统一信封 \`{ success: false, error: { code, message, doc_url } }\`。
       `.trim(),
       contact: {
-        name: '千机平台',
+        name: 'Data Canvas',
       },
     },
     servers: [
