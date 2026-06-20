@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { useAppStore } from '@/lib/store';
+import { DraggableCodeEditor as QianjiDraggableCodeEditor } from '@/components/python/DraggableCodeEditor';
 import { tokenManager } from '@/lib/api';
 import { generateUniqueFieldName } from '@/lib/utils';
 import { notify } from '@/lib/notify';
@@ -1881,24 +1882,24 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
 
       {/* 可拖拽浮窗式代码编辑器 - 使用 Portal 渲染到 body */}
       {isCodeEditorFullscreen && typeof document !== 'undefined' && createPortal(
-        <DraggableCodeEditor
+        <QianjiDraggableCodeEditor
           pythonCode={pythonCode}
-          onCodeChange={handleCodeChange}
+          setPythonCode={setPythonCode}
           isPythonCodeValid={isPythonCodeValid}
           pythonCodeError={pythonCodeError || ''}
-          fieldName={field?.name || ''}
+          fieldName={field?.name || nameValue || 'Python'}
+          fieldType={field?.type || typeValue || 'text'}
           pythonInputVars={pythonInputVars}
-          otherFields={otherFields}
+          otherFields={otherFields.map(f => ({ id: f.id, name: f.name, type: f.type }))}
+          setPythonInputVars={(vars) =>
+            setPythonInputVars(vars.map(v => ({ name: v.name, fieldId: v.fieldId })))
+          }
           onClose={() => setIsCodeEditorFullscreen(false)}
-          showAutocomplete={showAutocomplete}
-          autocompleteItems={autocompleteItems}
-          autocompletePosition={autocompletePosition}
-          selectedAutocompleteIndex={selectedAutocompleteIndex}
-          setSelectedAutocompleteIndex={setSelectedAutocompleteIndex}
-          insertAutocomplete={insertAutocomplete}
-          setShowAutocomplete={setShowAutocomplete}
-          highlightPythonCode={highlightPythonCode}
-          setPythonCode={setPythonCode}
+          pythonTimeout={pythonTimeout}
+          setPythonTimeout={setPythonTimeout}
+          isTestingPython={isTestingPython}
+          pythonTestResult={pythonTestResult}
+          onTestPython={handleTestPython}
         />,
         document.body
       )}

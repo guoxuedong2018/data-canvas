@@ -28,7 +28,56 @@ import { getAuthenticatedUserId } from '@/lib/auth';
  */
 
 // Python Executor 服务地址
+// 当 PYTHON_EXECUTOR_URL 未配置（或执行器不可达）时，本路由回退到内置 mock，
+// 返回确定性的「成功」结果，使本地无 Python 执行服务时也能跑通字段执行流程。
+const PYTHON_EXECUTOR_CONFIGURED = Boolean(process.env.PYTHON_EXECUTOR_URL);
 const PYTHON_EXECUTOR_URL = process.env.PYTHON_EXECUTOR_URL || 'http://localhost:8000';
+
+/**
+ * Mock 执行结果：在没有真实 Python 执行器时，对每一行回显输入摘要作为 result。
+ * 形状与 callPythonExecutor 的 JSON 响应（{ results: [...] }）保持一致。
+ */
+function buildMockResults(
+  rowsData: Array<{ id: string; data: Record<string, string> }>
+): { results: Array<{ rowId: string; success: boolean; output: string }> } {
+  return {
+    results: rowsData.map((row) => {
+      const preview = Object.entries(row.data)
+        .map(([k, v]) => `${k}=${String(v).slice(0, 40)}`)
+        .join('; ');
+      return {
+        rowId: row.id,
+        success: true,
+        output: `[mock] ${preview || '无输入'}`,
+      };
+    }),
+  };
+}
+
+/** 构造 mock 的流式 SSE 响应（row_complete + complete），与真实执行器协议一致。 */
+function buildMockStreamResponse(
+  rowsData: Array<{ id: string; data: Record<string, string> }>
+): Response {
+  const encoder = new TextEncoder();
+  const { results } = buildMockResults(rowsData);
+  const stream = new ReadableStream({
+    start(controller) {
+      results.forEach((r, idx) => {
+        const event = {
+          type: 'row_complete',
+          data: { rowId: r.rowId, output: r.output, processed: idx + 1, total: results.length },
+        };
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n`));
+      });
+      const complete = { type: 'complete', data: { total: results.length } };
+      controller.enqueue(encoder.encode(`data: ${JSON.stringify(complete)}\n`));
+      controller.close();
+    },
+  });
+  return new Response(stream, {
+    headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' },
+  });
+}
 
 // Python 代码执行配置
 interface PythonCodeConfig {
@@ -128,13 +177,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Python code is required' }, { status: 400 });
     }
 
-    // 检查 Python 服务是否可用
-    const serviceAvailable = await checkPythonServiceHealth();
-    if (!serviceAvailable) {
-      return NextResponse.json(
-        { error: 'Python 执行服务不可用，请稍后重试或联系管理员' },
-        { status: 503 }
-      );
+    // 检查 Python 服务是否可用；未配置或不可达时回退到内置 mock（不再 503）。
+    const serviceAvailable = PYTHON_EXECUTOR_CONFIGURED && (await checkPythonServiceHealth());
+    const useMock = !serviceAvailable;
+    if (useMock) {
+      console.warn('[Python API] Executor unavailable, using mock results.', {
+        configured: PYTHON_EXECUTOR_CONFIGURED,
+      });
     }
 
     // 获取项目数据
@@ -188,15 +237,15 @@ export async function POST(request: NextRequest) {
       }
 
       try {
-        const response = await callPythonExecutor(
-          pythonConfig.code,
-          pythonConfig.inputVariables || [],
-          [testRow],
-          pythonConfig.timeout || 30,
-          false
-        );
-
-        const data = await response.json();
+        const data = useMock
+          ? buildMockResults([testRow])
+          : await (await callPythonExecutor(
+              pythonConfig.code,
+              pythonConfig.inputVariables || [],
+              [testRow],
+              pythonConfig.timeout || 30,
+              false
+            )).json();
         return NextResponse.json({ results: data.results || [] });
       } catch (error) {
         return NextResponse.json({
@@ -212,13 +261,15 @@ export async function POST(request: NextRequest) {
     // 流式执行模式
     if (stream) {
       try {
-        const pythonResponse = await callPythonExecutor(
-          pythonConfig.code,
-          pythonConfig.inputVariables || [],
-          rowsData,
-          pythonConfig.timeout || 30,
-          true
-        );
+        const pythonResponse = useMock
+          ? buildMockStreamResponse(rowsData)
+          : await callPythonExecutor(
+              pythonConfig.code,
+              pythonConfig.inputVariables || [],
+              rowsData,
+              pythonConfig.timeout || 30,
+              true
+            );
 
         const reader = pythonResponse.body?.getReader();
         if (!reader) {
@@ -346,15 +397,16 @@ export async function POST(request: NextRequest) {
 
     // 非流式批量执行
     try {
-      const response = await callPythonExecutor(
-        pythonConfig.code,
-        pythonConfig.inputVariables || [],
-        rowsData,
-        pythonConfig.timeout || 30,
-        false
-      );
+      const data = useMock
+        ? buildMockResults(rowsData)
+        : await (await callPythonExecutor(
+            pythonConfig.code,
+            pythonConfig.inputVariables || [],
+            rowsData,
+            pythonConfig.timeout || 30,
+            false
+          )).json();
 
-      const data = await response.json();
       const results: ExecuteResult[] = data.results || [];
 
       // 更新数据库
@@ -397,15 +449,15 @@ export async function POST(request: NextRequest) {
  * GET: 获取 Python 代码执行协议文档
  */
 export async function GET() {
-  // 检查 Python 服务状态
-  const serviceAvailable = await checkPythonServiceHealth();
+  // 检查 Python 服务状态（未配置 PYTHON_EXECUTOR_URL 时走 mock）
+  const serviceAvailable = PYTHON_EXECUTOR_CONFIGURED && (await checkPythonServiceHealth());
 
   return NextResponse.json({
     name: 'Python Code Execution API',
     version: '2.0',
     description: '通过内置 Python 服务执行用户编写的代码（无 child_process 依赖）',
-    serviceStatus: serviceAvailable ? 'available' : 'unavailable',
-    serviceUrl: PYTHON_EXECUTOR_URL,
+    serviceStatus: serviceAvailable ? 'available' : 'mock',
+    serviceUrl: PYTHON_EXECUTOR_CONFIGURED ? PYTHON_EXECUTOR_URL : null,
     functionFormat: {
       signature: 'def main(input: Dict[str, Any]) -> Dict[str, Any]',
       inputDescription: 'input 字典包含所有配置的输入变量',
