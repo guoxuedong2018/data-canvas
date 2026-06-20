@@ -12,12 +12,16 @@ import { EmptyProjectsGuide } from '@/components/EmptyProjectsGuide';
 import { PageLoading } from '@/components/ui/LoadingSpinner';
 import { useAppStore } from '@/lib/store';
 import { collaborationManager } from '@/lib/collaborationManager';
+import { useSyncFallback } from '@/hooks/useSyncFallback';
 
 export default function Home() {
   const { viewMode, currentProject, projects, currentProjectId, switchProject, restoreSession, currentUser, reloadCurrentProject, loadHistory, applyCellChanges, applyRowDelete, applyRowAdd, restoreFilters, applyViewConfigChange, applyFieldsReorder, loadCellLocks, applyCellLockAdd, applyCellLockRemove } = useAppStore();
   const sseRef = useRef<EventSource | null>(null)
   const [isMounted, setIsMounted] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+
+  // 实时同步最终一致性兜底：WS 丢包时按 30s 轮询自愈 cell 变更
+  useSyncFallback(currentProjectId)
 
   // 确保客户端已挂载
   useEffect(() => {

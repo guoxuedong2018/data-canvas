@@ -208,6 +208,7 @@ interface AppState {
   currentProjectId: string | null
   currentProject: Project | null
   viewMode: ViewMode
+  importDialogOpen: boolean
   selectedRowId: string | null
   selectedFieldId: string | null
   currentUser: User | null
@@ -247,6 +248,8 @@ interface AppState {
 
   // 基础操作
   setViewMode: (mode: ViewMode) => void
+  setImportDialogOpen: (open: boolean) => void
+  setProjectStatus: (status: 'active' | 'completed') => Promise<void>
   setSelectedRow: (rowId: string | null) => void
   setSelectedField: (fieldId: string | null) => void
   switchProject: (projectId: string) => Promise<void>
@@ -255,12 +258,14 @@ interface AppState {
   setCurrentUser: (user: User | null) => void
   registerUser: (email: string, name: string, password: string) => Promise<User>
   loginUser: (email: string, password: string) => Promise<User | null>
+  updateUserProfile: (name: string) => Promise<void>
   logout: () => void
   restoreSession: () => Promise<void>
 
   // 项目管理
   loadProjects: () => Promise<void>
   createProject: (name: string, description?: string) => Promise<string | null>
+  duplicateProject: (projectId: string, name: string, includeData: boolean) => Promise<string | null>
   deleteProject: (projectId: string) => Promise<string | null>
   renameProject: (projectId: string, newName: string) => Promise<void>
   reloadCurrentProject: () => Promise<void>
@@ -357,6 +362,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   currentProjectId: null,
   currentProject: null,
   viewMode: 'build',
+  importDialogOpen: false,
   selectedRowId: null,
   selectedFieldId: null,
   currentUser: null,
@@ -426,6 +432,25 @@ export const useAppStore = create<AppState>((set, get) => ({
   // ========== 基础操作 ==========
 
   setViewMode: (mode) => set({ viewMode: mode }),
+
+  setImportDialogOpen: (open) => set({ importDialogOpen: open }),
+
+  setProjectStatus: async (status) => {
+    const state = get()
+    if (!state.currentUser || !state.currentProject) return
+    const projectId = state.currentProject.id
+    const result = await projectApi.updateStatus(projectId, status, state.currentUser.id)
+    set((s) => ({
+      currentProject: s.currentProject?.id === projectId
+        ? {
+            ...s.currentProject,
+            status: result.status,
+            completedAt: result.completedAt ?? undefined,
+            completedBy: result.completedBy ?? undefined,
+          }
+        : s.currentProject,
+    }))
+  },
 
   setSelectedRow: (rowId) => set({ selectedRowId: rowId }),
 
@@ -589,8 +614,17 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
+  updateUserProfile: async (name) => {
+    const updated = await userApi.updateProfile(name)
+    const current = get().currentUser
+    if (!current) return
+    const newUser = { ...current, ...updated }
+    set({ currentUser: newUser })
+    saveUserSession(newUser)
+  },
+
   logout: () => {
-    set({ 
+    set({
       currentUser: null,
       projects: [],
       currentProject: null,
@@ -650,6 +684,90 @@ export const useAppStore = create<AppState>((set, get) => ({
     } catch (error) {
       console.error('Failed to create project:', error)
       set({ isLoading: false })
+      return null
+    }
+  },
+
+  duplicateProject: async (projectId, name, includeData) => {
+    const state = get()
+    if (!state.currentUser) return null
+
+    try {
+      const result = await projectApi.duplicate(projectId, { name, includeData }, state.currentUser.id)
+      const { newProjectId, fieldIdMap, newEnforcedLayout } = result
+      const userId = state.currentUser.id
+
+      // 重映射 localStorage canvas 布局（key 格式：data_canvas_layout-{id}-{userId}）
+      if (typeof window !== 'undefined') {
+        const el = newEnforcedLayout as { layout?: Record<string, unknown>; containers?: unknown[] } | null
+
+        // 1. 布局：优先从 API 返回的 enforcedLayout 初始化（源项目启用"发布布局"时 localStorage 为空）
+        if (el?.layout && Object.keys(el.layout).length > 0) {
+          localStorage.setItem(`data_canvas_layout-${newProjectId}-${userId}`, JSON.stringify(el.layout))
+        } else {
+          // 降级：从源项目 localStorage 复制并重映射 fieldId
+          const rawLayout = localStorage.getItem(`data_canvas_layout-${projectId}-${userId}`)
+          if (rawLayout) {
+            try {
+              const oldLayout = JSON.parse(rawLayout) as Record<string, unknown>
+              const newLayout: Record<string, unknown> = {}
+              for (const [oldFieldId, pos] of Object.entries(oldLayout)) {
+                newLayout[fieldIdMap[oldFieldId] ?? oldFieldId] = pos
+              }
+              localStorage.setItem(`data_canvas_layout-${newProjectId}-${userId}`, JSON.stringify(newLayout))
+            } catch { /* ignore */ }
+          }
+        }
+
+        // 2. 容器：优先从 API 返回的 enforcedLayout 初始化
+        if (el?.containers && (el.containers as unknown[]).length > 0) {
+          localStorage.setItem(`data_canvas_containers-${newProjectId}-${userId}`, JSON.stringify(el.containers))
+        } else {
+          // 降级：从源项目 localStorage 复制并重映射 container.id + fieldIds
+          const rawContainers = localStorage.getItem(`data_canvas_containers-${projectId}-${userId}`)
+          if (rawContainers) {
+            try {
+              const oldContainers = JSON.parse(rawContainers) as Array<Record<string, unknown>>
+              const containerIdMap: Record<string, string> = {}
+              for (const c of oldContainers) {
+                if (c.id) containerIdMap[c.id as string] = crypto.randomUUID()
+              }
+              const newContainers = oldContainers.map(c => ({
+                ...c,
+                id: containerIdMap[c.id as string] ?? c.id,
+                fieldIds: Array.isArray(c.fieldIds)
+                  ? (c.fieldIds as string[]).map(id => fieldIdMap[id] ?? id)
+                  : c.fieldIds,
+              }))
+              localStorage.setItem(`data_canvas_containers-${newProjectId}-${userId}`, JSON.stringify(newContainers))
+            } catch { /* ignore */ }
+          }
+        }
+
+        // 3. data_canvas_widget_settings（直接原样复制）
+        const rawWidget = localStorage.getItem(`data_canvas_widget_settings-${projectId}-${userId}`)
+        if (rawWidget) {
+          localStorage.setItem(`data_canvas_widget_settings-${newProjectId}-${userId}`, rawWidget)
+        }
+      }
+
+      // 更新项目列表（本地构建 minimal 形状，与 loadProjects minimal 模式一致）
+      const minimalProject = {
+        id: result.newProjectId,
+        name: name.trim(),
+        owner: state.currentUser.id,
+        createdAt: new Date().toISOString(),
+        members: [{ userId: state.currentUser.id }],
+      } as unknown as Project
+      set((s) => ({
+        projects: sortProjectsByTime([minimalProject, ...s.projects]),
+      }))
+
+      // 切换到新项目
+      await get().switchProject(newProjectId)
+      return newProjectId
+    } catch (error) {
+      console.error('Failed to duplicate project:', error)
       return null
     }
   },
