@@ -13,7 +13,7 @@ export async function GET() {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>千机 Open API — 文档</title>
+  <title>Data Canvas Open API — 文档</title>
   <link href="https://fonts.googleapis.com/css?family=Montserrat:300,400,700|Roboto:300,400,700" rel="stylesheet" />
   <style>
     body { margin: 0; padding: 0; }

@@ -89,7 +89,7 @@ registry.registerPath({
   path: '/projects',
   tags: ['Projects'],
   summary: '创建项目',
-  description: '创建新项目。`owners` 必填，至少指定 1 个已在千机建档的 BUC 工号；Key 持有者**不**自动加入 owners。',
+  description: '创建新项目。`owners` 必填，至少指定 1 个已注册用户的邮箱；Key 持有者**不**自动加入 owners。',
   request: {
     headers: z.object({
       'Idempotency-Key': z.string().optional().openapi({

@@ -288,3 +288,12 @@ model IdempotencyRecord {
   @@unique([apiKeyId, idempotencyKey])
   @@index([expiresAt])
 }
+
+// Email blacklist: blocks an email from receiving verification codes and registering.
+model EmailBlacklist {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  reason    String?
+  blockedBy String
+  createdAt DateTime @default(now())
+}

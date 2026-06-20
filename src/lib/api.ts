@@ -154,7 +154,21 @@ export const userApi = {
       body: JSON.stringify({ oldPassword, newPassword }),
     }),
 
-  create: async (data: { email: string; name: string; password: string }) => {
+  // 发送邮箱验证码（注册 / 重置密码）
+  sendCode: (email: string, purpose: 'register' | 'reset' = 'register') =>
+    request<{ success: boolean; cooldown: number }>('/auth/send-code', {
+      method: 'POST',
+      body: JSON.stringify({ email, purpose }),
+    }, { skipAuth: true }),
+
+  // 重置密码（忘记密码，凭邮箱验证码）
+  resetPassword: (email: string, verificationCode: string, newPassword: string) =>
+    request<{ message: string }>('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ email, verificationCode, newPassword }),
+    }, { skipAuth: true }),
+
+  create: async (data: { email: string; name: string; password: string; verificationCode?: string }) => {
     // 先注册
     const user = await request<any>('/users', {
       method: 'POST',

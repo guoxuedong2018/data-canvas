@@ -16,7 +16,7 @@ export async function GET() {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>千机 Open API — Swagger UI</title>
+  <title>Data Canvas Open API — Swagger UI</title>
   <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@${SWAGGER_UI_VERSION}/swagger-ui.css" />
   <style>
     body { margin: 0; }

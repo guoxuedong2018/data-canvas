@@ -256,7 +256,7 @@ interface AppState {
 
   // 用户认证
   setCurrentUser: (user: User | null) => void
-  registerUser: (email: string, name: string, password: string) => Promise<User>
+  registerUser: (email: string, name: string, password: string, verificationCode?: string) => Promise<User>
   loginUser: (email: string, password: string) => Promise<User | null>
   updateUserProfile: (name: string) => Promise<void>
   logout: () => void
@@ -586,9 +586,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     saveUserSession(user)
   },
 
-  registerUser: async (email, name, password) => {
+  registerUser: async (email, name, password, verificationCode) => {
     try {
-      const user = await userApi.create({ email, name, password })
+      const user = await userApi.create({ email, name, password, verificationCode })
       set({ currentUser: user })
       saveUserSession(user)
       return user
