@@ -26,6 +26,7 @@ import { LockRegionPanel } from '@/components/LockRegionPanel';
 import { UndoRedoButtons } from '@/components/UndoRedoButtons';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { filterRows } from '@/lib/filterRules';
+import { EmptyTableGuide } from '@/components/onboarding';
 import type { WidgetFilter } from '@/types/visualize';
 import type { FieldDefinition } from '@/types';
 
@@ -135,6 +136,13 @@ function FieldVisibilityToggle({
   );
 }
 
+function isBackendInitialField(field: FieldDefinition): boolean {
+  return field.name === 'Field 1'
+    && field.type === 'text'
+    && field.componentType === 'input'
+    && !field.id.startsWith('field-');
+}
+
 /**
  * TableView 主组件
  */
@@ -144,6 +152,7 @@ export function TableView() {
   const currentUser = useAppStore(state => state.currentUser);
   const isLoading = useAppStore(state => state.isLoading);
   const isLoadingMore = useAppStore(state => state.rowsPagination?.isLoadingMore);
+  const hasLoadedProject = useAppStore(state => state.hasLoadedProject);
   const updateRowData = useAppStore(state => state.updateRowData);
   const addRow = useAppStore(state => state.addRow);
   const addRows = useAppStore(state => state.addRows);
@@ -308,11 +317,19 @@ export function TableView() {
   }
 
   // 表格加载状态判断：
-  // 1. isLoading（首次加载/切换项目）且数据为空 → 显示骨架屏
+  // 1. isLoading 或项目尚未加载完成（hasLoadedProject=false）→ 显示骨架屏
   // 2. isLoadingMore（刷新数据）且数据为空 → 显示骨架屏
-  // 注意：即使有 fields（表头），只要数据行为空也显示骨架屏，避免空白表格闪现
+  // 关键：项目切换时 hasLoadedProject 先被置为 false，确保中间态不闪空白或空引导
   const hasNoData = !currentProject?.data || currentProject.data.length === 0;
-  const shouldShowSkeleton = (isLoading || isLoadingMore) && hasNoData;
+  const fields = currentProject.fields || [];
+  const hasNoFields = fields.length === 0;
+  const hasOnlyBackendInitialField = fields.length === 1 && isBackendInitialField(fields[0]);
+  const shouldShowSkeleton = (!hasLoadedProject || ((isLoading || isLoadingMore) && hasNoData));
+  // 没有任何字段时无法编辑数据，即使残留行数据也应回到引导态；
+  // 后端默认 Field 1 在无行时只作为占位字段，新建项目仍展示引导。
+  const shouldShowEmptyGuide = hasLoadedProject && !isLoading && (
+    hasNoFields || (hasNoData && hasOnlyBackendInitialField)
+  );
   
   return (
     <TooltipProvider>
@@ -363,6 +380,8 @@ export function TableView() {
                     正在加载表格数据，大数据量可能需要较长时间
                   </div>
                 </div>
+              ) : shouldShowEmptyGuide ? (
+                <EmptyTableGuide />
               ) : (
                 <TableViewV2
                 projectId={currentProject.id}
