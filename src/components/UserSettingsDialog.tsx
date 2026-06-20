@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Eye, EyeOff, Lock, KeyRound, User as UserIcon, CheckCircle } from 'lucide-react';
+import { Eye, EyeOff, Lock, KeyRound, User as UserIcon, CheckCircle, Key } from 'lucide-react';
+import { ApiKeysPanel } from '@/components/ApiKeysPanel';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -149,6 +150,13 @@ export function UserSettingsDialog({ open, onOpenChange }: UserSettingsDialogPro
               <Lock className="w-3.5 h-3.5 mr-1.5" />
               安全设置
             </TabsTrigger>
+            <TabsTrigger
+              value="apikeys"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-cyan-500 data-[state=active]:text-cyan-600 data-[state=active]:bg-transparent data-[state=active]:shadow-none pb-3 px-4 text-sm"
+            >
+              <Key className="w-3.5 h-3.5 mr-1.5" />
+              API 密钥
+            </TabsTrigger>
           </TabsList>
 
           {/* 个人资料 Tab */}
@@ -268,6 +276,11 @@ export function UserSettingsDialog({ open, onOpenChange }: UserSettingsDialogPro
                 </Button>
               </form>
             )}
+          </TabsContent>
+
+          {/* API 密钥 Tab */}
+          <TabsContent value="apikeys" className="px-6 py-5 mt-0 min-h-[300px]">
+            <ApiKeysPanel />
           </TabsContent>
         </Tabs>
       </DialogContent>
