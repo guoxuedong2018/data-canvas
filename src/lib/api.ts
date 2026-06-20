@@ -591,3 +591,30 @@ export const publicShareApi = {
   disable: (token: string) =>
     request<void>(`/shares/${token}`, { method: 'DELETE' }),
 }
+
+// ============= OpenAPI 开放平台：API Key 管理（Web 登录态） =============
+
+interface V1Envelope<T> {
+  success: boolean
+  data: T
+}
+
+export const apiKeyApi = {
+  create: async (data: { name: string; expiresInDays?: number }) => {
+    const res = await request<V1Envelope<{ id: string; name: string; keyPrefix: string; key: string; expiresAt: string | null; createdAt: string }>>(
+      '/v1/auth/keys',
+      { method: 'POST', body: JSON.stringify(data) }
+    )
+    return res.data
+  },
+
+  list: async () => {
+    const res = await request<V1Envelope<Array<{ id: string; name: string; keyPrefix: string; expiresAt: string | null; isActive: boolean; createdAt: string }>>>(
+      '/v1/auth/keys'
+    )
+    return res.data
+  },
+
+  delete: (keyId: string) =>
+    request<void>(`/v1/auth/keys/${keyId}`, { method: 'DELETE' }),
+}

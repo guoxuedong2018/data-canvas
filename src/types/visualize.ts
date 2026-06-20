@@ -167,6 +167,7 @@ export interface DashboardTab {
   label: string;
   widgets: Widget[];
   layout: LayoutItem[];
+  globalFilters?: WidgetFilter[];
 }
 
 // 单个 Tab 的配置 (用于组件内部)

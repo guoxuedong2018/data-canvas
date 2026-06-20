@@ -21,6 +21,7 @@ model User {
   historyEntries HistoryEntry[]
   ownedProjects  Project[]       @relation("ProjectOwner")
   projectMembers ProjectMember[]
+  apiKeys        ApiKey[]
 }
 
 model Project {
@@ -41,6 +42,8 @@ model Project {
   status          String          @default("active")
   completedAt     DateTime?
   completedBy     String?
+  // 创建来源：manual（页面）/ openapi（开放接口）
+  source          String          @default("manual")
 
   fields          Field[]
   history         HistoryEntry[]
@@ -250,4 +253,38 @@ model PublicShare {
   @@index([projectId])
   @@index([token])
   @@index([rowId])
+}
+
+// ============= OpenAPI 开放平台 =============
+
+model ApiKey {
+  id            String    @id @default(cuid())
+  keyHash       String    @unique                // SHA-256(明文)
+  keyPrefix     String                           // qj_a1b2c3d4（前 11 位，仅展示）
+  name          String                           // 用户起的名字
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt     DateTime?                         // null = 永不过期
+  isActive      Boolean   @default(true)          // 软删除
+  maxImportRows Int       @default(20000)         // 单次 import 行数上限
+  createdAt     DateTime  @default(now())
+  idempotencyRecords IdempotencyRecord[]
+
+  @@index([userId, isActive])
+}
+
+model IdempotencyRecord {
+  id             String   @id @default(cuid())
+  apiKeyId       String
+  apiKey         ApiKey   @relation(fields: [apiKeyId], references: [id], onDelete: Cascade)
+  idempotencyKey String
+  endpoint       String
+  requestHash    String
+  responseStatus Int
+  responseBody   Json
+  createdAt      DateTime @default(now())
+  expiresAt      DateTime
+
+  @@unique([apiKeyId, idempotencyKey])
+  @@index([expiresAt])
 }
