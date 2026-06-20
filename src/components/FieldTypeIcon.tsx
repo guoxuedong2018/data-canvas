@@ -21,6 +21,7 @@ import {
   CheckSquare,
   Hash,
   User,
+  FileCode,
 } from 'lucide-react';
 import type { FieldType } from '@/types';
 
@@ -63,7 +64,9 @@ export function FieldTypeIcon({ type, size = 'md', className = '' }: FieldTypeIc
       return <Music className={`${baseClass} text-orange-500`} />;
     case 'iframe':
       return <Globe className={`${baseClass} text-cyan-500`} />;
-    
+    case 'html':
+      return <FileCode className={`${baseClass} text-orange-600`} />;
+
     // 输入类
     case 'markdown':
       return <FileText className={`${baseClass} text-indigo-500`} />;
@@ -101,6 +104,7 @@ export const displayFieldTypes: FieldTypeOption[] = [
   { value: 'video', label: 'Video' },
   { value: 'audio', label: 'Audio' },
   { value: 'iframe', label: 'iFrame' },
+  { value: 'html', label: 'HTML' },
 ];
 
 /**

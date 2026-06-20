@@ -35,6 +35,7 @@ import { ImageGalleryWidget } from '@/components/widgets/ImageGalleryWidget';
 import { VideoWidget } from '@/components/widgets/VideoWidget';
 import { AudioWidget } from '@/components/widgets/AudioWidget';
 import { IframeWidget } from '@/components/widgets/IframeWidget';
+import { HtmlWidget } from '@/components/widgets/HtmlWidget';
 import { MarkdownWidget } from '@/components/widgets/MarkdownWidget';
 import { JsonWidget } from '@/components/widgets/JsonWidget';
 import { NumberWidget } from '@/components/widgets/NumberWidget';
@@ -1480,6 +1481,8 @@ export function CanvasView() {
         return { w: 8, h: 4 };  // 音频播放器（带波形图）
       case 'iframe-embed':
         return { w: 6, h: 24 }; // iframe 需要最大空间
+      case 'html-viewer':
+        return { w: 8, h: 24 }; // HTML 渲染需要较宽区域
       case 'markdown-editor':
         return { w: 6, h: 12 }; // markdown 宽度优先
       case 'textarea':
@@ -2085,6 +2088,16 @@ export function CanvasView() {
               fieldName={field.name}
               value={value}
               onChange={handleChange}
+            />
+          );
+
+        case 'html-viewer':
+          return (
+            <HtmlWidget
+              fieldName={field.name}
+              value={value}
+              onChange={handleChange}
+              disabled={isDisabled}
             />
           );
 

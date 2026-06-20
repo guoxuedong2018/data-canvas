@@ -1,5 +1,5 @@
 // 字段类型分类：
-// 1. 展示类：text、url、image、images、video、audio、iframe
+// 1. 展示类：text、url、image、images、video、audio、iframe、html
 // 2. 输入类：markdown、json、single-select、multi-select、number
 export type FieldType =
   // 展示类组件
@@ -10,6 +10,7 @@ export type FieldType =
   | 'video'
   | 'audio'    // 音频播放器
   | 'iframe'
+  | 'html'     // HTML 源码渲染（srcdoc iframe 沙箱，支持 AI 生成富文本卡片）
   // 输入类组件
   | 'markdown'
   | 'json'
@@ -27,6 +28,7 @@ export type ComponentType =
   | 'video-player'
   | 'audio-player'    // 音频播放器（带波形图）
   | 'iframe-embed'
+  | 'html-viewer'  // HTML 源码渲染器（srcdoc iframe）
   | 'select'
   | 'multi-select'
   | 'number-input'
