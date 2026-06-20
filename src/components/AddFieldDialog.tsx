@@ -50,6 +50,7 @@ const fieldTypeToComponent: Record<FieldType, ComponentType> = {
   'single-select': 'select',
   'multi-select': 'multi-select',
   'json': 'json-editor',
+  'attachment': 'attachment-uploader',
   'assignee': 'assignee-select',
 };
 

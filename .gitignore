@@ -16,6 +16,9 @@
 /.next/
 /out/
 
+# local-disk storage driver uploads
+/uploads/
+
 # production
 /build
 
