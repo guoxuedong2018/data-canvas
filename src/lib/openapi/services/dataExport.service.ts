@@ -62,24 +62,43 @@ async function loadProjectData(opts: ExportOptions) {
   }
 
   // 应用过滤规则
+  // README F8：公开 filter 用「字段名」（如 "评分"），而 filterRows 按 fieldId 取值、
+  // 且本服务 rawRows 以字段名为 key —— 故需把公开的 field 名规范化为 rawRows 的 key（字段名）后再过滤。
   let filteredRows = rawRows;
   if (opts.filter) {
-    let filters: WidgetFilter[];
+    let apiFilters: Array<{ field: string; operator: string; value: unknown; logic?: 'and' | 'or' }>;
     try {
-      filters = JSON.parse(opts.filter);
+      apiFilters = JSON.parse(opts.filter);
     } catch (err) {
       throw new OpenApiError({
         code: 'INVALID_FILTER',
         details: { reason: 'filter 参数不是合法 JSON', error: err instanceof Error ? err.message : String(err) },
       });
     }
-    if (!Array.isArray(filters)) {
+    if (!Array.isArray(apiFilters)) {
       throw new OpenApiError({
         code: 'INVALID_FILTER',
-        details: { reason: 'filter 需为 WidgetFilter[]（JSON 数组）' },
+        details: { reason: 'filter 需为数组（JSON）' },
       });
     }
-    filteredRows = filterRows(rawRows as Record<string, unknown>[], filters) as typeof rawRows;
+    const fieldByName = new Map(allFields.map((f) => [f.name, f]));
+    const widgetFilters: WidgetFilter[] = apiFilters.map((f, idx) => {
+      if (!fieldByName.has(f.field)) {
+        throw new OpenApiError({
+          code: 'INVALID_FILTER',
+          details: { reason: `字段 "${f.field}" 不存在`, knownFields: allFields.map((x) => x.name) },
+        });
+      }
+      // rawRows 以字段名为 key，故 fieldId 用字段名
+      return {
+        id: `f${idx}`,
+        fieldId: f.field,
+        operator: f.operator as WidgetFilter['operator'],
+        value: f.value,
+        logic: f.logic,
+      };
+    });
+    filteredRows = filterRows(rawRows as Record<string, unknown>[], widgetFilters) as typeof rawRows;
   }
 
   // 仅保留选定字段（及 _id 供参考，不导出）

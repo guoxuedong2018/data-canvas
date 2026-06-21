@@ -19,11 +19,18 @@ function remapVisualizeConfig(
 
   const cfg = config as Record<string, unknown>
 
-  // tabs[].widgets[].config 遍历
+  // 多 Tab 结构 tabs[]，或兼容历史顶层结构 { widgets, layout, globalFilters? }
   const tabs = cfg.tabs as Array<Record<string, unknown>> | undefined
-  if (!Array.isArray(tabs)) return config
+  const isLegacyTopLevel = !Array.isArray(tabs) && Array.isArray(cfg.widgets)
+  // 历史顶层结构包装成单个「合成 tab」，复用同一套字段 ID 重映射逻辑，避免漏映射导致副本图表引用源项目字段
+  const effectiveTabs: Array<Record<string, unknown>> | null = Array.isArray(tabs)
+    ? tabs
+    : isLegacyTopLevel
+      ? [{ widgets: cfg.widgets, globalFilters: cfg.globalFilters }]
+      : null
+  if (!effectiveTabs) return config
 
-  const newTabs = tabs.map((tab) => {
+  const newTabs = effectiveTabs.map((tab) => {
     const widgets = tab.widgets as Array<Record<string, unknown>> | undefined
     const newWidgets = Array.isArray(widgets)
       ? widgets.map((widget) => {
@@ -99,6 +106,11 @@ function remapVisualizeConfig(
     return { ...tab, widgets: newWidgets, globalFilters: newGlobalFilters }
   })
 
+  // 历史顶层结构：解包回 { widgets, globalFilters }，不引入 tabs 字段
+  if (isLegacyTopLevel) {
+    const remapped = newTabs[0]
+    return { ...cfg, widgets: remapped.widgets, globalFilters: remapped.globalFilters }
+  }
   return { ...cfg, tabs: newTabs }
 }
 

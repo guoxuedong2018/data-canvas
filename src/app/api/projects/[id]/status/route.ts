@@ -56,8 +56,11 @@ export async function PATCH(
     })
 
     invalidateProjectCache(id)
-    projectEventBus.emit(id, 'project_status_changed', {
+    // 用 SSE 消费端已处理的事件名（page.tsx / [projectId]/page.tsx 监听 project-updated），
+    // 否则其他在线客户端不会刷新、状态/导入态会滞留到手动刷新。
+    projectEventBus.emit(id, 'project-updated', {
       projectId: id,
+      action: 'status-changed',
       status: updated.status,
       userId,
     })
