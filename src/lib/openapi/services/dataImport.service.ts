@@ -775,6 +775,15 @@ export async function importData(opts: {
     const skipped = 0;
     let totalErrors = 0;
 
+    // Row.order 为 Int：用单调递增的整数 order（从当前最大值之后续接），
+    // 避免分数值（Date.now()+Math.random()）写入整型列时被运行时拒绝。
+    const lastRow = await prisma.row.findFirst({
+      where: { projectId },
+      orderBy: { order: 'desc' },
+      select: { order: true },
+    });
+    let nextOrder = (lastRow?.order ?? -1) + 1;
+
     for (const row of rows) {
       try {
         if (mode === 'append') {
@@ -782,7 +791,7 @@ export async function importData(opts: {
           const newRow = await prisma.row.create({
             data: {
               projectId,
-              order: Date.now() + Math.random(), // approximate ordering
+              order: nextOrder++, // approximate ordering
             },
           });
           sideEffectsCommitted = true;
@@ -847,7 +856,7 @@ export async function importData(opts: {
           } else {
             // 插入新行
             const newRow = await prisma.row.create({
-              data: { projectId, order: Date.now() + Math.random() },
+              data: { projectId, order: nextOrder++ },
             });
             sideEffectsCommitted = true;
             const cellsData = headers
