@@ -139,8 +139,36 @@ async function request<T>(
 // User API
 export const userApi = {
   getAll: () => request<any[]>('/users'),
-  
-  create: async (data: { email: string; name: string; password: string }) => {
+
+  // 修改当前用户昵称
+  updateProfile: (name: string) =>
+    request<{ id: string; email: string; name: string; avatar?: string; isAdmin?: boolean }>('/users/profile', {
+      method: 'PATCH',
+      body: JSON.stringify({ name }),
+    }),
+
+  // 修改密码（需验证旧密码）
+  changePassword: (oldPassword: string, newPassword: string) =>
+    request<{ message: string }>('/auth/change-password', {
+      method: 'PUT',
+      body: JSON.stringify({ oldPassword, newPassword }),
+    }),
+
+  // 发送邮箱验证码（注册 / 重置密码）
+  sendCode: (email: string, purpose: 'register' | 'reset' = 'register') =>
+    request<{ success: boolean; cooldown: number }>('/auth/send-code', {
+      method: 'POST',
+      body: JSON.stringify({ email, purpose }),
+    }, { skipAuth: true }),
+
+  // 重置密码（忘记密码，凭邮箱验证码）
+  resetPassword: (email: string, verificationCode: string, newPassword: string) =>
+    request<{ message: string }>('/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ email, verificationCode, newPassword }),
+    }, { skipAuth: true }),
+
+  create: async (data: { email: string; name: string; password: string; verificationCode?: string }) => {
     // 先注册
     const user = await request<any>('/users', {
       method: 'POST',
@@ -230,6 +258,31 @@ export const projectApi = {
     request<void>(`/projects/${projectId}`, {
       method: 'DELETE',
     }, { userId }),
+
+  // 实时同步兜底：拉取 since 之后的 cellData 变更（配合 useSyncFallback）
+  syncCheck: (projectId: string, since: string, userId: string) =>
+    request<{
+      serverTime: string
+      cellChanges: Array<{ rowId: string; fieldId: string; value: string }>
+      truncated: boolean
+      stalled: boolean
+    }>(`/projects/${projectId}/sync-check?since=${encodeURIComponent(since)}`, {}, { userId }),
+
+  // 切换项目状态 active <-> completed（仅 Owner/管理员）
+  updateStatus: (projectId: string, status: 'active' | 'completed', userId: string) =>
+    request<{ status: 'active' | 'completed'; completedAt: string | null; completedBy: string | null }>(
+      `/projects/${projectId}/status`,
+      { method: 'PATCH', body: JSON.stringify({ status }) },
+      { userId },
+    ),
+
+  // 复制项目（含/不含数据行）。仅 Owner/管理员可用
+  duplicate: (projectId: string, body: { name: string; includeData: boolean }, userId: string) =>
+    request<{ newProjectId: string; fieldIdMap: Record<string, string>; newEnforcedLayout: unknown }>(
+      `/projects/${projectId}/duplicate`,
+      { method: 'POST', body: JSON.stringify(body) },
+      { userId },
+    ),
 
   // 强制布局 API
   getEnforcedLayout: (projectId: string, userId: string) =>
@@ -551,4 +604,31 @@ export const publicShareApi = {
   // 禁用分享链接
   disable: (token: string) =>
     request<void>(`/shares/${token}`, { method: 'DELETE' }),
+}
+
+// ============= OpenAPI 开放平台：API Key 管理（Web 登录态） =============
+
+interface V1Envelope<T> {
+  success: boolean
+  data: T
+}
+
+export const apiKeyApi = {
+  create: async (data: { name: string; expiresInDays?: number }) => {
+    const res = await request<V1Envelope<{ id: string; name: string; keyPrefix: string; key: string; expiresAt: string | null; createdAt: string }>>(
+      '/v1/auth/keys',
+      { method: 'POST', body: JSON.stringify(data) }
+    )
+    return res.data
+  },
+
+  list: async () => {
+    const res = await request<V1Envelope<Array<{ id: string; name: string; keyPrefix: string; expiresAt: string | null; isActive: boolean; createdAt: string }>>>(
+      '/v1/auth/keys'
+    )
+    return res.data
+  },
+
+  delete: (keyId: string) =>
+    request<void>(`/v1/auth/keys/${keyId}`, { method: 'DELETE' }),
 }

@@ -9,7 +9,7 @@ import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import GridLayout, { Layout } from 'react-grid-layout';
 import { Settings, X, GripVertical, Copy } from 'lucide-react';
 import { WidgetRenderer } from './WidgetRenderer';
-import type { Widget, LayoutItem, DashboardConfig, DEFAULT_LAYOUT_SIZE } from '@/types/visualize';
+import type { Widget, LayoutItem, DashboardConfig, WidgetFilter, DEFAULT_LAYOUT_SIZE } from '@/types/visualize';
 import { DEFAULT_LAYOUT_SIZE as layoutDefaults } from '@/types/visualize';
 
 import 'react-grid-layout/css/styles.css';
@@ -21,6 +21,8 @@ interface DashboardCanvasProps {
   onEditWidget: (widget: Widget) => void;
   onDrillDown?: (title: string, rows: any[]) => void;
   isEditing?: boolean;
+  /** Tab 级全局筛选条件 */
+  globalFilters?: WidgetFilter[];
 }
 
 export function DashboardCanvas({
@@ -29,6 +31,7 @@ export function DashboardCanvas({
   onEditWidget,
   onDrillDown,
   isEditing = true,
+  globalFilters,
 }: DashboardCanvasProps) {
   const [containerWidth, setContainerWidth] = useState(0);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -233,12 +236,13 @@ export function DashboardCanvas({
             </div>
             {/* Widget Content */}
             <div className="h-[calc(100%-40px)]">
-              <WidgetRenderer 
-                widget={widget} 
+              <WidgetRenderer
+                widget={widget}
                 onDrillDown={onDrillDown}
                 dashboardConfig={config}
                 onEditWidget={isEditing ? onEditWidget : undefined}
                 onConfigChange={onConfigChange}
+                globalFilters={globalFilters}
               />
             </div>
           </div>

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
 import { hashPassword, isValidEmail, isStrongPassword, getAuthenticatedUserId } from '@/lib/auth'
+import { verifyCode } from '@/lib/verificationCode'
 
 // 获取所有用户（需要认证）
 export async function GET(request: NextRequest) {
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
-    const { email, name, password, avatar } = body
+    const { email, name, password, avatar, verificationCode } = body
 
     // 输入验证
     if (!email || !name || !password) {
@@ -46,6 +47,23 @@ export async function POST(request: NextRequest) {
     const passwordCheck = isStrongPassword(password)
     if (!passwordCheck.valid) {
       return NextResponse.json({ error: passwordCheck.message }, { status: 400 })
+    }
+
+    // 黑名单检查
+    const blocked = await prisma.emailBlacklist.findUnique({
+      where: { email: email.toLowerCase().trim() }
+    })
+    if (blocked) {
+      return NextResponse.json({ error: '该邮箱已被封禁' }, { status: 403 })
+    }
+
+    // 验证码校验（注册必须提供验证码）
+    if (!verificationCode) {
+      return NextResponse.json({ error: '请输入邮箱验证码' }, { status: 400 })
+    }
+    const codeResult = verifyCode(email, verificationCode)
+    if (codeResult !== true) {
+      return NextResponse.json({ error: codeResult }, { status: 400 })
     }
 
     // 检查邮箱是否已存在

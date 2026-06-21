@@ -1,0 +1,1 @@
+export const DEFAULT_MAX_IMPORT_ROWS = 20_000;

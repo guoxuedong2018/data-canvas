@@ -21,6 +21,8 @@ import {
   CheckSquare,
   Hash,
   User,
+  FileCode,
+  Paperclip,
 } from 'lucide-react';
 import type { FieldType } from '@/types';
 
@@ -63,7 +65,9 @@ export function FieldTypeIcon({ type, size = 'md', className = '' }: FieldTypeIc
       return <Music className={`${baseClass} text-orange-500`} />;
     case 'iframe':
       return <Globe className={`${baseClass} text-cyan-500`} />;
-    
+    case 'html':
+      return <FileCode className={`${baseClass} text-orange-600`} />;
+
     // 输入类
     case 'markdown':
       return <FileText className={`${baseClass} text-indigo-500`} />;
@@ -77,7 +81,9 @@ export function FieldTypeIcon({ type, size = 'md', className = '' }: FieldTypeIc
       return <Hash className={`${baseClass} text-rose-500`} />;
     case 'assignee':
       return <User className={`${baseClass} text-sky-500`} />;
-    
+    case 'attachment':
+      return <Paperclip className={`${baseClass} text-amber-500`} />;
+
     default:
       return <Type className={`${baseClass} text-gray-400`} />;
   }
@@ -101,6 +107,7 @@ export const displayFieldTypes: FieldTypeOption[] = [
   { value: 'video', label: 'Video' },
   { value: 'audio', label: 'Audio' },
   { value: 'iframe', label: 'iFrame' },
+  { value: 'html', label: 'HTML' },
 ];
 
 /**
@@ -112,6 +119,7 @@ export const inputFieldTypes: FieldTypeOption[] = [
   { value: 'single-select', label: 'Single Select' },
   { value: 'multi-select', label: 'Multi Select' },
   { value: 'number', label: 'Number' },
+  { value: 'attachment', label: 'Attachment' },
   { value: 'assignee', label: 'Assignee' },
 ];
 
