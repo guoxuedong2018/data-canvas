@@ -709,3 +709,13 @@ export const workflowApi = {
       }>
     }>(`/projects/${projectId}/workflow-batches?active=true`),
 }
+
+// ============= Python 调试 API（工作流调试面板）=============
+export const pythonApi = {
+  // 独立调试运行：原始 key-value 输入 → outputs（未配置执行器时走 mock）
+  debugRun: (params: { code: string; inputs: Record<string, string>; timeout?: number }) =>
+    request<{ success: boolean; outputs?: Record<string, unknown>; error?: string; duration?: number }>(
+      '/execute/python/debug',
+      { method: 'POST', body: JSON.stringify(params) },
+    ),
+};
