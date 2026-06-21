@@ -50,7 +50,8 @@ export function ButtonCell({ row, column, field }: ButtonCellProps) {
   const isActive = status === 'queued' || status === 'running';
   const clickable = configured && !isActive && !busy && !viewerDisabled;
 
-  const handleRun = async () => {
+  const handleRun = async (e: React.MouseEvent) => {
+    e.stopPropagation(); // 阻止冒泡到行点击（选中/进入 Canvas）
     if (!clickable || !projectId || !workflowId) return;
     setBusy(true);
     try {
