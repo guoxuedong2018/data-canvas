@@ -747,6 +747,7 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
       'assignee': 'assignee-select',
       'json': 'json-editor',
       'attachment': 'attachment-uploader',
+      'button': 'button-trigger',
     };
     return typeMap[fieldType] || 'input';
   };

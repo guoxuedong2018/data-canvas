@@ -40,3 +40,12 @@ export const projectEventBus = new ProjectEventBus();
 export function broadcastViaWS(projectId: string, type: string, payload?: Record<string, unknown>) {
   projectEventBus.emit(projectId, type, payload);
 }
+
+/**
+ * 构造 'cells-batch-updated' 事件载荷（前端 SSE 消费端按 { count, changes } 解析）。
+ */
+export function createCellBatchUpdatePayload(
+  changes: Array<{ rowId: string; fieldId: string; value: string }>,
+): { count: number; changes: Array<{ rowId: string; fieldId: string; value: string }> } {
+  return { count: changes.length, changes };
+}

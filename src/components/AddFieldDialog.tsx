@@ -52,6 +52,7 @@ const fieldTypeToComponent: Record<FieldType, ComponentType> = {
   'json': 'json-editor',
   'attachment': 'attachment-uploader',
   'assignee': 'assignee-select',
+  'button': 'button-trigger',
 };
 
 export function AddFieldDialog({ onAddField, trigger }: AddFieldDialogProps) {
