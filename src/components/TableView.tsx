@@ -23,6 +23,7 @@ import { BatchExecuteDialog } from '@/components/BatchExecuteDialog';
 import { TableViewV2 } from '@/components/TableViewV2';
 import { FieldConfigPanel } from '@/components/FieldConfigPanel';
 import { LockRegionPanel } from '@/components/LockRegionPanel';
+import { WorkflowManagerButton } from '@/components/workflow/WorkflowManagerButton';
 import { UndoRedoButtons } from '@/components/UndoRedoButtons';
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner';
 import { filterRows } from '@/lib/filterRules';
@@ -170,6 +171,7 @@ export function TableView() {
   const undoCellChange = useAppStore(state => state.undoCellChange);
   const redoCellChange = useAppStore(state => state.redoCellChange);
   const isOwner = useAppStore(state => state.isOwner);
+  const isViewer = useAppStore(state => state.isViewer);
   
   // 键盘快捷键：Ctrl/Cmd+Z 撤销，Ctrl/Cmd+Shift+Z 重做
   useEffect(() => {
@@ -359,6 +361,8 @@ export function TableView() {
             />
             {/* 历史记录 - 仅 Owner 可见 */}
             {isOwner() && <HistoryButton />}
+            {/* 工作流管理 - 非只读用户可见 */}
+            {!isViewer() && <WorkflowManagerButton />}
           </div>
           
           {/* 右侧：撤回/重做按钮 */}
