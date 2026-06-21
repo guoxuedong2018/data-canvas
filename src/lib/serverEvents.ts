@@ -28,7 +28,11 @@ class ProjectEventBus {
   }
 }
 
-export const projectEventBus = new ProjectEventBus();
+// 挂在 globalThis：Next.js 会把 instrumentation 与路由编译进不同的模块图，
+// 普通模块级单例会被复制成多份 —— 这会导致 worker（instrumentation 上下文）
+// 发出的事件进不到 SSE 路由订阅的那份总线。globalThis 是真全局，确保唯一实例。
+const g = globalThis as unknown as { __projectEventBus?: ProjectEventBus };
+export const projectEventBus = g.__projectEventBus ?? (g.__projectEventBus = new ProjectEventBus());
 
 /**
  * 向项目订阅者广播一条实时事件。

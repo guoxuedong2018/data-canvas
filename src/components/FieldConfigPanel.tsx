@@ -14,8 +14,9 @@ import { DraggableCodeEditor as QianjiDraggableCodeEditor } from '@/components/p
 import { tokenManager } from '@/lib/api';
 import { generateUniqueFieldName } from '@/lib/utils';
 import { notify } from '@/lib/notify';
-import type { FieldType, FieldToolType, AIModelConfig, PythonCodeConfig, FieldDefinition, ComponentType } from '@/types';
-import { FieldTypeIcon, displayFieldTypes, inputFieldTypes } from '@/components/FieldTypeIcon';
+import type { FieldType, FieldToolType, AIModelConfig, PythonCodeConfig, FieldDefinition, ComponentType, ButtonFieldConfig } from '@/types';
+import { FieldTypeIcon, displayFieldTypes, inputFieldTypes, actionFieldTypes } from '@/components/FieldTypeIcon';
+import { ButtonFieldConfigEditor } from '@/components/workflow/ButtonFieldConfigEditor';
 import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -221,6 +222,9 @@ export function FieldConfigPanel({ fieldId, onClose, onDuplicate, onCreate }: Fi
   
   // 工具类型
   const [toolType, setToolType] = useState<FieldToolType>('user-input');
+
+  // 按钮字段配置（type='button'）
+  const [buttonConfig, setButtonConfig] = useState<ButtonFieldConfig | null>(null);
   
   /**
    * 从数据中收集字段的所有唯一值
@@ -714,6 +718,9 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
       setPythonInputVars([]);
       setPythonTimeout(30);
     }
+
+    // 加载按钮字段配置
+    setButtonConfig(field.config?.buttonConfig ?? null);
   }, [fieldId, field, isCreateMode]);
 
   // 编辑模式下，如果没有找到字段则不渲染
@@ -866,7 +873,12 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
           timeout: pythonTimeout,
         };
       }
-      
+
+      // 保存按钮字段配置
+      if (typeValue === 'button') {
+        config.buttonConfig = buttonConfig ?? undefined;
+      }
+
       // 如果从 URL 类型改为其他类型，需要转换 JSON 格式的链接数据
       if (field.type === 'url' && typeValue !== 'url' && currentProject?.data) {
         const cellUpdates: Array<{ rowId: string; fieldId: string; value: unknown }> = [];
@@ -1044,6 +1056,16 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
                   </div>
                 </SelectItem>
               ))}
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel className="px-2 py-1.5 text-xs font-semibold">动作</DropdownMenuLabel>
+              {actionFieldTypes.map(option => (
+                <SelectItem key={option.value} value={option.value} className="text-xs">
+                  <div className="flex items-center gap-2">
+                    <FieldTypeIcon type={option.value} size="sm" />
+                    <span>{option.label}</span>
+                  </div>
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
           {/* URL → 其他类型转换警告 */}
@@ -1081,6 +1103,16 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
         {/* 选项配置（仅 select 类型） */}
         {(typeValue === 'single-select' || typeValue === 'multi-select') && (
           <OptionsEditor options={optionsValue} onChange={setOptionsValue} />
+        )}
+
+        {/* 按钮字段配置（仅 button 类型）：选择/新建工作流 + 输入输出映射 */}
+        {typeValue === 'button' && !isCreateMode && currentProject && (
+          <ButtonFieldConfigEditor
+            projectId={currentProject.id}
+            fields={otherFields.map(f => ({ id: f.id, name: f.name }))}
+            value={buttonConfig}
+            onChange={setButtonConfig}
+          />
         )}
 
         {/* ========== 工具配置区 ========== */}

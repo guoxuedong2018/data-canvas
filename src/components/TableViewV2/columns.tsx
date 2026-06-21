@@ -18,6 +18,7 @@ import { NumberCell } from './cells/NumberCell';
 import { UrlCell } from './cells/UrlCell';
 import { MediaCell } from './cells/MediaCell';
 import { AttachmentCell } from './cells/AttachmentCell';
+import { ButtonCell } from './cells/ButtonCell';
 import { FieldHeader } from './cells/FieldHeader';
 
 import { TextEditor } from './editors/TextEditor';
@@ -74,6 +75,9 @@ function getCellRenderer(field: FieldDefinition) {
     case 'attachment':
       return AttachmentCell;  // Popover 式上传/管理
 
+    case 'button':
+      return ButtonCell;  // 触发工作流执行
+
     default:
       return TextCell;
   }
@@ -85,8 +89,9 @@ function getCellRenderer(field: FieldDefinition) {
 function getEditor(field: FieldDefinition) {
   const type = field.type;
   
-  // iframe / attachment 类型不走 editor 机制（iframe 只读；attachment 用 Popover 自管理）
-  if (type === 'iframe' || type === 'attachment') {
+  // iframe / attachment / button 类型不走 editor 机制
+  // （iframe 只读；attachment 用 Popover 自管理；button 触发工作流，非可编辑值）
+  if (type === 'iframe' || type === 'attachment' || type === 'button') {
     return undefined;
   }
   
