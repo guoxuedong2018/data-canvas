@@ -1,11 +1,11 @@
 'use client';
 
 /**
- * 千机平台 Logo 组件
+ * 品牌 Logo 组件
  * 使用 Data URI 内联 SVG，避免静态资源路径问题
  */
 
-interface QianjiLogoProps {
+interface BrandLogoProps {
   width?: number;
   height?: number;
   className?: string;
@@ -25,16 +25,16 @@ const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="192.12911987304
 // 转换为 Data URI
 const LOGO_DATA_URI = `data:image/svg+xml,${encodeURIComponent(LOGO_SVG)}`;
 
-export function QianjiLogo({ width = 28, height = 28, className = '' }: QianjiLogoProps) {
+export function BrandLogo({ width = 28, height = 28, className = '' }: BrandLogoProps) {
   return (
-    <img 
+    <img
       src={LOGO_DATA_URI}
       width={width}
       height={height}
-      alt="千机"
+      alt="Coala"
       className={`flex-shrink-0 ${className}`}
     />
   );
 }
 
-export default QianjiLogo;
+export default BrandLogo;

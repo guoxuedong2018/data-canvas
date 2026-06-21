@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { AuthDialog } from '@/components/AuthDialog';
-import { QianjiLogo } from '@/components/QianjiLogo';
+import { BrandLogo } from '@/components/BrandLogo';
 import {
   ArrowRight,
   Table2,
@@ -112,7 +112,7 @@ export function LandingPage() {
       <nav className="fixed top-0 left-0 right-0 z-50 backdrop-blur-xl bg-[#0a0a0f]/80 border-b border-white/[0.06]">
         <div className="max-w-6xl mx-auto flex items-center justify-between px-6 h-16">
           <div className="flex items-center gap-2.5">
-            <QianjiLogo />
+            <BrandLogo />
             <span className="text-lg font-semibold tracking-tight">Coala</span>
           </div>
           <div className="flex items-center gap-3">
@@ -508,7 +508,7 @@ export function LandingPage() {
       <footer className="border-t border-white/[0.06] bg-[#0a0a0f]">
         <div className="max-w-6xl mx-auto px-6 py-8 flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2.5">
-            <QianjiLogo />
+            <BrandLogo />
             <span className="font-semibold text-sm">Coala</span>
           </div>
           <p className="text-zinc-500 text-sm">

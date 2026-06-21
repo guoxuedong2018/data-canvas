@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Search, Plus, Users, MoreHorizontal, Pencil, Trash2, Copy, PanelLeftClose, PanelLeft, FileText, Shield, BookOpen, ExternalLink } from 'lucide-react';
-import { QianjiLogo } from '@/components/QianjiLogo';
+import { BrandLogo } from '@/components/BrandLogo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAppStore } from '@/lib/store';
@@ -173,7 +173,7 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
         {/* Logo - 与 TopBar 高度对齐 */}
         <div className="h-14 px-4 border-b border-gray-200 flex items-center">
           <div className="flex items-center gap-2.5">
-            <QianjiLogo />
+            <BrandLogo />
             {!collapsed && <span className="font-semibold text-slate-800">Coala</span>}
           </div>
         </div>
