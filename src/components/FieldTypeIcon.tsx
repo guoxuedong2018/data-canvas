@@ -23,6 +23,7 @@ import {
   User,
   FileCode,
   Paperclip,
+  MousePointerClick,
 } from 'lucide-react';
 import type { FieldType } from '@/types';
 
@@ -83,6 +84,8 @@ export function FieldTypeIcon({ type, size = 'md', className = '' }: FieldTypeIc
       return <User className={`${baseClass} text-sky-500`} />;
     case 'attachment':
       return <Paperclip className={`${baseClass} text-amber-500`} />;
+    case 'button':
+      return <MousePointerClick className={`${baseClass} text-fuchsia-500`} />;
 
     default:
       return <Type className={`${baseClass} text-gray-400`} />;
@@ -124,9 +127,17 @@ export const inputFieldTypes: FieldTypeOption[] = [
 ];
 
 /**
+ * 动作类字段类型（触发工作流等）
+ */
+export const actionFieldTypes: FieldTypeOption[] = [
+  { value: 'button', label: 'Button（工作流）' },
+];
+
+/**
  * 所有字段类型
  */
 export const allFieldTypes: FieldTypeOption[] = [
   ...displayFieldTypes,
   ...inputFieldTypes,
+  ...actionFieldTypes,
 ];
