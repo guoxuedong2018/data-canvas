@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search, Plus, Users, MoreHorizontal, Pencil, Trash2, Copy, PanelLeftClose, PanelLeft, FileText, Shield, BookOpen, ExternalLink } from 'lucide-react';
+import { Search, Plus, Users, MoreHorizontal, Pencil, Trash2, Copy, PanelLeftClose, PanelLeft, FileText, Shield, BookOpen, ExternalLink, Code2 } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -406,6 +406,33 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
               </TooltipTrigger>
               {collapsed && (
                 <TooltipContent side="right">文档中心</TooltipContent>
+              )}
+            </Tooltip>
+          </div>
+
+          {/* OpenAPI 接口文档入口 */}
+          <div className="px-2 py-1">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={`${collapsed ? 'w-full' : 'w-full justify-start'} h-8 text-gray-600 hover:text-gray-900`}
+                  onClick={() => window.open('/api/v1/docs', '_blank')}
+                >
+                  {collapsed ? (
+                    <Code2 className="h-4 w-4" />
+                  ) : (
+                    <>
+                      <Code2 className="h-4 w-4 mr-2" />
+                      <span className="text-sm flex-1 text-left">API 文档</span>
+                      <ExternalLink className="h-3 w-3 opacity-50" />
+                    </>
+                  )}
+                </Button>
+              </TooltipTrigger>
+              {collapsed && (
+                <TooltipContent side="right">API 文档</TooltipContent>
               )}
             </Tooltip>
           </div>
