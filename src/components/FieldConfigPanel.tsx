@@ -995,7 +995,10 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
       pythonCode !== (field.config?.pythonConfig?.code || '') ||
       JSON.stringify(pythonInputVars) !== JSON.stringify(field.config?.pythonConfig?.inputVariables || []) ||
       pythonTimeout !== (field.config?.pythonConfig?.timeout ?? 30)
-    ))
+    )) ||
+    // 按钮字段配置变化（选择/更换工作流、输入输出映射、按钮文案）
+    (typeValue === 'button' &&
+      JSON.stringify(buttonConfig ?? null) !== JSON.stringify(field.config?.buttonConfig ?? null))
   ) : false;
 
   return (
