@@ -35,6 +35,8 @@ function parseStatus(value: unknown): ButtonCellStatus {
 
 export function ButtonCell({ row, column, field }: ButtonCellProps) {
   const currentProject = useAppStore((s) => s.currentProject);
+  // 派生布尔值订阅：成员被降为 viewer 时触发 re-render，禁用按钮（后端也会 403 兜底）
+  const viewerDisabled = useAppStore((s) => s.isViewer());
   const [busy, setBusy] = useState(false);
 
   const status = parseStatus(row[column.key]);
@@ -46,7 +48,7 @@ export function ButtonCell({ row, column, field }: ButtonCellProps) {
   const configured = Boolean(projectId && workflowId);
 
   const isActive = status === 'queued' || status === 'running';
-  const clickable = configured && !isActive && !busy;
+  const clickable = configured && !isActive && !busy && !viewerDisabled;
 
   const handleRun = async () => {
     if (!clickable || !projectId || !workflowId) return;
@@ -105,8 +107,8 @@ export function ButtonCell({ row, column, field }: ButtonCellProps) {
         type="button"
         disabled={!clickable}
         onClick={handleRun}
-        className={`inline-flex items-center gap-1 px-2 h-6 rounded border text-xs transition-colors disabled:opacity-100 ${STATUS_STYLE[status]}`}
-        title={status === 'failed' ? '点击重试' : status === 'success' ? '点击重新运行' : text}
+        className={`inline-flex items-center gap-1 px-2 h-6 rounded border text-xs transition-colors disabled:opacity-100 ${viewerDisabled ? 'opacity-40 cursor-not-allowed' : ''} ${STATUS_STYLE[status]}`}
+        title={viewerDisabled ? '只读角色无法执行操作' : status === 'failed' ? '点击重试' : status === 'success' ? '点击重新运行' : text}
       >
         {icon}
         {text}
