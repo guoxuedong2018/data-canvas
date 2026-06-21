@@ -7,7 +7,10 @@
  * bullmq / ioredis 通过动态 import 懒加载 —— 未配置 Redis 的部署无需安装也能运行。
  */
 import type { ConnectionOptions } from 'bullmq';
-import { REDIS_URL, QUEUE_NAME, WORKER_CONCURRENCY, JOB_BACKOFF_MS } from './config';
+import {
+  REDIS_URL, QUEUE_NAME, WORKER_CONCURRENCY, JOB_BACKOFF_MS,
+  RATE_LIMIT_MAX, RATE_LIMIT_DURATION_MS, REMOVE_ON_COMPLETE_AGE, REMOVE_ON_FAIL_AGE,
+} from './config';
 import type { WorkflowQueue, QueueJobData, JobProcessor, EnqueueOptions } from './types';
 
 export async function createBullMQQueue(maxAttempts: number): Promise<WorkflowQueue> {
@@ -30,8 +33,8 @@ export async function createBullMQQueue(maxAttempts: number): Promise<WorkflowQu
         delay: opts?.delayMs,
         attempts: maxAttempts,
         backoff: { type: 'exponential', delay: JOB_BACKOFF_MS || 1 },
-        removeOnComplete: { age: 86_400, count: 1000 },
-        removeOnFail: { age: 604_800 },
+        removeOnComplete: { age: REMOVE_ON_COMPLETE_AGE, count: 1000 },
+        removeOnFail: { age: REMOVE_ON_FAIL_AGE },
       });
     },
     process(handler: JobProcessor) {
@@ -45,7 +48,14 @@ export async function createBullMQQueue(maxAttempts: number): Promise<WorkflowQu
             maxAttempts,
           });
         },
-        { connection: conn, concurrency: WORKER_CONCURRENCY },
+        {
+          connection: conn,
+          concurrency: WORKER_CONCURRENCY,
+          // 限流（可选）：约束对上游 AI/HTTP 的调用速率
+          ...(RATE_LIMIT_MAX > 0
+            ? { limiter: { max: RATE_LIMIT_MAX, duration: RATE_LIMIT_DURATION_MS } }
+            : {}),
+        },
       );
       worker.on('error', (err) => {
         console.error('[workflow-queue] BullMQ worker error:', err);

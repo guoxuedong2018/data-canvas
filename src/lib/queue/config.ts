@@ -26,5 +26,26 @@ export const JOB_BACKOFF_MS = Math.max(
   parseInt(process.env.WORKFLOW_JOB_BACKOFF_MS ?? '30000', 10) || 30000,
 );
 
+/**
+ * 限流（仅 BullMQ 后端）：duration 毫秒内最多处理 max 个 job。
+ * 用于约束对外部 AI/HTTP 接口的调用速率，避免触发上游限流。
+ * WORKFLOW_RATE_MAX 未设或 <=0 时不限流。
+ */
+export const RATE_LIMIT_MAX = Math.max(0, parseInt(process.env.WORKFLOW_RATE_MAX ?? '0', 10) || 0);
+export const RATE_LIMIT_DURATION_MS = Math.max(
+  1,
+  parseInt(process.env.WORKFLOW_RATE_DURATION_MS ?? '1000', 10) || 1000,
+);
+
+/** Job 完成/失败后在 Redis 的保留策略（避免无限堆积）。 */
+export const REMOVE_ON_COMPLETE_AGE = Math.max(
+  0,
+  parseInt(process.env.WORKFLOW_REMOVE_COMPLETE_AGE_S ?? '86400', 10) || 86400,
+);
+export const REMOVE_ON_FAIL_AGE = Math.max(
+  0,
+  parseInt(process.env.WORKFLOW_REMOVE_FAIL_AGE_S ?? '604800', 10) || 604800,
+);
+
 /** BullMQ 队列名。 */
 export const QUEUE_NAME = 'workflow-jobs';
