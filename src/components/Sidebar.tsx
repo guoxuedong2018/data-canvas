@@ -2,8 +2,8 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search, Plus, Users, MoreHorizontal, Pencil, Trash2, PanelLeftClose, PanelLeft, FileText, Shield, BookOpen, ExternalLink } from 'lucide-react';
-import { QianjiLogo } from '@/components/QianjiLogo';
+import { Search, Plus, Users, MoreHorizontal, Pencil, Trash2, Copy, PanelLeftClose, PanelLeft, FileText, Shield, BookOpen, ExternalLink } from 'lucide-react';
+import { BrandLogo } from '@/components/BrandLogo';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAppStore } from '@/lib/store';
@@ -26,6 +26,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { Switch } from '@/components/ui/switch';
 
 interface SidebarProps {
   collapsed?: boolean;
@@ -41,9 +42,14 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
   const [renameValue, setRenameValue] = useState('');
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [projectToDelete, setProjectToDelete] = useState<{ id: string; name: string } | null>(null);
+  const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false);
+  const [projectToDuplicate, setProjectToDuplicate] = useState<{ id: string; name: string } | null>(null);
+  const [duplicateName, setDuplicateName] = useState('');
+  const [duplicateIncludeData, setDuplicateIncludeData] = useState(true);
+  const [duplicating, setDuplicating] = useState(false);
   const [openPopoverId, setOpenPopoverId] = useState<string | null>(null);
   const [hasViewedDocs, setHasViewedDocs] = useState(true); // 默认 true 避免闪烁
-  const { projects, currentProjectId, createProject, switchProject, deleteProject, renameProject, currentUser } = useAppStore();
+  const { projects, currentProjectId, createProject, duplicateProject, switchProject, deleteProject, renameProject, currentUser } = useAppStore();
 
   // 帮助文档链接
   const DOC_URL = '';
@@ -118,6 +124,29 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
     }
   };
 
+  const handleOpenDuplicateDialog = (project: { id: string; name: string }) => {
+    setProjectToDuplicate(project);
+    setDuplicateName(`${project.name} 副本`);
+    setDuplicateIncludeData(true);
+    setOpenPopoverId(null);
+    setDuplicateDialogOpen(true);
+  };
+
+  const handleDuplicateProject = async () => {
+    if (!projectToDuplicate || !duplicateName.trim() || duplicating) return;
+    setDuplicating(true);
+    try {
+      const newProjectId = await duplicateProject(projectToDuplicate.id, duplicateName.trim(), duplicateIncludeData);
+      setDuplicateDialogOpen(false);
+      setProjectToDuplicate(null);
+      if (newProjectId) {
+        router.push(`/${newProjectId}`);
+      }
+    } finally {
+      setDuplicating(false);
+    }
+  };
+
   const handleOpenDeleteDialog = (project: { id: string; name: string }) => {
     setProjectToDelete(project);
     setOpenPopoverId(null);
@@ -144,7 +173,7 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
         {/* Logo - 与 TopBar 高度对齐 */}
         <div className="h-14 px-4 border-b border-gray-200 flex items-center">
           <div className="flex items-center gap-2.5">
-            <QianjiLogo />
+            <BrandLogo />
             {!collapsed && <span className="font-semibold text-slate-800">Coala</span>}
           </div>
         </div>
@@ -284,7 +313,18 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
                             <Pencil className="w-4 h-4" />
                             <span>重命名</span>
                           </button>
-                          
+
+                          {isOwner && (
+                            <button
+                              type="button"
+                              className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-sm"
+                              onClick={() => handleOpenDuplicateDialog(project)}
+                            >
+                              <Copy className="w-4 h-4" />
+                              <span>复制</span>
+                            </button>
+                          )}
+
                           {isOwner && (
                             <button
                               type="button"
@@ -481,6 +521,46 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
             </Button>
             <Button variant="destructive" onClick={handleDeleteProject}>
               删除
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Duplicate Project Dialog */}
+      <Dialog open={duplicateDialogOpen} onOpenChange={(open) => { if (!duplicating) setDuplicateDialogOpen(open); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>复制项目</DialogTitle>
+            <DialogDescription>
+              基于「{projectToDuplicate?.name}」创建一个新项目（字段与视图配置会一并复制）
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4 space-y-4">
+            <Input
+              placeholder="新项目名称..."
+              value={duplicateName}
+              onChange={(e) => setDuplicateName(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') handleDuplicateProject(); }}
+              autoFocus
+            />
+            <div className="flex items-center justify-between rounded-lg border border-gray-200 p-3">
+              <div>
+                <div className="text-sm font-medium text-gray-800">同时复制数据行</div>
+                <div className="text-xs text-gray-500 mt-0.5">关闭则只复制字段与视图结构，不复制数据</div>
+              </div>
+              <Switch
+                checked={duplicateIncludeData}
+                onCheckedChange={setDuplicateIncludeData}
+                disabled={duplicating}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDuplicateDialogOpen(false)} disabled={duplicating}>
+              取消
+            </Button>
+            <Button onClick={handleDuplicateProject} disabled={!duplicateName.trim() || duplicating}>
+              {duplicating ? '创建中...' : '创建副本'}
             </Button>
           </DialogFooter>
         </DialogContent>

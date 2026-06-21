@@ -1,6 +1,6 @@
 // 字段类型分类：
-// 1. 展示类：text、url、image、images、video、audio、iframe
-// 2. 输入类：markdown、json、single-select、multi-select、number
+// 1. 展示类：text、url、image、images、video、audio、iframe、html
+// 2. 输入类：markdown、json、single-select、multi-select、number、attachment
 export type FieldType =
   // 展示类组件
   | 'text'
@@ -10,12 +10,14 @@ export type FieldType =
   | 'video'
   | 'audio'    // 音频播放器
   | 'iframe'
+  | 'html'     // HTML 源码渲染（srcdoc iframe 沙箱，支持 AI 生成富文本卡片）
   // 输入类组件
   | 'markdown'
   | 'json'
   | 'single-select'
   | 'multi-select'
   | 'number'
+  | 'attachment'  // 文件附件（上传+预览，本地磁盘存储）
   | 'assignee';
 
 export type ComponentType =
@@ -27,10 +29,12 @@ export type ComponentType =
   | 'video-player'
   | 'audio-player'    // 音频播放器（带波形图）
   | 'iframe-embed'
+  | 'html-viewer'  // HTML 源码渲染器（srcdoc iframe）
   | 'select'
   | 'multi-select'
   | 'number-input'
   | 'json-editor'
+  | 'attachment-uploader'  // 文件附件上传器
   | 'assignee-select';
 
 // ============= 字段工具类型 =============
@@ -276,6 +280,10 @@ export interface Project {
   // 新增：强制布局（Owner 设置，所有成员强制应用）
   enforcedLayout?: EnforcedLayoutData | null;
   enforcedLayoutEnabled?: boolean;
+  // 新增：项目状态生命周期 active（进行中）/ completed（已完成）
+  status?: 'active' | 'completed';
+  completedAt?: string;
+  completedBy?: string;
 }
 
 // ============= 单元格锁定 =============

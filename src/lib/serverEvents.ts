@@ -29,3 +29,14 @@ class ProjectEventBus {
 }
 
 export const projectEventBus = new ProjectEventBus();
+
+/**
+ * 向项目订阅者广播一条实时事件。
+ *
+ * 开源版直接走进程内事件总线（projectEventBus），由 SSE 端点
+ * (/api/projects/[id]/events) 推送给前端。单实例部署足够；如需多实例
+ * 水平扩展，可在此替换为 Redis pub/sub 或 WS 内部广播。
+ */
+export function broadcastViaWS(projectId: string, type: string, payload?: Record<string, unknown>) {
+  projectEventBus.emit(projectId, type, payload);
+}

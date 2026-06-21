@@ -17,6 +17,7 @@ import { WidgetConfigPanel } from './visualize/WidgetConfigPanel';
 import { ContainerConfigPanel } from './visualize/ContainerConfigPanel';
 import { DrillDownDrawer } from './visualize/DrillDownDrawer';
 import { TemplateLibraryDialog } from './visualize/TemplateLibraryDialog';
+import { GlobalFilterBar } from './visualize/GlobalFilterBar';
 import type { DashboardConfig, Widget, DashboardTabType, MultiTabDashboardConfig } from '@/types/visualize';
 import { DEFAULT_MULTI_TAB_CONFIG } from '@/types/visualize';
 
@@ -55,7 +56,9 @@ export function VisualizeView() {
   // 获取当前 Tab 的配置
   const getCurrentTabConfig = useCallback((): DashboardConfig => {
     const tab = multiTabConfig.tabs.find(t => t.id === activeTab);
-    return tab ? { widgets: tab.widgets, layout: tab.layout } : { widgets: [], layout: [] };
+    return tab
+      ? { widgets: tab.widgets, layout: tab.layout, globalFilters: tab.globalFilters }
+      : { widgets: [], layout: [] };
   }, [multiTabConfig, activeTab]);
 
   // 处理钻取
@@ -125,7 +128,7 @@ export function VisualizeView() {
       ...prev,
       tabs: prev.tabs.map(tab =>
         tab.id === activeTab
-          ? { ...tab, widgets: newConfig.widgets, layout: newConfig.layout }
+          ? { ...tab, widgets: newConfig.widgets, layout: newConfig.layout, globalFilters: newConfig.globalFilters }
           : tab
       ),
     }));
@@ -351,6 +354,18 @@ export function VisualizeView() {
         </div>
       </div>
 
+      {/* 全局筛选器 */}
+      <GlobalFilterBar
+        filters={getCurrentTabConfig().globalFilters || []}
+        onFiltersChange={(newFilters) => {
+          const currentConfig = getCurrentTabConfig();
+          handleConfigChange({ ...currentConfig, globalFilters: newFilters });
+        }}
+        fields={currentProject?.fields || []}
+        rows={currentProject?.data || []}
+        members={currentProject?.members}
+      />
+
       {/* 看板画布 */}
       <div className="flex-1 overflow-hidden">
         <DashboardCanvas
@@ -359,6 +374,7 @@ export function VisualizeView() {
           onEditWidget={handleEditWidget}
           onDrillDown={handleDrillDown}
           isEditing={true}
+          globalFilters={getCurrentTabConfig().globalFilters}
         />
       </div>
 

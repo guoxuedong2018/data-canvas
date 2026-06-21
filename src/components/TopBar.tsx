@@ -3,6 +3,7 @@
 import { ChevronRight, Circle, Headphones, MessageCircle, FileText } from 'lucide-react';
 import { useAppStore } from '@/lib/store';
 import { ImportDataDialog } from '@/components/ImportDataDialog';
+import { ProjectStatusControl } from '@/components/ProjectStatusControl';
 import { ExportDataDialog } from '@/components/ExportDataDialog';
 import { UserMenu } from '@/components/UserMenu';
 import { CollaboratorsPanel } from '@/components/CollaboratorsPanel';
@@ -97,12 +98,15 @@ export function TopBar() {
         
         {/* 分隔符 */}
         <div className="h-6 w-px bg-gray-300 mx-1" />
-        
-        {/* Viewer 不显示导入按钮 */}
+
+        {/* 项目状态：进行中 / 已完成 */}
+        <ProjectStatusControl />
+
+        {/* Viewer 不显示导入按钮；已完成的项目禁止导入 */}
         {!readOnly && (
           <ImportDataDialog
             onImport={importData}
-            disabled={!currentProject}
+            disabled={!currentProject || currentProject.status === 'completed'}
             currentProjectName={currentProject?.name}
           />
         )}

@@ -19,6 +19,8 @@ interface WidgetRendererProps {
   onDrillDown?: (title: string, rows: any[]) => void;
   /** 外部传入的筛选条件（来自容器） */
   externalFilters?: WidgetFilter[];
+  /** Tab 级全局筛选条件 */
+  globalFilters?: WidgetFilter[];
   /** 当前看板配置（容器组件需要用来查找子组件） */
   dashboardConfig?: DashboardConfig;
   /** 编辑组件回调（容器需要透传） */
@@ -27,38 +29,46 @@ interface WidgetRendererProps {
   onConfigChange?: (config: DashboardConfig) => void;
 }
 
-export function WidgetRenderer({ 
-  widget, 
+export function WidgetRenderer({
+  widget,
   onDrillDown,
   externalFilters,
+  globalFilters,
   dashboardConfig,
   onEditWidget,
   onConfigChange,
 }: WidgetRendererProps) {
+  // 合并全局筛选 + 容器/外部筛选，统一作为 externalFilters 传给各 Widget
+  const mergedFilters: WidgetFilter[] = [
+    ...(globalFilters || []),
+    ...(externalFilters || []),
+  ];
+
   switch (widget.type) {
     case 'kpi':
-      return <KpiWidget widget={widget} onDrillDown={onDrillDown} externalFilters={externalFilters} />;
+      return <KpiWidget widget={widget} onDrillDown={onDrillDown} externalFilters={mergedFilters} />;
     case 'bar':
-      return <BarWidget widget={widget} onDrillDown={onDrillDown} externalFilters={externalFilters} />;
+      return <BarWidget widget={widget} onDrillDown={onDrillDown} externalFilters={mergedFilters} />;
     case 'line':
-      return <LineWidget widget={widget} onDrillDown={onDrillDown} externalFilters={externalFilters} />;
+      return <LineWidget widget={widget} onDrillDown={onDrillDown} externalFilters={mergedFilters} />;
     case 'pie':
-      return <PieWidget widget={widget} onDrillDown={onDrillDown} externalFilters={externalFilters} />;
+      return <PieWidget widget={widget} onDrillDown={onDrillDown} externalFilters={mergedFilters} />;
     case 'table':
-      return <TableWidget widget={widget} onDrillDown={onDrillDown} externalFilters={externalFilters} />;
+      return <TableWidget widget={widget} onDrillDown={onDrillDown} externalFilters={mergedFilters} />;
     case 'comparison-table':
-      return <ComparisonTableWidget widget={widget} onDrillDown={onDrillDown} externalFilters={externalFilters} />;
+      return <ComparisonTableWidget widget={widget} onDrillDown={onDrillDown} externalFilters={mergedFilters} />;
     case 'aggregation-table':
-      return <AggregationTableWidget widget={widget} onDrillDown={onDrillDown} externalFilters={externalFilters} />;
+      return <AggregationTableWidget widget={widget} onDrillDown={onDrillDown} externalFilters={mergedFilters} />;
     case 'container':
       return (
-        <ContainerWidget 
-          widget={widget} 
+        <ContainerWidget
+          widget={widget}
           allWidgets={dashboardConfig?.widgets || []}
           onDrillDown={onDrillDown}
           onEditWidget={onEditWidget}
           dashboardConfig={dashboardConfig}
           onConfigChange={onConfigChange}
+          globalFilters={globalFilters}
         />
       );
     default:
