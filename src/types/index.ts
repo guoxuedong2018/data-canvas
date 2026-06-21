@@ -18,7 +18,8 @@ export type FieldType =
   | 'multi-select'
   | 'number'
   | 'attachment'  // 文件附件（上传+预览，本地磁盘存储）
-  | 'assignee';
+  | 'assignee'
+  | 'button';     // 按钮：触发工作流执行（异步队列）
 
 export type ComponentType =
   | 'input'
@@ -35,7 +36,8 @@ export type ComponentType =
   | 'number-input'
   | 'json-editor'
   | 'attachment-uploader'  // 文件附件上传器
-  | 'assignee-select';
+  | 'assignee-select'
+  | 'button-trigger';      // 按钮：触发工作流执行
 
 // ============= 字段工具类型 =============
 
@@ -69,6 +71,75 @@ export interface PythonCodeConfig {
     fieldId: string;              // 映射的字段ID
   }>;
   timeout?: number;               // 超时时间(秒)，默认 30
+}
+
+// ============= 工作流（按钮触发的异步 Python 执行）=============
+
+// 按钮状态：idle（默认）/ queued（已入队）/ running（执行中）/ success / failed
+export type ButtonCellStatus = 'idle' | 'queued' | 'running' | 'success' | 'failed';
+
+export interface WorkflowInputVariable {
+  name: string;       // 变量名（代码中通过 input.get("name") 获取）
+  fieldId?: string;   // 映射的源字段 ID
+}
+
+export interface WorkflowOutputVariable {
+  name: string;       // 输出 key（Python 返回值 outputs 的 key）
+  fieldId?: string;   // 目标字段 ID
+}
+
+export interface WorkflowConfig {
+  code: string;                            // Python 代码，定义 main(input) -> {"outputs": {...}}
+  nodeChain?: string[];                    // [] 或 ["main"] = 单函数模式
+  inputVariables: WorkflowInputVariable[];
+  outputVariables: WorkflowOutputVariable[];
+  timeout?: number;                        // 单次执行超时（秒），默认 120
+}
+
+export interface Workflow {
+  id: string;
+  projectId: string;
+  name: string;
+  description?: string;
+  config: WorkflowConfig;
+  status: 'draft' | 'published';
+  version: number;
+  createdBy: string;
+  updatedBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// 按钮字段配置（存储在 FieldDefinition.config.buttonConfig）
+export interface ButtonFieldConfig {
+  workflowId: string;
+  buttonLabel?: string;   // 按钮文案，默认 "运行"
+  inputMapping: Array<{ variableName: string; fieldId: string }>;
+  outputMapping: Array<{ variableName: string; fieldId: string }>;
+}
+
+// 单行执行入队结果（异步 Job Queue）
+export interface WorkflowJobAccepted {
+  accepted: true;
+  jobId: string;
+}
+
+// 工作流批次进度
+export interface WorkflowBatch {
+  batchId: string;
+  workflowId: string;
+  buttonFieldId: string;
+  triggeredBy: string | null;
+  startedAt: number;       // ms
+  total: number;
+  completed: number;       // success + failed + cancelled
+  failed: number;
+  running: number;
+  // 'running' 正常执行中 / 'cancelling' 已发起取消但仍有 running job 未返回
+  phase: 'running' | 'cancelling';
+  // 运行时去重集（仅本地 store 使用）：防止重复事件导致计数膨胀
+  finishedRowIds?: Set<string>;
+  startedRowIds?: Set<string>;
 }
 
 // 执行任务状态
@@ -110,6 +181,8 @@ export interface FieldDefinition {
     aiConfig?: AIModelConfig;
     // Python 代码执行配置
     pythonConfig?: PythonCodeConfig;
+    // 按钮字段配置（触发工作流）
+    buttonConfig?: ButtonFieldConfig;
     // 旧字段（兼容）
     reasoningEffort?: 'Low' | 'Mid' | 'High';
     aiCitations?: boolean;
