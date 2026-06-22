@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
-import { getAuthenticatedUserId } from '@/lib/auth'
+import { getAuthenticatedUserId, checkEditPermission } from '@/lib/auth'
 import { projectEventBus } from '@/lib/serverEvents'
 
 // 批量更新单元格数据 - 优化版：使用原生 SQL 批量 upsert
@@ -16,6 +16,12 @@ export async function PATCH(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
+    // IDOR 防护：验证用户是否有编辑此项目的权限
+    const canEdit = await checkEditPermission(userId, projectId)
+    if (!canEdit) {
+      return NextResponse.json({ error: 'Access denied' }, { status: 403 })
+    }
+
     const body = await request.json()
     const { updates } = body as { updates: Array<{ rowId: string; fieldId: string; value: any }> }
 
@@ -23,9 +29,36 @@ export async function PATCH(
       return NextResponse.json({ error: 'updates array is required' }, { status: 400 })
     }
 
+    // 跨项目 IDOR 防护：验证所有 rowId 和 fieldId 属于当前项目
+    const requestedRowIds = [...new Set(updates.map(u => u.rowId))]
+    const requestedFieldIds = [...new Set(updates.map(u => u.fieldId))]
+
+    const [validRows, validFields] = await Promise.all([
+      prisma.row.findMany({
+        where: { id: { in: requestedRowIds }, projectId },
+        select: { id: true }
+      }),
+      prisma.field.findMany({
+        where: { id: { in: requestedFieldIds }, projectId },
+        select: { id: true }
+      }),
+    ])
+
+    const validRowIdSet = new Set(validRows.map(r => r.id))
+    const validFieldIdSet = new Set(validFields.map(f => f.id))
+
+    // 过滤：只保留属于当前项目的 rowId + fieldId
+    const scopedUpdates = updates.filter(
+      u => validRowIdSet.has(u.rowId) && validFieldIdSet.has(u.fieldId)
+    )
+
+    if (scopedUpdates.length === 0) {
+      return NextResponse.json({ error: 'No valid updates for this project' }, { status: 403 })
+    }
+
     // 优化：使用批量 upsert，减少数据库往返
     // 先准备数据
-    const values = updates.map(u => ({
+    const values = scopedUpdates.map(u => ({
       rowId: u.rowId,
       fieldId: u.fieldId,
       value: String(u.value ?? '')
