@@ -53,6 +53,8 @@ model Project {
   views           View[]
   cellLocks       CellLock[]
   inviteLinks     ProjectInviteLink[]
+  workflows       Workflow[]
+  workflowJobs    WorkflowJob[]
 }
 
 model ProjectMember {
@@ -95,6 +97,7 @@ model Row {
   projectId String
   cells     CellData[]
   project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  workflowJobs WorkflowJob[]
 
   @@index([projectId, order])
 }
@@ -296,4 +299,75 @@ model EmailBlacklist {
   reason    String?
   blockedBy String
   createdAt DateTime @default(now())
+}
+
+// 工作流：项目级的 Python 执行单元配置（config 为 WorkflowConfig JSON）。
+model Workflow {
+  id          String   @id @default(cuid())
+  projectId   String
+  name        String
+  description String?
+  config      Json     @default("{}")
+  status      String   @default("draft") // draft | published
+  version     Int      @default(1)
+  createdBy   String
+  updatedBy   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  project     Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  jobs        WorkflowJob[]
+
+  @@index([projectId])
+  @@index([status])
+}
+
+// 工作流异步执行 job —— 持久化记录与事实源。
+// 调度（并发/重试/退避/延迟）由队列引擎负责（BullMQ 或内存队列）；
+// 本表保留状态、结果与执行上下文快照，供 UI 查询、批次进度聚合与历史分析。
+model WorkflowJob {
+  id            String   @id @default(cuid())
+  projectId     String
+  workflowId    String
+  rowId         String
+  buttonFieldId String
+
+  status        String   @default("pending") // pending | running | success | failed | cancelled
+  attempts      Int      @default(0)
+  maxAttempts   Int      @default(2)
+  error         String?
+  result        Json?
+  duration      Int? // 执行耗时 (ms)
+
+  // 执行上下文快照（入队时冻结，不依赖后续 schema 变更）
+  inputData     Json
+  codeSnapshot  String
+  timeout       Int      @default(120)
+  outputMapping Json
+
+  // 调度控制（队列引擎接管后多为只读审计字段）
+  lockedAt      DateTime?
+  lockedBy      String?
+  scheduledAt   DateTime  @default(now())
+  startedAt     DateTime?
+  completedAt   DateTime?
+
+  // 批次归属：同批入队的 jobs 共享 batchId；单行手动入队为 null
+  batchId       String?
+  source        String   @default("manual") // manual | batch | api | webhook | cron | chain
+  triggeredBy   String? // 发起用户 userId（取消权限校验 + 发起人展示）
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  workflow      Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+  row           Row      @relation(fields: [rowId], references: [id], onDelete: Cascade)
+
+  @@index([status, scheduledAt])
+  @@index([projectId])
+  @@index([batchId])
+  @@index([projectId, batchId])
+  // 去重 partial unique index 在 migration SQL 手写：
+  // CREATE UNIQUE INDEX "unique_active_job" ON "WorkflowJob" ("rowId", "workflowId") WHERE status IN ('pending', 'running')
 }

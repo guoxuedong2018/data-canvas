@@ -19,4 +19,13 @@ export async function register() {
   const { initLogger, getLogger } = await import('./src/lib/log/app-logger');
   initLogger();
   getLogger().info('Logger initialized', { runtime: process.env.NEXT_RUNTIME });
+
+  // 启动工作流队列 worker（进程内消费，广播经 projectEventBus → SSE 到达前端）。
+  // 队列后端：设置 REDIS_URL 用 BullMQ，否则内存队列。
+  try {
+    const { startWorkflowWorker } = await import('./src/lib/workflow/bootstrap');
+    await startWorkflowWorker();
+  } catch (err) {
+    getLogger().error('Failed to start workflow worker', err as Error);
+  }
 }

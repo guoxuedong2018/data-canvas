@@ -27,7 +27,7 @@ import {
 import { useAppStore } from '@/lib/store';
 import { generateUniqueFieldName } from '@/lib/utils';
 import { notify } from '@/lib/notify';
-import { FieldTypeIcon, displayFieldTypes, inputFieldTypes } from '@/components/FieldTypeIcon';
+import { FieldTypeIcon, displayFieldTypes, inputFieldTypes, actionFieldTypes } from '@/components/FieldTypeIcon';
 import type { FieldType, ComponentType, FieldDefinition } from '@/types';
 
 interface AddFieldDialogProps {
@@ -52,6 +52,7 @@ const fieldTypeToComponent: Record<FieldType, ComponentType> = {
   'json': 'json-editor',
   'attachment': 'attachment-uploader',
   'assignee': 'assignee-select',
+  'button': 'button-trigger',
 };
 
 export function AddFieldDialog({ onAddField, trigger }: AddFieldDialogProps) {
@@ -153,6 +154,16 @@ export function AddFieldDialog({ onAddField, trigger }: AddFieldDialogProps) {
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel className="px-2 py-1.5 text-xs font-semibold">数据输入</DropdownMenuLabel>
                 {inputFieldTypes.map(option => (
+                  <SelectItem key={option.value} value={option.value}>
+                    <div className="flex items-center gap-2">
+                      <FieldTypeIcon type={option.value} size="sm" />
+                      <span>{option.label}</span>
+                    </div>
+                  </SelectItem>
+                ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="px-2 py-1.5 text-xs font-semibold">动作</DropdownMenuLabel>
+                {actionFieldTypes.map(option => (
                   <SelectItem key={option.value} value={option.value}>
                     <div className="flex items-center gap-2">
                       <FieldTypeIcon type={option.value} size="sm" />
