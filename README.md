@@ -1,74 +1,431 @@
-# Data Canvas
-
-多人实时协作的数据管理与可视化平台，支持表格编辑、画布视图和数据看板三种模式。
-
-![Version](https://img.shields.io/badge/version-0.3.0-blue)
-![Next.js](https://img.shields.io/badge/Next.js-15-black)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.0-blue)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-blue)
-
----
-
-## 目录
-
-- [快速开始](#快速开始)
-- [项目架构](#项目架构)
-- [目录结构](#目录结构)
-- [开发指南](#开发指南)
-- [部署指南](#部署指南)
-- [脚本说明](#脚本说明)
-- [核心功能](#核心功能)
-- [更多文档](#更多文档)
+<p align="center">
+  <h1 align="center">📊 Data Canvas</h1>
+  <p align="center">
+    <strong>An open-source, real-time collaborative data management and visualization platform.</strong><br/>
+    Spreadsheet editing · Canvas review · Data dashboard — all in one workspace.
+  </p>
+  <p align="center">
+    <a href="#quick-start"><img src="https://img.shields.io/badge/Quick_Start-↓-brightgreen?style=flat-square" alt="Quick Start"/></a>
+    <a href="https://github.com/your-org/data-canvas/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue?style=flat-square" alt="License"/></a>
+    <img src="https://img.shields.io/badge/Next.js-15-black?style=flat-square&logo=next.js" alt="Next.js"/>
+    <img src="https://img.shields.io/badge/TypeScript-5-blue?style=flat-square&logo=typescript" alt="TypeScript"/>
+    <img src="https://img.shields.io/badge/PostgreSQL-16-336791?style=flat-square&logo=postgresql" alt="PostgreSQL"/>
+    <a href="https://github.com/your-org/data-canvas"><img src="https://img.shields.io/github/stars/your-org/data-canvas?style=flat-square" alt="Stars"/></a>
+  </p>
+  <p align="center">
+    <a href="#-快速开始">中文文档 ↓</a>
+  </p>
+</p>
 
 ---
 
-## 快速开始
+## ✨ Why Data Canvas?
 
-### 方式一：Docker 部署（推荐）
+Most data tools force you to choose: a spreadsheet **or** a dashboard **or** a review interface. Data Canvas combines all three into a single collaborative workspace with real-time sync, making it ideal for:
 
-**前提**：安装 [Docker Desktop](https://www.docker.com/products/docker-desktop/) 或 [OrbStack](https://orbstack.dev/)（Mac 推荐）
+- **Data labeling & annotation** — teams collaborate on structured datasets with rich field types
+- **Data review & QA** — canvas view for detailed single-record inspection with AI-assisted validation
+- **Data analysis** — drag-and-drop dashboards with charts, KPIs, and comparison tables
+
+### Key Features
+
+| Feature | Description |
+|---------|-------------|
+| 🔄 **Real-time Collaboration** | WebSocket-powered multi-user editing with presence indicators, cell locking, and conflict detection |
+| 📊 **Three View Modes** | Table (Build), Canvas (Review), and Dashboard (Visualize) — switch seamlessly |
+| 🤖 **AI-Powered Fields** | Auto-populate fields using LLM (DeepSeek/GPT-compatible) or Python scripts |
+| 📋 **Spreadsheet UX** | Virtual scrolling (1000+ rows), multi-select, copy/paste, drag-fill, column reorder & freeze |
+| 📈 **Drag-and-Drop Dashboards** | Bar, line, pie, KPI, table widgets with configurable aggregation rules |
+| 🔒 **Row & Field Level Locking** | Persistent locks by admins, ephemeral locks during editing |
+| 📤 **Import / Export** | CSV, Excel, JSON import; CSV/JSON export with filter support |
+| 🌐 **Offline Support** | Queue edits offline, auto-sync when reconnected |
+| 🐳 **One-Command Deploy** | Docker Compose with PostgreSQL, app, and WebSocket services |
+
+---
+
+## 🚀 Quick Start
+
+### Option 1: Docker (Recommended)
+
+**Prerequisites:** [Docker Desktop](https://www.docker.com/products/docker-desktop/) or [OrbStack](https://orbstack.dev/) (macOS)
 
 ```bash
-# 1. 克隆代码
-git clone <你的仓库地址>
+# 1. Clone the repository
+git clone https://github.com/your-org/data-canvas.git
 cd data-canvas
 
-# 2. 创建环境变量文件
-cat > .env << 'EOF'
-DATABASE_URL="postgresql://postgres:postgres@localhost:5432/data_canvas"
-NEXT_PUBLIC_WS_URL=ws://localhost:3001
-JWT_SECRET=your-secure-jwt-secret-key-change-in-production
-EOF
+# 2. Create environment file
+cp .env.example .env
+# Edit .env and set JWT_SECRET to a secure random string
 
-# 3. 一键启动
-./scripts/docker-deploy.sh start
+# 3. Start all services
+docker compose up -d
 
-# 4. 访问应用（测试账号见下方）
+# 4. Open the app
 open http://localhost:3000
 ```
 
-**测试账号：**
-| 邮箱 | 密码 | 角色 |
-|------|------|------|
-| `a@test.com` | `123456` | 普通用户 |
-| `b@test.com` | `123456` | 普通用户 |
-| `c@test.com` | `123456` | 普通用户 |
-| `admin@test.com` | `admin123` | 管理员 |
+### Option 2: Local Development
+
+**Prerequisites:** Node.js 18+, PostgreSQL 14+
+
+```bash
+# 1. Install dependencies
+npm install
+
+# 2. Configure environment
+cp .env.example .env
+
+# 3. Start PostgreSQL (pick one)
+# Option A: Docker
+docker run -d --name data-canvas-postgres \
+  -e POSTGRES_USER=postgres \
+  -e POSTGRES_PASSWORD=postgres \
+  -e POSTGRES_DB=data_canvas \
+  -p 5432:5432 postgres:16-alpine
+
+# Option B: Homebrew (macOS)
+# brew install postgresql@16 && brew services start postgresql@16 && createdb data_canvas
+
+# 4. Initialize database
+npx prisma migrate deploy
+npx prisma generate
+
+# 5. Seed test accounts
+psql -d data_canvas < prisma/init-data.sql
+
+# 6. Start dev servers (Next.js + WebSocket)
+npm run dev:all
+
+# 7. Open
+open http://localhost:3000
+```
+
+### Test Accounts (after seeding)
+
+| Email | Password | Role |
+|-------|----------|------|
+| `a@test.com` | `123456` | User |
+| `b@test.com` | `123456` | User |
+| `c@test.com` | `123456` | User |
+| `admin@test.com` | `admin123` | Admin |
+
+---
+
+## 🏗️ Architecture
+
+```
+┌──────────────────────────────────────────────────────────────────────┐
+│                         Browser (Client)                             │
+│  ┌───────────┐   ┌───────────┐   ┌───────────┐                      │
+│  │  Build    │   │  Review   │   │ Visualize │   ← Three view modes │
+│  │  (Table)  │   │ (Canvas)  │   │(Dashboard)│                      │
+│  └─────┬─────┘   └─────┬─────┘   └─────┬─────┘                      │
+│        └───────────────┼───────────────┘                             │
+│                        ▼                                             │
+│              ┌─────────────────┐                                     │
+│              │  Zustand Store  │   ← Global state management        │
+│              └────────┬────────┘                                     │
+└───────────────────────┼──────────────────────────────────────────────┘
+                        │
+        ┌───────────────┼───────────────┐
+        ▼               ▼               ▼
+┌──────────────┐ ┌──────────────┐ ┌──────────────┐
+│  Next.js 15  │ │  WebSocket   │ │  PostgreSQL  │
+│  API Routes  │ │  Server (ws) │ │  + Prisma    │
+│  :3000       │ │  :3001       │ │  :5432       │
+│              │ └──────────────┘ └──────────────┘
+│  ┌─────────┐ │
+│  │Workflow │ │        ┌──────────────┐
+│  │ Worker  │─┼───────▶│    Redis     │  ← BullMQ queue (optional)
+│  └────┬────┘ │        │    :6379     │    Falls back to in-memory
+│       │      │        └──────────────┘    queue when not configured
+│       ▼      │
+│  ┌─────────┐ │        ┌──────────────┐
+│  │ Python  │─┼───────▶│   Python     │  ← Sandboxed code executor
+│  │Executor │ │        │  Executor    │
+│  └─────────┘ │        │  (FastAPI)   │
+│              │        │  :8000       │
+└──────────────┘        └──────────────┘
+```
+
+### Tech Stack
+
+| Layer | Technology |
+|-------|-----------|
+| Framework | Next.js 15 (App Router) |
+| Language | TypeScript |
+| Styling | Tailwind CSS |
+| UI Components | Radix UI + shadcn/ui |
+| Table Engine | react-data-grid (virtualized) |
+| State | Zustand |
+| Database | PostgreSQL + Prisma ORM |
+| Real-time | WebSocket (`ws`) + SSE |
+| Charts | Recharts |
+| Workflow Queue | BullMQ (Redis) / In-memory fallback |
+| Code Executor | Python 3 (FastAPI sandbox) |
+| AI Integration | DeepSeek API (OpenAI-compatible) |
+
+---
+
+## 📁 Project Structure
+
+```
+data-canvas/
+├── src/
+│   ├── app/                    # Next.js App Router
+│   │   ├── page.tsx            # Main page entry
+│   │   ├── layout.tsx          # Global layout
+│   │   └── api/                # API routes
+│   │       ├── auth/           #   Authentication
+│   │       ├── projects/       #   Project CRUD + sub-resources
+│   │       ├── execute/        #   AI / Python execution
+│   │       └── health/         #   Health check
+│   ├── components/             # React components
+│   │   ├── TableViewV2/        #   Spreadsheet engine (react-data-grid)
+│   │   ├── CanvasView.tsx      #   Canvas review mode
+│   │   ├── VisualizeView.tsx   #   Dashboard mode
+│   │   ├── visualize/          #   Chart widgets (Bar, Line, Pie, KPI, Table)
+│   │   ├── widgets/            #   Field widgets (Iframe, Image, HTML, etc.)
+│   │   └── ui/                 #   shadcn/ui base components
+│   ├── lib/                    # Core libraries
+│   │   ├── store.ts            #   Zustand global state
+│   │   ├── collaborationManager.ts  #   WebSocket collaboration
+│   │   ├── api.ts              #   API client
+│   │   └── auth.ts             #   JWT auth utilities
+│   └── types/                  # TypeScript type definitions
+├── server/                     # WebSocket server
+├── prisma/                     # Database schema & migrations
+├── docker/                     # Dockerfiles
+├── scripts/                    # Deployment & utility scripts
+├── docs/                       # Documentation
+└── ci-cd/                      # CI/CD templates
+```
+
+---
+
+## 🛠️ Development
+
+### Available Scripts
+
+| Command | Description |
+|---------|-------------|
+| `npm run dev` | Start Next.js dev server (`:3000`) |
+| `npm run dev:ws` | Start WebSocket server (`:3001`) |
+| `npm run dev:all` | Start both Next.js + WebSocket |
+| `npm run build` | Production build |
+| `npm run start` | Start production server |
+| `npm run lint` | Run ESLint |
+| `npm run check` | Quick check (TypeScript + Lint + health) |
+
+### Database Operations
+
+```bash
+# Sync schema (dev)
+npx prisma db push
+
+# Create migration (production)
+npx prisma migrate dev --name <migration-name>
+
+# Generate Prisma Client
+npx prisma generate
+
+# Visual database browser
+npx prisma studio
+```
+
+### Environment Variables
+
+| Variable | Required | Description |
+|----------|----------|-------------|
+| `DATABASE_URL` | ✅ | PostgreSQL connection string |
+| `JWT_SECRET` | ✅ | JWT signing key (App & WS must match) |
+| `NEXT_PUBLIC_WS_URL` | ✅ | WebSocket URL for clients |
+| `DEEPSEEK_API_KEY` | ❌ | AI field feature (optional) |
+| `DEEPSEEK_BASE_URL` | ❌ | AI service endpoint (optional) |
+| `PYTHON_EXECUTOR_URL` | ❌ | Python code executor (optional) |
+| `REDIS_URL` | ❌ | BullMQ for workflow jobs (optional) |
+| `ENABLE_LEGACY_AUTH` | ❌ | Enable `x-user-id` header auth (default: off, **never enable in production**) |
+
+See `.env.example` for the full template with comments.
+
+---
+
+## 📖 Documentation
+
+| Document | Description |
+|----------|-------------|
+| [CHANGELOG](./docs/CHANGELOG.md) | Version history and release notes |
+| [Docker Deployment](./docs/DOCKER_DEPLOYMENT.md) | Complete Docker deployment guide |
+| [WebSocket Deployment](./docs/WEBSOCKET_DEPLOYMENT.md) | WebSocket server setup and scaling |
+| [Scalability Analysis](./docs/SCALABILITY_ANALYSIS.md) | Architecture scalability considerations |
+| [CI/CD Guide](./ci-cd/README.md) | CI/CD pipeline configuration |
+
+---
+
+## 🚢 Deployment
+
+### Docker One-Click Deploy
+
+```bash
+# View help
+./scripts/docker-deploy.sh help
+
+# Start all services
+./scripts/docker-deploy.sh start
+
+# Stop services
+./scripts/docker-deploy.sh stop
+
+# Rebuild after code update
+./scripts/docker-deploy.sh rebuild
+
+# View logs
+./scripts/docker-deploy.sh logs
+
+# Clean up containers and images
+./scripts/docker-deploy.sh clean
+```
+
+### Production Deployment
+
+For production, use `docker-compose.prod.yml` with pre-built images. See the [Docker Deployment Guide](./docs/DOCKER_DEPLOYMENT.md) for details on:
+- Reverse proxy configuration (Nginx/Caddy)
+- SSL/TLS setup
+- Database backup strategy
+- Horizontal scaling
+
+---
+
+## 🤝 Contributing
+
+Contributions are welcome! Here's how to get started:
+
+1. **Fork** the repository
+2. **Create a branch** for your feature: `git checkout -b feature/my-feature`
+3. **Make changes** and test: `npm run check`
+4. **Commit** with a clear message
+5. **Open a Pull Request** describing your changes
+
+### Development Guidelines
+
+- Follow the existing TypeScript patterns and naming conventions
+- Run `npm run lint` before committing
+- Add tests for new API endpoints
+- Update documentation for any user-facing changes
+- Keep components focused — prefer composition over monolithic files
+
+### Reporting Issues
+
+Found a bug? Please [open an issue](https://github.com/your-org/data-canvas/issues) with:
+- Steps to reproduce
+- Expected vs actual behavior
+- Environment details (OS, Node.js version, browser)
+
+---
+
+## 🔒 Security
+
+- **Never commit** `.env` files with real secrets
+- Always set a strong random `JWT_SECRET` in production
+- Use HTTPS in production (configure via reverse proxy)
+- The legacy `x-user-id` header authentication is disabled by default; do **not** set `ENABLE_LEGACY_AUTH=true` in production
+- Rotate API keys regularly
+
+If you discover a security vulnerability, please email xuedong2020@gmail.com instead of opening a public issue.
+
+---
+
+## 📄 License
+
+This project is licensed under the [Apache License 2.0](./LICENSE).
+
+---
+
+## 🙏 Acknowledgments
+
+Built with these excellent open-source projects:
+
+- [Next.js](https://nextjs.org/) — React framework
+- [Prisma](https://www.prisma.io/) — Next-generation ORM
+- [react-data-grid](https://github.com/adazzle/react-data-grid) — Virtualized spreadsheet
+- [Recharts](https://recharts.org/) — React charting library
+- [shadcn/ui](https://ui.shadcn.com/) — Beautiful UI components
+- [Zustand](https://github.com/pmndrs/zustand) — Lightweight state management
+
+---
+
+<p align="center">
+  <strong>If you find Data Canvas useful, please ⭐ star the repo to support the project!</strong>
+</p>
+
+---
+---
+
+<p align="center">
+  <h1 align="center">📊 Data Canvas</h1>
+  <p align="center">
+    <strong>开源的多人实时协作数据管理与可视化平台</strong><br/>
+    表格编辑 · 画布审阅 · 数据看板 — 一个平台全搞定
+  </p>
+</p>
+
+## ✨ 为什么选择 Data Canvas？
+
+大多数数据工具让你三选一：表格 **或** 看板 **或** 审阅界面。Data Canvas 将三者融合到一个实时协作工作空间中，适用于：
+
+- **数据标注与清洗** — 团队在结构化数据集上协作，支持丰富的字段类型
+- **数据审阅与质检** — 画布视图逐条查看详细数据，AI 辅助校验
+- **数据分析** — 拖拽式仪表盘，支持图表、KPI 卡片和对比表
+
+### 核心功能
+
+| 功能 | 说明 |
+|------|------|
+| 🔄 **实时协作** | WebSocket 多人编辑，在线用户显示，单元格锁定，冲突检测 |
+| 📊 **三种视图** | 表格 (Build)、画布 (Review)、看板 (Visualize) — 无缝切换 |
+| 🤖 **AI 字段** | 用 LLM (DeepSeek/GPT 兼容) 或 Python 脚本自动填充字段 |
+| 📋 **表格体验** | 虚拟滚动 (1000+ 行)、多选、复制粘贴、拖拽填充、列排序冻结 |
+| 📈 **拖拽看板** | 柱状图、折线图、饼图、KPI、表格组件，可配聚合规则 |
+| 🔒 **行列级锁定** | 管理员持久锁定，编辑时临时锁定 |
+| 📤 **导入导出** | CSV/Excel/JSON 导入，CSV/JSON 导出（支持筛选） |
+| 🌐 **离线支持** | 离线编辑自动排队，重连后同步 |
+| 🐳 **一键部署** | Docker Compose 含 PostgreSQL + App + WebSocket |
+
+---
+
+## 🚀 快速开始
+
+### 方式一：Docker 部署（推荐）
+
+**前提：** 安装 [Docker Desktop](https://www.docker.com/products/docker-desktop/) 或 [OrbStack](https://orbstack.dev/)（macOS 推荐）
+
+```bash
+# 1. 克隆仓库
+git clone https://github.com/your-org/data-canvas.git
+cd data-canvas
+
+# 2. 创建环境变量文件
+cp .env.example .env
+# 编辑 .env，将 JWT_SECRET 设为安全的随机字符串
+
+# 3. 一键启动
+docker compose up -d
+
+# 4. 访问应用
+open http://localhost:3000
+```
 
 ### 方式二：本地开发
 
-**前提**：Node.js 18+、PostgreSQL 14+（或通过 Docker 运行 PostgreSQL）
+**前提：** Node.js 18+、PostgreSQL 14+
 
 ```bash
 # 1. 安装依赖
 npm install
 
-# 2. 创建环境变量文件
-cat > .env << 'EOF'
-DATABASE_URL="postgresql://postgres:postgres@localhost:5432/data_canvas"
-NEXT_PUBLIC_WS_URL=ws://localhost:3001
-JWT_SECRET=dev-only-secret-do-not-use-in-prod
-EOF
+# 2. 配置环境变量
+cp .env.example .env
 
 # 3. 启动 PostgreSQL（二选一）
 # 方式 A: Docker（推荐）
@@ -82,195 +439,135 @@ docker run -d --name data-canvas-postgres \
 # brew install postgresql@16 && brew services start postgresql@16 && createdb data_canvas
 
 # 4. 初始化数据库
-npx prisma migrate dev
+npx prisma migrate deploy
 npx prisma generate
 
-# 5. 初始化测试账号
-docker exec -i data-canvas-postgres psql -U postgres -d data_canvas < prisma/init-data.sql
-# 或本地 PostgreSQL: psql -d data_canvas < prisma/init-data.sql
+# 5. 导入测试账号
+psql -d data_canvas < prisma/init-data.sql
 
 # 6. 启动开发服务器
-npm run dev:all    # Next.js + WebSocket（协作模式）
+npm run dev:all    # Next.js + WebSocket 同时启动
 
 # 7. 访问
 open http://localhost:3000
 ```
 
+### 测试账号
+
+| 邮箱 | 密码 | 角色 |
+|------|------|------|
+| `a@test.com` | `123456` | 普通用户 |
+| `b@test.com` | `123456` | 普通用户 |
+| `c@test.com` | `123456` | 普通用户 |
+| `admin@test.com` | `admin123` | 管理员 |
+
 ---
 
-## 项目架构
+## 🏗️ 项目架构
 
 ```
-┌─────────────────────────────────────────────────────────────────┐
-│                         客户端 (浏览器)                          │
-│  ┌───────────┐  ┌───────────┐  ┌───────────┐                   │
-│  │  Build    │  │  Review   │  │ Visualize │  ← 三种视图模式     │
-│  │ (表格)    │  │ (画布)    │  │ (看板)    │                   │
-│  └─────┬─────┘  └─────┬─────┘  └─────┬─────┘                   │
-│        └───────────────┼───────────────┘                        │
-│                        ▼                                        │
-│              ┌─────────────────┐                                │
-│              │  Zustand Store  │  ← 全局状态管理                 │
-│              └────────┬────────┘                                │
-└───────────────────────┼─────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────┐
+│                         客户端（浏览器）                               │
+│  ┌───────────┐   ┌───────────┐   ┌───────────┐                      │
+│  │  Build    │   │  Review   │   │ Visualize │  ← 三种视图模式       │
+│  │  (表格)   │   │  (画布)   │   │  (看板)   │                      │
+│  └─────┬─────┘   └─────┬─────┘   └─────┬─────┘                      │
+│        └───────────────┼───────────────┘                             │
+│                        ▼                                             │
+│              ┌─────────────────┐                                     │
+│              │  Zustand Store  │  ← 全局状态管理                      │
+│              └────────┬────────┘                                     │
+└───────────────────────┼──────────────────────────────────────────────┘
                         │
         ┌───────────────┼───────────────┐
         ▼               ▼               ▼
 ┌──────────────┐ ┌──────────────┐ ┌──────────────┐
-│  Next.js     │ │  WebSocket   │ │  PostgreSQL  │
-│  API Routes  │ │  Server      │ │  Database    │
+│  Next.js 15  │ │  WebSocket   │ │  PostgreSQL  │
+│  API Routes  │ │  Server (ws) │ │  + Prisma    │
 │  :3000       │ │  :3001       │ │  :5432       │
-└──────────────┘ └──────────────┘ └──────────────┘
+│              │ └──────────────┘ └──────────────┘
+│  ┌─────────┐ │
+│  │Workflow │ │        ┌──────────────┐
+│  │ Worker  │─┼───────▶│    Redis     │  ← BullMQ 队列（可选）
+│  └────┬────┘ │        │    :6379     │    未配置时回退内存队列
+│       │      │        └──────────────┘
+│       ▼      │
+│  ┌─────────┐ │        ┌──────────────┐
+│  │ Python  │─┼───────▶│   Python     │  ← 沙箱代码执行器
+│  │Executor │ │        │  Executor    │
+│  └─────────┘ │        │  (FastAPI)   │
+│              │        │  :8000       │
+└──────────────┘        └──────────────┘
 ```
 
 ### 技术栈
 
-| 类别 | 技术 |
+| 层级 | 技术 |
 |------|------|
 | 框架 | Next.js 15 (App Router) |
 | 语言 | TypeScript |
 | 样式 | Tailwind CSS |
-| UI | Radix UI + shadcn/ui |
-| 表格 | react-data-grid（虚拟滚动） |
+| UI 组件 | Radix UI + shadcn/ui |
+| 表格引擎 | react-data-grid（虚拟滚动） |
 | 状态管理 | Zustand |
 | 数据库 | PostgreSQL + Prisma ORM |
-| 实时通信 | WebSocket (ws) |
+| 实时通信 | WebSocket (`ws`) + SSE |
 | 图表 | Recharts |
-| AI | DeepSeek API (OpenAI 兼容) |
-| 自动化 | Python3 运行时 |
+| 工作流队列 | BullMQ (Redis) / 内存队列回退 |
+| 代码执行器 | Python 3（FastAPI 沙箱） |
+| AI 集成 | DeepSeek API（OpenAI 兼容） |
 
 ---
 
-## 目录结构
+## 📁 目录结构
 
 ```
-data-canvas-app/
-│
-├── 📁 src/                      # 源代码目录
-│   ├── 📁 app/                  # Next.js App Router
-│   │   ├── 📄 page.tsx          # 主页面入口
-│   │   ├── 📄 layout.tsx        # 全局布局
-│   │   ├── 📄 globals.css       # 全局样式
-│   │   ├── 📄 ClientBody.tsx    # 客户端包装组件
-│   │   └── 📁 api/              # API 路由
-│   │       ├── 📁 auth/         #   ├── 认证 (登录)
-│   │       ├── 📁 users/        #   ├── 用户管理
-│   │       ├── 📁 projects/     #   ├── 项目 CRUD
-│   │       ├── 📁 execute/      #   ├── AI/Python 执行
-│   │       ├── 📁 init/         #   ├── 测试账号初始化
-│   │       └── 📁 health/       #   └── 健康检查
-│   │
-│   ├── 📁 components/           # React 组件
-│   │   ├── 📄 TableView.tsx     # Build 模式 - 表格视图容器
-│   │   ├── 📁 TableViewV2/      # DataGrid 核心实现
-│   │   │   ├── 📄 index.tsx           # react-data-grid 封装
-│   │   │   ├── 📄 columns.tsx         # 列定义映射
-│   │   │   ├── 📁 cells/              # 单元格渲染器
-│   │   │   ├── 📁 editors/            # 单元格编辑器
-│   │   │   └── 📁 hooks/              # 协作等 Hooks
-│   │   ├── 📄 CanvasView.tsx    # Review 模式 - 画布视图
-│   │   ├── 📄 VisualizeView.tsx # Visualize 模式 - 数据看板
-│   │   ├── 📄 Sidebar.tsx       # 侧边栏 (项目列表)
-│   │   ├── 📄 TopBar.tsx        # 顶部栏 (视图切换)
-│   │   ├── 📄 AddFieldDialog.tsx      # 添加字段弹窗
-│   │   ├── 📄 FieldConfigPanel.tsx    # 字段配置面板 (AI/Python)
-│   │   ├── 📄 FilterPopover.tsx       # 筛选弹窗
-│   │   ├── 📄 ExportDataDialog.tsx    # 导出数据弹窗
-│   │   ├── 📄 ImportDataDialog.tsx    # 导入数据弹窗
-│   │   ├── 📄 BatchExecuteDialog.tsx  # 批量执行弹窗
-│   │   ├── 📄 CollaboratorsPanel.tsx  # 协作者面板
-│   │   ├── 📄 HistoryDrawer.tsx       # 历史记录抽屉
-│   │   ├── 📁 ui/               # 基础 UI 组件 (shadcn)
-│   │   ├── 📁 visualize/        # 可视化组件
-│   │   │   ├── 📄 BarWidget.tsx       # 柱状图
-│   │   │   ├── 📄 LineWidget.tsx      # 折线图
-│   │   │   ├── 📄 PieWidget.tsx       # 饼图
-│   │   │   ├── 📄 KpiWidget.tsx       # KPI 卡片
-│   │   │   ├── 📄 TableWidget.tsx     # 数据表格
-│   │   │   └── 📄 WidgetConfigPanel.tsx # Widget 配置
-│   │   └── 📁 widgets/          # 自定义 Widget
-│   │
-│   ├── 📁 lib/                  # 核心库
-│   │   ├── 📄 store.ts          # Zustand 全局状态
-│   │   ├── 📄 api.ts            # API 请求封装
-│   │   ├── 📄 prisma.ts         # Prisma 客户端
-│   │   ├── 📄 collaborationManager.ts # WebSocket 协作管理
-│   │   ├── 📄 serverEvents.ts   # 服务端事件定义
-│   │   ├── 📄 uiBus.ts          # UI 事件总线
-│   │   ├── 📄 filterRules.ts    # 筛选规则逻辑
-│   │   ├── 📄 aggregation.ts    # 数据聚合计算
-│   │   ├── 📄 exportUtils.ts    # 导出工具函数
-│   │   └── 📄 notify.ts         # 通知工具
-│   │
-│   └── 📁 types/                # TypeScript 类型
-│       ├── 📄 index.ts          # 核心类型定义
-│       └── 📄 visualize.ts      # 可视化类型定义
-│
-├── 📁 server/                   # 服务端代码
-│   └── 📄 websocket-server.ts   # WebSocket 服务器
-│
-├── 📁 prisma/                   # 数据库
-│   ├── 📄 schema.prisma         # 数据模型定义 (唯一源头)
-│   ├── 📄 init-data.sql         # 初始数据 (测试账号)
-│   └── 📁 migrations/           # 迁移文件
-│
-├── 📁 docker/                   # Docker 配置
-│   ├── 📄 Dockerfile.app        # 主应用镜像 (含 Python)
-│   ├── 📄 Dockerfile.ws         # WebSocket 镜像
-│   └── 📄 entrypoint.sh         # 容器启动脚本
-│
-├── 📁 scripts/                  # 脚本工具
-│   ├── 📄 docker-deploy.sh      # Docker 一键部署
-│   ├── 📄 migrate-data.sh       # 数据迁移工具
-│   ├── 📄 quick-check.sh        # 代码快速检查
-│   └── 📄 deploy-check.sh       # 部署前检查
-│
-├── 📁 ci-cd/                    # CI/CD 配置模板
-│   ├── 📄 README.md             # CI/CD 使用说明
-│   ├── 📄 github-actions.yml    # GitHub Actions
-│   ├── 📄 gitlab-ci.yml         # GitLab CI
-│   └── 📄 Jenkinsfile           # Jenkins Pipeline
-│
-├── 📁 docs/                     # 文档
-│   ├── 📄 CHANGELOG.md          # 版本更新日志
-│   ├── 📄 DOCKER_DEPLOYMENT.md  # Docker 部署指南
-│   ├── 📄 WEBSOCKET_DEPLOYMENT.md # WebSocket 部署指南
-│   └── 📄 SCALABILITY_ANALYSIS.md # 扩展性分析
-│
-├── 📁 stress-test/              # 压力测试
-│   ├── 📁 k6/                   # k6 负载测试
-│   ├── 📁 artillery/            # Artillery 测试
-│   └── 📁 websocket/            # WebSocket 压测
-│
-├── 📁 public/                   # 静态资源
-│
-├── 📄 docker-compose.yml        # Docker Compose 配置
-├── 📄 docker-compose.prod.yml   # 生产环境配置
-├── 📄 .env.example              # 环境变量模板
-├── 📄 .env.docker               # Docker 测试配置
-├── 📄 package.json              # 项目依赖
-├── 📄 tsconfig.json             # TypeScript 配置
-├── 📄 tailwind.config.ts        # Tailwind 配置
-├── 📄 next.config.js            # Next.js 配置
-└── 📄 biome.json                # 代码格式化配置
+data-canvas/
+├── src/
+│   ├── app/                    # Next.js App Router
+│   │   ├── page.tsx            # 主页面入口
+│   │   ├── layout.tsx          # 全局布局
+│   │   └── api/                # API 路由
+│   │       ├── auth/           #   认证（登录/注册/Token）
+│   │       ├── projects/       #   项目 CRUD + 子资源
+│   │       ├── execute/        #   AI / Python 执行
+│   │       └── health/         #   健康检查
+│   ├── components/             # React 组件
+│   │   ├── TableViewV2/        #   表格引擎（react-data-grid 封装）
+│   │   ├── CanvasView.tsx      #   画布审阅模式
+│   │   ├── VisualizeView.tsx   #   数据看板模式
+│   │   ├── visualize/          #   图表组件（柱/线/饼/KPI/表格）
+│   │   ├── widgets/            #   字段组件（Iframe/图片/HTML 等）
+│   │   └── ui/                 #   shadcn/ui 基础组件
+│   ├── lib/                    # 核心库
+│   │   ├── store.ts            #   Zustand 全局状态
+│   │   ├── collaborationManager.ts  #   WebSocket 协作管理
+│   │   ├── api.ts              #   API 客户端封装
+│   │   └── auth.ts             #   JWT 认证工具
+│   └── types/                  # TypeScript 类型定义
+├── server/                     # WebSocket 服务端
+├── prisma/                     # 数据库 Schema & 迁移
+├── docker/                     # Docker 配置
+├── scripts/                    # 部署与工具脚本
+├── docs/                       # 文档
+└── ci-cd/                      # CI/CD 模板
 ```
 
 ---
 
-## 开发指南
+## 🛠️ 开发指南
 
 ### npm 脚本
 
 | 命令 | 说明 |
 |------|------|
-| `npm run dev` | 启动 Next.js 开发服务器 (localhost:3000) |
-| `npm run dev:ws` | 启动 WebSocket 服务器 (localhost:3001) |
+| `npm run dev` | 启动 Next.js 开发服务器 (`:3000`) |
+| `npm run dev:ws` | 启动 WebSocket 服务器 (`:3001`) |
 | `npm run dev:all` | 同时启动 Next.js + WebSocket |
 | `npm run build` | 生产构建 |
 | `npm run start` | 启动生产服务器 |
 | `npm run lint` | ESLint 代码检查 |
-| `npm run check` | 快速检查 (TypeScript + Lint + 服务状态) |
-| `npm run check:full` | 完整部署检查 |
+| `npm run check` | 快速检查（TypeScript + Lint + 服务状态） |
 
 ### 数据库操作
 
@@ -290,23 +587,34 @@ npx prisma studio
 
 ### 环境变量
 
-```bash
-# .env 必需配置
+| 变量 | 必需 | 说明 |
+|------|------|------|
+| `DATABASE_URL` | ✅ | PostgreSQL 连接字符串 |
+| `JWT_SECRET` | ✅ | JWT 签名密钥（App 和 WS 必须相同） |
+| `NEXT_PUBLIC_WS_URL` | ✅ | WebSocket 客户端连接地址 |
+| `DEEPSEEK_API_KEY` | ❌ | AI 字段功能（可选） |
+| `DEEPSEEK_BASE_URL` | ❌ | AI 服务端点（可选） |
+| `PYTHON_EXECUTOR_URL` | ❌ | Python 代码执行器（可选） |
+| `REDIS_URL` | ❌ | BullMQ 工作流队列（可选） |
+| `ENABLE_LEGACY_AUTH` | ❌ | 启用 `x-user-id` 请求头认证（默认关闭，**生产环境禁止启用**） |
 
-# 数据库连接
-DATABASE_URL="postgresql://postgres:postgres@localhost:5432/data_canvas"
-
-# WebSocket 地址（客户端连接）
-NEXT_PUBLIC_WS_URL=ws://localhost:3001
-
-# AI 服务（可选，用于 AI 字段）
-DEEPSEEK_API_KEY=your-api-key
-DEEPSEEK_BASE_URL=https://api.deepseek.com
-```
+完整模板和注释见 `.env.example`。
 
 ---
 
-## 部署指南
+## 📖 更多文档
+
+| 文档 | 说明 |
+|------|------|
+| [CHANGELOG](./docs/CHANGELOG.md) | 版本更新日志 |
+| [Docker 部署](./docs/DOCKER_DEPLOYMENT.md) | Docker 完整部署指南 |
+| [WebSocket 部署](./docs/WEBSOCKET_DEPLOYMENT.md) | WebSocket 服务配置与扩展 |
+| [扩展性分析](./docs/SCALABILITY_ANALYSIS.md) | 架构扩展性评估 |
+| [CI/CD 指南](./ci-cd/README.md) | CI/CD 流水线配置 |
+
+---
+
+## 🚢 部署
 
 ### Docker 一键部署
 
@@ -326,225 +634,78 @@ DEEPSEEK_BASE_URL=https://api.deepseek.com
 # 查看日志
 ./scripts/docker-deploy.sh logs
 
-# 查看状态
-./scripts/docker-deploy.sh status
-
 # 清理容器和镜像
 ./scripts/docker-deploy.sh clean
 ```
 
 ### 生产部署
 
-详见 [Docker 部署文档](./docs/DOCKER_DEPLOYMENT.md)
+生产环境使用 `docker-compose.prod.yml` 配合预构建镜像。详见 [Docker 部署文档](./docs/DOCKER_DEPLOYMENT.md)，涵盖：
+- 反向代理配置（Nginx/Caddy）
+- SSL/TLS 设置
+- 数据库备份策略
+- 水平扩展方案
 
 ---
 
-## 脚本说明
+## 🤝 参与贡献
 
-### scripts/docker-deploy.sh
+欢迎贡献代码！以下是参与方式：
 
-Docker 一键部署脚本，封装了常用的 Docker Compose 操作。
+1. **Fork** 本仓库
+2. **创建分支**：`git checkout -b feature/my-feature`
+3. **修改并测试**：`npm run check`
+4. **提交**：写清晰的 commit message
+5. **发起 Pull Request**：描述你的修改
 
-```bash
-./scripts/docker-deploy.sh <命令>
+### 开发规范
 
-命令:
-  start     构建并启动所有服务
-  stop      停止所有服务
-  restart   重启服务
-  rebuild   重新构建镜像并启动
-  logs      查看服务日志
-  status    查看服务状态
-  clean     清理容器和镜像
-  migrate   迁移本地数据到 Docker
-```
+- 遵循项目已有的 TypeScript 模式和命名约定
+- 提交前运行 `npm run lint`
+- 新增 API 端点需要添加测试
+- 用户可见的变更需更新文档
+- 保持组件单一职责，优先组合而非巨型文件
 
-### scripts/migrate-data.sh
+### 报告问题
 
-数据迁移工具，用于将本地 PostgreSQL 数据迁移到 Docker 容器。
-
-```bash
-./scripts/migrate-data.sh <命令>
-
-命令:
-  export    从本地数据库导出数据
-  import    将备份导入到 Docker 容器
-  migrate   完整迁移（export + import）
-  list      列出可用的备份文件
-```
-
-### scripts/quick-check.sh
-
-开发时的快速检查脚本，验证代码和服务状态。
-
-```bash
-./scripts/quick-check.sh
-
-# 执行内容:
-# 1. TypeScript 类型检查
-# 2. ESLint 代码检查
-# 3. 清理缓存
-# 4. 启动开发服务器并检查健康状态
-```
-
-### scripts/deploy-check.sh
-
-部署前的完整检查脚本。
-
-```bash
-./scripts/deploy-check.sh
-
-# 执行内容:
-# 1. 依赖安装检查
-# 2. Prisma Client 生成
-# 3. TypeScript 编译检查
-# 4. 生产构建测试
-```
+发现 Bug？请 [提交 Issue](https://github.com/your-org/data-canvas/issues) 并附上：
+- 复现步骤
+- 期望行为 vs 实际行为
+- 环境信息（操作系统、Node.js 版本、浏览器）
 
 ---
 
-## 核心功能
+## 🔒 安全建议
 
-### 三种视图模式
+- **不要提交** `.env` 文件到版本控制
+- 生产环境务必使用强随机 `JWT_SECRET`
+- 生产环境配置 HTTPS（通过反向代理）
+- 旧版 `x-user-id` 请求头认证已默认禁用；生产环境**不要**设置 `ENABLE_LEGACY_AUTH=true`
+- 定期轮换 API 密钥
 
-| 模式 | 说明 | 核心技术 |
-|------|------|---------|
-| **Build** | 表格编辑，数据录入，批量操作 | react-data-grid（虚拟滚动） |
-| **Review** | 单条数据详细查看，字段配置，AI 设置 | react-grid-layout |
-| **Visualize** | 数据看板，图表分析，Widget 配置 | Recharts |
-
-### Build 模式功能
-
-| 功能 | 说明 |
-|------|------|
-| 虚拟滚动 | 支持大量数据（1000+ 行）流畅滚动 |
-| 列拖拽排序 | 拖动列头调整字段顺序 |
-| 列冻结 | 置顶字段固定在左侧 |
-| 多单元格选择 | Shift+点击范围选，Cmd+点击多选 |
-| 批量复制粘贴 | Cmd+C/V，支持 Excel 格式 |
-| 批量删除 | Delete 键清空选中单元格 |
-| 拖拽填充 | 下拉填充相同值 |
-| 实时协作 | 他人编辑位置高亮显示 |
-
-### 字段类型
-
-| 类型 | 说明 |
-|------|------|
-| text | 单行文本 |
-| textarea | 多行文本 |
-| markdown | Markdown 富文本 |
-| number | 数字 |
-| select | 单选 |
-| multi-select | 多选 |
-| url | 链接 |
-| image | 图片 URL |
-| video | 视频 URL |
-| iframe | 嵌入网页 |
-| json | JSON 数据 |
-
-### 字段自动化工具
-
-| 工具 | 说明 |
-|------|------|
-| user-input | 手动输入 |
-| ai-llm | AI 大模型（DeepSeek/GPT） |
-| python-code | Python 脚本执行 |
-
-### 实时协作
-
-- WebSocket 实时同步
-- 在线用户显示
-- 单元格编辑锁定
-- 冲突检测提示
+如发现安全漏洞，请发送邮件至 xuedong2020@gmail.com，而非公开提交 Issue。
 
 ---
 
-## 更多文档
+## 📄 开源协议
 
-| 文档 | 说明 |
-|------|------|
-| [CHANGELOG.md](./docs/CHANGELOG.md) | 版本更新日志 |
-| [DOCKER_DEPLOYMENT.md](./docs/DOCKER_DEPLOYMENT.md) | Docker 部署完整指南 |
-| [WEBSOCKET_DEPLOYMENT.md](./docs/WEBSOCKET_DEPLOYMENT.md) | WebSocket 部署指南 |
-| [SCALABILITY_ANALYSIS.md](./docs/SCALABILITY_ANALYSIS.md) | 扩展性分析 |
-| [ci-cd/README.md](./ci-cd/README.md) | CI/CD 配置指南 |
+本项目基于 [Apache License 2.0](./LICENSE) 开源。
 
 ---
 
-## 问题排查
+## 🙏 致谢
 
-### 常见问题
+本项目基于以下优秀开源项目构建：
 
-**Q: Docker 启动后无法访问？**
-```bash
-# 查看容器状态
-docker compose ps
-
-# 查看日志
-docker compose logs -f app
-```
-
-**Q: 数据库连接失败？**
-```bash
-# 检查 PostgreSQL 是否运行
-docker compose ps postgres
-
-# 检查 DATABASE_URL 配置
-cat .env | grep DATABASE
-```
-
-**Q: WebSocket 连接失败（Authentication failed 1008）？**
-```bash
-# 原因: App 和 WebSocket 服务的 JWT_SECRET 必须相同
-# 检查 docker-compose.yml 中两个服务的 JWT_SECRET 配置是否一致
-
-# 查看 WebSocket 日志
-docker logs data-canvas-ws --tail 20
-
-# 确保 .env 中配置了 JWT_SECRET
-cat .env | grep JWT_SECRET
-```
-
-**Q: 登录时报 500 Internal Server Error？**
-```bash
-# 原因: 生产环境必须配置 JWT_SECRET
-# 检查日志确认
-docker logs data-canvas-app | grep -i "jwt"
-
-# 解决: 在 .env 中添加
-# JWT_SECRET=your-secure-jwt-secret-key
-```
-
-**Q: WebSocket 服务启动失败（Cannot find module 'ws'）？**
-```bash
-# 原因: Docker 镜像构建时缺少运行时依赖
-# 解决: 重新构建镜像
-docker compose build websocket --no-cache
-docker compose up -d websocket
-```
-
-**Q: 如何重置所有数据？**
-```bash
-# Docker 方式
-docker compose down -v
-./scripts/docker-deploy.sh start
-
-# 本地方式
-npx prisma migrate reset
-```
-
-### 环境变量说明
-
-| 变量 | 必需 | 说明 |
-|------|------|------|
-| `DATABASE_URL` | ✅ | PostgreSQL 连接字符串 |
-| `JWT_SECRET` | ✅ | JWT 签名密钥（App 和 WS 必须相同） |
-| `NEXT_PUBLIC_WS_URL` | ✅ | WebSocket 服务地址 |
-| `DEEPSEEK_API_KEY` | ❌ | AI 字段功能（可选） |
-| `DEEPSEEK_BASE_URL` | ❌ | AI 服务地址（可选） |
+- [Next.js](https://nextjs.org/) — React 全栈框架
+- [Prisma](https://www.prisma.io/) — 下一代 ORM
+- [react-data-grid](https://github.com/adazzle/react-data-grid) — 虚拟化表格引擎
+- [Recharts](https://recharts.org/) — React 图表库
+- [shadcn/ui](https://ui.shadcn.com/) — 精美 UI 组件
+- [Zustand](https://github.com/pmndrs/zustand) — 轻量状态管理
 
 ---
 
-## License
-
-Private - 仅供内部使用
+<p align="center">
+  <strong>如果 Data Canvas 对你有帮助，请 ⭐ Star 支持一下！</strong>
+</p>

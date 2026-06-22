@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
-import { getAuthenticatedUserId } from '@/lib/auth'
+import { getAuthenticatedUserId, checkEditPermission } from '@/lib/auth'
 import type { FieldDefinition, DataRow, ViewConfig, ProjectMember, HistoryEntry } from '@/types'
 import { projectEventBus } from '@/lib/serverEvents'
 import { Prisma } from '@prisma/client'
@@ -105,6 +105,12 @@ export async function PATCH(
     
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    // IDOR 防护：验证用户是否有编辑此项目的权限
+    const canEdit = await checkEditPermission(userId, id)
+    if (!canEdit) {
+      return NextResponse.json({ error: 'Access denied' }, { status: 403 })
     }
 
     const body = await request.json()

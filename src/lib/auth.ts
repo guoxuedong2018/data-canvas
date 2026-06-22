@@ -225,26 +225,27 @@ export async function authenticateRequest(request: Request): Promise<{
     return { authenticated: true, userId: user.id, user };
   }
   
-  // 方式2: x-user-id header (兼容模式，仅开发/预发环境)
-  // 正式环境通过 DISABLE_LEGACY_AUTH=true 禁用
+  // 方式2: x-user-id header (旧版兼容模式，默认禁用)
+  // 仅当显式设置 ENABLE_LEGACY_AUTH=true 时才启用（如内部测试环境）
+  // 生产环境绝不应启用此模式——任何客户端可伪造 x-user-id 绕过认证
+  const enableLegacyAuth = process.env.ENABLE_LEGACY_AUTH === 'true';
   const userId = request.headers.get('x-user-id');
   if (userId) {
-    const disableLegacyAuth = process.env.DISABLE_LEGACY_AUTH === 'true';
-    if (disableLegacyAuth) {
-      console.warn('[Security] x-user-id header rejected - DISABLE_LEGACY_AUTH is enabled');
-      return { authenticated: false, error: 'x-user-id authentication is disabled' };
+    if (!enableLegacyAuth) {
+      console.warn('[Security] x-user-id header rejected — ENABLE_LEGACY_AUTH is not set');
+      return { authenticated: false, error: 'x-user-id authentication is disabled. Use Bearer token.' };
     }
-    
-    // 开发环境：验证用户是否存在
+
+    // 旧版模式：验证用户是否存在
     const user = await prisma.user.findUnique({
       where: { id: userId },
       select: { id: true, email: true, name: true, isAdmin: true }
     });
-    
+
     if (!user) {
       return { authenticated: false, error: 'User not found' };
     }
-    
+
     return { authenticated: true, userId: user.id, user };
   }
   
@@ -367,10 +368,10 @@ export function getAuthenticatedUserId(request: { headers: { get(name: string): 
     }
   }
   
-  // 兼容旧版 x-user-id header（仅开发/预发环境）
-  // 正式环境通过 DISABLE_LEGACY_AUTH=true 禁用
-  const disableLegacyAuth = process.env.DISABLE_LEGACY_AUTH === 'true';
-  if (!disableLegacyAuth) {
+  // 兼容旧版 x-user-id header（默认禁用，需显式 ENABLE_LEGACY_AUTH=true）
+  // 生产环境绝不应启用——任何客户端可伪造 x-user-id 绕过认证
+  const enableLegacyAuth = process.env.ENABLE_LEGACY_AUTH === 'true';
+  if (enableLegacyAuth) {
     const userId = request.headers.get('x-user-id');
     if (userId) {
       return userId;
