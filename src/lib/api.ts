@@ -1,5 +1,7 @@
 // API Client for database operations
 
+import type { Workflow, WorkflowJobAccepted } from '@/types'
+
 const BASE_URL = '/api'
 
 // Token 存储 key
@@ -632,3 +634,88 @@ export const apiKeyApi = {
   delete: (keyId: string) =>
     request<void>(`/v1/auth/keys/${keyId}`, { method: 'DELETE' }),
 }
+
+// ============= 工作流 API =============
+export const workflowApi = {
+  getAll: (projectId: string) =>
+    request<Workflow[]>(`/projects/${projectId}/workflows`),
+
+  getById: (projectId: string, workflowId: string) =>
+    request<Workflow>(`/projects/${projectId}/workflows/${workflowId}`),
+
+  create: (projectId: string, data: { name: string; description?: string; config?: Record<string, unknown> }) =>
+    request<Workflow>(`/projects/${projectId}/workflows`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  update: (projectId: string, workflowId: string, data: { name?: string; description?: string; config?: Record<string, unknown>; status?: string }) =>
+    request<Workflow>(`/projects/${projectId}/workflows/${workflowId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
+  delete: (projectId: string, workflowId: string) =>
+    request<void>(`/projects/${projectId}/workflows/${workflowId}`, {
+      method: 'DELETE',
+    }),
+
+  // 单行触发 —— 202 立即返回，结果经 SSE cells-batch-updated 推送
+  executeRow: (projectId: string, workflowId: string, rowId: string, buttonFieldId: string) =>
+    request<WorkflowJobAccepted>(
+      `/projects/${projectId}/workflows/${workflowId}/execute-row`, {
+        method: 'POST',
+        body: JSON.stringify({ rowId, buttonFieldId }),
+      }
+    ),
+
+  cancelJob: (projectId: string, workflowId: string, rowId: string, buttonFieldId: string) =>
+    request<{ cancelled: boolean; jobId: string }>(
+      `/projects/${projectId}/workflows/${workflowId}/cancel-job`, {
+        method: 'POST',
+        body: JSON.stringify({ rowId, buttonFieldId }),
+      }
+    ),
+
+  // 批量执行：batchId 为本次请求关联 ID，以 total>0 判断是否实际入队
+  batchExecuteRow: (projectId: string, workflowId: string, buttonFieldId: string, rowIds: string[]) =>
+    request<{ batchId: string; enqueued: string[]; skipped: string[]; invalid: string[]; conflict: string[]; total: number }>(
+      `/projects/${projectId}/workflows/${workflowId}/batch-execute-row`, {
+        method: 'POST',
+        body: JSON.stringify({ buttonFieldId, rowIds }),
+      }
+    ),
+
+  batchCancel: (projectId: string, workflowId: string, batchId: string) =>
+    request<{ batchId: string; cancelled: number; stillRunning: number }>(
+      `/projects/${projectId}/workflows/${workflowId}/batch-cancel`, {
+        method: 'POST',
+        body: JSON.stringify({ batchId }),
+      }
+    ),
+
+  getActiveBatches: (projectId: string) =>
+    request<{
+      batches: Array<{
+        batchId: string
+        buttonFieldId: string
+        workflowId: string
+        triggeredBy: string | null
+        startedAt: string
+        total: number
+        completed: number
+        failed: number
+        running: number
+      }>
+    }>(`/projects/${projectId}/workflow-batches?active=true`),
+}
+
+// ============= Python 调试 API（工作流调试面板）=============
+export const pythonApi = {
+  // 独立调试运行：原始 key-value 输入 → outputs（未配置执行器时走 mock）
+  debugRun: (params: { code: string; inputs: Record<string, string>; timeout?: number }) =>
+    request<{ success: boolean; outputs?: Record<string, unknown>; error?: string; duration?: number }>(
+      '/execute/python/debug',
+      { method: 'POST', body: JSON.stringify(params) },
+    ),
+};
