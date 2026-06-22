@@ -79,11 +79,17 @@ export async function processWorkflowJob(data: QueueJobData, ctx: JobContext): P
   const outputMapping = (job.outputMapping as unknown as MappingItem[]) ?? [];
 
   try {
-    // 置 running
-    await prisma.workflowJob.update({
-      where: { id: job.id },
+    // 置 running — 条件更新防止 TOCTOU 竞态：
+    // 如果在 findUnique 检查后、此处之前 job 被 cancel-job 设为 cancelled，
+    // 条件 WHERE status IN ('pending','running') 会阻止覆写，避免已取消的 job 被执行
+    const transitionResult = await prisma.workflowJob.updateMany({
+      where: { id: job.id, status: { in: ['pending', 'running'] } },
       data: { status: 'running', attempts: ctx.attemptsMade, startedAt: job.startedAt ?? new Date() },
     });
+    if (transitionResult.count === 0) {
+      // job 已被取消或完成，放弃执行
+      return;
+    }
     await prisma.cellData.upsert({
       where: { rowId_fieldId: { rowId: job.rowId, fieldId: job.buttonFieldId } },
       update: { value: 'running' },

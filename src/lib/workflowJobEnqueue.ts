@@ -189,9 +189,19 @@ export async function enqueueWorkflowJobs(params: EnqueueParams): Promise<Enqueu
   // 6. 推入队列引擎（事务提交后；调度由队列负责）
   if (enqueued.length > 0) {
     const queue = await getWorkflowQueue();
-    await Promise.all(
-      enqueued.map((e) => queue.enqueue({ workflowJobId: e.jobId }, { jobId: e.jobId })),
-    );
+    try {
+      await Promise.all(
+        enqueued.map((e) => queue.enqueue({ workflowJobId: e.jobId }, { jobId: e.jobId })),
+      );
+    } catch (enqueueError) {
+      // 事务已提交（DB 有 pending job），但队列未收到。
+      // 不抛错：bootstrap.ts 的 reconcileJobs() 会在下次启动时自动补入。
+      console.error(
+        `[enqueueWorkflowJobs] 队列 enqueue 失败（${enqueued.length} 个 job），` +
+        `DB 状态为 pending，将在 worker 重启时由 reconcileJobs 自动恢复。`,
+        enqueueError,
+      );
+    }
 
     // 一次性广播 queued 状态
     const queuedPayload = createCellBatchUpdatePayload(

@@ -120,6 +120,32 @@ export async function DELETE(request: NextRequest, { params }: Params) {
       return NextResponse.json({ error: 'Workflow not found' }, { status: 404 })
     }
 
+    // 删除前清理活跃 job：取消 pending/running job 并重置按钮 cell
+    // 避免级联删除 WorkflowJob 后按钮 cell 永远卡在 queued/running
+    const activeJobs = await prisma.workflowJob.findMany({
+      where: { workflowId: wfId, status: { in: ['pending', 'running'] } },
+      select: { id: true, rowId: true, buttonFieldId: true },
+    })
+
+    if (activeJobs.length > 0) {
+      const activeJobIds = activeJobs.map(j => j.id)
+      // 批量取消活跃 job
+      await prisma.workflowJob.updateMany({
+        where: { id: { in: activeJobIds } },
+        data: { status: 'cancelled' },
+      })
+      // 重置按钮 cell 为 idle（按 rowId+fieldId 去重）
+      const cellKeys = [...new Map(activeJobs.map(j => [`${j.rowId}:${j.buttonFieldId}`, j])).values()]
+      await Promise.all(
+        cellKeys.map(j =>
+          prisma.cellData.updateMany({
+            where: { rowId: j.rowId, fieldId: j.buttonFieldId },
+            data: { value: 'idle' },
+          })
+        )
+      )
+    }
+
     await prisma.workflow.delete({ where: { id: wfId } })
 
     return NextResponse.json({ success: true })
