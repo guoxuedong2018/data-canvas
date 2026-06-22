@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
-import { getAuthenticatedUserId } from '@/lib/auth'
+import { getAuthenticatedUserId, checkEditPermission } from '@/lib/auth'
 import { projectEventBus } from '@/lib/serverEvents'
 import { invalidateProjectCache } from '@/lib/projectCache'
 
@@ -18,9 +18,15 @@ export async function POST(
   try {
     const { id: projectId } = await params
     const userId = getAuthenticatedUserId(request)
-    
+
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    // IDOR 防护：验证用户是否有编辑此项目的权限
+    const canEdit = await checkEditPermission(userId, projectId)
+    if (!canEdit) {
+      return NextResponse.json({ error: 'Access denied' }, { status: 403 })
     }
 
     const body = await request.json()
@@ -145,11 +151,25 @@ export async function DELETE(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
+    // IDOR 防护：验证用户是否有编辑此项目的权限
+    const canEdit = await checkEditPermission(userId, projectId)
+    if (!canEdit) {
+      return NextResponse.json({ error: 'Access denied' }, { status: 403 })
+    }
+
     const { searchParams } = new URL(request.url)
     const fieldId = searchParams.get('fieldId')
 
     if (!fieldId) {
       return NextResponse.json({ error: 'fieldId is required' }, { status: 400 })
+    }
+
+    // 跨项目 IDOR 防护：验证字段属于当前项目
+    const field = await prisma.field.findFirst({
+      where: { id: fieldId, projectId }
+    })
+    if (!field) {
+      return NextResponse.json({ error: 'Field not found in this project' }, { status: 404 })
     }
 
     // 先删除关联的单元格数据（因为外键约束）
@@ -281,9 +301,15 @@ export async function PATCH(
   try {
     const { id: projectId } = await params
     const userId = getAuthenticatedUserId(request)
-    
+
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    // IDOR 防护：验证用户是否有编辑此项目的权限
+    const canEdit = await checkEditPermission(userId, projectId)
+    if (!canEdit) {
+      return NextResponse.json({ error: 'Access denied' }, { status: 403 })
     }
 
     const body = await request.json()

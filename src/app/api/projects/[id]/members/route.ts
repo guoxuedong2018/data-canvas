@@ -43,6 +43,15 @@ export async function POST(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
+    // IDOR 防护：只有 Owner 或 Admin 才能添加成员
+    const isOwner = await checkOwnerPermission(userId, projectId);
+    if (!isOwner) {
+      return NextResponse.json(
+        { error: 'Only project owners can add members' },
+        { status: 403 }
+      );
+    }
+
     const body = await request.json()
     const { userEmail, role = 'editor' } = body
 
