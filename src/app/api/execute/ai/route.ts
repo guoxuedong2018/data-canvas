@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import OpenAI from 'openai'
 import { prisma } from '@/lib/prisma'
-import { getAuthenticatedUserId } from '@/lib/auth'
+import { getAuthenticatedUserId, checkEditPermission } from '@/lib/auth'
 
 // DeepSeek API 配置（使用 OpenAI SDK 兼容方式）
 const getOpenAIClient = () => {
@@ -57,6 +57,12 @@ export async function POST(request: NextRequest) {
 
     if (!projectId || !fieldId || !rowIds?.length || !config) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
+    }
+
+    // IDOR 防护：验证用户是否有编辑此项目的权限
+    const canEdit = await checkEditPermission(userId, projectId)
+    if (!canEdit) {
+      return NextResponse.json({ error: 'Access denied' }, { status: 403 })
     }
 
     // 获取项目数据，包含所有字段和指定行的单元格

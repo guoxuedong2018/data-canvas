@@ -104,7 +104,7 @@ export function IframeWidget({ fieldName, value, onChange }: IframeWidgetProps) 
               className="h-full border-0"
               style={{ minWidth: '375px', width: '100%' }}
               title={fieldName}
-              sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-downloads"
+              sandbox="allow-scripts allow-forms allow-popups allow-modals"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
               loading="lazy"
             />
