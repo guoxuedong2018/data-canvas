@@ -332,7 +332,7 @@ Found a bug? Please [open an issue](https://github.com/your-org/data-canvas/issu
 - The legacy `x-user-id` header authentication is disabled by default; do **not** set `ENABLE_LEGACY_AUTH=true` in production
 - Rotate API keys regularly
 
-If you discover a security vulnerability, please email security@your-org.com instead of opening a public issue.
+If you discover a security vulnerability, please email xuedong2020@gmail.com instead of opening a public issue.
 
 ---
 
