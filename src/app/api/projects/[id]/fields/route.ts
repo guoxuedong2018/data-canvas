@@ -164,6 +164,14 @@ export async function DELETE(
       return NextResponse.json({ error: 'fieldId is required' }, { status: 400 })
     }
 
+    // 跨项目 IDOR 防护：验证字段属于当前项目
+    const field = await prisma.field.findFirst({
+      where: { id: fieldId, projectId }
+    })
+    if (!field) {
+      return NextResponse.json({ error: 'Field not found in this project' }, { status: 404 })
+    }
+
     // 先删除关联的单元格数据（因为外键约束）
     await prisma.cellData.deleteMany({
       where: { fieldId }

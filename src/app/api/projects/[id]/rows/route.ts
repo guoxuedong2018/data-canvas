@@ -235,13 +235,13 @@ export async function DELETE(
       return NextResponse.json({ error: 'rowId is required' }, { status: 400 })
     }
 
-    // 检查行是否存在
-    const row = await prisma.row.findUnique({
-      where: { id: rowId }
+    // 跨项目 IDOR 防护：验证行属于当前项目
+    const row = await prisma.row.findFirst({
+      where: { id: rowId, projectId }
     })
 
     if (!row) {
-      // 行不存在，可能已被删除，静默返回成功
+      // 行不存在或不属于此项目，静默返回成功（避免信息泄漏）
       return NextResponse.json({ success: true, skipped: true })
     }
 
