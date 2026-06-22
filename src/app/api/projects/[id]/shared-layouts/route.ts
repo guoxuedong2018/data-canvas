@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import { getAuthenticatedUserId } from '@/lib/auth';
+import { getAuthenticatedUserId, checkProjectAccess, checkEditPermission } from '@/lib/auth';
 
 // GET: 获取项目所有共享布局
 export async function GET(
@@ -12,6 +12,12 @@ export async function GET(
 
   if (!userId) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  // IDOR 防护：验证用户是否有权访问此项目
+  const { hasAccess } = await checkProjectAccess(userId, projectId);
+  if (!hasAccess) {
+    return NextResponse.json({ error: 'Access denied' }, { status: 403 });
   }
 
   try {
@@ -37,6 +43,12 @@ export async function POST(
 
   if (!userId) {
     return NextResponse.json({ error: 'User ID required' }, { status: 401 });
+  }
+
+  // IDOR 防护：验证用户是否有编辑此项目的权限
+  const canEdit = await checkEditPermission(userId, projectId);
+  if (!canEdit) {
+    return NextResponse.json({ error: 'Access denied' }, { status: 403 });
   }
 
   try {
@@ -90,6 +102,12 @@ export async function DELETE(
 
   if (!userId) {
     return NextResponse.json({ error: 'User ID required' }, { status: 401 });
+  }
+
+  // IDOR 防护：验证用户是否有编辑此项目的权限
+  const canEdit = await checkEditPermission(userId, projectId);
+  if (!canEdit) {
+    return NextResponse.json({ error: 'Access denied' }, { status: 403 });
   }
 
   try {

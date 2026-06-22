@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
-import { getAuthenticatedUserId } from '@/lib/auth'
+import { getAuthenticatedUserId, checkEditPermission } from '@/lib/auth'
 import { projectEventBus } from '@/lib/serverEvents'
 
 // 批量更新单元格数据 - 优化版：使用原生 SQL 批量 upsert
@@ -14,6 +14,12 @@ export async function PATCH(
     
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    // IDOR 防护：验证用户是否有编辑此项目的权限
+    const canEdit = await checkEditPermission(userId, projectId)
+    if (!canEdit) {
+      return NextResponse.json({ error: 'Access denied' }, { status: 403 })
     }
 
     const body = await request.json()

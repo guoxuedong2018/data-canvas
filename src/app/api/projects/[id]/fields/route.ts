@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
-import { getAuthenticatedUserId } from '@/lib/auth'
+import { getAuthenticatedUserId, checkEditPermission } from '@/lib/auth'
 import { projectEventBus } from '@/lib/serverEvents'
 import { invalidateProjectCache } from '@/lib/projectCache'
 
@@ -18,9 +18,15 @@ export async function POST(
   try {
     const { id: projectId } = await params
     const userId = getAuthenticatedUserId(request)
-    
+
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    // IDOR 防护：验证用户是否有编辑此项目的权限
+    const canEdit = await checkEditPermission(userId, projectId)
+    if (!canEdit) {
+      return NextResponse.json({ error: 'Access denied' }, { status: 403 })
     }
 
     const body = await request.json()
@@ -143,6 +149,12 @@ export async function DELETE(
     
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    // IDOR 防护：验证用户是否有编辑此项目的权限
+    const canEdit = await checkEditPermission(userId, projectId)
+    if (!canEdit) {
+      return NextResponse.json({ error: 'Access denied' }, { status: 403 })
     }
 
     const { searchParams } = new URL(request.url)
@@ -281,9 +293,15 @@ export async function PATCH(
   try {
     const { id: projectId } = await params
     const userId = getAuthenticatedUserId(request)
-    
+
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+
+    // IDOR 防护：验证用户是否有编辑此项目的权限
+    const canEdit = await checkEditPermission(userId, projectId)
+    if (!canEdit) {
+      return NextResponse.json({ error: 'Access denied' }, { status: 403 })
     }
 
     const body = await request.json()
