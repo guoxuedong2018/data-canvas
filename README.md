@@ -67,7 +67,7 @@ open http://localhost:3000
 
 ### Option 2: Local Development
 
-**Prerequisites:** Node.js 18+, PostgreSQL 14+
+**Prerequisites:** Node.js 20 LTS (recommended), PostgreSQL 14+
 
 ```bash
 # 1. Install dependencies
@@ -100,6 +100,8 @@ npm run dev:all
 # 7. Open
 open http://localhost:3000
 ```
+
+> **⚠️ Order matters:** make sure step 1 (`npm install`) completes **successfully** before running any `npx prisma ...` command. If dependencies are missing, `npx` downloads the newest Prisma release from the registry — which may be an incompatible pre-release — instead of the pinned version in `package.json`. If `npm install` fails, see [Troubleshooting](#-troubleshooting).
 
 ### Test Accounts (after seeding)
 
@@ -248,6 +250,61 @@ npx prisma studio
 | `ENABLE_LEGACY_AUTH` | ❌ | Enable `x-user-id` header auth (default: off, **never enable in production**) |
 
 See `.env.example` for the full template with comments.
+
+> **Note:** `.env.example` does not ship a `JWT_SECRET`. The app falls back to a development-only default, but you **must** set a strong random value before deploying to production.
+
+---
+
+## 🐛 Troubleshooting
+
+### `npm install` fails with `EALLOWREMOTE` / "Refusing to fetch ..."
+
+npm only trusts tarball URLs whose host matches your configured registry. With a private or mirror registry you may see:
+
+```
+npm error code EALLOWREMOTE
+npm error Fetching packages of type "remote" have been disabled
+```
+
+The committed `package-lock.json` resolves every dependency from the canonical registry (`registry.npmjs.org`), so npm rewrites the host automatically (`replace-registry-host` defaults to `npmjs`). If you still hit this error, force the rewrite:
+
+```bash
+npm config set replace-registry-host always
+```
+
+> Never commit a lockfile whose `resolved` URLs point at a private mirror — it breaks everyone using a different registry.
+
+### Install scripts are blocked (npm >= 11)
+
+Newer npm versions refuse to run `postinstall` scripts unless explicitly allowed, leaving **Prisma Client ungenerated**:
+
+```
+npm warn install-scripts  12 packages had install scripts blocked ...
+```
+
+Approve the packages this project needs (also declared in `package.json` → `allowScripts`), then generate the client:
+
+```bash
+npm install-scripts approve @prisma/client @prisma/engines prisma esbuild sharp
+npx prisma generate
+```
+
+### `npx prisma` downloads an unexpected major version
+
+Run `npm install` first. Without a local install, `npx` fetches the newest release from the registry (possibly a pre-release) instead of the pinned `prisma@6.19.0`.
+
+### `turbo.createProject is not supported by the wasm bindings`
+
+The native SWC binary is missing or corrupted, so Next.js falls back to WASM (which Turbopack does not support). Reinstall it:
+
+```bash
+rm -rf node_modules/@next/swc-*
+npm install
+```
+
+### `Unsupported engine` warnings for `better-sqlite3`
+
+Use Node.js 20 LTS. Very new Node majors (e.g. 26) are outside its supported range and emit `EBADENGINE` warnings. The package is a leftover devDependency and is not used by the app.
 
 ---
 
@@ -418,7 +475,7 @@ open http://localhost:3000
 
 ### 方式二：本地开发
 
-**前提：** Node.js 18+、PostgreSQL 14+
+**前提：** Node.js 20 LTS（推荐）、PostgreSQL 14+
 
 ```bash
 # 1. 安装依赖
@@ -451,6 +508,8 @@ npm run dev:all    # Next.js + WebSocket 同时启动
 # 7. 访问
 open http://localhost:3000
 ```
+
+> **⚠️ 顺序很重要：** 请务必确认第 1 步 `npm install` **成功**后，再执行任何 `npx prisma ...` 命令。若本地没有依赖，`npx` 会去仓库下载最新的 Prisma（可能是与项目不兼容的**预发布版本**），而不是 `package.json` 里锁定的版本。若 `npm install` 失败，请见 [常见问题排查](#-常见问题排查)。
 
 ### 测试账号
 
@@ -599,6 +658,61 @@ npx prisma studio
 | `ENABLE_LEGACY_AUTH` | ❌ | 启用 `x-user-id` 请求头认证（默认关闭，**生产环境禁止启用**） |
 
 完整模板和注释见 `.env.example`。
+
+> **注意：** `.env.example` 中**没有** `JWT_SECRET`。开发环境代码有默认回退值，但**生产环境必须**设置一个安全的随机值，否则启动会直接报错。
+
+---
+
+## 🐛 常见问题排查
+
+### `npm install` 报 `EALLOWREMOTE` / "Refusing to fetch ..."
+
+npm 只信任 tarball 域名与当前 registry 一致的地址。若你使用公司内网源或第三方镜像，可能遇到：
+
+```
+npm error code EALLOWREMOTE
+npm error Fetching packages of type "remote" have been disabled
+```
+
+仓库提交的 `package-lock.json` 已将全部依赖地址归一化为**官方源 `registry.npmjs.org`**，npm 会自动替换成你配置的 registry（`replace-registry-host` 默认值为 `npmjs`）。若仍然报错，强制开启替换：
+
+```bash
+npm config set replace-registry-host always
+```
+
+> 切勿提交 `resolved` 指向私有镜像的 lock 文件——会让其他 registry 的使用者全部安装失败。
+
+### 安装脚本被拦截（npm >= 11）
+
+较新的 npm 默认**拦截 `postinstall` 脚本**，直接后果是 **Prisma Client 不会被生成**：
+
+```
+npm warn install-scripts  12 packages had install scripts blocked ...
+```
+
+放行本项目需要的包（已在 `package.json` 的 `allowScripts` 中声明），然后生成客户端：
+
+```bash
+npm install-scripts approve @prisma/client @prisma/engines prisma esbuild sharp
+npx prisma generate
+```
+
+### `npx prisma` 下载了非预期的大版本
+
+请先执行 `npm install`。本地没有依赖时，`npx` 会从仓库拉取最新版本（可能是预发布版），而不是项目锁定的 `prisma@6.19.0`。
+
+### 报错 `turbo.createProject is not supported by the wasm bindings`
+
+Next.js 的原生 SWC 二进制缺失或损坏，退化到 WASM（Turbopack 不支持）。重新安装即可：
+
+```bash
+rm -rf node_modules/@next/swc-*
+npm install
+```
+
+### `better-sqlite3` 报 `Unsupported engine` 警告
+
+请使用 Node.js 20 LTS。过新的 Node 大版本（如 26）超出其支持范围，会出现 `EBADENGINE` 警告。该包是遗留的 devDependency，应用本身并未使用。
 
 ---
 

@@ -4,6 +4,30 @@
 
 ---
 
+## [0.4.60] - 2026-09-11
+
+### 🔧 修复全新克隆后无法安装依赖 / 初始化数据库（仓库级问题）
+
+**问题**：从 GitHub 全新克隆后按 README 执行，`npm install` 阶段报 `EALLOWREMOTE`，容易被忽略；随后执行 `npx prisma migrate deploy` 时本地无 prisma，`npx` 会下载**不兼容的预发布版** `prisma@8.0.0-rc`，并刷屏 `ERESOLVE` / peer dependency 警告。
+
+**根因**：
+1. 仓库提交的 `package-lock.json` 中 `resolved` 地址**混用了 3 个镜像域名**（`registry.npmmirror.com` 1124 条、`registry.anpm.alibaba-inc.com` 63 条、`registry.npmjs.org` 3 条）。npm 要求 tarball 域名与当前 registry 一致，且 `replace-registry-host` 默认值 `npmjs` **只替换官方源地址**，因此任何非 npmmirror 的 registry（公司源、官方源）都会触发 `EALLOWREMOTE`：`Fetching packages of type "remote" have been disabled`。
+2. npm 11+ 默认**拦截 `postinstall` 脚本**，`@prisma/client` / `@prisma/engines` 的脚本被阻止，导致 Prisma Client 不会生成。
+
+**修复**：
+- `package-lock.json`：将所有 `resolved` 地址**归一化为官方源 `https://registry.npmjs.org`**（1190 条）。这样 npm 会按各人配置的 registry 自动替换（已验证：镜像/公司源/官方源均可正常安装），且**替换结果不会写回 lock**，不会产生脏 diff。
+- `package.json`：补充 `allowScripts` 白名单，放行 `@prisma/client`、`@prisma/engines`、`prisma`、`esbuild`、`sharp`、`@biomejs/biome`、`bun`、`fsevents`、`unrs-resolver`；拒绝未使用的 `better-sqlite3` 与可选的 `msgpackr-extract`、遥测包 `@scarf/scarf`。
+- `README.md`：新增「常见问题排查 / Troubleshooting」章节（中英双语），快速开始补充「**先确保 `npm install` 成功，再执行 `npx prisma ...`**」的提示；Node 版本要求由 18+ 更正为 **20 LTS**。
+- `.gitignore`：忽略本地 `.npmrc`，避免把个人/公司镜像源提交到仓库。
+
+**受影响文件**：
+- `package-lock.json`
+- `package.json`（新增 `allowScripts`）
+- `README.md`
+- `.gitignore`
+
+---
+
 ## [0.4.59] - 2026-01-02
 
 ### 🔧 离线编辑队列同步修复 & 多人断网协作增强
