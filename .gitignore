@@ -37,6 +37,9 @@ yarn-error.log*
 # 但提交占位模板，方便自托管者开箱配置
 !.env.example
 
+# 本地 npm 源配置（避免把个人/公司镜像源提交到仓库）
+.npmrc
+
 # vercel
 .vercel
 
