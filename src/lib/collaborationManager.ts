@@ -162,6 +162,8 @@ export class CollaborationManager {
   private joinedProjectId: string | null = null; // 已在当前连接上发出 join 的项目
   private joinSeq = 0; // 每次 join 递增，用于丢弃过期的令牌请求结果
   private joinRetried = false; // 令牌被拒后只重试一次
+  private joinRetryTimer: NodeJS.Timeout | null = null; // 项目令牌获取失败后的退避重试
+  private joinFetchFailures = 0;
   
   // 单元格锁定相关
   private pendingLockCallbacks: Map<string, (result: CellLockResult) => void> = new Map();
@@ -358,12 +360,23 @@ export class CollaborationManager {
     // 连接未就绪时不处理：onopen 会重新 join
     if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
 
+    this.clearJoinRetry();
     const seq = ++this.joinSeq;
     let projectToken: string;
     try {
       projectToken = (await realtimeApi.getToken(projectId)).token;
+      this.joinFetchFailures = 0;
     } catch (error) {
       console.warn(`[WS] ⚠️ 无法获取项目令牌，未加入项目 ${projectId}:`, (error as Error)?.message);
+      // 无权限（401/403）不重试；应用服务暂时不可用（如发布中）时退避重试
+      const status = (error as { status?: number })?.status;
+      if (status !== 401 && status !== 403 && seq === this.joinSeq) {
+        const delay = Math.min(2000 * Math.pow(2, this.joinFetchFailures++), 30000);
+        this.joinRetryTimer = setTimeout(() => {
+          this.joinRetryTimer = null;
+          void this.sendJoin();
+        }, delay);
+      }
       return;
     }
 
@@ -380,6 +393,13 @@ export class CollaborationManager {
     });
     this.joinedProjectId = projectId;
     this.flushPendingQueue();
+  }
+
+  private clearJoinRetry(): void {
+    if (this.joinRetryTimer) {
+      clearTimeout(this.joinRetryTimer);
+      this.joinRetryTimer = null;
+    }
   }
 
   // 设置连接状态
@@ -729,6 +749,7 @@ export class CollaborationManager {
     this.currentProjectId = null;
     this.cachedUsers = [];
     this.joinedProjectId = null;
+    this.clearJoinRetry();
 
     this.stopHeartbeat();
     this.stopTokenRefresh();
