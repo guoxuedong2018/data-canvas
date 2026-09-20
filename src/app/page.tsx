@@ -12,11 +12,12 @@ import { EmptyProjectsGuide } from '@/components/EmptyProjectsGuide';
 import { PageLoading } from '@/components/ui/LoadingSpinner';
 import { useAppStore } from '@/lib/store';
 import { collaborationManager } from '@/lib/collaborationManager';
+import { openProjectEventStream } from '@/lib/projectEvents';
 import { useSyncFallback } from '@/hooks/useSyncFallback';
 
 export default function Home() {
   const { viewMode, currentProject, projects, currentProjectId, switchProject, restoreSession, currentUser, reloadCurrentProject, loadHistory, applyCellChanges, applyRowDelete, applyRowAdd, restoreFilters, applyViewConfigChange, applyFieldsReorder, loadCellLocks, applyCellLockAdd, applyCellLockRemove } = useAppStore();
-  const sseRef = useRef<EventSource | null>(null)
+  const sseRef = useRef<(() => void) | null>(null)
   const [isMounted, setIsMounted] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
 
@@ -157,13 +158,9 @@ export default function Home() {
   useEffect(() => {
     if (!isMounted || !currentUser || !currentProjectId) return
     try {
-      // EventSource 无法发送自定义 header，通过 query 参数传递 userId
-      const url = `/api/projects/${currentProjectId}/events?userId=${encodeURIComponent(currentUser.id)}`
-      const es = new EventSource(url)
-      sseRef.current = es
-      es.onmessage = (e) => {
+      // EventSource 无法发送自定义 header：先换取短期项目令牌，再通过 ?token= 建立连接
+      sseRef.current = openProjectEventStream(currentProjectId, (data) => {
         try {
-          const data = JSON.parse(e.data)
           const type = data?.type
           if (!type) return
           
@@ -236,13 +233,10 @@ export default function Home() {
             loadHistory?.()
           }
         } catch {}
-      }
-      es.onerror = () => {
-        // 浏览器会自动重连，忽略错误
-      }
+      })
     } catch {}
     return () => {
-      if (sseRef.current) { try { sseRef.current.close() } catch {} ; sseRef.current = null }
+      if (sseRef.current) { try { sseRef.current() } catch {} ; sseRef.current = null }
     }
   }, [isMounted, viewMode, currentUser, currentProjectId, reloadCurrentProject, loadHistory, applyCellChanges])
 
