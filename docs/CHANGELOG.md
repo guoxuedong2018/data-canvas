@@ -4,6 +4,35 @@
 
 ---
 
+## [0.4.61] - 2026-09-20
+
+### 🔒 修复实时通道与单元格写入的授权缺陷（SSE / WebSocket join / 单格 PATCH / 上传）
+
+**问题**：
+1. SSE 接口 `/api/projects/[id]/events` 信任查询参数里的 `userId`，不验证任何凭据，也不校验项目成员关系；知道项目 id 的人都能订阅该项目的事件（其中 `cells-batch-updated` 带单元格值）。
+2. WebSocket 的 `join` 只校验载荷里的 `userId` 与连接令牌一致，不校验用户是否属于该项目；任何登录用户都能加入任意项目的房间，收到别人的 `cell-update` / `row-update` / `project-update`。
+3. 单格写入 `PATCH /api/projects/[id]/cells` 使用 `checkProjectAccess`，viewer 也能写入；`rowId` / `fieldId` 没有限定在 URL 里的项目内，可以跨项目写入。
+4. `POST /api/upload` 接受任意 `projectId` 作为存储前缀，不校验成员关系。
+
+**修复**：
+- 新增短期（120 秒）**项目实时通道令牌**：`POST /api/projects/[id]/realtime-token`，校验登录态与 `checkProjectAccess` 后签发，带 `userId` / `projectId` / `role`。它使用独立的 JWT audience，不能当作 access token 使用，登录令牌也不能冒充它。
+- SSE：浏览器通过 `?token=<项目令牌>` 建立连接（EventSource 无法带 header），其他客户端仍可用 `Authorization` header；`?userId=` 不再被读取。每次建立连接都会重新查库校验成员关系，成员被移除后已打开的事件流会被服务端关闭。前端统一经 `openProjectEventStream()` 订阅：先换令牌，连接因 HTTP 错误被永久关闭时换新令牌重连，失去权限后停止重试。
+- WebSocket：WS 服务没有数据库访问，`join` 新增 `projectToken` 字段，由服务端校验签名、audience、类型、用户与项目。校验失败回复 `join-error`（`PROJECT_TOKEN_REQUIRED` / `PROJECT_TOKEN_INVALID`），不关闭连接、不改变已有房间。其余消息类型与载荷不变。前端在每次 join 前获取令牌，join 发出之前暂存房间消息，令牌获取临时失败时退避重试。
+- 单格 PATCH：改用 `checkEditPermission`；`rowId` 与 `fieldId` 必须属于当前项目，属于其他项目返回 403；行/字段已不存在（并发删除）时保持原有的 `{ success: true, skipped: true }`；非字符串 id 返回 400。
+- 上传：带 `projectId` 的上传要求对该项目有编辑权限；不带 `projectId` 的上传行为不变。
+- 新增 `scripts/authz-probes.ts`：以非成员、viewer、editor 三种身份对运行中的服务做 HTTP / SSE / WebSocket 探测（只应指向隔离的测试库）。
+
+**升级注意**：发布后已打开的旧页面需要刷新——旧前端不带项目令牌，SSE 会收到 401、WebSocket join 会收到 `join-error`（期间单元格变更仍由 30 秒的同步兜底拉取）。App 与 WebSocket 服务必须使用相同的 `JWT_SECRET`（现状已是如此），无需新增环境变量。
+
+**受影响文件**：
+- `src/lib/auth.ts`、`src/app/api/projects/[id]/realtime-token/route.ts`（新增）
+- `src/app/api/projects/[id]/events/route.ts`、`src/lib/projectEvents.ts`（新增）、`src/lib/api.ts`、`src/app/page.tsx`、`src/app/[projectId]/page.tsx`
+- `server/websocket-server.ts`、`src/lib/collaborationManager.ts`
+- `src/app/api/projects/[id]/cells/route.ts`、`src/app/api/upload/route.ts`
+- `scripts/authz-probes.ts`（新增）
+
+---
+
 ## [0.4.60] - 2026-09-11
 
 ### 🔧 修复全新克隆后无法安装依赖 / 初始化数据库（仓库级问题）
