@@ -48,6 +48,54 @@ function verifyWsToken(token: string): TokenPayload | null {
   }
 }
 
+// ============== 项目成员校验 ==============
+// 本服务没有数据库访问。用户是否属于某个项目，由 Next.js 的
+// POST /api/projects/[id]/realtime-token 在查库后签发的短期项目令牌来证明，
+// 客户端在 join 消息的 projectToken 字段里带上它。
+// audience / type 必须与 src/lib/auth.ts 的 REALTIME_TOKEN_CONFIG 保持一致
+const REALTIME_TOKEN_AUDIENCE = 'data-canvas-realtime';
+// 签发方与本服务是两个独立部署的进程，允许少量时钟偏差
+const REALTIME_TOKEN_CLOCK_TOLERANCE_SEC = 30;
+
+interface JoinError {
+  code: 'PROJECT_TOKEN_REQUIRED' | 'PROJECT_TOKEN_INVALID';
+  message: string;
+}
+
+/**
+ * 校验 join 携带的项目令牌：必须是签发给该用户、该项目的有效令牌。
+ * 通过返回 null，否则返回拒绝原因
+ */
+function checkProjectToken(projectToken: unknown, userId: string, projectId: string): JoinError | null {
+  if (typeof projectToken !== 'string' || !projectToken) {
+    return {
+      code: 'PROJECT_TOKEN_REQUIRED',
+      message: 'join requires a projectToken issued by POST /api/projects/{id}/realtime-token (project members only)',
+    };
+  }
+
+  const invalid: JoinError = {
+    code: 'PROJECT_TOKEN_INVALID',
+    message: 'projectToken is invalid, expired, or was not issued to this user for this project',
+  };
+
+  try {
+    const decoded = jwt.verify(projectToken, JWT_SECRET, {
+      algorithms: [JWT_CONFIG.algorithm],
+      issuer: JWT_CONFIG.issuer,
+      audience: REALTIME_TOKEN_AUDIENCE,
+      clockTolerance: REALTIME_TOKEN_CLOCK_TOLERANCE_SEC,
+    }) as { userId?: string; projectId?: string; type?: string };
+
+    if (decoded.type !== 'realtime' || decoded.userId !== userId || decoded.projectId !== projectId) {
+      return invalid;
+    }
+    return null;
+  } catch {
+    return invalid;
+  }
+}
+
 // ============= 批处理配置 =============
 const BATCH_INTERVAL_MS = 50; // 50ms 批处理窗口
 const BATCH_MAX_SIZE = 100;   // 每批最多 100 条消息
@@ -468,11 +516,12 @@ function handleMessage(ws: WebSocket, message: WSMessage) {
 
   switch (type) {
     case 'join': {
-      const { userId, userName, userAvatar, projectId } = payload as {
+      const { userId, userName, userAvatar, projectId, projectToken } = payload as {
         userId: string;
         userName: string;
         userAvatar?: string;
         projectId: string;
+        projectToken?: string;
       };
 
       // ============== 安全检查：验证 userId 与 token 一致 ==============
@@ -485,6 +534,18 @@ function handleMessage(ws: WebSocket, message: WSMessage) {
       if (authenticatedUserId !== userId) {
         console.warn(`[WS Security] Join rejected: userId mismatch (token=${authenticatedUserId}, join=${userId})`);
         ws.close(1008, 'User ID mismatch');
+        return;
+      }
+
+      // ============== 安全检查：验证用户是该项目的成员 ==============
+      // 拒绝时只回复错误、不关闭连接也不改变已有房间：同一连接仍可加入用户有权限的项目
+      const joinError = checkProjectToken(projectToken, userId, projectId);
+      if (joinError) {
+        console.warn(`[WS Security] Join rejected: ${joinError.code} (userId=${userId}, projectId=${projectId})`);
+        ws.send(JSON.stringify({
+          type: 'join-error',
+          payload: { projectId, code: joinError.code, message: joinError.message, _messageId: messageId },
+        }));
         return;
       }
 
