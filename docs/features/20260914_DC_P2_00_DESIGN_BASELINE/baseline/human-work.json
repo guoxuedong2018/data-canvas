@@ -1,0 +1,61 @@
+{
+  "schemaVersion": "human-work-baseline/1",
+  "featureKey": "DC_P2_00_DESIGN_BASELINE",
+  "generatedBy": ".doveloop/scripts/generate-human-baseline-tasks.mjs",
+  "scoredBy": ".doveloop/scripts/score-human-baseline.mjs",
+  "unit": "minutes_per_100_rows",
+  "formula": {
+    "perParticipant": "(结束时间 - 开始时间 - 暂停秒数 ÷ 60) ÷ 计时行数 × 100，单位为分钟",
+    "perTask": "同一任务取全部有效参与者的中位数，同时报告最小值与最大值",
+    "quality": "用评分脚本比对导出结果与 golden.csv，报告逐字段准确率；准确率低于 90% 的记录单独标注，不剔除"
+  },
+  "whyNotDerivable": [
+    { "fact": "历史表只记录删除行、删除字段、导入三类危险操作，单元格编辑不写历史", "source": "src/lib/store.ts 历史记录段注释" },
+    { "fact": "单元格编辑的撤销栈只存在于浏览器内存中，刷新即丢失", "source": "src/lib/store.ts 单元格撤销段" },
+    { "fact": "CellData 只有 value、metadata、version、updatedAt，没有编辑人字段", "source": "prisma/schema.prisma model CellData" },
+    { "fact": "ActiveSession 只保存当前焦点单元格与最后活跃时间，是覆盖写而不是轨迹", "source": "prisma/schema.prisma model ActiveSession" }
+  ],
+  "protocol": {
+    "participantsMin": 2,
+    "participantProfile": "熟悉 Data Canvas 表格与画布操作，事先阅读过任务规则",
+    "environment": "与生产数据隔离的实例；每位参与者各自导入一份任务数据",
+    "warmupRows": 5,
+    "aiAssistance": "不允许使用任何 AI 辅助或自动填充脚本",
+    "sitting": "每类任务一次连续完成；中途离开需记录暂停秒数",
+    "order": "三类任务的先后顺序对每位参与者随机排列",
+    "record": "按 tasks/timing-template.csv 逐批次记录；可选录屏，用于统计操作步数与查看非结构化内容的时间",
+    "export": "完成后从 Data Canvas 导出 CSV，交给评分脚本"
+  },
+  "tasks": [
+    {
+      "id": "extraction",
+      "name": "非结构化抽取：从商品标签图片提取结构化字段",
+      "sampleRows": 30,
+      "timedRows": 25,
+      "fieldsToFill": ["品牌", "净含量数值", "净含量单位", "生产日期", "保质期天数", "价格元", "产地省份", "备注"],
+      "files": { "rule": "tasks/extraction/rule.md", "fields": "tasks/extraction/fields.json", "dataset": "tasks/extraction/dataset.csv", "golden": "tasks/extraction/golden.csv", "images": "tasks/extraction/images/" },
+      "setupNote": "标签图片列在导入前需要上传为图片字段的值；images 目录中的文件名与编号一致",
+      "measurement": { "status": "blocked", "value": null, "participants": [], "requiredInputs": ["至少 2 名参与者按本协议完成计时并填写 timing-template.csv", "或者提供过往同类图片抽取项目按批次记录的人工耗时与行数"] }
+    },
+    {
+      "id": "cleaning",
+      "name": "文本清洗修正：规范公司名称、电话、地址与金额",
+      "sampleRows": 100,
+      "timedRows": 95,
+      "fieldsToFill": ["公司名称规范", "联系电话规范", "省份", "城市", "金额元"],
+      "files": { "rule": "tasks/cleaning/rule.md", "fields": "tasks/cleaning/fields.json", "dataset": "tasks/cleaning/dataset.csv", "golden": "tasks/cleaning/golden.csv" },
+      "setupNote": "直接用现有导入功能导入 dataset.csv",
+      "measurement": { "status": "blocked", "value": null, "participants": [], "requiredInputs": ["至少 2 名参与者按本协议完成计时并填写 timing-template.csv", "或者提供过往同类清洗项目按批次记录的人工耗时与行数"] }
+    },
+    {
+      "id": "classification",
+      "name": "分类打标：为用户反馈标注类别、情绪与标签",
+      "sampleRows": 100,
+      "timedRows": 95,
+      "fieldsToFill": ["主类别", "情绪", "标签"],
+      "files": { "rule": "tasks/classification/rule.md", "fields": "tasks/classification/fields.json", "dataset": "tasks/classification/dataset.csv", "golden": "tasks/classification/golden.csv" },
+      "setupNote": "导入后按 fields.json 把主类别、情绪设为单选，标签设为多选并配置选项",
+      "measurement": { "status": "blocked", "value": null, "participants": [], "requiredInputs": ["至少 2 名参与者按本协议完成计时并填写 timing-template.csv", "或者提供过往同类打标项目按批次记录的人工耗时与行数"] }
+    }
+  ]
+}

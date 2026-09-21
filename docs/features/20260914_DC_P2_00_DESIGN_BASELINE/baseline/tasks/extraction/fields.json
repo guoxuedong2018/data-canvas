@@ -1,0 +1,46 @@
+{
+  "fields": [
+    {
+      "name": "编号",
+      "type": "text"
+    },
+    {
+      "name": "标签图片",
+      "type": "image"
+    },
+    {
+      "name": "品牌",
+      "type": "text"
+    },
+    {
+      "name": "净含量数值",
+      "type": "number"
+    },
+    {
+      "name": "净含量单位",
+      "type": "single-select"
+    },
+    {
+      "name": "生产日期",
+      "type": "text"
+    },
+    {
+      "name": "保质期天数",
+      "type": "number"
+    },
+    {
+      "name": "价格元",
+      "type": "number"
+    },
+    {
+      "name": "产地省份",
+      "type": "single-select"
+    },
+    {
+      "name": "备注",
+      "type": "text"
+    }
+  ],
+  "imageColumn": "标签图片",
+  "imageFilePattern": "images/{编号}.png"
+}

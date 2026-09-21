@@ -1,0 +1,990 @@
+{
+  "schemaVersion": "phase2-frs-export/1",
+  "source": {
+    "system": "DoveLoop Studio",
+    "project": "data-canvas",
+    "projectId": "d07beff2-8c0d-4b3b-bf92-108f128924b3",
+    "tool": "doveloop_get_context_pack",
+    "readAt": "2026-09-15T07:18:12Z",
+    "note": "逐个读取云端 context pack 后导出结构字段；验收原文以云端为准，本文件只保存 ID、类型、依赖、验证映射与 scope.include。2026-09-19 范围变更后，DC_P2_00_DESIGN_BASELINE 与总需求两条记录按 doveloop_ensure_feature 返回的合同刷新，并补充 createdAt；01 至 07 经 doveloop_get_project_state 核对 scope 与验收条数未变，保留 2026-09-15 的读取结果。",
+    "refreshedAt": "2026-09-20T15:20:45Z"
+  },
+  "superseded": [
+    {
+      "key": "DC_P2_05_AGENT_WORKSPACE_UI",
+      "supersededBy": "DC_P2_05_RULES_AND_REVIEW",
+      "status": "draft",
+      "retirement": "retirement_request 已登记，待用户在 Studio 确认"
+    },
+    {
+      "key": "DC_P2_07_ANALYSIS_AGENT",
+      "supersededBy": "DC_P2_07_DATA_SKILLS",
+      "status": "draft",
+      "retirement": "retirement_request 已登记，待用户在 Studio 确认"
+    }
+  ],
+  "features": [
+    {
+      "key": "DATA_CANVAS_PHASE2_FRONTEND_REFACTOR",
+      "title": "Data Canvas 二期前端重构",
+      "level": "composite",
+      "status": "draft",
+      "parentKey": null,
+      "dependsOn": [],
+      "milestone": "Phase 2 · M0–M3",
+      "priority": "critical",
+      "createdAt": "2026-09-03T00:44:19.434Z",
+      "updatedAt": "2026-09-20T15:20:45.935Z",
+      "acceptance": [
+        {
+          "id": "P1",
+          "kind": "functional"
+        },
+        {
+          "id": "P2",
+          "kind": "functional"
+        },
+        {
+          "id": "P3",
+          "kind": "technical"
+        },
+        {
+          "id": "P4",
+          "kind": "experience"
+        }
+      ],
+      "verification": [
+        {
+          "id": "phase2-program-audit",
+          "required": true,
+          "criteria": [
+            "P1",
+            "P3"
+          ]
+        }
+      ],
+      "scopeInclude": [
+        "docs/features/20260903_DATA_CANVAS_PHASE2_FRONTEND_REFACTOR/**"
+      ]
+    },
+    {
+      "key": "DC_P2_00_DESIGN_BASELINE",
+      "title": "设计与基线：目标架构、agent 运行时与验收口径",
+      "level": "standard",
+      "status": "reviewing",
+      "parentKey": "DATA_CANVAS_PHASE2_FRONTEND_REFACTOR",
+      "dependsOn": [],
+      "milestone": "M0 · 设计与门禁",
+      "priority": "critical",
+      "createdAt": "2026-09-14T15:55:17.986Z",
+      "updatedAt": "2026-09-19T04:19:26.140Z",
+      "acceptance": [
+        {
+          "id": "F1",
+          "kind": "functional"
+        },
+        {
+          "id": "F2",
+          "kind": "functional"
+        },
+        {
+          "id": "F3",
+          "kind": "functional"
+        },
+        {
+          "id": "F4",
+          "kind": "functional"
+        },
+        {
+          "id": "F5",
+          "kind": "functional"
+        },
+        {
+          "id": "F6",
+          "kind": "functional"
+        },
+        {
+          "id": "F7",
+          "kind": "functional"
+        },
+        {
+          "id": "F8",
+          "kind": "functional"
+        },
+        {
+          "id": "E1",
+          "kind": "experience"
+        },
+        {
+          "id": "E2",
+          "kind": "experience"
+        },
+        {
+          "id": "T1",
+          "kind": "technical"
+        }
+      ],
+      "verification": [
+        {
+          "id": "phase2-design-audit",
+          "required": true,
+          "criteria": [
+            "F1",
+            "F3",
+            "F4",
+            "F5",
+            "F7",
+            "F8",
+            "E1",
+            "E2",
+            "T1"
+          ]
+        },
+        {
+          "id": "spike-codeploy-check",
+          "required": true,
+          "criteria": [
+            "F6"
+          ]
+        }
+      ],
+      "scopeInclude": [
+        "docs/features/20260914_DC_P2_00_DESIGN_BASELINE/**",
+        "spikes/dsh-codeploy/**",
+        ".doveloop/config.json",
+        ".doveloop/profile.json",
+        ".doveloop/governance.json",
+        ".doveloop/constitution.md",
+        ".doveloop/verifications.json",
+        ".doveloop/verifications.proposal.json",
+        ".doveloop/agents/**",
+        ".doveloop/bootstrap/**",
+        ".doveloop/memory/**",
+        ".doveloop/scripts/**"
+      ]
+    },
+    {
+      "key": "DC_P2_01_QUALITY_GATES",
+      "title": "底座与门禁：测试安全网、CI、棘轮、React 19 与代码切分",
+      "level": "standard",
+      "status": "draft",
+      "parentKey": "DATA_CANVAS_PHASE2_FRONTEND_REFACTOR",
+      "dependsOn": [
+        "DC_P2_00_DESIGN_BASELINE"
+      ],
+      "milestone": "M0 · 设计与门禁",
+      "priority": "critical",
+      "updatedAt": "2026-09-14T15:56:27.378Z",
+      "acceptance": [
+        {
+          "id": "F1",
+          "kind": "functional"
+        },
+        {
+          "id": "F2",
+          "kind": "functional"
+        },
+        {
+          "id": "F3",
+          "kind": "functional"
+        },
+        {
+          "id": "T1",
+          "kind": "technical"
+        },
+        {
+          "id": "T2",
+          "kind": "technical"
+        },
+        {
+          "id": "T3",
+          "kind": "technical"
+        },
+        {
+          "id": "T4",
+          "kind": "technical"
+        },
+        {
+          "id": "T5",
+          "kind": "technical"
+        },
+        {
+          "id": "E1",
+          "kind": "experience"
+        }
+      ],
+      "verification": [
+        {
+          "id": "typecheck",
+          "required": true,
+          "criteria": [
+            "F2"
+          ]
+        },
+        {
+          "id": "production-build",
+          "required": true,
+          "criteria": [
+            "F2"
+          ]
+        },
+        {
+          "id": "unit-tests",
+          "required": true,
+          "criteria": []
+        },
+        {
+          "id": "e2e-smoke",
+          "required": true,
+          "criteria": [
+            "F1",
+            "F2",
+            "F3"
+          ]
+        },
+        {
+          "id": "visual-regression",
+          "required": true,
+          "criteria": [
+            "F2",
+            "T5"
+          ]
+        },
+        {
+          "id": "perf-baseline",
+          "required": true,
+          "criteria": [
+            "T5"
+          ]
+        },
+        {
+          "id": "biome-ratchet",
+          "required": true,
+          "criteria": [
+            "T1"
+          ]
+        },
+        {
+          "id": "size-ratchet",
+          "required": true,
+          "criteria": [
+            "T2"
+          ]
+        },
+        {
+          "id": "bundle-budget",
+          "required": true,
+          "criteria": [
+            "T4"
+          ]
+        },
+        {
+          "id": "arch-boundaries",
+          "required": true,
+          "criteria": [
+            "T3"
+          ]
+        }
+      ],
+      "scopeInclude": [
+        "package.json",
+        "package-lock.json",
+        "vitest.config.ts",
+        "playwright.config.ts",
+        "tests/**",
+        "scripts/gates/**",
+        "next.config.js",
+        "biome.json",
+        ".doveloop/verifications.json",
+        ".doveloop/baselines/**",
+        ".github/workflows/ci.yml",
+        ".gitignore",
+        "prisma/seed.ts",
+        "src/app/[projectId]/page.tsx",
+        "src/app/page.tsx",
+        "src/app/share/[token]/page.tsx",
+        "src/components/ImportDataDialog/LocalFileSource.tsx",
+        "src/components/python/index.ts",
+        "src/components/widgets/index.ts",
+        "src/components/visualize/index.ts",
+        "src/components/VisualizeView.tsx"
+      ]
+    },
+    {
+      "key": "DC_P2_02_DATA_LAYER",
+      "title": "数据层与领域内核：状态拆分、查询层、共享契约、字段类型内核",
+      "level": "standard",
+      "status": "draft",
+      "parentKey": "DATA_CANVAS_PHASE2_FRONTEND_REFACTOR",
+      "dependsOn": [
+        "DC_P2_01_QUALITY_GATES"
+      ],
+      "milestone": "M1 · 数据与实时骨架",
+      "priority": "critical",
+      "updatedAt": "2026-09-14T15:57:24.733Z",
+      "acceptance": [
+        {
+          "id": "F1",
+          "kind": "functional"
+        },
+        {
+          "id": "F2",
+          "kind": "functional"
+        },
+        {
+          "id": "F3",
+          "kind": "functional"
+        },
+        {
+          "id": "T1",
+          "kind": "technical"
+        },
+        {
+          "id": "T2",
+          "kind": "technical"
+        },
+        {
+          "id": "T3",
+          "kind": "technical"
+        },
+        {
+          "id": "E1",
+          "kind": "experience"
+        }
+      ],
+      "verification": [
+        {
+          "id": "typecheck",
+          "required": true,
+          "criteria": [
+            "T1"
+          ]
+        },
+        {
+          "id": "unit-tests",
+          "required": true,
+          "criteria": [
+            "F2",
+            "T2",
+            "T3"
+          ]
+        },
+        {
+          "id": "e2e-smoke",
+          "required": true,
+          "criteria": [
+            "F1",
+            "F3"
+          ]
+        },
+        {
+          "id": "visual-regression",
+          "required": true,
+          "criteria": [
+            "F1"
+          ]
+        },
+        {
+          "id": "arch-boundaries",
+          "required": true,
+          "criteria": [
+            "T1",
+            "T2"
+          ]
+        },
+        {
+          "id": "perf-baseline",
+          "required": true,
+          "criteria": [
+            "E1"
+          ]
+        },
+        {
+          "id": "size-ratchet",
+          "required": true,
+          "criteria": [
+            "T1"
+          ]
+        },
+        {
+          "id": "biome-ratchet",
+          "required": true,
+          "criteria": []
+        }
+      ],
+      "scopeInclude": [
+        "src/lib/store.ts",
+        "src/lib/store/**",
+        "src/lib/queries/**",
+        "src/entities/**",
+        "src/lib/api.ts",
+        "src/lib/optimisticUpdateManager.ts",
+        "src/lib/useDebounce.ts",
+        "src/lib/openapi/schemas/**",
+        "src/components/**",
+        "src/app/**",
+        "package.json",
+        "package-lock.json"
+      ]
+    },
+    {
+      "key": "DC_P2_03_REALTIME_STREAM",
+      "title": "实时事件流：服务端权威、单一入口、agent 感知的协作原语",
+      "level": "standard",
+      "status": "draft",
+      "parentKey": "DATA_CANVAS_PHASE2_FRONTEND_REFACTOR",
+      "dependsOn": [
+        "DC_P2_02_DATA_LAYER"
+      ],
+      "milestone": "M1 · 数据与实时骨架",
+      "priority": "critical",
+      "updatedAt": "2026-09-14T15:58:24.627Z",
+      "acceptance": [
+        {
+          "id": "F1",
+          "kind": "functional"
+        },
+        {
+          "id": "F2",
+          "kind": "functional"
+        },
+        {
+          "id": "F3",
+          "kind": "functional"
+        },
+        {
+          "id": "F4",
+          "kind": "functional"
+        },
+        {
+          "id": "T1",
+          "kind": "technical"
+        },
+        {
+          "id": "T2",
+          "kind": "technical"
+        },
+        {
+          "id": "T3",
+          "kind": "technical"
+        }
+      ],
+      "verification": [
+        {
+          "id": "unit-tests",
+          "required": true,
+          "criteria": [
+            "T3"
+          ]
+        },
+        {
+          "id": "realtime-contract",
+          "required": true,
+          "criteria": [
+            "F1",
+            "F2",
+            "F3",
+            "T2"
+          ]
+        },
+        {
+          "id": "e2e-smoke",
+          "required": true,
+          "criteria": [
+            "F4"
+          ]
+        },
+        {
+          "id": "arch-boundaries",
+          "required": true,
+          "criteria": [
+            "T1"
+          ]
+        },
+        {
+          "id": "typecheck",
+          "required": true,
+          "criteria": []
+        }
+      ],
+      "scopeInclude": [
+        "src/lib/realtime/**",
+        "src/lib/collaborationManager.ts",
+        "src/lib/offlineQueue.ts",
+        "src/hooks/useSyncFallback.ts",
+        "src/lib/useTypingIndicator.ts",
+        "src/lib/serverEvents.ts",
+        "src/app/page.tsx",
+        "src/app/[projectId]/page.tsx",
+        "server/websocket-server.ts",
+        "server/custom-server.ts",
+        "src/app/api/projects/[id]/events/route.ts",
+        "src/app/api/projects/**",
+        "src/app/api/v1/projects/**",
+        "src/lib/workflowJobEnqueue.ts",
+        "src/lib/workflow/jobProcessor.ts",
+        "prisma/schema.prisma",
+        "prisma/migrations/**",
+        "docker-compose.yml",
+        "docker-compose.prod.yml",
+        "APP-META/docker-config/**"
+      ]
+    },
+    {
+      "key": "DC_P2_04_AGENT_RUNTIME",
+      "title": "agent 运行时与工具层：MCP 服务、作用域令牌、变更集、dsh 适配、执行器隔离",
+      "level": "standard",
+      "status": "draft",
+      "parentKey": "DATA_CANVAS_PHASE2_FRONTEND_REFACTOR",
+      "dependsOn": [
+        "DC_P2_02_DATA_LAYER",
+        "DC_P2_03_REALTIME_STREAM"
+      ],
+      "milestone": "M2 · agent 原生 MVP",
+      "priority": "critical",
+      "updatedAt": "2026-09-15T01:56:04.043Z",
+      "acceptance": [
+        {
+          "id": "F1",
+          "kind": "functional"
+        },
+        {
+          "id": "F2",
+          "kind": "functional"
+        },
+        {
+          "id": "F3",
+          "kind": "functional"
+        },
+        {
+          "id": "F4",
+          "kind": "functional"
+        },
+        {
+          "id": "F5",
+          "kind": "functional"
+        },
+        {
+          "id": "F6",
+          "kind": "functional"
+        },
+        {
+          "id": "F7",
+          "kind": "functional"
+        },
+        {
+          "id": "F8",
+          "kind": "functional"
+        },
+        {
+          "id": "T1",
+          "kind": "technical"
+        },
+        {
+          "id": "E1",
+          "kind": "experience"
+        }
+      ],
+      "verification": [
+        {
+          "id": "agent-tool-contract",
+          "required": true,
+          "criteria": [
+            "F1",
+            "F2",
+            "T1"
+          ]
+        },
+        {
+          "id": "agent-e2e",
+          "required": true,
+          "criteria": [
+            "F3",
+            "F4",
+            "F5",
+            "F6",
+            "E1"
+          ]
+        },
+        {
+          "id": "codeploy-isolation",
+          "required": true,
+          "criteria": [
+            "F7"
+          ]
+        },
+        {
+          "id": "executor-isolation",
+          "required": true,
+          "criteria": [
+            "F8"
+          ]
+        },
+        {
+          "id": "arch-boundaries",
+          "required": true,
+          "criteria": [
+            "T1"
+          ]
+        },
+        {
+          "id": "unit-tests",
+          "required": true,
+          "criteria": []
+        },
+        {
+          "id": "typecheck",
+          "required": true,
+          "criteria": []
+        }
+      ],
+      "scopeInclude": [
+        "agent/dsh-datacanvas/**",
+        "src/lib/agent/**",
+        "src/lib/operations/**",
+        "src/app/api/v1/**",
+        "src/app/api/mcp/**",
+        "src/app/api/auth/**",
+        "src/app/api/files/**",
+        "src/app/api/projects/[id]/rules/**",
+        "src/lib/openapi/services/**",
+        "src/lib/openapi/middleware/**",
+        "src/lib/openapi/schemas/**",
+        "prisma/schema.prisma",
+        "prisma/migrations/**",
+        "server/agent-gateway/**",
+        "server/media-preprocess/**",
+        "server/python-executor/**",
+        "docker-compose.yml",
+        "docker-compose.prod.yml",
+        "APP-META/docker-config/**",
+        "package.json",
+        "package-lock.json"
+      ]
+    },
+    {
+      "key": "DC_P2_05_RULES_AND_REVIEW",
+      "title": "规则定义与结果审查：项目规则入口、表格与画布体验增强",
+      "level": "standard",
+      "status": "draft",
+      "parentKey": "DATA_CANVAS_PHASE2_FRONTEND_REFACTOR",
+      "dependsOn": [
+        "DC_P2_03_REALTIME_STREAM",
+        "DC_P2_04_AGENT_RUNTIME"
+      ],
+      "milestone": "M2 · agent 原生 MVP",
+      "priority": "high",
+      "updatedAt": "2026-09-15T01:56:45.943Z",
+      "acceptance": [
+        {
+          "id": "F1",
+          "kind": "functional"
+        },
+        {
+          "id": "F2",
+          "kind": "functional"
+        },
+        {
+          "id": "F3",
+          "kind": "functional"
+        },
+        {
+          "id": "F4",
+          "kind": "functional"
+        },
+        {
+          "id": "F5",
+          "kind": "functional"
+        },
+        {
+          "id": "T1",
+          "kind": "technical"
+        },
+        {
+          "id": "T2",
+          "kind": "technical"
+        },
+        {
+          "id": "E1",
+          "kind": "experience"
+        }
+      ],
+      "verification": [
+        {
+          "id": "review-e2e",
+          "required": true,
+          "criteria": [
+            "F1",
+            "F2",
+            "F3",
+            "F5"
+          ]
+        },
+        {
+          "id": "e2e-smoke",
+          "required": true,
+          "criteria": [
+            "F4"
+          ]
+        },
+        {
+          "id": "unit-tests",
+          "required": true,
+          "criteria": [
+            "T2"
+          ]
+        },
+        {
+          "id": "arch-boundaries",
+          "required": true,
+          "criteria": [
+            "T1"
+          ]
+        },
+        {
+          "id": "bundle-budget",
+          "required": true,
+          "criteria": [
+            "T1"
+          ]
+        },
+        {
+          "id": "perf-baseline",
+          "required": true,
+          "criteria": [
+            "E1"
+          ]
+        },
+        {
+          "id": "visual-regression",
+          "required": true,
+          "criteria": [
+            "E1"
+          ]
+        }
+      ],
+      "scopeInclude": [
+        "src/components/TableViewV2/**",
+        "src/components/CanvasView.tsx",
+        "src/components/CanvasContainer.tsx",
+        "src/components/widgets/**",
+        "src/components/file-preview/**",
+        "src/features/table/**",
+        "src/features/review/**",
+        "src/features/rules/**",
+        "src/entities/field/**",
+        "src/lib/queries/history*.ts",
+        "src/lib/queries/rules*.ts",
+        "src/lib/store/review*.ts",
+        "src/app/[projectId]/page.tsx",
+        "src/app/api/projects/[id]/history/**"
+      ]
+    },
+    {
+      "key": "DC_P2_06_VISUALIZE_ENGINE",
+      "title": "Visualize 引擎增强：日期与时间分桶、更多聚合、试算接口、声明式图表",
+      "level": "standard",
+      "status": "draft",
+      "parentKey": "DATA_CANVAS_PHASE2_FRONTEND_REFACTOR",
+      "dependsOn": [
+        "DC_P2_02_DATA_LAYER",
+        "DC_P2_04_AGENT_RUNTIME"
+      ],
+      "milestone": "M3 · 数据 skill 与分析",
+      "priority": "high",
+      "updatedAt": "2026-09-15T01:56:33.533Z",
+      "acceptance": [
+        {
+          "id": "F1",
+          "kind": "functional"
+        },
+        {
+          "id": "F2",
+          "kind": "functional"
+        },
+        {
+          "id": "F3",
+          "kind": "functional"
+        },
+        {
+          "id": "F4",
+          "kind": "functional"
+        },
+        {
+          "id": "F5",
+          "kind": "functional"
+        },
+        {
+          "id": "F6",
+          "kind": "functional"
+        },
+        {
+          "id": "T1",
+          "kind": "technical"
+        },
+        {
+          "id": "T2",
+          "kind": "technical"
+        },
+        {
+          "id": "T3",
+          "kind": "technical"
+        },
+        {
+          "id": "E1",
+          "kind": "experience"
+        },
+        {
+          "id": "E2",
+          "kind": "experience"
+        }
+      ],
+      "verification": [
+        {
+          "id": "visualize-golden",
+          "required": true,
+          "criteria": [
+            "F2",
+            "F4",
+            "T1"
+          ]
+        },
+        {
+          "id": "unit-tests",
+          "required": true,
+          "criteria": [
+            "F1",
+            "F3",
+            "T3"
+          ]
+        },
+        {
+          "id": "analysis-eval",
+          "required": true,
+          "criteria": [
+            "F5",
+            "F6"
+          ]
+        },
+        {
+          "id": "bundle-budget",
+          "required": true,
+          "criteria": [
+            "T2"
+          ]
+        },
+        {
+          "id": "agent-e2e",
+          "required": true,
+          "criteria": [
+            "E2"
+          ]
+        },
+        {
+          "id": "typecheck",
+          "required": true,
+          "criteria": []
+        }
+      ],
+      "scopeInclude": [
+        "src/types/visualize.ts",
+        "src/lib/aggregation.ts",
+        "src/lib/aggregationRules.ts",
+        "src/lib/filterRules.ts",
+        "src/lib/dashboardTemplate.ts",
+        "src/components/visualize/**",
+        "src/entities/field/**",
+        "src/app/api/v1/projects/[id]/visualize/**",
+        "src/lib/openapi/services/visualize.service.ts",
+        "src/lib/openapi/schemas/**",
+        "agent/dsh-datacanvas/skills/analysis/**",
+        "agent/evals/analysis/**",
+        "tests/analysis-eval/**",
+        "package.json",
+        "package-lock.json",
+        "prisma/schema.prisma",
+        "prisma/migrations/**"
+      ]
+    },
+    {
+      "key": "DC_P2_07_DATA_SKILLS",
+      "title": "首批数据 skill：非结构化抽取、清洗与分类",
+      "level": "standard",
+      "status": "draft",
+      "parentKey": "DATA_CANVAS_PHASE2_FRONTEND_REFACTOR",
+      "dependsOn": [
+        "DC_P2_04_AGENT_RUNTIME",
+        "DC_P2_05_RULES_AND_REVIEW"
+      ],
+      "milestone": "M3 · 数据 skill 与分析",
+      "priority": "critical",
+      "updatedAt": "2026-09-15T01:57:13.150Z",
+      "acceptance": [
+        {
+          "id": "F1",
+          "kind": "functional"
+        },
+        {
+          "id": "F2",
+          "kind": "functional"
+        },
+        {
+          "id": "F3",
+          "kind": "functional"
+        },
+        {
+          "id": "F4",
+          "kind": "functional"
+        },
+        {
+          "id": "T1",
+          "kind": "technical"
+        },
+        {
+          "id": "E1",
+          "kind": "experience"
+        }
+      ],
+      "verification": [
+        {
+          "id": "skills-eval",
+          "required": true,
+          "criteria": [
+            "F1",
+            "F2",
+            "F3"
+          ]
+        },
+        {
+          "id": "agent-e2e",
+          "required": true,
+          "criteria": [
+            "E1"
+          ]
+        },
+        {
+          "id": "agent-tool-contract",
+          "required": true,
+          "criteria": [
+            "T1"
+          ]
+        },
+        {
+          "id": "unit-tests",
+          "required": true,
+          "criteria": []
+        }
+      ],
+      "scopeInclude": [
+        "agent/dsh-datacanvas/skills/extraction/**",
+        "agent/dsh-datacanvas/skills/cleaning/**",
+        "agent/dsh-datacanvas/skills/classification/**",
+        "agent/evals/extraction/**",
+        "agent/evals/cleaning/**",
+        "agent/evals/classification/**",
+        "tests/skills-eval/**",
+        "docs/phase2/skills/**"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "$comment": ".doveloop/verifications.json as parsed by the DoveLoop CLI (trustedVerificationSchema).",
+  "type": "object",
+  "required": ["schemaVersion", "verifications"],
+  "properties": {
+    "schemaVersion": { "const": "0.1.0" },
+    "verifications": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "command"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "command": { "type": "string", "minLength": 1 },
+          "criteria": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+          "timeoutMs": { "type": "integer", "minimum": 1, "maximum": 900000 }
+        }
+      }
+    }
+  }
+}

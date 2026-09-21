@@ -1,0 +1,44 @@
+{
+  "fields": [
+    {
+      "name": "编号",
+      "type": "text"
+    },
+    {
+      "name": "公司名称原始",
+      "type": "text"
+    },
+    {
+      "name": "联系电话原始",
+      "type": "text"
+    },
+    {
+      "name": "地址原始",
+      "type": "text"
+    },
+    {
+      "name": "金额原始",
+      "type": "text"
+    },
+    {
+      "name": "公司名称规范",
+      "type": "text"
+    },
+    {
+      "name": "联系电话规范",
+      "type": "text"
+    },
+    {
+      "name": "省份",
+      "type": "text"
+    },
+    {
+      "name": "城市",
+      "type": "text"
+    },
+    {
+      "name": "金额元",
+      "type": "number"
+    }
+  ]
+}
