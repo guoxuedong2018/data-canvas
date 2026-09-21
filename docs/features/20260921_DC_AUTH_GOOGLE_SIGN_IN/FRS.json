@@ -1,0 +1,137 @@
+{
+  "schemaVersion": "0.1.0",
+  "key": "DC_AUTH_GOOGLE_SIGN_IN",
+  "title": "Google 登录：与邮箱密码登录并存",
+  "status": "draft",
+  "level": "standard",
+  "dependsOn": [],
+  "milestone": "独立需求 · 账号",
+  "owner": "xuedong guo",
+  "priority": "high",
+  "goal": "用户可以用 Google 账号登录 Data Canvas，与现有的邮箱密码登录并存；已验证邮箱相同的账号自动关联，会话、WebSocket 与 API v1 的用法不变。同一次数据库迁移按 ADR-16 清理 BUC 遗留字段。",
+  "nonGoals": [],
+  "scope": {
+    "include": [
+      "docs/features/20260921_DC_AUTH_GOOGLE_SIGN_IN/**",
+      "prisma/schema.prisma",
+      "prisma/migrations/**",
+      "src/app/api/auth/google/**",
+      "src/app/api/auth/login/route.ts",
+      "src/app/api/auth/change-password/route.ts",
+      "src/app/api/auth/reset-password/route.ts",
+      "src/app/api/users/route.ts",
+      "src/lib/auth.ts",
+      "src/lib/googleIdToken.ts",
+      "src/lib/api.ts",
+      "src/lib/store.ts",
+      "src/components/AuthDialog.tsx",
+      "scripts/google-signin-check.mjs",
+      ".doveloop/verifications.json",
+      "docs/SAE_DEPLOYMENT.md",
+      "docs/CHANGELOG.md",
+      "README.md"
+    ],
+    "exclude": [
+      "**/.env*",
+      "**/node_modules/**",
+      ".next/**",
+      "uploads/**",
+      "**/*.pem",
+      "**/*.key",
+      "server/**",
+      "agent/**",
+      "package.json",
+      "package-lock.json",
+      "docker-compose.yml",
+      "docker-compose.prod.yml",
+      ".github/**",
+      ".codex/**",
+      ".claude/**",
+      ".cursor/**",
+      ".vscode/**"
+    ]
+  },
+  "acceptance": [
+    {
+      "id": "F1",
+      "statement": "登录对话框的登录与注册两种模式都有“使用 Google 登录”按钮；完成 Google 授权后即登录，接口返回与邮箱密码登录相同结构的会话（用户对象、accessToken、refreshToken），WebSocket 与 API v1 不需要任何改动。",
+      "kind": "functional"
+    },
+    {
+      "id": "F2",
+      "statement": "首次用 Google 登录且邮箱未注册时创建新账号：authProvider 为 google，没有密码，昵称与头像取自 Google 资料；邮箱在黑名单中时拒绝并且不创建账号。",
+      "kind": "functional"
+    },
+    {
+      "id": "F3",
+      "statement": "Google 返回的已验证邮箱与现有账号相同（不区分大小写）时关联到该账号而不新建，此后两种方式登录的是同一个账号；同一邮箱匹配到多个账号时拒绝并返回明确错误。",
+      "kind": "functional"
+    },
+    {
+      "id": "F4",
+      "statement": "账号以 Google 的 sub 识别：用户在 Google 侧更换邮箱后，仍登录到同一个 Data Canvas 账号。",
+      "kind": "functional"
+    },
+    {
+      "id": "F5",
+      "statement": "没有密码的账号：用密码登录得到与“邮箱或密码错误”相同的 401；修改密码接口返回明确提示；通过现有的邮箱验证码重置流程可以设置密码，设置后两种方式都能登录。",
+      "kind": "functional"
+    },
+    {
+      "id": "F6",
+      "statement": "邮箱比较在密码登录、注册查重与 Google 关联三处统一为不区分大小写。",
+      "kind": "functional"
+    },
+    {
+      "id": "T1",
+      "statement": "服务端校验 Google ID token 的签名（Google 公钥，RS256）、iss、aud、exp、email_verified 与 nonce，任何一项不满足都返回 401 且不创建、不关联账号；nonce 限时 5 分钟并与发起请求的浏览器绑定；接口使用 login 限流桶；生产环境不能覆盖 Google 公钥地址。",
+      "kind": "technical"
+    },
+    {
+      "id": "T2",
+      "statement": "数据库迁移：User.password 改为可空，新增唯一的 googleSub，authProvider 进入 schema.prisma；按 ADR-16 用 IF EXISTS 删除五个 buc 字段与 User_bucEmpId_key 索引，SharedLayout 的两个关系补进 schema.prisma 且外键保留；迁移后在隔离库上 prisma migrate diff 无漂移，unique_active_job 索引仍然存在。",
+      "kind": "technical"
+    },
+    {
+      "id": "T3",
+      "statement": "不新增任何 npm 依赖；Google 的脚本只在打开登录对话框时加载；客户端 ID 经环境变量配置，未配置时按钮不显示，邮箱密码登录不受影响。",
+      "kind": "technical"
+    },
+    {
+      "id": "T4",
+      "statement": "typecheck 与 google-signin-check 在交付 commit 上通过。",
+      "kind": "technical"
+    },
+    {
+      "id": "E1",
+      "statement": "取消授权、Google 不可达或令牌无效时，对话框显示明确的中文提示并可以重试，邮箱密码登录不受影响。",
+      "kind": "experience"
+    }
+  ],
+  "verification": [
+    {
+      "id": "typecheck",
+      "required": true,
+      "criteria": [
+        "T4"
+      ]
+    },
+    {
+      "id": "google-signin-check",
+      "required": true,
+      "criteria": [
+        "F2",
+        "F3",
+        "F4",
+        "F5",
+        "F6",
+        "T1",
+        "T2"
+      ]
+    }
+  ],
+  "acceptanceEvidence": [],
+  "outcomeMetrics": [],
+  "createdAt": "2026-09-21T01:42:29.000Z",
+  "updatedAt": "2026-09-21T01:42:42.324Z"
+}
