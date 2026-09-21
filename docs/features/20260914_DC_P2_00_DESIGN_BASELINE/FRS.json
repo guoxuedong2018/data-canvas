@@ -109,16 +109,148 @@
     {
       "id": "phase2-design-audit",
       "required": true,
-      "criteria": ["F1", "F3", "F4", "F5", "F7", "F8", "E1", "E2", "T1"]
+      "criteria": [
+        "F1",
+        "F3",
+        "F4",
+        "F5",
+        "F7",
+        "F8",
+        "E1",
+        "E2",
+        "T1"
+      ]
     },
     {
       "id": "spike-codeploy-check",
       "required": true,
-      "criteria": ["F6"]
+      "criteria": [
+        "F6"
+      ]
     }
   ],
-  "acceptanceEvidence": [],
+  "acceptanceEvidence": [
+    {
+      "criterionId": "F1",
+      "status": "passed",
+      "method": "verification",
+      "command": "node .doveloop/scripts/check-phase2-design.mjs",
+      "verificationId": "phase2-design-audit",
+      "commit": "c331b82e56cf7d32b6edb461000ddcf7c7d663f1",
+      "recordedAt": "2026-09-21T02:08:24.775Z",
+      "logSummary": "passed (exit 0)\nPASS [T1] FRS 过程包放在 docs/features，不放在 .doveloop 协议层\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的目录名是创建日期（UTC）加 key\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的五份标准文档齐全且含必需章节\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的 goal 是一到两句话，清单放在文档里\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的 scope 包含自己的 FRS 包且未被排除\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的本地 FRS.json 与云端导出逐字段一致\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的 ACCEPTANCE.md 逐条列出全部验收项\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的包内没有临时文件\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 FRS 包可按 key 定位\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的目录名是创建日期（UTC）加 key\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的五份标准文档齐全且含必需章节\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 goal 是一到两句话，清单放在文档里\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 scope 包含自己的 FRS 包且未被排除\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的本地 FRS.json 与云端导出逐字段一致\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 ACCEPTANCE.md 逐条列出全部验收项\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的包内没有临时文件\nPASS [T1] README 的产出清单把每项产出映射到一条验收\nPASS [T1] 旧的平行目录 docs/phase2 已移除\n\n80/80 checks passed. The audit covers existence, structure and coverage only; content still needs human review.",
+      "logHash": "sha256:c55e3e43a190c27b6e176e0cc1fbc23cc5984c836bf135b1268fb0eeace476bb"
+    },
+    {
+      "criterionId": "F3",
+      "status": "passed",
+      "method": "verification",
+      "command": "node .doveloop/scripts/check-phase2-design.mjs",
+      "verificationId": "phase2-design-audit",
+      "commit": "c331b82e56cf7d32b6edb461000ddcf7c7d663f1",
+      "recordedAt": "2026-09-21T02:08:24.775Z",
+      "logSummary": "passed (exit 0)\nPASS [T1] FRS 过程包放在 docs/features，不放在 .doveloop 协议层\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的目录名是创建日期（UTC）加 key\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的五份标准文档齐全且含必需章节\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的 goal 是一到两句话，清单放在文档里\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的 scope 包含自己的 FRS 包且未被排除\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的本地 FRS.json 与云端导出逐字段一致\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的 ACCEPTANCE.md 逐条列出全部验收项\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的包内没有临时文件\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 FRS 包可按 key 定位\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的目录名是创建日期（UTC）加 key\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的五份标准文档齐全且含必需章节\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 goal 是一到两句话，清单放在文档里\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 scope 包含自己的 FRS 包且未被排除\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的本地 FRS.json 与云端导出逐字段一致\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 ACCEPTANCE.md 逐条列出全部验收项\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的包内没有临时文件\nPASS [T1] README 的产出清单把每项产出映射到一条验收\nPASS [T1] 旧的平行目录 docs/phase2 已移除\n\n80/80 checks passed. The audit covers existence, structure and coverage only; content still needs human review.",
+      "logHash": "sha256:c55e3e43a190c27b6e176e0cc1fbc23cc5984c836bf135b1268fb0eeace476bb"
+    },
+    {
+      "criterionId": "F4",
+      "status": "passed",
+      "method": "verification",
+      "command": "node .doveloop/scripts/check-phase2-design.mjs",
+      "verificationId": "phase2-design-audit",
+      "commit": "c331b82e56cf7d32b6edb461000ddcf7c7d663f1",
+      "recordedAt": "2026-09-21T02:08:24.775Z",
+      "logSummary": "passed (exit 0)\nPASS [T1] FRS 过程包放在 docs/features，不放在 .doveloop 协议层\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的目录名是创建日期（UTC）加 key\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的五份标准文档齐全且含必需章节\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的 goal 是一到两句话，清单放在文档里\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的 scope 包含自己的 FRS 包且未被排除\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的本地 FRS.json 与云端导出逐字段一致\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的 ACCEPTANCE.md 逐条列出全部验收项\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的包内没有临时文件\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 FRS 包可按 key 定位\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的目录名是创建日期（UTC）加 key\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的五份标准文档齐全且含必需章节\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 goal 是一到两句话，清单放在文档里\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 scope 包含自己的 FRS 包且未被排除\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的本地 FRS.json 与云端导出逐字段一致\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 ACCEPTANCE.md 逐条列出全部验收项\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的包内没有临时文件\nPASS [T1] README 的产出清单把每项产出映射到一条验收\nPASS [T1] 旧的平行目录 docs/phase2 已移除\n\n80/80 checks passed. The audit covers existence, structure and coverage only; content still needs human review.",
+      "logHash": "sha256:c55e3e43a190c27b6e176e0cc1fbc23cc5984c836bf135b1268fb0eeace476bb"
+    },
+    {
+      "criterionId": "F5",
+      "status": "passed",
+      "method": "verification",
+      "command": "node .doveloop/scripts/check-phase2-design.mjs",
+      "verificationId": "phase2-design-audit",
+      "commit": "c331b82e56cf7d32b6edb461000ddcf7c7d663f1",
+      "recordedAt": "2026-09-21T02:08:24.775Z",
+      "logSummary": "passed (exit 0)\nPASS [T1] FRS 过程包放在 docs/features，不放在 .doveloop 协议层\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的目录名是创建日期（UTC）加 key\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的五份标准文档齐全且含必需章节\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的 goal 是一到两句话，清单放在文档里\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的 scope 包含自己的 FRS 包且未被排除\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的本地 FRS.json 与云端导出逐字段一致\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的 ACCEPTANCE.md 逐条列出全部验收项\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的包内没有临时文件\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 FRS 包可按 key 定位\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的目录名是创建日期（UTC）加 key\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的五份标准文档齐全且含必需章节\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 goal 是一到两句话，清单放在文档里\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 scope 包含自己的 FRS 包且未被排除\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的本地 FRS.json 与云端导出逐字段一致\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 ACCEPTANCE.md 逐条列出全部验收项\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的包内没有临时文件\nPASS [T1] README 的产出清单把每项产出映射到一条验收\nPASS [T1] 旧的平行目录 docs/phase2 已移除\n\n80/80 checks passed. The audit covers existence, structure and coverage only; content still needs human review.",
+      "logHash": "sha256:c55e3e43a190c27b6e176e0cc1fbc23cc5984c836bf135b1268fb0eeace476bb"
+    },
+    {
+      "criterionId": "F7",
+      "status": "passed",
+      "method": "verification",
+      "command": "node .doveloop/scripts/check-phase2-design.mjs",
+      "verificationId": "phase2-design-audit",
+      "commit": "c331b82e56cf7d32b6edb461000ddcf7c7d663f1",
+      "recordedAt": "2026-09-21T02:08:24.775Z",
+      "logSummary": "passed (exit 0)\nPASS [T1] FRS 过程包放在 docs/features，不放在 .doveloop 协议层\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的目录名是创建日期（UTC）加 key\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的五份标准文档齐全且含必需章节\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的 goal 是一到两句话，清单放在文档里\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的 scope 包含自己的 FRS 包且未被排除\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的本地 FRS.json 与云端导出逐字段一致\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的 ACCEPTANCE.md 逐条列出全部验收项\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的包内没有临时文件\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 FRS 包可按 key 定位\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的目录名是创建日期（UTC）加 key\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的五份标准文档齐全且含必需章节\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 goal 是一到两句话，清单放在文档里\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 scope 包含自己的 FRS 包且未被排除\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的本地 FRS.json 与云端导出逐字段一致\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 ACCEPTANCE.md 逐条列出全部验收项\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的包内没有临时文件\nPASS [T1] README 的产出清单把每项产出映射到一条验收\nPASS [T1] 旧的平行目录 docs/phase2 已移除\n\n80/80 checks passed. The audit covers existence, structure and coverage only; content still needs human review.",
+      "logHash": "sha256:c55e3e43a190c27b6e176e0cc1fbc23cc5984c836bf135b1268fb0eeace476bb"
+    },
+    {
+      "criterionId": "F8",
+      "status": "passed",
+      "method": "verification",
+      "command": "node .doveloop/scripts/check-phase2-design.mjs",
+      "verificationId": "phase2-design-audit",
+      "commit": "c331b82e56cf7d32b6edb461000ddcf7c7d663f1",
+      "recordedAt": "2026-09-21T02:08:24.775Z",
+      "logSummary": "passed (exit 0)\nPASS [T1] FRS 过程包放在 docs/features，不放在 .doveloop 协议层\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的目录名是创建日期（UTC）加 key\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的五份标准文档齐全且含必需章节\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的 goal 是一到两句话，清单放在文档里\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的 scope 包含自己的 FRS 包且未被排除\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的本地 FRS.json 与云端导出逐字段一致\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的 ACCEPTANCE.md 逐条列出全部验收项\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的包内没有临时文件\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 FRS 包可按 key 定位\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的目录名是创建日期（UTC）加 key\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的五份标准文档齐全且含必需章节\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 goal 是一到两句话，清单放在文档里\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 scope 包含自己的 FRS 包且未被排除\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的本地 FRS.json 与云端导出逐字段一致\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 ACCEPTANCE.md 逐条列出全部验收项\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的包内没有临时文件\nPASS [T1] README 的产出清单把每项产出映射到一条验收\nPASS [T1] 旧的平行目录 docs/phase2 已移除\n\n80/80 checks passed. The audit covers existence, structure and coverage only; content still needs human review.",
+      "logHash": "sha256:c55e3e43a190c27b6e176e0cc1fbc23cc5984c836bf135b1268fb0eeace476bb"
+    },
+    {
+      "criterionId": "E1",
+      "status": "passed",
+      "method": "verification",
+      "command": "node .doveloop/scripts/check-phase2-design.mjs",
+      "verificationId": "phase2-design-audit",
+      "commit": "c331b82e56cf7d32b6edb461000ddcf7c7d663f1",
+      "recordedAt": "2026-09-21T02:08:24.775Z",
+      "logSummary": "passed (exit 0)\nPASS [T1] FRS 过程包放在 docs/features，不放在 .doveloop 协议层\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的目录名是创建日期（UTC）加 key\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的五份标准文档齐全且含必需章节\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的 goal 是一到两句话，清单放在文档里\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的 scope 包含自己的 FRS 包且未被排除\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的本地 FRS.json 与云端导出逐字段一致\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的 ACCEPTANCE.md 逐条列出全部验收项\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的包内没有临时文件\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 FRS 包可按 key 定位\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的目录名是创建日期（UTC）加 key\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的五份标准文档齐全且含必需章节\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 goal 是一到两句话，清单放在文档里\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 scope 包含自己的 FRS 包且未被排除\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的本地 FRS.json 与云端导出逐字段一致\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 ACCEPTANCE.md 逐条列出全部验收项\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的包内没有临时文件\nPASS [T1] README 的产出清单把每项产出映射到一条验收\nPASS [T1] 旧的平行目录 docs/phase2 已移除\n\n80/80 checks passed. The audit covers existence, structure and coverage only; content still needs human review.",
+      "logHash": "sha256:c55e3e43a190c27b6e176e0cc1fbc23cc5984c836bf135b1268fb0eeace476bb"
+    },
+    {
+      "criterionId": "E2",
+      "status": "passed",
+      "method": "verification",
+      "command": "node .doveloop/scripts/check-phase2-design.mjs",
+      "verificationId": "phase2-design-audit",
+      "commit": "c331b82e56cf7d32b6edb461000ddcf7c7d663f1",
+      "recordedAt": "2026-09-21T02:08:24.775Z",
+      "logSummary": "passed (exit 0)\nPASS [T1] FRS 过程包放在 docs/features，不放在 .doveloop 协议层\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的目录名是创建日期（UTC）加 key\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的五份标准文档齐全且含必需章节\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的 goal 是一到两句话，清单放在文档里\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的 scope 包含自己的 FRS 包且未被排除\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的本地 FRS.json 与云端导出逐字段一致\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的 ACCEPTANCE.md 逐条列出全部验收项\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的包内没有临时文件\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 FRS 包可按 key 定位\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的目录名是创建日期（UTC）加 key\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的五份标准文档齐全且含必需章节\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 goal 是一到两句话，清单放在文档里\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 scope 包含自己的 FRS 包且未被排除\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的本地 FRS.json 与云端导出逐字段一致\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 ACCEPTANCE.md 逐条列出全部验收项\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的包内没有临时文件\nPASS [T1] README 的产出清单把每项产出映射到一条验收\nPASS [T1] 旧的平行目录 docs/phase2 已移除\n\n80/80 checks passed. The audit covers existence, structure and coverage only; content still needs human review.",
+      "logHash": "sha256:c55e3e43a190c27b6e176e0cc1fbc23cc5984c836bf135b1268fb0eeace476bb"
+    },
+    {
+      "criterionId": "T1",
+      "status": "passed",
+      "method": "verification",
+      "command": "node .doveloop/scripts/check-phase2-design.mjs",
+      "verificationId": "phase2-design-audit",
+      "commit": "c331b82e56cf7d32b6edb461000ddcf7c7d663f1",
+      "recordedAt": "2026-09-21T02:08:24.775Z",
+      "logSummary": "passed (exit 0)\nPASS [T1] FRS 过程包放在 docs/features，不放在 .doveloop 协议层\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的目录名是创建日期（UTC）加 key\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的五份标准文档齐全且含必需章节\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的 goal 是一到两句话，清单放在文档里\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的 scope 包含自己的 FRS 包且未被排除\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的本地 FRS.json 与云端导出逐字段一致\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的 ACCEPTANCE.md 逐条列出全部验收项\nPASS [T1] DC_P2_00_DESIGN_BASELINE 的包内没有临时文件\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 FRS 包可按 key 定位\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的目录名是创建日期（UTC）加 key\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的五份标准文档齐全且含必需章节\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 goal 是一到两句话，清单放在文档里\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 scope 包含自己的 FRS 包且未被排除\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的本地 FRS.json 与云端导出逐字段一致\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的 ACCEPTANCE.md 逐条列出全部验收项\nPASS [T1] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR 的包内没有临时文件\nPASS [T1] README 的产出清单把每项产出映射到一条验收\nPASS [T1] 旧的平行目录 docs/phase2 已移除\n\n80/80 checks passed. The audit covers existence, structure and coverage only; content still needs human review.",
+      "logHash": "sha256:c55e3e43a190c27b6e176e0cc1fbc23cc5984c836bf135b1268fb0eeace476bb"
+    },
+    {
+      "criterionId": "F6",
+      "status": "passed",
+      "method": "verification",
+      "command": "node spikes/dsh-codeploy/check.mjs",
+      "verificationId": "spike-codeploy-check",
+      "commit": "c331b82e56cf7d32b6edb461000ddcf7c7d663f1",
+      "recordedAt": "2026-09-21T02:18:59.409Z",
+      "logSummary": "passed (exit 0)\n[spike] evidence directory: /var/folders/rn/fk8v_wh556g1g9chlrwk85m40000gn/T/dsh-codeploy-check-2026-09-21T02-10-51-395Z\n[spike] fixtures ready: {\"spike-alice-in-scope\":\"cmu2sdsiq00051y0e8ns5y56w\",\"spike-alice-out-of-scope\":\"cmu2setap00051y3ish7kkryf\",\"spike-bob-project\":\"cmu2setbz000o1y3isye644w9\"}\n[spike] runtimes ready: alice 4046 ms, bob 3923 ms\nPASS C1 网关以登录用户身份打开 dsh 界面\nPASS C2 启动令牌交换\nPASS C3 trustedHosts 生效\nPASS C4 插件工具经作用域令牌读到项目字段与行\nPASS C5 两个用户的运行时互相隔离\nPASS Q2 /api/remote.mux 的 WebSocket 经网关转发\n[spike] result: passed; details in /var/folders/rn/fk8v_wh556g1g9chlrwk85m40000gn/T/dsh-codeploy-check-2026-09-21T02-10-51-395Z/result.json",
+      "logHash": "sha256:5603aa3ecd2aeeea895002df12b35b02f4f0e66f87a2039be7104df01ee3b4c7"
+    },
+    {
+      "criterionId": "F2",
+      "status": "passed",
+      "method": "inspection",
+      "commit": "c331b82e56cf7d32b6edb461000ddcf7c7d663f1",
+      "artifact": "docs/features/20260914_DC_P2_00_DESIGN_BASELINE/baseline/human-work.json",
+      "recordedAt": "2026-09-21T02:20:07.134Z",
+      "logSummary": "2026-09-21 inspection at the delivery commit: baseline/human-work.md, human-work.json and baseline/tasks/ exist; extraction, cleaning and classification each have rule.md, an importable dataset.csv with fields.json, golden.csv, the shared timing protocol and timing-template.csv, and the minutes-per-100-rows formula; whyNotDerivable is documented; score-human-baseline.mjs runs for all three tasks (golden vs golden: no mistakes). No timing trial or operational records have been provided, so every task's measurement is status=blocked, value=null with requiredInputs listed, as the criterion requires; nothing is estimated. Measured values remain a follow-up for the user."
+    }
+  ],
   "outcomeMetrics": [],
   "createdAt": "2026-09-14T15:55:17.986Z",
-  "updatedAt": "2026-09-19T04:19:26.140Z"
+  "updatedAt": "2026-09-21T02:20:07.134Z"
 }

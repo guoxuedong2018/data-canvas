@@ -5,7 +5,7 @@
 | 项 | 值 |
 | --- | --- |
 | 基线 commit | `012802a20f7c76427a43d26e0a350e5e9b7c721c`，分支 `phase2/00-design-baseline` |
-| 交付 commit | 引入本包的那次提交，2026-09-21 经用户同意。SHA 与可信验证的结果在提交之后补记到本文件 |
+| 交付 commit | `c331b82e56cf7d32b6edb461000ddcf7c7d663f1`，2026-09-21 经用户同意提交。两项可信验证与 F2 的检查证据都绑定这个 SHA |
 | 产品代码 | 相对基线 commit 零改动，审计每次运行都会核对 |
 | 机器 | darwin 25.5.0 arm64，Apple M4 10 核，32 GB |
 | 运行时 | Node v24.6.0，npm 11.5.1，Chrome 153.0.8010.36 无头模式 |
@@ -18,9 +18,10 @@
 
 - **本地通过**：在标注日期的工作区上实际运行过并通过。当时产出还没有提交，所以不是绑定交付 commit 的可信证据。
 - **Pending**：还没有运行，或证据还没有登记。
+- **交付 commit 上的证据**：2026-09-21 起，全部 11 条验收都有绑定交付 commit 的通过证据，记录在 `FRS.json` 的 acceptanceEvidence 里。各行“实际结果”一栏保留的是提交之前的本地运行记录。
 - **Blocked**：缺少只有用户能提供的输入。
 
-用户已在 2026-09-21 同意提交。提交之后在交付 commit 上运行两项可信验证，再用 `doveloop evidence add` 登记人工验收项 F2；在那之前，全部 11 条验收的可信证据都是 Pending。
+用户已在 2026-09-21 同意提交。同一天在交付 commit 上用 `doveloop verify` 运行了两项可信验证，都通过：`phase2-design-audit` 绑定 F1、F3、F4、F5、F7、F8、E1、E2、T1，`spike-codeploy-check` 绑定 F6。F2 是人工验收项，用 `doveloop evidence add` 登记了检查证据：口径文件、三类任务的数据集与评分脚本齐全，没有实测数据，三类任务的状态都是 blocked、数值为 null 并列出了所需输入，与验收条文一致。实测值仍然等用户提供计时试验或运营记录。还差的只有用户人审。
 
 ## Functional Acceptance
 
@@ -52,8 +53,8 @@
 
 | 验证 ID | 命令 | 映射 | 最近一次结果 | 交付 commit 上的结果 |
 | --- | --- | --- | --- | --- |
-| phase2-design-audit | `node .doveloop/scripts/check-phase2-design.mjs` | F1、F3、F4、F5、F7、F8、E1、E2、T1 | 2026-09-20 在评审修订后的工作区上运行，80 项检查全部通过，退出码 0 | Pending |
-| spike-codeploy-check | `node spikes/dsh-codeploy/check.mjs` | F6 | 2026-09-15 连续两次通过，退出码 0 | Pending |
+| phase2-design-audit | `node .doveloop/scripts/check-phase2-design.mjs` | F1、F3、F4、F5、F7、F8、E1、E2、T1 | 2026-09-20 在评审修订后的工作区上运行，80 项检查全部通过，退出码 0 | 2026-09-21 通过：80 项检查全部通过，退出码 0，日志哈希 `sha256:c55e3e43…76bb` |
+| spike-codeploy-check | `node spikes/dsh-codeploy/check.mjs` | F6 | 2026-09-15 连续两次通过，退出码 0 | 2026-09-21 通过：C1 至 C5 与 Q2 全部通过，退出码 0，镜像从头重建，日志哈希 `sha256:5603aa3e…b4c7` |
 
 审计只校验产出的存在、结构与覆盖，不代替人对内容的审阅。
 
