@@ -75,7 +75,7 @@
 
 云端只接收 Markdown 与 HTML 文本，每次推送整包替换。
 
-推送到云端的 6 份：README.md、DESIGN.md、FLOW.md、STATE.md、ACCEPTANCE.md、decisions.md。2026-09-19 首次推送，09-20 评审修订后重新推送。ADR 批准之后的状态更新还没有推送，云端以 09-20 登记的 decision 记录为准，文档随交付提交一并重推。用户需要在 Studio 里逐条决定的内容都在 decisions.md 里。
+推送到云端的 6 份：README.md、DESIGN.md、FLOW.md、STATE.md、ACCEPTANCE.md、decisions.md。2026-09-19 首次推送，09-20 评审修订后重新推送。ADR 批准与交付证据登记之后的更新还没有推送，云端以 09-20 的 decision 记录与 09-21 的 trace 记录为准；文档在需求转为 delivered 时重推一次最终版本，避免整包推送两次。用户需要在 Studio 里逐条决定的内容都在 decisions.md 里。
 
 只保存在 Git 里的 14 份文本：REVIEW.md、architecture.md、dsh-reuse.md、topology.md、spike-report.md、tool-catalog.md、rules-as-skills.md、review-ux-gaps.md、verification-plan.md、baseline/engineering.md、baseline/human-work.md，以及 baseline/tasks 下三类任务各一份 rule.md。JSON、CSV 与图片云端不接收，同样只在 Git 里。
 
