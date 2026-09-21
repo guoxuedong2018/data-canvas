@@ -136,7 +136,10 @@ const MANIFEST = [
 ];
 const missing = MANIFEST.filter((rel) => !exists(rel));
 add('T1', `00 产出清单 ${MANIFEST.length} 个文件全部存在`, missing.length === 0, `缺少：${missing.join(', ')}`);
-const ignored = git('status', '--porcelain', '--ignored', '--untracked-files=all', '--', featuresDir(ROOT), 'spikes/dsh-codeploy', '.doveloop').stdout.split('\n').filter((l) => l.startsWith('!! ')).map((l) => l.slice(3));
+// .doveloop/review 与 .doveloop/context 是 DoveLoop CLI 的本地运行产物（审查记录、最近一次失败包），不属于交付内容，允许被忽略。
+const RUN_ARTIFACTS = ['.doveloop/review/', '.doveloop/context/'];
+const ignored = git('status', '--porcelain', '--ignored', '--untracked-files=all', '--', featuresDir(ROOT), 'spikes/dsh-codeploy', '.doveloop').stdout.split('\n').filter((l) => l.startsWith('!! ')).map((l) => l.slice(3))
+  .filter((file) => !RUN_ARTIFACTS.some((dir) => file.startsWith(dir)));
 add('T1', '00 产出目录下没有被 .gitignore 忽略的文件，可以随交付提交', ignored.length === 0, `ignored: ${ignored.join(', ')}`);
 
 // ---------------------------------------------------------------- F1 engineering baseline ---
