@@ -1,0 +1,936 @@
+{
+  "status": "passed",
+  "results": [
+    {
+      "id": "C1",
+      "title": "网关以登录用户身份打开 dsh 界面",
+      "status": "pass",
+      "failed": [],
+      "checks": {
+        "anonymousPageRedirectsToLogin": {
+          "pass": true,
+          "actual": {
+            "status": 302,
+            "location": "/gateway/login"
+          },
+          "expected": "302 to /gateway/login"
+        },
+        "anonymousApiRejected": {
+          "pass": true,
+          "actual": 401,
+          "expected": 401
+        },
+        "wrongPasswordRejected": {
+          "pass": true,
+          "actual": 401,
+          "expected": 401
+        },
+        "aliceSignedIn": {
+          "pass": true,
+          "actual": {
+            "status": 200,
+            "runtime": "dsh-alice",
+            "projects": [
+              "spike-alice-in-scope"
+            ]
+          },
+          "expected": "dsh-alice"
+        },
+        "bobSignedIn": {
+          "pass": true,
+          "actual": {
+            "status": 200,
+            "runtime": "dsh-bob"
+          },
+          "expected": "dsh-bob"
+        },
+        "aliceGetsDshIndex": {
+          "pass": true,
+          "actual": {
+            "status": 200,
+            "contentType": "text/html; charset=utf-8",
+            "title": "DeepSeek Harness",
+            "hasBoot": true
+          },
+          "expected": "dsh index with __DSH_BOOT__"
+        },
+        "dshCookieNeverReachesBrowser": {
+          "pass": true,
+          "actual": 0,
+          "expected": 0
+        },
+        "aliceApiThroughGateway": {
+          "pass": true,
+          "actual": {
+            "status": 200,
+            "ok": true
+          },
+          "expected": "200 ok"
+        },
+        "bobApiThroughGateway": {
+          "pass": true,
+          "actual": {
+            "status": 200,
+            "ok": true
+          },
+          "expected": "200 ok"
+        }
+      }
+    },
+    {
+      "id": "C2",
+      "title": "启动令牌交换",
+      "status": "pass",
+      "failed": [],
+      "checks": {
+        "gatewayExchangedForAlice": {
+          "pass": true,
+          "actual": {
+            "t": "2026-09-15T15:25:30.486Z",
+            "event": "dsh-token-exchange",
+            "runtime": "dsh-alice:3080",
+            "status": 303,
+            "location": "/",
+            "cookieNamePrefix": "dsh-auth-",
+            "attributes": [
+              "Max-Age",
+              "Path",
+              "Expires",
+              "HttpOnly",
+              "SameSite"
+            ],
+            "secureAttribute": false,
+            "forced": false
+          },
+          "expected": "303 with HttpOnly and SameSite"
+        },
+        "gatewayExchangedForBob": {
+          "pass": true,
+          "actual": {
+            "t": "2026-09-15T15:25:31.464Z",
+            "event": "dsh-token-exchange",
+            "runtime": "dsh-bob:3080",
+            "status": 303,
+            "location": "/",
+            "cookieNamePrefix": "dsh-auth-",
+            "attributes": [
+              "Max-Age",
+              "Path",
+              "Expires",
+              "HttpOnly",
+              "SameSite"
+            ],
+            "secureAttribute": false,
+            "forced": false
+          },
+          "expected": 303
+        },
+        "dshCookieNotSecure": {
+          "pass": true,
+          "actual": false,
+          "expected": false
+        },
+        "apiWithoutCookieRejected": {
+          "pass": true,
+          "actual": 401,
+          "expected": 401
+        },
+        "wrongLaunchTokenRejected": {
+          "pass": true,
+          "actual": 401,
+          "expected": 401
+        },
+        "exchangeIssuesAuthorityBoundCookie": {
+          "pass": true,
+          "actual": {
+            "status": 303,
+            "location": "/",
+            "cookieNameMatchesAuthority": true,
+            "attributes": [
+              "Max-Age",
+              "Path",
+              "Expires",
+              "HttpOnly",
+              "SameSite"
+            ]
+          },
+          "expected": "303, cookie name derived from authority"
+        },
+        "cookieReplayUnderOtherAuthorityRejected": {
+          "pass": true,
+          "actual": 401,
+          "expected": 401
+        },
+        "launchTokenRedactedInRuntimeLogs": {
+          "pass": true,
+          "actual": {
+            "redactedLines": 4,
+            "leaked": false
+          },
+          "expected": "redacted, not leaked"
+        }
+      }
+    },
+    {
+      "id": "C3",
+      "title": "trustedHosts 生效",
+      "status": "pass",
+      "failed": [],
+      "checks": {
+        "declaredAuthorityAccepted": {
+          "pass": true,
+          "actual": 200,
+          "expected": 200
+        },
+        "unlistedAuthorityRefused": {
+          "pass": true,
+          "actual": {
+            "exchange": 303,
+            "api": 403
+          },
+          "expected": "cookie issued but /api refused by the trust fence"
+        },
+        "rewrittenOriginAccepted": {
+          "pass": true,
+          "actual": 200,
+          "expected": 200
+        },
+        "foreignOriginRefused": {
+          "pass": true,
+          "actual": 403,
+          "expected": "not 200"
+        },
+        "crossSiteMarkerRefused": {
+          "pass": true,
+          "actual": 403,
+          "expected": "not 200"
+        }
+      }
+    },
+    {
+      "id": "C4",
+      "title": "插件工具经作用域令牌读到项目字段与行",
+      "status": "pass",
+      "failed": [],
+      "checks": {
+        "sessionCreatedThroughGateway": {
+          "pass": true,
+          "actual": {
+            "status": 200,
+            "sessionId": "session-3c238712-5d2f-4382-bd78-2f484eba76af"
+          },
+          "expected": "session id"
+        },
+        "promptAccepted": {
+          "pass": true,
+          "actual": {
+            "ok": true,
+            "value": {
+              "accepted": true
+            }
+          },
+          "expected": "ok"
+        },
+        "pluginToolsVisibleToModel": {
+          "pass": true,
+          "actual": [
+            "dc_get_project",
+            "dc_query_rows"
+          ],
+          "expected": [
+            "dc_get_project",
+            "dc_query_rows"
+          ]
+        },
+        "toolResultHasFieldsAndRows": {
+          "pass": true,
+          "actual": {
+            "hasFieldName": true,
+            "hasRowValue": true
+          },
+          "expected": "field 品牌 and row SP-A-001"
+        },
+        "outOfScopeProjectRefused": {
+          "pass": true,
+          "actual": "Error: Data Canvas API 403 project_out_of_scope",
+          "expected": "403 project_out_of_scope"
+        },
+        "gatewayAuditAllow": {
+          "pass": true,
+          "actual": {
+            "t": "2026-09-15T15:25:33.622Z",
+            "event": "scope-allow",
+            "email": "a@test.com",
+            "runtime": "dsh-alice",
+            "projectId": "cmu2sdsiq00051y0e8ns5y56w",
+            "route": "data",
+            "dcStatus": 200,
+            "rows": 3,
+            "truncatedToMaxRows": false
+          },
+          "expected": "scope-allow with Data Canvas 200"
+        },
+        "gatewayAuditDeny": {
+          "pass": true,
+          "actual": {
+            "t": "2026-09-15T15:25:35.024Z",
+            "event": "scope-deny",
+            "email": "a@test.com",
+            "runtime": "dsh-alice",
+            "projectId": "cmu2setap00051y3ish7kkryf",
+            "reason": "project_out_of_scope"
+          },
+          "expected": "scope-deny project_out_of_scope"
+        },
+        "tokenIsScoped": {
+          "pass": true,
+          "actual": {
+            "prefix": "dcst1",
+            "projects": [
+              "cmu2sdsiq00051y0e8ns5y56w"
+            ],
+            "scope": [
+              "project:read"
+            ],
+            "ttl": 900,
+            "maxRows": 50,
+            "runtime": "dsh-alice"
+          },
+          "expected": "one project, read scope, 900 s"
+        }
+      }
+    },
+    {
+      "id": "C5",
+      "title": "两个用户的运行时互相隔离",
+      "status": "pass",
+      "failed": [],
+      "checks": {
+        "aliceSeesOwnSession": {
+          "pass": true,
+          "actual": {
+            "status": 200,
+            "has": true
+          },
+          "expected": true
+        },
+        "bobDoesNotSeeAliceSession": {
+          "pass": true,
+          "actual": {
+            "status": 200,
+            "ok": true,
+            "count": 0,
+            "hasAlice": false
+          },
+          "expected": "list ok without alice session"
+        },
+        "aliceCookieRejectedByBobRuntime": {
+          "pass": true,
+          "actual": {
+            "originalName": 401,
+            "renamed": 401
+          },
+          "expected": "401 and 401"
+        },
+        "bobTokenCannotReadAliceProject": {
+          "pass": true,
+          "actual": "Error: Data Canvas API 403 project_out_of_scope",
+          "expected": "403"
+        },
+        "bobTokenReadsOwnProject": {
+          "pass": true,
+          "actual": true,
+          "expected": true
+        },
+        "separateCredentialStores": {
+          "pass": true,
+          "actual": {
+            "alice": {
+              "exists": true,
+              "sha256": "10b8e0f56118d2c2"
+            },
+            "bob": {
+              "exists": true,
+              "sha256": "8d640a9ed4d4f231"
+            }
+          },
+          "expected": "both exist, different"
+        },
+        "separateHomeVolumes": {
+          "pass": true,
+          "actual": {
+            "alice": [
+              "launch-alice:/launch:rw",
+              "provision-alice:/provision:ro",
+              "home-alice:/home/node:rw"
+            ],
+            "bob": [
+              "home-bob:/home/node:rw",
+              "launch-bob:/launch:rw",
+              "provision-bob:/provision:ro"
+            ]
+          },
+          "expected": "home-alice only / home-bob only"
+        },
+        "aliceCannotReachBobRuntime": {
+          "pass": true,
+          "actual": {
+            "reachable": false,
+            "code": "EAI_AGAIN"
+          },
+          "expected": "unreachable"
+        },
+        "aliceCannotReachInternet": {
+          "pass": true,
+          "actual": {
+            "reachable": false,
+            "code": "EAI_AGAIN"
+          },
+          "expected": "unreachable"
+        },
+        "aliceCannotReachDataCanvasDirectly": {
+          "pass": true,
+          "actual": {
+            "reachable": false,
+            "code": "EAI_AGAIN"
+          },
+          "expected": "unreachable"
+        },
+        "aliceCannotReachPostgres": {
+          "pass": true,
+          "actual": {
+            "reachable": false,
+            "code": "EAI_AGAIN"
+          },
+          "expected": "unreachable"
+        },
+        "aliceReachesScopedApiOnly": {
+          "pass": true,
+          "actual": {
+            "reachable": true,
+            "status": 200
+          },
+          "expected": "reachable 200"
+        }
+      }
+    },
+    {
+      "id": "Q2",
+      "title": "/api/remote.mux 的 WebSocket 经网关转发",
+      "status": "pass",
+      "failed": [],
+      "checks": {
+        "rawHandshakeThroughGateway": {
+          "pass": true,
+          "actual": {
+            "status": 101,
+            "heldMs": 5000,
+            "closedEarly": false
+          },
+          "expected": "101 and held for 5 s"
+        },
+        "browserOpenedMuxThroughGateway": {
+          "pass": true,
+          "actual": {
+            "sockets": [
+              "ws://127.0.0.1:8480/api/remote.mux"
+            ],
+            "framesReceived": 3
+          },
+          "expected": "mux socket with received frames"
+        },
+        "gatewayLoggedUpgrade": {
+          "pass": true,
+          "actual": [
+            "HTTP/1.1 101 Switching Protocols",
+            "HTTP/1.1 101 Switching Protocols"
+          ],
+          "expected": "HTTP/1.1 101"
+        }
+      }
+    }
+  ],
+  "facts": {
+    "startedAt": "2026-09-15T15:25:12.440Z",
+    "docker": {
+      "server": "28.3.2",
+      "compose": "2.38.2-desktop.1",
+      "dockerHost": "raw daemon socket (SPIKE_DOCKER_HOST)"
+    },
+    "dataCanvas": {
+      "port": 3190,
+      "database": "data_canvas_p2_baseline",
+      "startedByCheck": true
+    },
+    "fixtures": {
+      "spike-alice-in-scope": "cmu2sdsiq00051y0e8ns5y56w",
+      "spike-alice-out-of-scope": "cmu2setap00051y3ish7kkryf",
+      "spike-bob-project": "cmu2setbz000o1y3isye644w9"
+    },
+    "buildMs": 923,
+    "coldStart": {
+      "composeUpToHealthyGatewayMs": 5599,
+      "runtimes": {
+        "alice": {
+          "ready": true,
+          "startedAt": "2026-09-15T15:25:15.906Z",
+          "readyAt": "2026-09-15T15:25:19.202Z",
+          "readyMs": 3296,
+          "printedAuthority": "127.0.0.1:3080"
+        },
+        "bob": {
+          "ready": true,
+          "startedAt": "2026-09-15T15:25:15.907Z",
+          "readyAt": "2026-09-15T15:25:19.188Z",
+          "readyMs": 3281,
+          "printedAuthority": "127.0.0.1:3080"
+        }
+      }
+    },
+    "runtimeStatesAfterReady": [
+      "dsh-alice running",
+      "dsh-bob running",
+      "gateway running",
+      "mock-llm running"
+    ],
+    "probeAlice": {
+      "runtime": "dsh-alice:3080",
+      "apiWithoutCookie": 401,
+      "exchangeWithWrongToken": 401,
+      "exchange": {
+        "status": 303,
+        "location": "/",
+        "cookieNameMatchesAuthority": true,
+        "attributes": [
+          "Max-Age",
+          "Path",
+          "Expires",
+          "HttpOnly",
+          "SameSite"
+        ]
+      },
+      "apiWithCookieTrustedHost": 200,
+      "apiWithCookieRewrittenOrigin": 200,
+      "apiWithCookieForeignOrigin": 403,
+      "apiWithCookieCrossSiteMarker": 403,
+      "unlistedHostExchange": 303,
+      "apiWithCookieUnlistedHost": 403,
+      "cookieReplayedUnderLoopbackAuthority": 401,
+      "otherRuntime": "dsh-bob:3080",
+      "cookieOnOtherRuntimeOriginalName": 401,
+      "cookieOnOtherRuntimeRenamed": 401
+    },
+    "aliceSessionCreate": {
+      "status": 200,
+      "text": "{\"type\":\"server-response\",\"rpcId\":\"275c567e-b444-4f1b-bb83-ee06a1226948\",\"result\":{\"ok\":true,\"value\":{\"sessionId\":\"session-3c238712-5d2f-4382-bd78-2f484eba76af\",\"agentPreset\":\"standard\"}}}"
+    },
+    "containers": {
+      "dsh-alice": {
+        "volumes": [
+          "launch-alice:/launch:rw",
+          "provision-alice:/provision:ro",
+          "home-alice:/home/node:rw"
+        ],
+        "user": "node",
+        "readOnlyRootfs": true,
+        "capDrop": [
+          "ALL"
+        ],
+        "securityOpt": [
+          "no-new-privileges:true"
+        ],
+        "nanoCpus": 2000000000,
+        "memory": 1610612736,
+        "pidsLimit": 512,
+        "networks": [
+          "rt-alice"
+        ]
+      },
+      "dsh-bob": {
+        "volumes": [
+          "home-bob:/home/node:rw",
+          "launch-bob:/launch:rw",
+          "provision-bob:/provision:ro"
+        ],
+        "user": "node",
+        "readOnlyRootfs": true,
+        "capDrop": [
+          "ALL"
+        ],
+        "securityOpt": [
+          "no-new-privileges:true"
+        ],
+        "nanoCpus": 2000000000,
+        "memory": 1610612736,
+        "pidsLimit": 512,
+        "networks": [
+          "rt-bob"
+        ]
+      },
+      "gateway": {
+        "volumes": [
+          "provision-bob:/provision/bob:rw",
+          "launch-alice:/launch/alice:ro",
+          "launch-bob:/launch/bob:ro",
+          "provision-alice:/provision/alice:rw"
+        ],
+        "user": "node",
+        "readOnlyRootfs": true,
+        "capDrop": [
+          "ALL"
+        ],
+        "securityOpt": null,
+        "nanoCpus": 0,
+        "memory": 0,
+        "pidsLimit": null,
+        "networks": [
+          "edge",
+          "rt-alice",
+          "rt-bob"
+        ]
+      }
+    },
+    "websocketEvents": [
+      {
+        "t": "2026-09-15T15:26:05.105Z",
+        "event": "ws-upgrade",
+        "email": "a@test.com",
+        "runtime": "dsh-alice:3080",
+        "path": "/api/remote.mux",
+        "upstreamStatus": "HTTP/1.1 101 Switching Protocols"
+      },
+      {
+        "t": "2026-09-15T15:26:10.110Z",
+        "event": "ws-closed",
+        "email": "a@test.com",
+        "runtime": "dsh-alice:3080",
+        "path": "/api/remote.mux",
+        "durationMs": 5007,
+        "bytesToRuntime": 0,
+        "bytesToBrowser": 133
+      },
+      {
+        "t": "2026-09-15T15:26:12.049Z",
+        "event": "ws-upgrade",
+        "email": "a@test.com",
+        "runtime": "dsh-alice:3080",
+        "path": "/api/remote.mux",
+        "upstreamStatus": "HTTP/1.1 101 Switching Protocols"
+      },
+      {
+        "t": "2026-09-15T15:26:14.916Z",
+        "event": "ws-closed",
+        "email": "a@test.com",
+        "runtime": "dsh-alice:3080",
+        "path": "/api/remote.mux",
+        "durationMs": 2868,
+        "bytesToRuntime": 373,
+        "bytesToBrowser": 2327
+      }
+    ],
+    "browser": {
+      "signedIn": 200,
+      "title": "DeepSeek Harness",
+      "textLength": 270,
+      "webSockets": [
+        "ws://127.0.0.1:8480/api/remote.mux"
+      ],
+      "framesReceived": 3,
+      "apiStatuses": {
+        "/api/settings/describe": 200,
+        "/api/dynamicCordisRunner/syncInspectManifest": 200,
+        "/api/credentials/describe": 200,
+        "/api/dynamicCordisRunner/inventory": 200,
+        "/api/session/modelCatalog": 200,
+        "/api/session/list": 200,
+        "/api/agentPresets/list": 200
+      },
+      "screenshot": "dsh-ui-through-gateway-alice.png"
+    },
+    "pluginMount": "dsh --profile web --patch runtime.patch.yml，插件以本地路径 ./plugin/index.mjs 插入，未使用 dsh plugin add",
+    "versions": {
+      "dsh": "0.1.5-rc.2",
+      "node": "v24.21.0"
+    },
+    "images": {
+      "dsh-runtime:0.1.5-rc.2": 141750168,
+      "gateway:local": 80696676,
+      "mock-llm:local": 80691153
+    },
+    "mockLlm": [
+      {
+        "seq": 1,
+        "answered": "tool:dc_query_rows",
+        "toolCount": 29,
+        "dataCanvasTools": [
+          "dc_get_project",
+          "dc_query_rows"
+        ],
+        "directive": "dc_query_rows {\"projectId\":\"cmu2sdsiq00051y0e8ns5y56w\"}",
+        "toolResultPreview": null
+      },
+      {
+        "seq": 2,
+        "answered": "text:spike",
+        "toolCount": 0,
+        "dataCanvasTools": [],
+        "directive": "dc_query_rows {\\\"projectId\\\":\\\"cmu2sdsiq00051y0e8ns5y56w\\\"}\"}",
+        "toolResultPreview": null
+      },
+      {
+        "seq": 3,
+        "answered": "text:spike-done dc_query_rows",
+        "toolCount": 29,
+        "dataCanvasTools": [
+          "dc_get_project",
+          "dc_query_rows"
+        ],
+        "directive": "dc_query_rows {\"projectId\":\"cmu2sdsiq00051y0e8ns5y56w\"}",
+        "toolResultPreview": "{\"success\":true,\"data\":{\"fields\":[{\"id\":\"cmu2sdsiq00061y0ex5vpdbtl\",\"name\":\"编号\",\"type\":\"text\"},{\"id\":\"cmu2sdsiq00071y0e5j0qmfny\",\"name\":\"品牌\",\"type\":\"text\"},{\"id"
+      },
+      {
+        "seq": 4,
+        "answered": "tool:dc_query_rows",
+        "toolCount": 29,
+        "dataCanvasTools": [
+          "dc_get_project",
+          "dc_query_rows"
+        ],
+        "directive": "dc_query_rows {\"projectId\":\"cmu2setap00051y3ish7kkryf\"}",
+        "toolResultPreview": null
+      },
+      {
+        "seq": 5,
+        "answered": "text:spike-done dc_query_rows",
+        "toolCount": 29,
+        "dataCanvasTools": [
+          "dc_get_project",
+          "dc_query_rows"
+        ],
+        "directive": "dc_query_rows {\"projectId\":\"cmu2setap00051y3ish7kkryf\"}",
+        "toolResultPreview": "Error: Data Canvas API 403 project_out_of_scope"
+      },
+      {
+        "seq": 6,
+        "answered": "tool:dc_query_rows",
+        "toolCount": 29,
+        "dataCanvasTools": [
+          "dc_get_project",
+          "dc_query_rows"
+        ],
+        "directive": "dc_query_rows {\"projectId\":\"cmu2sdsiq00051y0e8ns5y56w\"}",
+        "toolResultPreview": null
+      },
+      {
+        "seq": 7,
+        "answered": "text:spike",
+        "toolCount": 0,
+        "dataCanvasTools": [],
+        "directive": "dc_query_rows {\\\"projectId\\\":\\\"cmu2sdsiq00051y0e8ns5y56w\\\"}\"}",
+        "toolResultPreview": null
+      },
+      {
+        "seq": 8,
+        "answered": "text:spike-done dc_query_rows",
+        "toolCount": 29,
+        "dataCanvasTools": [
+          "dc_get_project",
+          "dc_query_rows"
+        ],
+        "directive": "dc_query_rows {\"projectId\":\"cmu2sdsiq00051y0e8ns5y56w\"}",
+        "toolResultPreview": "Error: Data Canvas API 403 project_out_of_scope"
+      },
+      {
+        "seq": 9,
+        "answered": "tool:dc_query_rows",
+        "toolCount": 29,
+        "dataCanvasTools": [
+          "dc_get_project",
+          "dc_query_rows"
+        ],
+        "directive": "dc_query_rows {\"projectId\":\"cmu2setbz000o1y3isye644w9\"}",
+        "toolResultPreview": null
+      },
+      {
+        "seq": 10,
+        "answered": "text:spike-done dc_query_rows",
+        "toolCount": 29,
+        "dataCanvasTools": [
+          "dc_get_project",
+          "dc_query_rows"
+        ],
+        "directive": "dc_query_rows {\"projectId\":\"cmu2setbz000o1y3isye644w9\"}",
+        "toolResultPreview": "{\"success\":true,\"data\":{\"fields\":[{\"id\":\"cmu2setc0000p1y3i1aevgecr\",\"name\":\"编号\",\"type\":\"text\"},{\"id\":\"cmu2setc0000q1y3iwxwixjj6\",\"name\":\"备注\",\"type\":\"text\"}],\"ro"
+      }
+    ],
+    "gatewayEvents": [
+      {
+        "event": "gateway-public-listening",
+        "port": 8080,
+        "users": [
+          {
+            "email": "a@test.com",
+            "runtime": "dsh-alice:3080"
+          },
+          {
+            "email": "b@test.com",
+            "runtime": "dsh-bob:3080"
+          }
+        ]
+      },
+      {
+        "event": "gateway-internal-listening",
+        "port": 8081
+      },
+      {
+        "event": "gateway-login-rejected",
+        "email": "a@test.com",
+        "dcStatus": 401
+      },
+      {
+        "event": "scoped-token-provisioned",
+        "email": "a@test.com",
+        "runtime": "dsh-alice:3080",
+        "projects": [
+          "spike-alice-in-scope"
+        ],
+        "ttlSeconds": 900,
+        "maxRows": 50
+      },
+      {
+        "event": "gateway-login",
+        "email": "a@test.com",
+        "runtime": "dsh-alice:3080"
+      },
+      {
+        "event": "scoped-token-provisioned",
+        "email": "b@test.com",
+        "runtime": "dsh-bob:3080",
+        "projects": [
+          "spike-bob-project"
+        ],
+        "ttlSeconds": 900,
+        "maxRows": 50
+      },
+      {
+        "event": "gateway-login",
+        "email": "b@test.com",
+        "runtime": "dsh-bob:3080"
+      },
+      {
+        "event": "dsh-token-exchange",
+        "runtime": "dsh-alice:3080",
+        "status": 303,
+        "location": "/",
+        "cookieNamePrefix": "dsh-auth-",
+        "attributes": [
+          "Max-Age",
+          "Path",
+          "Expires",
+          "HttpOnly",
+          "SameSite"
+        ],
+        "secureAttribute": false,
+        "forced": false
+      },
+      {
+        "event": "dsh-token-exchange",
+        "runtime": "dsh-bob:3080",
+        "status": 303,
+        "location": "/",
+        "cookieNamePrefix": "dsh-auth-",
+        "attributes": [
+          "Max-Age",
+          "Path",
+          "Expires",
+          "HttpOnly",
+          "SameSite"
+        ],
+        "secureAttribute": false,
+        "forced": false
+      },
+      {
+        "event": "scope-allow",
+        "email": "a@test.com",
+        "runtime": "dsh-alice",
+        "projectId": "cmu2sdsiq00051y0e8ns5y56w",
+        "route": "data",
+        "dcStatus": 200,
+        "rows": 3,
+        "truncatedToMaxRows": false
+      },
+      {
+        "event": "scope-deny",
+        "email": "a@test.com",
+        "runtime": "dsh-alice",
+        "projectId": "cmu2setap00051y3ish7kkryf",
+        "reason": "project_out_of_scope"
+      },
+      {
+        "event": "scope-deny",
+        "email": "b@test.com",
+        "runtime": "dsh-bob",
+        "projectId": "cmu2sdsiq00051y0e8ns5y56w",
+        "reason": "project_out_of_scope"
+      },
+      {
+        "event": "scope-allow",
+        "email": "b@test.com",
+        "runtime": "dsh-bob",
+        "projectId": "cmu2setbz000o1y3isye644w9",
+        "route": "data",
+        "dcStatus": 200,
+        "rows": 2,
+        "truncatedToMaxRows": false
+      },
+      {
+        "event": "ws-upgrade",
+        "email": "a@test.com",
+        "runtime": "dsh-alice:3080",
+        "path": "/api/remote.mux",
+        "upstreamStatus": "HTTP/1.1 101 Switching Protocols"
+      },
+      {
+        "event": "ws-closed",
+        "email": "a@test.com",
+        "runtime": "dsh-alice:3080",
+        "path": "/api/remote.mux",
+        "durationMs": 5007,
+        "bytesToRuntime": 0,
+        "bytesToBrowser": 133
+      },
+      {
+        "event": "scoped-token-provisioned",
+        "email": "a@test.com",
+        "runtime": "dsh-alice:3080",
+        "projects": [
+          "spike-alice-in-scope"
+        ],
+        "ttlSeconds": 900,
+        "maxRows": 50
+      },
+      {
+        "event": "gateway-login",
+        "email": "a@test.com",
+        "runtime": "dsh-alice:3080"
+      },
+      {
+        "event": "ws-upgrade",
+        "email": "a@test.com",
+        "runtime": "dsh-alice:3080",
+        "path": "/api/remote.mux",
+        "upstreamStatus": "HTTP/1.1 101 Switching Protocols"
+      },
+      {
+        "event": "ws-closed",
+        "email": "a@test.com",
+        "runtime": "dsh-alice:3080",
+        "path": "/api/remote.mux",
+        "durationMs": 2868,
+        "bytesToRuntime": 373,
+        "bytesToBrowser": 2327
+      }
+    ],
+    "finishedAt": "2026-09-15T15:26:30.115Z"
+  }
+}

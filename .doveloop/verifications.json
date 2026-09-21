@@ -1,0 +1,53 @@
+{
+  "schemaVersion": "0.1.0",
+  "verifications": [
+    {
+      "id": "typecheck",
+      "command": "./node_modules/.bin/tsc --noEmit",
+      "criteria": [
+        "T1"
+      ],
+      "timeoutMs": 300000
+    },
+    {
+      "id": "ui-static-check",
+      "command": "./node_modules/.bin/biome check src server scripts",
+      "criteria": [
+        "T2"
+      ],
+      "timeoutMs": 300000
+    },
+    {
+      "id": "production-build",
+      "command": "npm run build",
+      "criteria": [
+        "T3"
+      ],
+      "timeoutMs": 600000
+    },
+    {
+      "id": "phase2-design-audit",
+      "command": "node .doveloop/scripts/check-phase2-design.mjs",
+      "criteria": [
+        "F1",
+        "F3",
+        "F4",
+        "F5",
+        "F7",
+        "F8",
+        "E1",
+        "E2",
+        "T1"
+      ],
+      "timeoutMs": 120000
+    },
+    {
+      "id": "spike-codeploy-check",
+      "command": "node spikes/dsh-codeploy/check.mjs",
+      "criteria": [
+        "F6"
+      ],
+      "timeoutMs": 900000
+    }
+  ]
+}

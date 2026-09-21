@@ -1,0 +1,101 @@
+{
+  "schemaVersion": "0.1.0",
+  "status": "confirmed",
+  "project": {
+    "type": "web-app",
+    "primaryLanguages": [
+      "JavaScript",
+      "Python",
+      "TypeScript"
+    ],
+    "frameworks": [
+      "Biome",
+      "ESLint",
+      "Next.js",
+      "Prisma",
+      "React",
+      "Tailwind CSS",
+      "Zod"
+    ],
+    "packageManagers": [
+      "npm"
+    ],
+    "sourceRoots": [
+      "src",
+      "server",
+      "prisma",
+      "scripts"
+    ],
+    "documentationRoots": [
+      "README.md",
+      "docs"
+    ],
+    "description": "Data Canvas is a Next.js data workspace with WebSocket collaboration, Prisma persistence, and a Python execution service."
+  },
+  "harness": {
+    "mode": "observe",
+    "frsPolicy": "non-trivial-changes",
+    "defaultLanguage": "zh-CN",
+    "hostIntegrations": [],
+    "riskAcknowledged": false
+  },
+  "boundaries": {
+    "defaultInclude": [
+      "src/**",
+      "server/**",
+      "prisma/**",
+      "scripts/**",
+      "docs/**",
+      "stress-test/**",
+      "package.json",
+      "package-lock.json",
+      "next.config.js",
+      "tsconfig.json",
+      "tailwind.config.ts",
+      "postcss.config.mjs",
+      "biome.json",
+      "eslint.config.mjs",
+      "docker-compose.yml",
+      "docker-compose.prod.yml"
+    ],
+    "defaultExclude": [
+      "**/.env*",
+      "**/node_modules/**",
+      ".next/**",
+      "build/**",
+      "coverage/**",
+      "out/**",
+      "uploads/**",
+      "**/*.log",
+      "**/*.pem",
+      "src/generated/**",
+      "prisma/dev.db"
+    ],
+    "requiresApproval": [
+      "package manifests and lockfiles",
+      "Prisma schema and migrations",
+      "authentication, authorization, and credential handling",
+      "deployment, Docker, and CI configuration",
+      "public API and WebSocket protocol changes"
+    ]
+  },
+  "validation": {
+    "commands": [
+      "./node_modules/.bin/tsc --noEmit",
+      "./node_modules/.bin/biome check src server scripts",
+      "npm run build"
+    ]
+  },
+  "context": {
+    "bootstrapMaxChars": 12000,
+    "bootstrapTotalMaxChars": 60000,
+    "truncationWarning": "once"
+  },
+  "onboarding": {
+    "flow": "advanced",
+    "lastRunVersion": "0.1.0",
+    "lastRunAt": "2026-08-29T09:19:13.078Z"
+  },
+  "confirmedAt": "2026-08-29T09:19:13.078Z",
+  "updatedAt": "2026-09-02T15:01:49.000Z"
+}

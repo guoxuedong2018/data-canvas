@@ -1,0 +1,16 @@
+{
+  "schemaVersion": "0.1.0",
+  "featureBindingPriority": [
+    "cli",
+    "DOVELOOP_FEATURES",
+    "Delivers metadata",
+    "active loop"
+  ],
+  "delivery": {
+    "requireCommit": true,
+    "requirePassingAcceptanceEvidence": true,
+    "requireTrustedVerificationEvidence": true,
+    "requireHumanReviewApproval": true
+  },
+  "authoritativeGate": "ci"
+}

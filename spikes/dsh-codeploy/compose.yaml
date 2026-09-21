@@ -1,0 +1,109 @@
+# Co-deploy spike for DC_P2_00_DESIGN_BASELINE (acceptance F6). Started and torn down by check.mjs.
+# Nothing in src/, server/ or prisma/ references this directory.
+#
+# Topology: one dsh runtime per user, each on its own internal network. The gateway is the only
+# service on both runtime networks and on the edge network. Runtimes have no route to the
+# internet, to Data Canvas or to each other; the offline mock model is the only model endpoint.
+name: dc-dsh-codeploy-spike
+
+x-build-args: &build-args
+  NODE_IMAGE: ${SPIKE_NODE_IMAGE:-node:24-bookworm-slim}
+  NPM_REGISTRY: ${SPIKE_NPM_REGISTRY:-https://registry.npmjs.org/}
+
+x-runtime: &runtime
+  build:
+    context: .
+    dockerfile: dsh-runtime/Dockerfile
+    args: *build-args
+  image: dc-dsh-codeploy-spike/dsh-runtime:0.1.5-rc.2
+  read_only: true
+  tmpfs:
+    # dsh's module loader extracts a native addon (node-addon-require-builtin) under the temp
+    # directory and loads it; Docker mounts tmpfs noexec by default, which makes boot fail.
+    - /tmp:exec,mode=1777,size=256m
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  cpus: 2
+  mem_limit: 1536m
+  pids_limit: 512
+
+x-runtime-env: &runtime-env
+  DEEPSEEK_BASE_URL: http://mock-llm:9000
+  DEEPSEEK_API_KEY: spike-offline-placeholder-not-a-credential
+  DC_API_BASE: http://gateway:8081/dc
+
+services:
+  mock-llm:
+    build:
+      context: .
+      dockerfile: mock-llm/Dockerfile
+      args: *build-args
+    image: dc-dsh-codeploy-spike/mock-llm:local
+    read_only: true
+    cap_drop: [ALL]
+    networks: [rt-alice, rt-bob]
+
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+      args: *build-args
+    image: dc-dsh-codeploy-spike/gateway:local
+    read_only: true
+    cap_drop: [ALL]
+    environment:
+      DC_ORIGIN: ${SPIKE_DC_ORIGIN:-http://host.docker.internal:3190}
+      SCOPED_TOKEN_TTL_SECONDS: "900"
+      SCOPED_TOKEN_MAX_ROWS: "50"
+      GATEWAY_USERS: >-
+        [{"email":"a@test.com","runtime":"dsh-alice:3080","launchDir":"/launch/alice","provisionDir":"/provision/alice","projects":["spike-alice-in-scope"]},
+        {"email":"b@test.com","runtime":"dsh-bob:3080","launchDir":"/launch/bob","provisionDir":"/provision/bob","projects":["spike-bob-project"]}]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:${SPIKE_GATEWAY_PORT:-8480}:8080"
+    networks: [edge, rt-alice, rt-bob]
+    volumes:
+      - launch-alice:/launch/alice:ro
+      - launch-bob:/launch/bob:ro
+      - provision-alice:/provision/alice
+      - provision-bob:/provision/bob
+
+  dsh-alice:
+    <<: *runtime
+    hostname: dsh-alice
+    environment:
+      <<: *runtime-env
+      DSH_TRUSTED_AUTHORITY: dsh-alice:3080
+    networks: [rt-alice]
+    volumes:
+      - home-alice:/home/node
+      - launch-alice:/launch
+      - provision-alice:/provision:ro
+
+  dsh-bob:
+    <<: *runtime
+    hostname: dsh-bob
+    environment:
+      <<: *runtime-env
+      DSH_TRUSTED_AUTHORITY: dsh-bob:3080
+    networks: [rt-bob]
+    volumes:
+      - home-bob:/home/node
+      - launch-bob:/launch
+      - provision-bob:/provision:ro
+
+networks:
+  edge: {}
+  rt-alice:
+    internal: true
+  rt-bob:
+    internal: true
+
+volumes:
+  home-alice: {}
+  home-bob: {}
+  launch-alice: {}
+  launch-bob: {}
+  provision-alice: {}
+  provision-bob: {}
