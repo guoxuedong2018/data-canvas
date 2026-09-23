@@ -1,6 +1,6 @@
 # 设计与基线：目标架构、agent 运行时与验收口径
 
-> Status: reviewing
+> Status: delivered（2026-09-24，交付 commit c331b82）
 > Feature Key: `DC_P2_00_DESIGN_BASELINE`
 > Parent: `DATA_CANVAS_PHASE2_FRONTEND_REFACTOR` · Milestone: M0 · 设计与门禁
 > 基线 commit: 012802a · 执行者: Claude · 产品代码零改动
@@ -56,7 +56,7 @@
 - [x] 用户对 `decisions.md` 的 16 条 ADR 作出决定：2026-09-20 全部按推荐方案批准。
 - [x] 用户同意提交：2026-09-21。
 - [x] 在交付 commit `c331b82` 上运行两项可信验证并登记证据：2026-09-21 两项都通过，11 条验收都有绑定该 commit 的证据，见 ACCEPTANCE.md。
-- [ ] 用户人审批准交付。
+- [x] 用户人审批准交付：2026-09-23 会话里批准，2026-09-24 在 DoveLoop Studio 记录；云端随即转为 delivered。
 
 批准记录：
 
