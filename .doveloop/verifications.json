@@ -56,6 +56,14 @@
         "T8"
       ],
       "timeoutMs": 120000
+    },
+    {
+      "id": "unit-tests",
+      "command": "./node_modules/.bin/vitest run",
+      "criteria": [
+        "T7"
+      ],
+      "timeoutMs": 600000
     }
   ]
 }
