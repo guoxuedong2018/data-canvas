@@ -26,7 +26,8 @@
     "test:e2e": "./node_modules/.bin/playwright test --project=smoke",
     "gates:serve": "node scripts/gates/serve.mjs up",
     "db:seed": "./node_modules/.bin/tsx prisma/seed.ts",
-    "test:e2e:repeat": "node scripts/gates/e2e-repeat.mjs 5"
+    "test:e2e:repeat": "node scripts/gates/e2e-repeat.mjs 5",
+    "test:visual": "./node_modules/.bin/playwright test --project=visual"
   },
   "install-node": "20",
   "config": {
