@@ -74,7 +74,7 @@
 | arch-boundaries | `node scripts/gates/arch-boundaries.mjs` | T3 | 交付前登记 |
 | bundle-budget | `node scripts/gates/bundle-budget.mjs` | T4 | 交付前登记 |
 | base-hygiene | `node scripts/gates/base-hygiene.mjs` | T8 | 已登记，2026-09-23 |
-| program-audit-progress | `node scripts/gates/phase2-program-audit.mjs --progress` | T9 | 交付前登记 |
+| program-audit-progress | `node scripts/gates/phase2-program-audit.mjs --progress` | T9 | 已登记，2026-09-24；5 条夹具用例证明各失败规则会触发 |
 
 ## Experience Acceptance
 
