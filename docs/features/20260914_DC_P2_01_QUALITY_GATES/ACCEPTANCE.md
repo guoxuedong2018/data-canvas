@@ -67,7 +67,7 @@
 | production-build | `npm run build` | F2 | 已登记 |
 | unit-tests | `./node_modules/.bin/vitest run` | T7 | 已登记，2026-09-23 |
 | e2e-smoke | `./node_modules/.bin/playwright test --project=smoke` | F1、F2、F3 | 已登记，2026-09-24 |
-| visual-regression | `./node_modules/.bin/playwright test --project=visual` | F2、T5 | 交付前登记 |
+| visual-regression | `./node_modules/.bin/playwright test --project=visual` | F2、T5 | 已登记，2026-09-24；darwin 基线 4 张已录，linux 基线由 CI 生成 |
 | perf-baseline | `node scripts/gates/perf-baseline.mjs` | T5 | 交付前登记 |
 | biome-ratchet | `node scripts/gates/biome-ratchet.mjs` | T1 | 交付前登记 |
 | size-ratchet | `node scripts/gates/size-ratchet.mjs` | T2 | 交付前登记 |
@@ -103,6 +103,7 @@
   - **新发现的产品缺陷 B2**：图表配置面板里改完字段后 300 毫秒内点“完成”，改动被丢弃。核心链路等改动出现在卡片上再点“完成”，B2 用预期失败的用例钉住。
   - **00 记录的 A1（连续编辑卡死）用真实浏览器输入无法复现**：当前构建与 01 清理脚手架之前的构建（commit 2c2da71，含 bippy 与 unpkg 脚本，已确认脚本实际加载）在 300×60 项目上连续 5 轮都正常响应。A1 很可能是 00 自研 CDP 采集脚本的产物。它因此不作为预期失败，而是作为回归用例保留：一旦重现，门禁直接失败。
   - 为让用例按可访问名称定位，给 6 个只有图标的按钮加了 `aria-label`（账号菜单、两个新建项目按钮、审阅视图的上一条/下一条、NumberWidget 的编辑/保存/取消），只加属性、不改行为。这超出了批准时列出的 `src/**` 四类改动，作为第 9 项请用户确认。NumberWidget 的可访问性缺口因此关闭；登录对话框输入框没有可访问名称的缺口仍在，用例用占位符定位。
+- **视觉基线的运行顺序。** 端到端的“新建项目”链路会在侧边栏里留下项目，所以视觉回归必须在冒烟之前、对刚种好的数据运行；`npm run gates` 按这个顺序执行，CI 同样。演示项目不被任何链路修改，头像区域打遮罩。
 - **留给后续需求的事。** 客户端同时带 xlsx 与 exceljs 两个表格库，合计约 1.8 MB，01 只把它们改成按需加载，是否合并为一个库留给 02 评估。`server/**` 的 Biome 错误只计数不修复，由 03 清理。
 - **00 的设计审计会在 01 开工后变红，这是预期的。** `phase2-design-audit` 里有一条“基线 commit 之后产品代码没有变化”，它看守的是 00 自己的约束（产品代码零改动）。01 第一步就改了 `src/app/layout.tsx` 与四个配置文件，这条检查随之报错，说明 00 的工程基线已经是历史值。`phase2-design-audit` 不在 01 的验证清单里，00 的证据绑定在 c331b82，那里它是 80/80；新的性能与包体基线由 01 的 perf-baseline 与 bundle-budget 重新采集。
 - **验证计划的刷新。** 01 的合同把验证 ID 从 22 个增加到 24 个（新增 base-hygiene 与 program-audit-progress），并改了 unit-tests 等的映射。00 的 `verification-plan.md`、`frs-export.json` 与 `.doveloop/verifications.proposal.json` 仍是 2026-09-20 的快照，与新合同不一致；它们是 00 交付时的快照，不在交付后原地改写，由 01 在自己的交付提交里一次性刷新，设计审计的交叉检查因此继续成立。这三个文件已加入 01 的 scope。

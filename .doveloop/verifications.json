@@ -74,6 +74,15 @@
         "F3"
       ],
       "timeoutMs": 900000
+    },
+    {
+      "id": "visual-regression",
+      "command": "./node_modules/.bin/playwright test --project=visual",
+      "criteria": [
+        "F2",
+        "T5"
+      ],
+      "timeoutMs": 900000
     }
   ]
 }

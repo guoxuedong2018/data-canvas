@@ -36,7 +36,11 @@ export default defineConfig({
     {
       name: 'visual',
       testDir: 'tests/visual',
+      testMatch: /.*\.visual\.ts$/,
+      // One baseline set per OS: font rendering differs between macOS and Linux.
+      snapshotPathTemplate: '{testDir}/__screenshots__/{platform}/{arg}{ext}',
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+      expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.002 } },
     },
   ],
   webServer: {
