@@ -3,12 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { NumberWidget } from './NumberWidget';
 
-// The edit, save and cancel buttons are icon-only with no accessible name, so the
-// test has to reach them by position. That is a real accessibility gap, recorded in
-// this requirement's ACCEPTANCE notes rather than papered over with a test id.
-const editButton = () => screen.getAllByRole('button')[0];
-const saveButton = () => screen.getAllByRole('button')[0];
-const cancelButton = () => screen.getAllByRole('button')[1];
+// The icon-only buttons carry aria-labels, so the test reaches them the way a screen
+// reader user would.
+const editButton = () => screen.getByRole('button', { name: '编辑' });
+const saveButton = () => screen.getByRole('button', { name: '保存' });
+const cancelButton = () => screen.getByRole('button', { name: '取消' });
 
 describe('NumberWidget', () => {
   it('shows an em dash for an empty value and a grouped number otherwise', () => {

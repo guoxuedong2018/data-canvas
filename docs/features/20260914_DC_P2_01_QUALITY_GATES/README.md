@@ -59,6 +59,7 @@
 6. **`src/**` 进入范围，但只允许四类改动：** Biome 的机械修复、React 19 的类型修正、按需加载与占位、同目录的测试文件。不改业务逻辑。`store.ts` 与 `collaborationManager.ts` 在 01 里只允许机械格式化。
 7. **总需求指标口径：** `largest_client_chunk_kb` 改为只统计首屏加载的 chunk。原因见 DESIGN.md：exceljs 单个文件就有 925 KB，按需加载的 chunk 不可能压到 800 KB 以下，除非换库。
 8. **范围补充（2026-09-23 追加）：** 01 的合同变了之后，00 的 `verification-plan.md`、`frs-export.json` 与 `.doveloop/verifications.proposal.json` 里记的还是旧的验证 ID 与映射。它们是全程序的验证计划，由 01 在交付时刷新，所以这三个文件进了 01 的 scope。这一条不在你批准时的清单里，单独说明。
+9. **图标按钮的可访问名称（2026-09-24 追加）：** 给 6 个只有图标的按钮加 `aria-label`，只加属性不改行为，让端到端用例按可访问名称定位，同时补上真实的可访问性缺口。它不属于上面第 6 条的四类改动，单独说明。
 
 ## Readiness Checklist
 

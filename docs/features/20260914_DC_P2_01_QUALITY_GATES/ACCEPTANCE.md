@@ -6,7 +6,7 @@
 | --- | --- |
 | 现状调研 | 2026-09-21，产品代码 commit `012802a20f7c76427a43d26e0a350e5e9b7c721c` |
 | 开工的基线 | 00 delivered 且 PR #5 合并之后的 main，开工时记录 |
-| 交付 commit | 还没有。需求 2026-09-23 转为 ready，等依赖门与 PR #5 |
+| 交付 commit | 还没有。2026-09-24 00 交付后转为 executing；格式化一步等 PR #5 合并 |
 | 机器 | darwin 25.5.0 arm64，Apple M4 10 核，32 GB；Node v24.6.0，npm 11.5.1 |
 | 数据库 | 本地与 CI 都用独立的 `data_canvas_e2e`；不触碰开发库 `data_canvas` |
 
@@ -43,7 +43,7 @@
 
 | ID | 场景 | 期待结果 | 实际结果 | 证据 |
 | --- | --- | --- | --- | --- |
-| F1 | 本地运行 `playwright test --project=smoke --repeat-each=5`；CI 连续运行 5 次 | 7 条链路全部通过，没有一次失败或重试；连续编辑卡死的缺陷有一条预期失败的用例，不计入 7 条 | Pending | e2e-smoke；5 次 CI 运行的链接 |
+| F1 | 本地运行 `node scripts/gates/e2e-repeat.mjs 5`（5 次顺序的整套运行）；CI 连续运行 5 次 | 7 条链路全部通过，没有一次失败或重试；已知缺陷 B1、B2 各有一条预期失败的用例，A1 作为回归用例，都不计入 7 条 | 本地通过，2026-09-24：5/5 次干净，每次 15 条用例约 31 秒；CI 待 T6 | e2e-smoke；5 次 CI 运行的链接 |
 | F2 | 升级 react、react-dom 与类型包到 19，删除 `ignoreBuildErrors`；用全新的 `npm ci` 安装 | `npm ci` 不带 legacy-peer-deps 或 force；tsc 0 错误；`next build` 通过且执行了类型校验；升级之前建立的冒烟用例与视觉基线全部通过，没有更新任何基线 | Pending | typecheck、production-build、e2e-smoke、visual-regression |
 | F3 | 在限速下依次打开 Build、Review、Visualize，打开导入、导出、Python 编辑器，渲染一个 Markdown 字段 | 功能与改动前一致；每个加载过程都有与最终布局同尺寸的占位，没有白屏，布局位移分数为 0 | Pending | e2e-smoke 里的加载过程用例与截图 |
 
@@ -65,15 +65,15 @@
 | --- | --- | --- | --- |
 | typecheck | `./node_modules/.bin/tsc --noEmit` | F2 | 已登记 |
 | production-build | `npm run build` | F2 | 已登记 |
-| unit-tests | `./node_modules/.bin/vitest run` | T7 | 交付前登记 |
-| e2e-smoke | `./node_modules/.bin/playwright test --project=smoke` | F1、F2、F3 | 交付前登记 |
+| unit-tests | `./node_modules/.bin/vitest run` | T7 | 已登记，2026-09-23 |
+| e2e-smoke | `./node_modules/.bin/playwright test --project=smoke` | F1、F2、F3 | 已登记，2026-09-24 |
 | visual-regression | `./node_modules/.bin/playwright test --project=visual` | F2、T5 | 交付前登记 |
 | perf-baseline | `node scripts/gates/perf-baseline.mjs` | T5 | 交付前登记 |
 | biome-ratchet | `node scripts/gates/biome-ratchet.mjs` | T1 | 交付前登记 |
 | size-ratchet | `node scripts/gates/size-ratchet.mjs` | T2 | 交付前登记 |
 | arch-boundaries | `node scripts/gates/arch-boundaries.mjs` | T3 | 交付前登记 |
 | bundle-budget | `node scripts/gates/bundle-budget.mjs` | T4 | 交付前登记 |
-| base-hygiene | `node scripts/gates/base-hygiene.mjs` | T8 | 交付前登记 |
+| base-hygiene | `node scripts/gates/base-hygiene.mjs` | T8 | 已登记，2026-09-23 |
 | program-audit-progress | `node scripts/gates/phase2-program-audit.mjs --progress` | T9 | 交付前登记 |
 
 ## Experience Acceptance
@@ -95,6 +95,14 @@
   - 一次从零重建 lockfile 的尝试会把 180 个包抬版本（Next 16.0.10 → 16.3.6、recharts 3.5.0 → 3.10.1 等），并引入 3 个 recharts 类型错误，也会让 00 的基线失效。已恢复到已提交的 lockfile 再叠加测试依赖，现在相对已提交的依赖树零漂移。以后只在有明确理由时才重建 lockfile。
   - 第二处可访问性缺口：登录对话框的邮箱与密码输入框没有可访问名称（`<label>` 没有 `htmlFor`），端到端用例只能用占位符定位。同样不为测试加 `data-testid`，留给负责该组件的子需求。
   - 发现一处可访问性缺口：`NumberWidget` 的编辑、保存、取消三个按钮只有图标，没有可访问名称，测试只能按位置取。按 DESIGN 的约定不为测试加 `data-testid`，这一条留给负责该组件的子需求。
+- **端到端冒烟的实现记录（2026-09-24）。**
+  - 7 条核心链路共 10 条用例全部通过，另有 5 条缺陷相关用例；本地用 `node scripts/gates/e2e-repeat.mjs 5` 连续跑 5 次全部干净，每次约 31 秒，不开重试。
+  - “连续 5 次”按 5 次顺序的整套运行执行，不用 `--repeat-each`：后者把同一用例的多个副本放到并行 worker 上，副本之间会争同一行数据与同一单元格锁，这种碰撞在真实运行里不存在。
+  - 种子为每条链路建一个独立项目（edit、import、review、viz、collab、defects），并行 worker 互不干扰；头像改为内联 SVG，截图与可访问名称不再依赖外网。
+  - **新发现的产品缺陷 B1**：1440×900 下右上角的“支持/客服”按钮压住“分析”标签，指针点击被它拦截，用户点不到“分析”。核心链路改用键盘切换视图（不受影响），B1 用预期失败的用例钉住。
+  - **新发现的产品缺陷 B2**：图表配置面板里改完字段后 300 毫秒内点“完成”，改动被丢弃。核心链路等改动出现在卡片上再点“完成”，B2 用预期失败的用例钉住。
+  - **00 记录的 A1（连续编辑卡死）用真实浏览器输入无法复现**：当前构建与 01 清理脚手架之前的构建（commit 2c2da71，含 bippy 与 unpkg 脚本，已确认脚本实际加载）在 300×60 项目上连续 5 轮都正常响应。A1 很可能是 00 自研 CDP 采集脚本的产物。它因此不作为预期失败，而是作为回归用例保留：一旦重现，门禁直接失败。
+  - 为让用例按可访问名称定位，给 6 个只有图标的按钮加了 `aria-label`（账号菜单、两个新建项目按钮、审阅视图的上一条/下一条、NumberWidget 的编辑/保存/取消），只加属性、不改行为。这超出了批准时列出的 `src/**` 四类改动，作为第 9 项请用户确认。NumberWidget 的可访问性缺口因此关闭；登录对话框输入框没有可访问名称的缺口仍在，用例用占位符定位。
 - **留给后续需求的事。** 客户端同时带 xlsx 与 exceljs 两个表格库，合计约 1.8 MB，01 只把它们改成按需加载，是否合并为一个库留给 02 评估。`server/**` 的 Biome 错误只计数不修复，由 03 清理。
 - **00 的设计审计会在 01 开工后变红，这是预期的。** `phase2-design-audit` 里有一条“基线 commit 之后产品代码没有变化”，它看守的是 00 自己的约束（产品代码零改动）。01 第一步就改了 `src/app/layout.tsx` 与四个配置文件，这条检查随之报错，说明 00 的工程基线已经是历史值。`phase2-design-audit` 不在 01 的验证清单里，00 的证据绑定在 c331b82，那里它是 80/80；新的性能与包体基线由 01 的 perf-baseline 与 bundle-budget 重新采集。
 - **验证计划的刷新。** 01 的合同把验证 ID 从 22 个增加到 24 个（新增 base-hygiene 与 program-audit-progress），并改了 unit-tests 等的映射。00 的 `verification-plan.md`、`frs-export.json` 与 `.doveloop/verifications.proposal.json` 仍是 2026-09-20 的快照，与新合同不一致；它们是 00 交付时的快照，不在交付后原地改写，由 01 在自己的交付提交里一次性刷新，设计审计的交叉检查因此继续成立。这三个文件已加入 01 的 scope。
