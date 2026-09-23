@@ -89,6 +89,11 @@
 - **与 00 验证计划的差异。** `unit-tests` 映射到新增的 T7；新增 `base-hygiene` 与 `program-audit-progress`；`phase2-program-audit` 由 01 实现并登记，但只在总需求交付时才要求通过。00 的包是已交付的快照，不回改。
 - **合同相对 2026-09-14 草稿的变化。** goal 缩短为两句；验收从 9 条变为 13 条：T3 改为基线加棘轮，T4 分成首屏与按需加载两层，T5 加入节流口径与按平台的视觉基线，CI 从 T5 拆为 T6，新增 T7 单元测试底座、T8 底座清理、T9 聚合审计；scope 去掉了两个并不存在的 index.ts，加入本包目录、`src/**`、`tsconfig.json`、`eslint.config.mjs`、`.git-blame-ignore-revs`、`deploy-sae.yml`、`docs/TESTING.md`，取消了对 `store.ts` 与 `collaborationManager.ts` 的排除（只允许机械格式化）。
 - **调研中发现的安全问题。** 根布局从 unpkg 加载不锁版本的第三方脚本，运行在存放登录令牌的来源里。它从项目初始就在，01 的第 1 步就删除它。如果想更早处理，可以单独提一个只删这一行的小改动。
+- **实现中补充的事实（2026-09-23）。**
+  - npm 不会为只作为 peer 被安装的包解析 optionalDependencies，vite 8 带的 rolldown 因此拿不到本机二进制，vitest 直接启动失败。把 `rolldown` 显式写入 devDependencies 后，15 个平台绑定全部进入 lockfile，CI 的 linux-x64 也能 `npm ci`。
+  - vitest 5 要求 `@types/node` 22 以上，而仓库钉在 20；因为不允许用 legacy-peer-deps，把 `@types/node` 升到 ^24，与实际运行的 Node v24.6.0 对齐。类型检查仍为 0 错误。
+  - 一次从零重建 lockfile 的尝试会把 180 个包抬版本（Next 16.0.10 → 16.3.6、recharts 3.5.0 → 3.10.1 等），并引入 3 个 recharts 类型错误，也会让 00 的基线失效。已恢复到已提交的 lockfile 再叠加测试依赖，现在相对已提交的依赖树零漂移。以后只在有明确理由时才重建 lockfile。
+  - 发现一处可访问性缺口：`NumberWidget` 的编辑、保存、取消三个按钮只有图标，没有可访问名称，测试只能按位置取。按 DESIGN 的约定不为测试加 `data-testid`，这一条留给负责该组件的子需求。
 - **留给后续需求的事。** 客户端同时带 xlsx 与 exceljs 两个表格库，合计约 1.8 MB，01 只把它们改成按需加载，是否合并为一个库留给 02 评估。`server/**` 的 Biome 错误只计数不修复，由 03 清理。
 - **00 的设计审计会在 01 开工后变红，这是预期的。** `phase2-design-audit` 里有一条“基线 commit 之后产品代码没有变化”，它看守的是 00 自己的约束（产品代码零改动）。01 第一步就改了 `src/app/layout.tsx` 与四个配置文件，这条检查随之报错，说明 00 的工程基线已经是历史值。`phase2-design-audit` 不在 01 的验证清单里，00 的证据绑定在 c331b82，那里它是 80/80；新的性能与包体基线由 01 的 perf-baseline 与 bundle-budget 重新采集。
 - **验证计划的刷新。** 01 的合同把验证 ID 从 22 个增加到 24 个（新增 base-hygiene 与 program-audit-progress），并改了 unit-tests 等的映射。00 的 `verification-plan.md`、`frs-export.json` 与 `.doveloop/verifications.proposal.json` 仍是 2026-09-20 的快照，与新合同不一致；它们是 00 交付时的快照，不在交付后原地改写，由 01 在自己的交付提交里一次性刷新，设计审计的交叉检查因此继续成立。这三个文件已加入 01 的 scope。

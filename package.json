@@ -20,7 +20,9 @@
     "check:full": "./scripts/deploy-check.sh",
     "clean": "rm -rf .next node_modules/.cache",
     "audit:security": "npx tsx scripts/security-audit.ts",
-    "audit:security:verbose": "npx tsx scripts/security-audit.ts --verbose"
+    "audit:security:verbose": "npx tsx scripts/security-audit.ts --verbose",
+    "test": "./node_modules/.bin/vitest run",
+    "test:watch": "./node_modules/.bin/vitest"
   },
   "install-node": "20",
   "config": {
@@ -109,21 +111,29 @@
   },
   "devDependencies": {
     "@biomejs/biome": "1.9.4",
+    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.7",
     "@types/bcryptjs": "^2.4.6",
     "@types/dompurify": "^3.0.5",
     "@types/jsonwebtoken": "^9.0.10",
-    "@types/node": "^20.17.50",
+    "@types/node": "^24.13.6",
     "@types/nodemailer": "^8.0.1",
     "@types/react": "^18.3.22",
     "@types/react-dom": "^18.3.7",
     "@types/react-grid-layout": "^1.3.5",
     "@types/uuid": "^10.0.0",
     "@types/ws": "^8.18.1",
+    "@vitest/coverage-v8": "^5.0.1",
     "concurrently": "^9.2.1",
+    "jsdom": "^29.1.1",
+    "msw": "^2.15.0",
     "postcss": "^8.5.3",
     "tailwindcss": "^3.4.17",
     "tsx": "^4.20.6",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "vitest": "^5.0.1",
+    "rolldown": "^1.2.9"
   },
   "allowScripts": {
     "@prisma/client@6.19.0": true,
