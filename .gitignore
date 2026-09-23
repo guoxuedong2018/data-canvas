@@ -51,7 +51,6 @@ next-env.d.ts
 dev.db
 prisma/dev.db
 /stress-test
-/.github
 node_modules
 
 # Docker 构建时生成的数据库 SQL
@@ -68,7 +67,6 @@ security-audit.ts
 
 # debug 文件夹
 /src/app/debug
-package.json
 .vscode/settings.json
 # 忽略数据库备份（避免大文件被推送到远程）
 APP-META/docker-config/backups/
@@ -81,3 +79,12 @@ APP-META/docker-config/backups/*.sql
 # 忽略数据库备份（避免大文件被推送到远程）
 APP-META/docker-config/backups/
 APP-META/docker-config/backups/*.sql
+
+# DoveLoop CLI 的本地运行产物
+.doveloop/review/
+.doveloop/context/
+
+# 测试与门禁的产物
+/playwright-report/
+/test-results/
+/coverage/

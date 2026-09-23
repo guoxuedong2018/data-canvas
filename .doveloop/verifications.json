@@ -48,6 +48,14 @@
         "F6"
       ],
       "timeoutMs": 900000
+    },
+    {
+      "id": "base-hygiene",
+      "command": "node scripts/gates/base-hygiene.mjs",
+      "criteria": [
+        "T8"
+      ],
+      "timeoutMs": 120000
     }
   ]
 }
