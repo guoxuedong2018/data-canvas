@@ -7,7 +7,6 @@ const nextConfig = {
   experimental: {
     esmExternals: true,
   },
-  allowedDevOrigins: ["*.preview.same-app.com"],
   images: {
     unoptimized: true,
     remotePatterns: [
@@ -19,16 +18,6 @@ const nextConfig = {
       {
         protocol: "https",
         hostname: "images.unsplash.com",
-        pathname: "/**",
-      },
-      {
-        protocol: "https",
-        hostname: "ext.same-assets.com",
-        pathname: "/**",
-      },
-      {
-        protocol: "https",
-        hostname: "ugc.same-assets.com",
         pathname: "/**",
       },
       {
