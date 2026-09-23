@@ -25,10 +25,82 @@ export const ACCOUNTS = {
 } as const;
 
 export const DEMO_PROJECT_ID = 'seed-project-demo';
+/** One project per end-to-end flow, so parallel workers never touch the same rows. */
+export const FLOW_PROJECT_IDS = ['edit', 'import', 'review', 'viz', 'collab', 'defects'] as const;
 export const PERF_PROJECT_ID = 'seed-project-perf';
 
 function databaseName(url: string): string {
   return new URL(url).pathname.replace(/^\//, '').split('?')[0];
+}
+
+/**
+ * A local SVG avatar keeps screenshots and accessible names independent of the
+ * network: the seeded avatar used to point at api.dicebear.com.
+ */
+function avatarFor(name: string): string {
+  const initials = name.split(' ').map((part) => part[0]).join('').slice(0, 2);
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'><rect width='64' height='64' fill='#0891b2'/><text x='32' y='40' font-size='24' text-anchor='middle' fill='#fff' font-family='sans-serif'>${initials}</text></svg>`;
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
+const DEMO_FIELDS = [
+  { key: 'name', name: '名称', type: 'text', componentType: 'input' },
+  { key: 'amount', name: '金额', type: 'number', componentType: 'input' },
+  { key: 'status', name: '状态', type: 'select', componentType: 'select', config: { options: ['待审', '已审'] } },
+  { key: 'note', name: '说明', type: 'markdown', componentType: 'markdown' },
+  { key: 'image', name: '图片', type: 'image', componentType: 'image' },
+] as const;
+
+const DEMO_ROWS = ['甲', '乙', '丙'].map((label, index) => ({
+  name: `样例 ${label}`,
+  amount: String(100 + index * 10),
+  status: index % 2 === 0 ? '待审' : '已审',
+  note: `**${label}** 的说明`,
+  image: '',
+}));
+
+/** Creates a project with the demo fields and rows; owner A, editor B, viewer C. */
+async function createDemoLikeProject(
+  prisma: PrismaClient,
+  id: string,
+  name: string,
+  owners: { a: string; b: string; c: string },
+) {
+  await prisma.project.create({
+    data: {
+      id,
+      name,
+      isCollaborative: true,
+      ownerId: owners.a,
+      members: {
+        create: [
+          { userId: owners.a, role: 'owner' },
+          { userId: owners.b, role: 'editor' },
+          { userId: owners.c, role: 'viewer' },
+        ],
+      },
+      fields: {
+        create: DEMO_FIELDS.map((field, order) => ({
+          id: `${id}-field-${field.key}`,
+          name: field.name,
+          type: field.type,
+          componentType: field.componentType,
+          order,
+          ...('config' in field ? { config: field.config } : {}),
+        })),
+      },
+    },
+  });
+  for (const [index, values] of DEMO_ROWS.entries()) {
+    const row = await prisma.row.create({ data: { id: `${id}-row-${index + 1}`, projectId: id, order: index } });
+    await prisma.cellData.createMany({
+      data: DEMO_FIELDS.map((field) => ({
+        rowId: row.id,
+        fieldId: `${id}-field-${field.key}`,
+        value: values[field.key],
+      })),
+    });
+  }
 }
 
 /** Deterministic generator so two runs produce byte-identical rows. */
@@ -62,53 +134,17 @@ async function main() {
             email: account.email,
             name: account.name,
             password: await bcrypt.hash(account.password, 10),
-            avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${account.id}`,
+            avatar: avatarFor(account.name),
           },
         })),
     );
     const [ownerA, editorB, viewerC] = users;
 
-    // --- demo project: one field of each type the smoke flows touch ----------
-    const demo = await prisma.project.create({
-      data: {
-        id: DEMO_PROJECT_ID,
-        name: '门禁演示项目',
-        isCollaborative: true,
-        ownerId: ownerA.id,
-        members: {
-          create: [
-            { userId: ownerA.id, role: 'owner' },
-            { userId: editorB.id, role: 'editor' },
-            { userId: viewerC.id, role: 'viewer' },
-          ],
-        },
-        fields: {
-          create: [
-            { id: 'seed-field-name', name: '名称', type: 'text', componentType: 'input', order: 0 },
-            { id: 'seed-field-amount', name: '金额', type: 'number', componentType: 'input', order: 1 },
-            { id: 'seed-field-status', name: '状态', type: 'select', componentType: 'select', order: 2,
-              config: { options: ['待审', '已审'] } },
-            { id: 'seed-field-note', name: '说明', type: 'markdown', componentType: 'markdown', order: 3 },
-            { id: 'seed-field-image', name: '图片', type: 'image', componentType: 'image', order: 4 },
-          ],
-        },
-      },
-      include: { fields: true },
-    });
-
-    const demoRows = ['甲', '乙', '丙'];
-    for (const [index, label] of demoRows.entries()) {
-      const row = await prisma.row.create({ data: { id: `seed-row-${index + 1}`, projectId: demo.id, order: index } });
-      const values: Record<string, string> = {
-        'seed-field-name': `样例 ${label}`,
-        'seed-field-amount': String(100 + index * 10),
-        'seed-field-status': index % 2 === 0 ? '待审' : '已审',
-        'seed-field-note': `**${label}** 的说明`,
-        'seed-field-image': '',
-      };
-      await prisma.cellData.createMany({
-        data: demo.fields.map((field) => ({ rowId: row.id, fieldId: field.id, value: values[field.id] ?? '' })),
-      });
+    // --- demo project (visual baselines) and one project per flow -------------
+    const owners = { a: ownerA.id, b: editorB.id, c: viewerC.id };
+    await createDemoLikeProject(prisma, DEMO_PROJECT_ID, '门禁演示项目', owners);
+    for (const flow of FLOW_PROJECT_IDS) {
+      await createDemoLikeProject(prisma, `seed-project-${flow}`, `门禁-${flow}`, owners);
     }
 
     // --- performance project: the 300x60 shape 00 measured -------------------
@@ -155,7 +191,8 @@ async function main() {
     }
 
     const rowCount = await prisma.row.count();
-    console.log(`[seed] database ${name}: ${users.length} users, 2 projects, ${rowCount} rows`);
+    const projectCount = await prisma.project.count();
+    console.log(`[seed] database ${name}: ${users.length} users, ${projectCount} projects, ${rowCount} rows`);
   } finally {
     await prisma.$disconnect();
   }

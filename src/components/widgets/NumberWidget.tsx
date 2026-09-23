@@ -76,6 +76,7 @@ export function NumberWidget({ fieldName, value, onChange, disabled = false }: N
               variant="ghost"
               size="sm"
               onClick={handleStartEdit}
+              aria-label="编辑"
               className="h-6 w-6 p-0"
               disabled={disabled}
             >
@@ -87,6 +88,7 @@ export function NumberWidget({ fieldName, value, onChange, disabled = false }: N
                 variant="ghost"
                 size="sm"
                 onClick={handleSave}
+                aria-label="保存"
                 className="h-6 w-6 p-0 text-green-600 hover:text-green-700"
               >
                 <Check className="w-3 h-3" />
@@ -95,6 +97,7 @@ export function NumberWidget({ fieldName, value, onChange, disabled = false }: N
                 variant="ghost"
                 size="sm"
                 onClick={handleCancel}
+                aria-label="取消"
                 className="h-6 w-6 p-0 text-red-600 hover:text-red-700"
               >
                 <X className="w-3 h-3" />

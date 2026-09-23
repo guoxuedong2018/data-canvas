@@ -64,6 +64,16 @@
         "T7"
       ],
       "timeoutMs": 600000
+    },
+    {
+      "id": "e2e-smoke",
+      "command": "./node_modules/.bin/playwright test --project=smoke",
+      "criteria": [
+        "F1",
+        "F2",
+        "F3"
+      ],
+      "timeoutMs": 900000
     }
   ]
 }

@@ -191,6 +191,7 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
                 variant="ghost"
                 size="sm"
                 className="absolute right-1 top-1 h-7 w-7 p-0"
+                aria-label="新建项目"
                 onClick={() => setCreateDialogOpen(true)}
               >
                 <Plus className="h-3 w-3" />
@@ -208,6 +209,7 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
                   variant="ghost"
                   size="sm"
                   className="w-full h-9 p-0"
+                  aria-label="新建项目"
                   onClick={() => setCreateDialogOpen(true)}
                 >
                   <Plus className="h-4 w-4" />

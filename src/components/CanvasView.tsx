@@ -2300,6 +2300,7 @@ export function CanvasView() {
               variant="ghost"
               size="sm"
               onClick={() => handleNavigate('prev')}
+              aria-label="上一条"
               className="h-8 w-8 p-0"
               disabled={filteredRows.length <= 1}
             >
@@ -2312,6 +2313,7 @@ export function CanvasView() {
               variant="ghost"
               size="sm"
               onClick={() => handleNavigate('next')}
+              aria-label="下一条"
               className="h-8 w-8 p-0"
               disabled={filteredRows.length <= 1}
             >
