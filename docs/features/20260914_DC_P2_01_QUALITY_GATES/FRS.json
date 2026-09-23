@@ -1,0 +1,223 @@
+{
+  "schemaVersion": "0.1.0",
+  "key": "DC_P2_01_QUALITY_GATES",
+  "title": "底座与门禁：测试安全网、CI、棘轮、React 19 与代码切分",
+  "status": "ready",
+  "level": "standard",
+  "parentKey": "DATA_CANVAS_PHASE2_FRONTEND_REFACTOR",
+  "dependsOn": [
+    "DC_P2_00_DESIGN_BASELINE"
+  ],
+  "milestone": "M0 · 设计与门禁",
+  "owner": "xuedong guo",
+  "priority": "critical",
+  "goal": "建立后续所有子需求依赖的测试安全网与门禁：单元与组件测试、7 条核心链路的端到端冒烟、视觉与性能基线、CI，以及只降不升的棘轮、分层边界与包体预算。同时完成三项底座变更：清除 same.new 脚手架残留与失效的 lint 配置，升级 React 19，按视图懒加载；清单、阈值与需要显式批准的事项见本包文档。",
+  "nonGoals": [],
+  "scope": {
+    "include": [
+      "docs/features/20260914_DC_P2_01_QUALITY_GATES/**",
+      "docs/features/20260914_DC_P2_00_DESIGN_BASELINE/verification-plan.md",
+      "docs/features/20260914_DC_P2_00_DESIGN_BASELINE/frs-export.json",
+      ".doveloop/verifications.proposal.json",
+      "package.json",
+      "package-lock.json",
+      "tsconfig.json",
+      "next.config.js",
+      "biome.json",
+      "eslint.config.mjs",
+      "vitest.config.ts",
+      "playwright.config.ts",
+      "tests/**",
+      "scripts/gates/**",
+      "prisma/seed.ts",
+      "src/**",
+      ".doveloop/verifications.json",
+      ".doveloop/baselines/**",
+      ".github/workflows/ci.yml",
+      ".github/workflows/deploy-sae.yml",
+      ".gitignore",
+      ".git-blame-ignore-revs",
+      "README.md",
+      "docs/TESTING.md",
+      "docs/CHANGELOG.md"
+    ],
+    "exclude": [
+      "server/**",
+      "agent/**",
+      "prisma/schema.prisma",
+      "prisma/migrations/**",
+      "docker-compose.yml",
+      "docker-compose.prod.yml",
+      "**/.env*",
+      "**/node_modules/**",
+      ".next/**",
+      "uploads/**",
+      "**/*.pem",
+      "**/*.key",
+      ".codex/**",
+      ".claude/**",
+      ".cursor/**",
+      ".vscode/**"
+    ]
+  },
+  "acceptance": [
+    {
+      "id": "F1",
+      "statement": "7 条核心链路的 E2E 在本地与 CI 连续 5 次通过无 flaky：登录与登出；创建项目并切换三视图；Build 编辑单元格刷新后仍在；导入 CSV 再导出往返一致；Review 逐条切换并保存布局；Visualize 新建 KPI 与柱状图；两个浏览器上下文编辑同一单元格看到锁与实时更新。已知的产品缺陷用预期失败的用例钉住，不计入这 7 条。",
+      "kind": "functional"
+    },
+    {
+      "id": "F2",
+      "statement": "react、react-dom 与对应类型包升级到 19，next.config 的 ignoreBuildErrors 移除；升级后 tsc 0 错误、next build 通过，全部 E2E 与视觉基线通过；npm ci 不使用 legacy-peer-deps 或 force。",
+      "kind": "functional"
+    },
+    {
+      "id": "F3",
+      "statement": "三个视图以及导入、导出、Python 编辑器、Markdown 渲染改为按需加载后功能不变，加载期间有可见占位，无白屏与布局跳动。",
+      "kind": "functional"
+    },
+    {
+      "id": "T1",
+      "statement": "Biome 的检查范围覆盖 src、server、scripts 与 tests；格式化与可安全自动修复的规则一次性机械修复，修复后的错误计数按规则写入 .doveloop/baselines/biome.json；棘轮脚本在任何一条规则的计数上升时非零退出，基线值只能下调。",
+      "kind": "technical"
+    },
+    {
+      "id": "T2",
+      "statement": "行数棘轮覆盖 store.ts、CanvasView.tsx、FieldConfigPanel.tsx、WidgetConfigPanel.tsx、MarkdownWidget.tsx、collaborationManager.ts 六个文件，基线取格式化之后的行数，只减不增；新建文件不超过 600 行。",
+      "kind": "technical"
+    },
+    {
+      "id": "T3",
+      "statement": "分层边界门禁生效：src/components 与 src/app（API 路由除外）不得依赖 collaborationManager，不得直接创建 WebSocket 或 EventSource，不得调用 setInterval；现存违规逐条写入 .doveloop/baselines/boundaries.json，只减不增，新增违规非零退出。",
+      "kind": "technical"
+    },
+    {
+      "id": "T4",
+      "statement": "包体预算生效：/[projectId] 首屏加载的单个 chunk 不超过 800 KB（raw），First Load JS（gzip）较 00 基线 1368 KB 下降不少于 40%；至少 4 处 dynamic import；按需加载的 chunk 以首次实测值为上限写入 .doveloop/baselines/bundle.json，只降不升；超出任何一项非零退出。",
+      "kind": "technical"
+    },
+    {
+      "id": "T5",
+      "statement": "视觉回归基线覆盖登录页与三视图，本地与 CI 各一套；性能项目按 00 的口径重采首屏可交互、进入编辑与输入反馈的 p95，输出 JSON 并与 00 的结果对照，偏差有解释；增加节流口径（4 倍 CPU 降速、Fast 4G）并首次实测；阈值按 ADR-12：同机同口径不超过基线的 1.25 倍，节流条件下首屏可交互不超过 2000 ms。",
+      "kind": "technical"
+    },
+    {
+      "id": "T6",
+      "statement": "CI：.github/workflows/ci.yml 在 pull request 与 main 的 push 上运行，起 Postgres 服务、执行迁移与种子数据、构建并启动 Next 与 WebSocket，跑完全部门禁与 DoveLoop 范围审查，失败时上传 Playwright 报告；/.github 不再被 .gitignore 忽略，已失效的 deploy-sae.yml 已删除。",
+      "kind": "technical"
+    },
+    {
+      "id": "T7",
+      "statement": "单元与组件测试底座：Vitest、Testing Library 与 MSW 配置就绪，vitest run 通过；首批特征测试覆盖不少于 8 个纯逻辑模块与 3 个组件，MSW 处理器对 API v1 复用现有 Zod 契约。",
+      "kind": "technical"
+    },
+    {
+      "id": "T8",
+      "statement": "底座清理：tsconfig 不再使用 same-runtime 的 JSX 运行时，根布局不再从 unpkg 加载第三方脚本，same-runtime、ESLint 相关与未被引用的开发依赖已移除，lint 脚本改为 Biome；.gitignore 不再忽略任意目录下的 package.json；构建产物中不含 bippy。",
+      "kind": "technical"
+    },
+    {
+      "id": "T9",
+      "statement": "phase2-program-audit 聚合审计脚本读取各需求的本地 FRS 包，输出子需求状态、证据与交付 commit 的一致性和结果指标表；指标出现 0 填充或证据与交付 commit 不一致时非零退出；progress 模式在 01 的交付 commit 上通过，默认模式在 8 个子需求未全部 delivered 时非零退出并列出缺口。",
+      "kind": "technical"
+    },
+    {
+      "id": "E1",
+      "statement": "本地一条命令 npm run gates 跑完全部门禁不超过 10 分钟，失败时输出能定位到具体门禁、规则与文件。",
+      "kind": "experience"
+    }
+  ],
+  "verification": [
+    {
+      "id": "typecheck",
+      "required": true,
+      "criteria": [
+        "F2"
+      ]
+    },
+    {
+      "id": "production-build",
+      "required": true,
+      "criteria": [
+        "F2"
+      ]
+    },
+    {
+      "id": "unit-tests",
+      "required": true,
+      "criteria": [
+        "T7"
+      ]
+    },
+    {
+      "id": "e2e-smoke",
+      "required": true,
+      "criteria": [
+        "F1",
+        "F2",
+        "F3"
+      ]
+    },
+    {
+      "id": "visual-regression",
+      "required": true,
+      "criteria": [
+        "F2",
+        "T5"
+      ]
+    },
+    {
+      "id": "perf-baseline",
+      "required": true,
+      "criteria": [
+        "T5"
+      ]
+    },
+    {
+      "id": "biome-ratchet",
+      "required": true,
+      "criteria": [
+        "T1"
+      ]
+    },
+    {
+      "id": "size-ratchet",
+      "required": true,
+      "criteria": [
+        "T2"
+      ]
+    },
+    {
+      "id": "arch-boundaries",
+      "required": true,
+      "criteria": [
+        "T3"
+      ]
+    },
+    {
+      "id": "bundle-budget",
+      "required": true,
+      "criteria": [
+        "T4"
+      ]
+    },
+    {
+      "id": "base-hygiene",
+      "required": true,
+      "criteria": [
+        "T8"
+      ]
+    },
+    {
+      "id": "program-audit-progress",
+      "required": true,
+      "criteria": [
+        "T9"
+      ]
+    }
+  ],
+  "acceptanceEvidence": [],
+  "outcomeMetrics": [],
+  "createdAt": "2026-09-14T15:56:27.378Z",
+  "updatedAt": "2026-09-23T01:32:58.027Z"
+}

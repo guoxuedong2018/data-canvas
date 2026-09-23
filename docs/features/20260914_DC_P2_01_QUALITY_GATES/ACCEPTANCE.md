@@ -1,0 +1,94 @@
+# 底座与门禁：测试安全网、CI、棘轮、React 19 与代码切分 - Acceptance
+
+## Baseline
+
+| 项 | 值 |
+| --- | --- |
+| 现状调研 | 2026-09-21，产品代码 commit `012802a20f7c76427a43d26e0a350e5e9b7c721c` |
+| 开工的基线 | 00 delivered 且 PR #5 合并之后的 main，开工时记录 |
+| 交付 commit | 还没有。需求 2026-09-23 转为 ready，等依赖门与 PR #5 |
+| 机器 | darwin 25.5.0 arm64，Apple M4 10 核，32 GB；Node v24.6.0，npm 11.5.1 |
+| 数据库 | 本地与 CI 都用独立的 `data_canvas_e2e`；不触碰开发库 `data_canvas` |
+
+00 测得、01 要对照的数字：
+
+| 指标 | 00 的值 | 01 的目标 |
+| --- | --- | --- |
+| `/[projectId]` First Load JS | 1368 KB gzip，4533 KB raw | 不超过 820 KB gzip |
+| 最大的 client chunk | 3043 KB raw | 首屏加载的单个 chunk 不超过 800 KB raw |
+| dynamic import | 0 处 | 不少于 4 处 |
+| Biome 错误 | 1239，其中格式 314、导入排序 245 | 机械修复后的实测值，按规则锁定 |
+| tsc 错误 | 0，但构建不校验类型 | 0，构建校验类型 |
+| 端到端核心链路 | 0 条 | 7 条 |
+| 首屏可交互、进入编辑、输入反馈 p95 | 358 ms、50 ms、16 ms | 同机同口径不超过各自基线的 1.25 倍 |
+| 六个巨型文件的行数 | 3005、2978、1977、1676、1623、1122 | 格式化后的行数，只减不增 |
+
+2026-09-21 补充调研的事实：
+
+| 事实 | 怎么得到的 |
+| --- | --- |
+| `tsconfig.json` 的 `jsxImportSource` 是 `same-runtime/dist`，它的 jsx-runtime 第一行就引入 `bippy`；`src/app/layout.tsx` 从 unpkg 加载 `same-runtime/dist/index.global.js` | 读 `node_modules/same-runtime/dist/` 与 `layout.tsx` 第 43 至 46 行 |
+| Biome 配置要求双引号，代码是单引号；三组格式化设置的改动量见 DESIGN.md | 在 src 的临时副本上运行 `biome format --write` 后用 `git diff --no-index --shortstat` 统计，仓库本身未改动 |
+| 最大的 chunk 里有 xlsx、exceljs、recharts、CodeMirror、react-data-grid、pinyin-pro；第二大的里是 katex、highlight、micromark 与 react-grid-layout | 在 00 的构建产物里按库的特征字符串计数 |
+| exceljs 的浏览器构建 925 KB，xlsx 861 KB | `node_modules` 里两个库的 dist 文件大小 |
+| 仓库里没有 `next/dynamic` 或 `React.lazy` | 全仓搜索 |
+| components 与 app 里有 10 个文件依赖 collaborationManager，2 处 `new EventSource`，4 处 `setInterval` | 全仓搜索，不含 `src/app/api` |
+| `npm ls` 没有 peer 依赖问题，本地没有 `.npmrc` | 命令输出 |
+| better-sqlite3、@prisma/driver-adapter-utils、@svgr/webpack 在代码与配置里没有引用；bun 只被两条脚本里的 bunx 用到 | 全仓搜索 |
+| `package.json` 有 npm 11 的 `allowScripts` 清单 | 读文件 |
+
+全部验收目前都是 Pending。
+
+## Functional Acceptance
+
+| ID | 场景 | 期待结果 | 实际结果 | 证据 |
+| --- | --- | --- | --- | --- |
+| F1 | 本地运行 `playwright test --project=smoke --repeat-each=5`；CI 连续运行 5 次 | 7 条链路全部通过，没有一次失败或重试；连续编辑卡死的缺陷有一条预期失败的用例，不计入 7 条 | Pending | e2e-smoke；5 次 CI 运行的链接 |
+| F2 | 升级 react、react-dom 与类型包到 19，删除 `ignoreBuildErrors`；用全新的 `npm ci` 安装 | `npm ci` 不带 legacy-peer-deps 或 force；tsc 0 错误；`next build` 通过且执行了类型校验；升级之前建立的冒烟用例与视觉基线全部通过，没有更新任何基线 | Pending | typecheck、production-build、e2e-smoke、visual-regression |
+| F3 | 在限速下依次打开 Build、Review、Visualize，打开导入、导出、Python 编辑器，渲染一个 Markdown 字段 | 功能与改动前一致；每个加载过程都有与最终布局同尺寸的占位，没有白屏，布局位移分数为 0 | Pending | e2e-smoke 里的加载过程用例与截图 |
+
+## Technical Acceptance
+
+| ID | 场景 | 期待结果 | 实际结果 | 证据 |
+| --- | --- | --- | --- | --- |
+| T1 | 在机械修复提交的父提交上重跑 `biome check --write`；故意引入一个格式错误与一个 lint 错误后运行棘轮；用 `--update` 尝试上调基线 | 重放得到的树与该提交一致；棘轮非零退出并指出规则、文件与行号；上调被拒绝；`biome.json` 的检查范围含 src、server、scripts、tests | Pending | biome-ratchet；重放记录为检查证据 |
+| T2 | 给 `store.ts` 加一行后运行行数棘轮；新建一个 601 行的源文件后再运行 | 两次都非零退出，给出文件、基线行数与当前行数；六个文件的基线是格式化之后的行数 | Pending | size-ratchet |
+| T3 | 在一个组件里新增对 collaborationManager 的依赖；新增一处 `new EventSource`；新增一处 `setInterval` | 三种情况都非零退出并给出文件与行号；基线里的 16 处旧违规不报错；从基线里删掉一条已修复的违规后通过 | Pending | arch-boundaries |
+| T4 | 构建后运行包体预算；临时把 xlsx 改回静态引入后再运行 | 第一次通过并打印四项实测值；第二次因首屏 chunk 或 First Load JS 超限而非零退出，并列出超限 chunk 里最大的模块 | Pending | bundle-budget |
+| T5 | 运行视觉回归与性能项目；改动一个视图的样式后再跑视觉回归 | 4 张截图在 darwin 与 linux 各有基线并通过；样式改动被检出并输出差异图；性能项目输出三项指标的 p95、节流口径下的首屏可交互、与 00 的对照和偏差说明；相对阈值与 2000 ms 的绝对阈值生效 | Pending | visual-regression、perf-baseline |
+| T6 | 开一个 PR；向 main 推送一次；让一条用例失败一次 | 两种触发都运行 CI，跑完全部门禁与 DoveLoop 范围审查；失败的那次上传了 Playwright 报告；`.gitignore` 不再忽略 /.github；`deploy-sae.yml` 已删除 | Pending | 人工验收：CI 运行记录的链接 |
+| T7 | 运行 `vitest run` | 通过；用例覆盖不少于 8 个纯逻辑模块与 3 个组件；MSW 对 API v1 的处理器由 Zod 契约生成，响应不符合契约时用例失败 | Pending | unit-tests |
+| T8 | 运行底座检查；在构建产物里搜索 `bippy`；在任意子目录新建一个 package.json 并查看 git 状态 | 检查通过；搜索无结果；新文件出现在未跟踪列表里；README 列出的依赖已不在 package.json 里；`npm run lint` 运行的是 Biome | Pending | base-hygiene |
+| T9 | 在 01 的交付 commit 上分别运行 progress 模式与默认模式；把某个指标的实测值改成 0 后再运行 | progress 模式通过并打印进度表；默认模式非零退出并列出未交付的子需求；出现 0 填充时两种模式都非零退出 | Pending | program-audit-progress |
+
+| 验证 ID | 命令 | 映射 | 当前状态 |
+| --- | --- | --- | --- |
+| typecheck | `./node_modules/.bin/tsc --noEmit` | F2 | 已登记 |
+| production-build | `npm run build` | F2 | 已登记 |
+| unit-tests | `./node_modules/.bin/vitest run` | T7 | 交付前登记 |
+| e2e-smoke | `./node_modules/.bin/playwright test --project=smoke` | F1、F2、F3 | 交付前登记 |
+| visual-regression | `./node_modules/.bin/playwright test --project=visual` | F2、T5 | 交付前登记 |
+| perf-baseline | `node scripts/gates/perf-baseline.mjs` | T5 | 交付前登记 |
+| biome-ratchet | `node scripts/gates/biome-ratchet.mjs` | T1 | 交付前登记 |
+| size-ratchet | `node scripts/gates/size-ratchet.mjs` | T2 | 交付前登记 |
+| arch-boundaries | `node scripts/gates/arch-boundaries.mjs` | T3 | 交付前登记 |
+| bundle-budget | `node scripts/gates/bundle-budget.mjs` | T4 | 交付前登记 |
+| base-hygiene | `node scripts/gates/base-hygiene.mjs` | T8 | 交付前登记 |
+| program-audit-progress | `node scripts/gates/phase2-program-audit.mjs --progress` | T9 | 交付前登记 |
+
+## Experience Acceptance
+
+| ID | 场景 | 期待结果 | 实际结果 | 证据 |
+| --- | --- | --- | --- | --- |
+| E1 | 在本机从干净状态运行一次 `npm run gates` 并计时；再让两个不同的门禁各失败一次 | 总时长不超过 10 分钟；汇总表逐项列出结果与耗时；每条失败都给出门禁名、规则、文件、行号与单跑命令 | Pending | 人工验收：计时与输出样例 |
+
+## Review Notes
+
+- **批准范围。** 2026-09-23 用户批准本需求，需求转为 ready。README 的“需要显式批准的事项”列了 7 条：新增与移除依赖、React 19、`.github` 的改动与删除 `deploy-sae.yml`、`next.config.js`、`src/**` 进入范围、总需求指标口径。批准需求即视为批准这些；不同意的条目会从合同里拿掉。
+- **开工顺序。** 01 依赖 00 delivered，这是 DoveLoop 的依赖门。另外要等 PR #5 合并：它与 01 改同两个页面文件，而且 01 的一次性格式化只能在没有其他未合并分支的时候做。Google 登录与鉴权加固两条需求建议排在格式化合并之后开工，否则它们的分支会与格式化冲突。
+- **与 00 验证计划的差异。** `unit-tests` 映射到新增的 T7；新增 `base-hygiene` 与 `program-audit-progress`；`phase2-program-audit` 由 01 实现并登记，但只在总需求交付时才要求通过。00 的包是已交付的快照，不回改。
+- **合同相对 2026-09-14 草稿的变化。** goal 缩短为两句；验收从 9 条变为 13 条：T3 改为基线加棘轮，T4 分成首屏与按需加载两层，T5 加入节流口径与按平台的视觉基线，CI 从 T5 拆为 T6，新增 T7 单元测试底座、T8 底座清理、T9 聚合审计；scope 去掉了两个并不存在的 index.ts，加入本包目录、`src/**`、`tsconfig.json`、`eslint.config.mjs`、`.git-blame-ignore-revs`、`deploy-sae.yml`、`docs/TESTING.md`，取消了对 `store.ts` 与 `collaborationManager.ts` 的排除（只允许机械格式化）。
+- **调研中发现的安全问题。** 根布局从 unpkg 加载不锁版本的第三方脚本，运行在存放登录令牌的来源里。它从项目初始就在，01 的第 1 步就删除它。如果想更早处理，可以单独提一个只删这一行的小改动。
+- **留给后续需求的事。** 客户端同时带 xlsx 与 exceljs 两个表格库，合计约 1.8 MB，01 只把它们改成按需加载，是否合并为一个库留给 02 评估。`server/**` 的 Biome 错误只计数不修复，由 03 清理。
+- **验证计划的刷新。** 01 的合同把验证 ID 从 22 个增加到 24 个（新增 base-hygiene 与 program-audit-progress），并改了 unit-tests 等的映射。00 的 `verification-plan.md`、`frs-export.json` 与 `.doveloop/verifications.proposal.json` 仍是 2026-09-20 的快照，与新合同不一致；它们是 00 交付时的快照，不在交付后原地改写，由 01 在自己的交付提交里一次性刷新，设计审计的交叉检查因此继续成立。这三个文件已加入 01 的 scope。
+- **云端同步。** 合同在 2026-09-21 建立，2026-09-23 随批准更新为 ready 并补入上面三个文件，本地 FRS.json 与云端逐字段一致。6 份文档合计约 60 KB，云端推送每次整包替换且要求一次调用逐字发出，所以与 00 一样：实现期间只维护 Git 里的版本，交付时把最终版本推送一次。审阅需求内容请直接看仓库里的本包。
