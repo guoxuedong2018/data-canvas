@@ -83,6 +83,14 @@
         "T5"
       ],
       "timeoutMs": 900000
+    },
+    {
+      "id": "program-audit-progress",
+      "command": "node scripts/gates/phase2-program-audit.mjs --progress",
+      "criteria": [
+        "T9"
+      ],
+      "timeoutMs": 120000
     }
   ]
 }
