@@ -93,6 +93,7 @@
   - npm 不会为只作为 peer 被安装的包解析 optionalDependencies，vite 8 带的 rolldown 因此拿不到本机二进制，vitest 直接启动失败。把 `rolldown` 显式写入 devDependencies 后，15 个平台绑定全部进入 lockfile，CI 的 linux-x64 也能 `npm ci`。
   - vitest 5 要求 `@types/node` 22 以上，而仓库钉在 20；因为不允许用 legacy-peer-deps，把 `@types/node` 升到 ^24，与实际运行的 Node v24.6.0 对齐。类型检查仍为 0 错误。
   - 一次从零重建 lockfile 的尝试会把 180 个包抬版本（Next 16.0.10 → 16.3.6、recharts 3.5.0 → 3.10.1 等），并引入 3 个 recharts 类型错误，也会让 00 的基线失效。已恢复到已提交的 lockfile 再叠加测试依赖，现在相对已提交的依赖树零漂移。以后只在有明确理由时才重建 lockfile。
+  - 第二处可访问性缺口：登录对话框的邮箱与密码输入框没有可访问名称（`<label>` 没有 `htmlFor`），端到端用例只能用占位符定位。同样不为测试加 `data-testid`，留给负责该组件的子需求。
   - 发现一处可访问性缺口：`NumberWidget` 的编辑、保存、取消三个按钮只有图标，没有可访问名称，测试只能按位置取。按 DESIGN 的约定不为测试加 `data-testid`，这一条留给负责该组件的子需求。
 - **留给后续需求的事。** 客户端同时带 xlsx 与 exceljs 两个表格库，合计约 1.8 MB，01 只把它们改成按需加载，是否合并为一个库留给 02 评估。`server/**` 的 Biome 错误只计数不修复，由 03 清理。
 - **00 的设计审计会在 01 开工后变红，这是预期的。** `phase2-design-audit` 里有一条“基线 commit 之后产品代码没有变化”，它看守的是 00 自己的约束（产品代码零改动）。01 第一步就改了 `src/app/layout.tsx` 与四个配置文件，这条检查随之报错，说明 00 的工程基线已经是历史值。`phase2-design-audit` 不在 01 的验证清单里，00 的证据绑定在 c331b82，那里它是 80/80；新的性能与包体基线由 01 的 perf-baseline 与 bundle-budget 重新采集。
