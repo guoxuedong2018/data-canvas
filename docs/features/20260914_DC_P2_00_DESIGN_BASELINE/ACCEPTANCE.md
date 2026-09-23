@@ -21,7 +21,7 @@
 - **交付 commit 上的证据**：2026-09-21 起，全部 11 条验收都有绑定交付 commit 的通过证据，记录在 `FRS.json` 的 acceptanceEvidence 里。各行“实际结果”一栏保留的是提交之前的本地运行记录。
 - **Blocked**：缺少只有用户能提供的输入。
 
-用户已在 2026-09-21 同意提交。同一天在交付 commit 上用 `doveloop verify` 运行了两项可信验证，都通过：`phase2-design-audit` 绑定 F1、F3、F4、F5、F7、F8、E1、E2、T1，`spike-codeploy-check` 绑定 F6。F2 是人工验收项，用 `doveloop evidence add` 登记了检查证据：口径文件、三类任务的数据集与评分脚本齐全，没有实测数据，三类任务的状态都是 blocked、数值为 null 并列出了所需输入，与验收条文一致。实测值仍然等用户提供计时试验或运营记录。还差的只有用户人审。
+用户已在 2026-09-21 同意提交。同一天在交付 commit 上用 `doveloop verify` 运行了两项可信验证，都通过：`phase2-design-audit` 绑定 F1、F3、F4、F5、F7、F8、E1、E2、T1，`spike-codeploy-check` 绑定 F6。F2 是人工验收项，用 `doveloop evidence add` 登记了检查证据：口径文件、三类任务的数据集与评分脚本齐全，没有实测数据，三类任务的状态都是 blocked、数值为 null 并列出了所需输入，与验收条文一致。实测值仍然等用户提供计时试验或运营记录。2026-09-23 用户人审批准，2026-09-24 在 DoveLoop Studio 记录后，云端交付门通过，需求转为 delivered。
 
 ## Functional Acceptance
 

@@ -33,8 +33,8 @@ stateDiagram-v2
 
 | 子需求 | 状态 | 涉及的 ADR | 下一步 |
 | --- | --- | --- | --- |
-| 00 设计与基线 | reviewing | ADR-13 | 2026-09-21 已提交并在交付 commit `c331b82` 上通过两项可信验证；用户人审批准后转为 delivered |
-| 01 底座与门禁 | draft | ADR-3、4、5 | 下一个补文档包送审的需求，依赖 00 |
+| 00 设计与基线 | delivered | ADR-13 | 2026-09-24 delivered，交付 commit `c331b82`，两项可信验证与 11 条验收证据绑定该 commit |
+| 01 底座与门禁 | executing | ADR-3、4、5 | 2026-09-23 批准，2026-09-24 00 交付后进入 executing；格式化等 PR #5 合并 |
 | 02 数据层 | draft | ADR-2、12 | 依赖 01 |
 | 03 实时事件流 | draft | ADR-2、6、12、16 | 依赖 02；scope 需要加入 `.doveloop/verifications.json` |
 | 04 agent 运行时 | draft | ADR-7、8、9、13、14、16 | 依赖 02 与 03；scope 同上 |

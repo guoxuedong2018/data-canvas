@@ -6,7 +6,7 @@
     "projectId": "d07beff2-8c0d-4b3b-bf92-108f128924b3",
     "tool": "doveloop_get_context_pack",
     "readAt": "2026-09-15T07:18:12Z",
-    "note": "逐个读取云端 context pack 后导出结构字段；验收原文以云端为准，本文件只保存 ID、类型、依赖、验证映射与 scope.include。2026-09-19 范围变更后，DC_P2_00_DESIGN_BASELINE 与总需求两条记录按 doveloop_ensure_feature 返回的合同刷新，并补充 createdAt；01 至 07 经 doveloop_get_project_state 核对 scope 与验收条数未变，保留 2026-09-15 的读取结果。",
+    "note": "逐个读取云端 context pack 后导出结构字段；验收原文以云端为准，本文件只保存 ID、类型、依赖、验证映射与 scope.include。2026-09-19 范围变更后，DC_P2_00_DESIGN_BASELINE 与总需求两条记录按 doveloop_ensure_feature 返回的合同刷新，并补充 createdAt；01 至 07 经 doveloop_get_project_state 核对 scope 与验收条数未变，保留 2026-09-15 的读取结果。 2026-09-24 DC_P2_00_DESIGN_BASELINE 在云端转为 delivered（交付 commit c331b82），只更新了这一条的 status。",
     "refreshedAt": "2026-09-20T15:20:45Z"
   },
   "superseded": [
@@ -71,7 +71,7 @@
       "key": "DC_P2_00_DESIGN_BASELINE",
       "title": "设计与基线：目标架构、agent 运行时与验收口径",
       "level": "standard",
-      "status": "reviewing",
+      "status": "delivered",
       "parentKey": "DATA_CANVAS_PHASE2_FRONTEND_REFACTOR",
       "dependsOn": [],
       "milestone": "M0 · 设计与门禁",
