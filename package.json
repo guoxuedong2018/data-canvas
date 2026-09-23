@@ -22,7 +22,10 @@
     "audit:security": "npx tsx scripts/security-audit.ts",
     "audit:security:verbose": "npx tsx scripts/security-audit.ts --verbose",
     "test": "./node_modules/.bin/vitest run",
-    "test:watch": "./node_modules/.bin/vitest"
+    "test:watch": "./node_modules/.bin/vitest",
+    "test:e2e": "./node_modules/.bin/playwright test --project=smoke",
+    "gates:serve": "node scripts/gates/serve.mjs up",
+    "db:seed": "./node_modules/.bin/tsx prisma/seed.ts"
   },
   "install-node": "20",
   "config": {
@@ -111,6 +114,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "1.9.4",
+    "@playwright/test": "^1.63.0",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.7",
@@ -129,11 +133,11 @@
     "jsdom": "^29.1.1",
     "msw": "^2.15.0",
     "postcss": "^8.5.3",
+    "rolldown": "^1.2.9",
     "tailwindcss": "^3.4.17",
     "tsx": "^4.20.6",
     "typescript": "^5.8.3",
-    "vitest": "^5.0.1",
-    "rolldown": "^1.2.9"
+    "vitest": "^5.0.1"
   },
   "allowScripts": {
     "@prisma/client@6.19.0": true,
