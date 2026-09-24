@@ -49,7 +49,7 @@ npm run gates
 基线文件在 `.doveloop/baselines/`，与代码一起提交、一起审阅。
 
 - **棘轮**（biome、size、boundaries）：`--update` 只能把基线往好的方向改，变差的改动会被拒绝。修掉违规后运行一次 `--update` 并提交。
-- **性能**（`perf.json`）：按机器档案（平台、CPU 型号与核数、内存、Node 主版本、是否 CI）分别记录。三项指标的 p95 不超过同档案基线的 1.25 倍；节流口径（CPU 4 倍降速，9 Mbps 下行、1.5 Mbps 上行、165 ms 延迟）的首屏 p95 不超过 2000 ms。新机器第一次运行只检查绝对阈值，用 `--record` 录入本机档案。有意的性能变化同样用 `--record` 重录，并在提交说明里写明前后数值。
+- **性能**（`perf.json`）：按机器档案（平台、CPU 型号与核数、内存、Node 主版本、是否 CI）分别记录。三项指标的 p95 不超过同档案基线的 1.25 倍；节流口径（CPU 4 倍降速，9 Mbps 下行、1.5 Mbps 上行、165 ms 延迟）的首屏 p95 不超过 2000 ms。新机器第一次运行只检查绝对阈值，用 `--record --runs 3` 录入本机档案：整套采样跑 3 次，基线取 p95 的中位数（12 个样本的 nearest-rank p95 就是最慢的一个，单次运行波动大）。CI 用 `--runs 5`。某项指标各次 p95 的离散度（(最大 − 最小) / 中位数）超过 25% 时，它的相对阈值记为只报告（`REPORT`），绝对阈值照常拦截。有意的性能变化同样重录，并在提交说明里写明前后数值。
 - **视觉**（`tests/visual/__screenshots__/<平台>/`）：macOS 与 Linux 字体渲染不同，各有一套。确认界面改动是有意的之后，用 `./node_modules/.bin/playwright test --project=visual --update-snapshots` 更新本平台的基线；Linux 基线由 CI 生成，下载审阅后提交。
 
 ## 测试的写法

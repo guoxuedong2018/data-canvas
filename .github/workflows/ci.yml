@@ -24,7 +24,8 @@ permissions:
 jobs:
   gates:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # The normal run takes minutes; a record_baselines run samples performance five times.
+    timeout-minutes: 45
     services:
       postgres:
         image: postgres:16
@@ -79,7 +80,7 @@ jobs:
         if: ${{ inputs.record_baselines }}
         run: |
           ./node_modules/.bin/playwright test --project=visual --update-snapshots=all
-          node scripts/gates/perf-baseline.mjs --record
+          node scripts/gates/perf-baseline.mjs --record --runs 5
 
       - name: Upload recorded baselines
         if: ${{ always() && inputs.record_baselines }}
