@@ -106,7 +106,7 @@ Biome 现在的配置与代码风格不符，所以先改配置再修复。在 s
 ### 9. 行数棘轮、分层边界、聚合审计、统一入口与 CI（T2、T3、T9、E1、T6）
 
 - **行数棘轮**：六个文件的基线取格式化之后的行数，只减不增；git 里新增的源文件超过 600 行就失败。
-- **分层边界**：dependency-cruiser 检查 `src/components/**` 与 `src/app/**`（不含 `src/app/api/**`）对 `collaborationManager` 的依赖；WebSocket、EventSource、setInterval 是全局对象，依赖图里看不到，用 TypeScript 编译器 API 扫描语法树。现存违规是 10 个文件依赖 collaborationManager、2 处 `new EventSource`、4 处 `setInterval`，逐条写入 `.doveloop/baselines/boundaries.json`，只减不增。02、03 交付时把它们清零，规则随之收紧。
+- **分层边界**：用 TypeScript 编译器 API 扫描 `src/components/**` 与 `src/app/**`（不含 `src/app/api/**`）的语法树，同时检查对 `collaborationManager` 的引用（含动态 import）与 WebSocket、EventSource、setInterval 这些全局调用。实现时发现一个工具就能覆盖两类规则，所以不再引入 dependency-cruiser，少一个依赖。现存违规是 10 个文件依赖 collaborationManager、2 处 `new EventSource`、4 处 `setInterval`，逐条写入 `.doveloop/baselines/boundaries.json`，只减不增。02、03 交付时把它们清零，规则随之收紧。
 - **聚合审计**：读取 `docs/features/*/FRS.json`，子需求名单取自 00 的 `frs-export.json`。检查两件事：已 delivered 的需求，每条证据的 commit 等于交付 commit；结果指标没有用 0 冒充未测。`--progress` 只查一致性并打印进度表；默认模式另外要求 8 个子需求全部 delivered，供总需求交付时使用。
 - **统一入口**：`npm run gates` 按快慢排序运行：typecheck、base-hygiene、biome-ratchet、size-ratchet、arch-boundaries、unit-tests、production-build、bundle-budget、e2e-smoke、visual-regression、perf-baseline、program-audit-progress。前面的失败不阻止后面的运行，最后统一汇总；每条失败给出门禁名、规则、文件与行号，以及复现这一条的命令。`--only` 与 `--skip` 用于单跑。
 - **CI**：GitHub Actions，触发条件是 pull request 与 main 的 push，同一分支的旧运行自动取消。步骤：Node 24、`npm ci`、安装 Chromium 与中文字体、Postgres 16 服务、`npm run gates -- --ci`、`npx @doveloop/cli@0.4.1 review --ci`，失败时上传 Playwright 报告与 trace。CI 用的 JWT 密钥是工作流里的一次性假值，不进仓库机密。把 ci 设为 main 的必过检查属于仓库设置，由用户在 GitHub 上操作。
@@ -207,7 +207,7 @@ T6 与 E1 是人工验收项：T6 的证据是 CI 运行记录的链接，E1 的
 | 选择器 | 角色与可见文字，不加 `data-testid` | 不为测试改产品代码；找不到把手本身就是可访问性缺口 |
 | 已知缺陷怎么处理 | 预期失败的用例 | 不掩盖缺陷，也不让它阻塞门禁；修复后门禁会提醒去掉标记 |
 | 视觉基线 | 按平台各一套 | 本机的 Docker 不稳定，统一到容器里跑的方案在这台机器上不可靠 |
-| 分层边界 | 基线加棘轮，全局对象用语法树扫描 | 现存 16 处违规要等 02、03 才能清；dependency-cruiser 看不到全局对象 |
+| 分层边界 | 基线加棘轮，引用与全局调用都用 TypeScript 语法树扫描 | 现存 16 处违规要等 02、03 才能清；dependency-cruiser 看不到全局对象，一个工具覆盖两类规则更简单，因此不引入它 |
 | 包体预算 | 首屏与按需加载分两层 | exceljs 单文件 925 KB，按需加载的 chunk 压不到 800 KB |
 | 覆盖率 | 只报告 | 特征测试阶段设阈值只会催生凑数的用例 |
 | Biome 版本 | 保持 1.9.4 | 计数要与 00 的 1239 对照 |
