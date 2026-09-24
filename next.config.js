@@ -27,6 +27,9 @@ const nextConfig = {
       },
     ],
   },
+  // Only the gate build (scripts/gates/serve.mjs) sets this: bundle-budget reads the maps
+  // to name the modules inside an oversized chunk. Deployed builds never ship source maps.
+  productionBrowserSourceMaps: process.env.GATES_BUNDLE_SOURCEMAPS === '1',
   typescript: {
     // 生产构建时忽略 TypeScript 错误
     ignoreBuildErrors: true,

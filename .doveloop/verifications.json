@@ -26,6 +26,14 @@
       "timeoutMs": 600000
     },
     {
+      "id": "bundle-budget",
+      "command": "node scripts/gates/bundle-budget.mjs",
+      "criteria": [
+        "T4"
+      ],
+      "timeoutMs": 600000
+    },
+    {
       "id": "phase2-design-audit",
       "command": "node .doveloop/scripts/check-phase2-design.mjs",
       "criteria": [

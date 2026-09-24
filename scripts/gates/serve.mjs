@@ -45,6 +45,8 @@ export const childEnv = {
   NEXT_PUBLIC_WS_PORT: String(WS_PORT),
   WS_PORT: String(WS_PORT),
   LOCAL_STORAGE_DIR: join(ROOT, '.next', 'gates-uploads'),
+  // Browser source maps for bundle-budget's module attribution (see next.config.js).
+  GATES_BUNDLE_SOURCEMAPS: '1',
 };
 
 const say = (msg) => console.log(`[gates] ${msg}`);
