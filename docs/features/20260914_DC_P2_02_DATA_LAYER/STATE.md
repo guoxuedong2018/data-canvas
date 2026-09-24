@@ -7,7 +7,7 @@
 ```mermaid
 stateDiagram-v2
   [*] --> Draft: 2026-09-14 起草，2026-09-24 按 00 架构与现状调研重写
-  Draft --> Ready: 用户批准需求与 D1 至 D3
+  Draft --> Ready: 2026-09-24 用户批准需求与 D1 至 D3
   Ready --> Executing: 01 已 delivered，从最新的 main 拉分支
   Executing --> CheckpointA: 阶段 A 完成，冒烟、视觉、api-contract 通过
   CheckpointA --> CheckpointB: 阶段 B 完成，注册表单测通过
