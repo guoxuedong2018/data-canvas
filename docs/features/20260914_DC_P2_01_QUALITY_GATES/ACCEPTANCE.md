@@ -112,6 +112,11 @@
   - 节流首屏 3229 ms，超过 2000 ms 的绝对阈值，这是按需加载要解决的问题，所以 perf-baseline 在第 8 步之前是红的。第 8 步完成后重录基线，并在这里写明前后对比。
   - 阈值已验证两个方向：用录好的基线复跑通过；把基线里打开编辑器的值临时改成 10 ms 后复跑，报出 `p95 26.9 ms > 12.5 ms` 并非零退出。
   - 一次完整运行约 1 分 45 秒。基线按机器档案（平台、CPU 型号与核数、内存、Node 主版本、是否 CI）分别记录在 `.doveloop/baselines/perf.json`；CI 的档案由 CI 首次运行时录制，审阅后提交。
+- **统一入口与 CI（2026-09-24）。**
+  - `npm run gates` 本机从干净状态完整运行一次 2 分 23 秒（性能 1 分 44 秒、冒烟 19 秒、构建 9 秒），远低于 10 分钟。当时 4 个门禁尚未登记（三个棘轮等格式化提交后录基线，bundle-budget 等按需加载），记为失败；性能门禁因节流首屏超限失败。两个不同门禁的失败样例：性能门禁打印指标表与 `FAIL throttledBuildFirstInteractive: p95 3201.9 ms > 2000 ms`；临时加入一处类型错误后，typecheck 打印 `src/lib/__gate_probe.ts(1,14): error TS2322`。两者都附完整日志路径与单跑命令。
+  - 入口的命令一律取自 `.doveloop/verifications.json`，入口本身只决定顺序，两处不会不一致。生产构建必须用门禁环境做：客户端包在构建期内联 WebSocket 端口，普通 `npm run build` 的产物连不上 3101。所以入口用 `serve.mjs build` 构建一次，再以 `--reuse-build` 起服务；Playwright 的 `reuseExistingServer` 改为始终复用，CI 里也不会重复构建。
+  - 在本机试跑 `doveloop review --ci` 时，CLI 会把被审查的 FRS 在本地从 executing 改为 reviewing。已用 git 恢复。在 CI 里这只影响一次性的检出目录；本地不要对执行中的需求运行它。
+  - ci.yml 与删除 deploy-sae.yml 已完成。T6 的证据（PR 与 main 各一次运行、一次失败上传报告）要等分支推送，推送需要用户授权。
 - **留给后续需求的事。** 客户端同时带 xlsx 与 exceljs 两个表格库，合计约 1.8 MB，01 只把它们改成按需加载，是否合并为一个库留给 02 评估。`server/**` 的 Biome 错误只计数不修复，由 03 清理。
 - **00 的设计审计会在 01 开工后变红，这是预期的。** `phase2-design-audit` 里有一条“基线 commit 之后产品代码没有变化”，它看守的是 00 自己的约束（产品代码零改动）。01 第一步就改了 `src/app/layout.tsx` 与四个配置文件，这条检查随之报错，说明 00 的工程基线已经是历史值。`phase2-design-audit` 不在 01 的验证清单里，00 的证据绑定在 c331b82，那里它是 80/80；新的性能与包体基线由 01 的 perf-baseline 与 bundle-budget 重新采集。
 - **验证计划的刷新。** 01 的合同把验证 ID 从 22 个增加到 24 个（新增 base-hygiene 与 program-audit-progress），并改了 unit-tests 等的映射。00 的 `verification-plan.md`、`frs-export.json` 与 `.doveloop/verifications.proposal.json` 仍是 2026-09-20 的快照，与新合同不一致；它们是 00 交付时的快照，不在交付后原地改写，由 01 在自己的交付提交里一次性刷新，设计审计的交叉检查因此继续成立。这三个文件已加入 01 的 scope。

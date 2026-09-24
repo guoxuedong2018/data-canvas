@@ -1,0 +1,105 @@
+# Gates for every pull request and every push to main (DC_P2_01_QUALITY_GATES, T6).
+# Everything runs through npm run gates, the same entry point as on a laptop; see
+# docs/TESTING.md. This workflow only builds and checks: it never deploys.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      record_baselines:
+        description: Record the Linux visual baselines and the CI performance baseline as an artifact to review and commit
+        type: boolean
+        default: false
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  gates:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: data_canvas_e2e
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      GATES_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/data_canvas_e2e?schema=public
+      # A throwaway value that exists only inside this job; it is not a repository
+      # secret and signs nothing outside the gate database.
+      GATES_JWT_SECRET: ci-gates-throwaway-jwt-secret
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: ./node_modules/.bin/prisma generate
+
+      - name: Chromium and CJK fonts
+        run: |
+          ./node_modules/.bin/playwright install --with-deps chromium
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+
+      - name: Gates
+        if: ${{ !inputs.record_baselines }}
+        run: npm run gates -- --ci
+
+      - name: DoveLoop scope review
+        if: ${{ !cancelled() && github.event_name != 'workflow_dispatch' }}
+        env:
+          DOVELOOP_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          DOVELOOP_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          DOVELOOP_FEATURES: ${{ vars.DOVELOOP_FEATURES }}
+          DOVELOOP_PR_METADATA: ${{ github.event.pull_request.body }}
+        run: npx --yes @doveloop/cli@0.4.1 review --ci --enforce
+
+      - name: Record baselines
+        if: ${{ inputs.record_baselines }}
+        run: |
+          ./node_modules/.bin/playwright test --project=visual --update-snapshots=all
+          node scripts/gates/perf-baseline.mjs --record
+
+      - name: Upload recorded baselines
+        if: ${{ always() && inputs.record_baselines }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-baselines
+          path: |
+            tests/visual/__screenshots__/linux/
+            .doveloop/baselines/perf.json
+          if-no-files-found: error
+
+      - name: Upload reports
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-reports
+          path: |
+            playwright-report/
+            test-results/
+            .gates/
+            .doveloop/context/last_failure.json
+          if-no-files-found: ignore
+          retention-days: 14
