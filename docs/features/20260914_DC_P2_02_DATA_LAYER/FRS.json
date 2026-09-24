@@ -2,7 +2,7 @@
   "schemaVersion": "0.1.0",
   "key": "DC_P2_02_DATA_LAYER",
   "title": "数据层与领域内核：状态拆分、查询层、共享契约、字段类型内核",
-  "status": "draft",
+  "status": "ready",
   "level": "standard",
   "parentKey": "DATA_CANVAS_PHASE2_FRONTEND_REFACTOR",
   "dependsOn": [
@@ -200,5 +200,5 @@
   "acceptanceEvidence": [],
   "outcomeMetrics": [],
   "createdAt": "2026-09-14T15:57:24.733Z",
-  "updatedAt": "2026-09-23T16:53:53.860Z"
+  "updatedAt": "2026-09-24T01:40:15.033Z"
 }

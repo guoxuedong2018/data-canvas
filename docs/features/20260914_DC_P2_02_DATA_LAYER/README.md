@@ -1,6 +1,6 @@
 # 数据层与领域内核：operations 核心、共享契约、查询层与字段类型注册表
 
-> Status: draft，未批准
+> Status: ready，2026-09-24 用户批准（“全部按建议”）
 > Feature Key: `DC_P2_02_DATA_LAYER`
 > Parent: `DATA_CANVAS_PHASE2_FRONTEND_REFACTOR` · Milestone: M1 · 数据与实时骨架 · 依赖 `DC_P2_01_QUALITY_GATES`
 > 现状调研：2026-09-24，commit 1949886（PR #5 未合并）· 执行者: Claude
@@ -57,7 +57,7 @@
 - [x] FLOW.md 覆盖执行流程、写入与冲突的系统流程、失败路径。
 - [x] STATE.md 覆盖需求状态、单元格写入状态与迁移检查点。
 - [x] ACCEPTANCE.md 逐条列出验收场景，全部为 Pending。
-- [ ] 用户批准本需求与上一节的事项。
+- [x] 用户批准本需求与上一节的事项：2026-09-24，全部按推荐方案。
 - [ ] 01 已 delivered（依赖门）。
 
 ## File Navigation
