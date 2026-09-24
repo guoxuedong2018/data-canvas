@@ -88,3 +88,6 @@ APP-META/docker-config/backups/*.sql
 /playwright-report/
 /test-results/
 /coverage/
+
+# npm run gates: per-gate logs and the last summary
+/.gates/

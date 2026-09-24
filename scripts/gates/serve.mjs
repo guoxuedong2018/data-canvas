@@ -3,7 +3,12 @@
 //
 //   node scripts/gates/serve.mjs prepare   # migrate + seed, then build once
 //   node scripts/gates/serve.mjs up        # prepare, then start Next and the WS server
+//   node scripts/gates/serve.mjs build     # only the production build, with the gate environment
 //   node scripts/gates/serve.mjs check     # just report whether the preconditions hold
+//
+// --reuse-build (prepare, up) skips the build when .next/BUILD_ID exists. Only
+// run-all.mjs passes it, right after its own `build`: the client bundle inlines
+// NEXT_PUBLIC_WS_PORT, so a build made with another environment cannot be reused.
 //
 // Playwright's webServer, the performance run and the bundle budget all go through
 // this file so the production build happens once per gate run. Every environment
@@ -90,13 +95,20 @@ export function assertPreconditions() {
   return name;
 }
 
+const REUSE_BUILD = process.argv.includes('--reuse-build');
+
+function build() {
+  run('npm', ['run', 'build']);
+  if (!existsSync(join(ROOT, '.next', 'BUILD_ID'))) fail('the build produced no .next/BUILD_ID');
+}
+
 async function prepare() {
   const name = assertPreconditions();
   say(`database ${name}`);
   run('./node_modules/.bin/prisma', ['migrate', 'deploy']);
   run('./node_modules/.bin/tsx', ['prisma/seed.ts']);
-  run('npm', ['run', 'build']);
-  if (!existsSync(join(ROOT, '.next', 'BUILD_ID'))) fail('the build produced no .next/BUILD_ID');
+  if (REUSE_BUILD && existsSync(join(ROOT, '.next', 'BUILD_ID'))) say('reusing the existing build');
+  else build();
 }
 
 async function up() {
@@ -117,6 +129,7 @@ async function up() {
 
 const command = process.argv[2] || 'check';
 if (command === 'check') { assertPreconditions(); say('preconditions ok'); }
+else if (command === 'build') build();
 else if (command === 'prepare') await prepare();
 else if (command === 'up') await up();
-else fail(`unknown command "${command}"; use check, prepare or up`);
+else fail(`unknown command "${command}"; use check, prepare, build or up`);

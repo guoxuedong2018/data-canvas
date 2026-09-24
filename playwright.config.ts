@@ -46,7 +46,9 @@ export default defineConfig({
   webServer: {
     command: 'node scripts/gates/serve.mjs up',
     url: BASE_URL,
-    reuseExistingServer: !process.env.CI,
+    // npm run gates starts the services once for all browser gates (visual, perf,
+    // smoke), locally and in CI, so an already running server is always reused.
+    reuseExistingServer: true,
     timeout: 300_000,
     stdout: 'pipe',
     stderr: 'pipe',
