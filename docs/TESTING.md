@@ -36,7 +36,7 @@ npm run gates
 | arch-boundaries | 组件层不直接依赖协作管理器、不直接建连接、不设定时器；现存违规只减不增 | `node scripts/gates/arch-boundaries.mjs --list` |
 | unit-tests | Vitest 单元与组件测试 | `npm run test` |
 | production-build | 生产构建成功 | `npm run build` |
-| bundle-budget | 首屏 chunk 与 First Load JS 在预算内，重模块按需加载 | `node scripts/gates/bundle-budget.mjs` |
+| bundle-budget | 首屏单个 chunk ≤ 800 KB、First Load JS ≤ 820 KB gzip、重型库不在首屏、按需 chunk 不超过记录的上限；超限时列出最大的模块 | `node scripts/gates/bundle-budget.mjs` |
 | visual-regression | 登录页与三个视图的截图与基线一致 | `npm run test:visual` |
 | perf-baseline | 首屏可交互、打开编辑器、输入回显的 p95，节流口径下的首屏 | `node scripts/gates/perf-baseline.mjs` |
 | e2e-smoke | 7 条核心链路与已知缺陷的预期失败用例 | `npm run test:e2e` |

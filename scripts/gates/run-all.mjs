@@ -43,8 +43,10 @@ const ORDER = [
 ];
 const NEEDS_SERVICES = new Set(['visual-regression', 'perf-baseline', 'e2e-smoke']);
 // The registered production-build is a plain `npm run build`; here it is built with the
-// gate environment so the browser gates can reuse it. The rerun hint keeps the registered command.
+// gate environment so bundle-budget and the browser gates can reuse it. The rerun hint
+// keeps the registered command.
 const RUNNER_COMMAND = { 'production-build': 'node scripts/gates/serve.mjs build' };
+const USES_BUILD = new Set(['bundle-budget', ...NEEDS_SERVICES]);
 const TAIL_LINES = 25;
 
 const args = process.argv.slice(2);
@@ -152,6 +154,11 @@ try {
       console.log(`[gates] ${id}: not registered`);
       continue;
     }
+    if (USES_BUILD.has(id) && selected.includes('production-build') && !builtThisRun) {
+      results.push({ id, status: 'FAIL', ms: 0, rerun, detail: ['not run: the production build failed in this run'] });
+      console.log(`[gates] ${id}: not run, the build failed`);
+      continue;
+    }
     if (NEEDS_SERVICES.has(id) && !services) {
       process.stdout.write('[gates] starting services ... ');
       const t = Date.now();
@@ -164,7 +171,8 @@ try {
       continue;
     }
     process.stdout.write(`[gates] ${id} ... `);
-    const command = RUNNER_COMMAND[id] || verification.command;
+    let command = RUNNER_COMMAND[id] || verification.command;
+    if (id === 'bundle-budget' && builtThisRun) command += ' --reuse-build';
     const logFile = join(LOGS, `${id}.log`);
     const { code, output, ms } = await runCommand(command, logFile, verification.timeoutMs || 600_000);
     const passed = code === 0;

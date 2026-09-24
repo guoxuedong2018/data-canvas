@@ -72,7 +72,7 @@
 | biome-ratchet | `node scripts/gates/biome-ratchet.mjs` | T1 | 交付前登记 |
 | size-ratchet | `node scripts/gates/size-ratchet.mjs` | T2 | 交付前登记 |
 | arch-boundaries | `node scripts/gates/arch-boundaries.mjs` | T3 | 交付前登记 |
-| bundle-budget | `node scripts/gates/bundle-budget.mjs` | T4 | 交付前登记 |
+| bundle-budget | `node scripts/gates/bundle-budget.mjs` | T4 | 已登记，2026-09-24；按需加载前 4 项中 3 项超限，按需加载的上限在第 8 步后录入 |
 | base-hygiene | `node scripts/gates/base-hygiene.mjs` | T8 | 已登记，2026-09-23 |
 | program-audit-progress | `node scripts/gates/phase2-program-audit.mjs --progress` | T9 | 已登记，2026-09-24；5 条夹具用例证明各失败规则会触发 |
 
@@ -118,6 +118,10 @@
   - 入口的命令一律取自 `.doveloop/verifications.json`，入口本身只决定顺序，两处不会不一致。生产构建必须用门禁环境做：客户端包在构建期内联 WebSocket 端口，普通 `npm run build` 的产物连不上 3101。所以入口用 `serve.mjs build` 构建一次，再以 `--reuse-build` 起服务；Playwright 的 `reuseExistingServer` 改为始终复用，CI 里也不会重复构建。
   - 在本机试跑 `doveloop review --ci` 时，CLI 会把被审查的 FRS 在本地从 executing 改为 reviewing。已用 git 恢复。在 CI 里这只影响一次性的检出目录；本地不要对执行中的需求运行它。
   - ci.yml 与删除 deploy-sae.yml 已完成。T6 的证据（PR 与 main 各一次运行、一次失败上传报告）要等分支推送，推送需要用户授权。
+- **包体预算（2026-09-24）。**
+  - 按需加载之前的实测：`/[projectId]` 首屏最大 chunk 3043.6 KB（00：3043 KB）；First Load JS gzip 1364.5 KB（00：1367.9 KB，差值来自第 1 步清掉的脚手架）；7 个切分点的重型库全部在首屏里，合计 2680 KB（exceljs 909、Markdown 栈 548、代码编辑器 454、xlsx 303、recharts 220、pinyin-pro 211、react-grid-layout 36）。
+  - 第 3 项检查原定为“源码里的 dynamic import 不少于 4 处”。实测时源码里已有 54 处，全是按需取 `notify` 这类小模块，没有一处拆出重型库，这一项永远通过，起不到作用。所以改为按切分点检查：DESIGN 第 8 节表里的重型库不能出现在 `/[projectId]` 的首屏里。仍是四项检查，意图不变，只是换成能失败的口径。
+  - 模块归属用 source map。Turbopack 的生产 chunk 只有数字模块 id，没有路径；`next.config.js` 只在门禁环境变量 `GATES_BUNDLE_SOURCEMAPS=1` 下打开 `productionBrowserSourceMaps`，部署构建不产出 source map。尺寸统计扣除 source map 注释那一行，与 00 的口径一致。解析用脚本内置的 VLQ 解码，不新增依赖。
 - **留给后续需求的事。** 客户端同时带 xlsx 与 exceljs 两个表格库，合计约 1.8 MB，01 只把它们改成按需加载，是否合并为一个库留给 02 评估。`server/**` 的 Biome 错误只计数不修复，由 03 清理。
 - **00 的设计审计会在 01 开工后变红，这是预期的。** `phase2-design-audit` 里有一条“基线 commit 之后产品代码没有变化”，它看守的是 00 自己的约束（产品代码零改动）。01 第一步就改了 `src/app/layout.tsx` 与四个配置文件，这条检查随之报错，说明 00 的工程基线已经是历史值。`phase2-design-audit` 不在 01 的验证清单里，00 的证据绑定在 c331b82，那里它是 80/80；新的性能与包体基线由 01 的 perf-baseline 与 bundle-budget 重新采集。
 - **验证计划的刷新。** 01 的合同把验证 ID 从 22 个增加到 24 个（新增 base-hygiene 与 program-audit-progress），并改了 unit-tests 等的映射。00 的 `verification-plan.md`、`frs-export.json` 与 `.doveloop/verifications.proposal.json` 仍是 2026-09-20 的快照，与新合同不一致；它们是 00 交付时的快照，不在交付后原地改写，由 01 在自己的交付提交里一次性刷新，设计审计的交叉检查因此继续成立。这三个文件已加入 01 的 scope。

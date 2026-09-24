@@ -100,7 +100,7 @@ Biome 现在的配置与代码风格不符，所以先改配置再修复。在 s
 
 - 占位是与最终布局同尺寸的骨架：表格骨架带表头与行，画布骨架带卡片网格，看板骨架带图表卡片。尺寸固定，内容到达时不发生位移。验收用 Playwright 在限速下截取加载过程，检查没有白屏，布局位移分数为 0。
 - 视图切换时预取：鼠标移到视图切换按钮上就开始加载对应的 chunk。
-- `bundle-budget.mjs` 沿用 00 的算法，检查四项：`/[projectId]` 首屏加载的单个 chunk 不超过 800 KB（raw）；First Load JS 不超过 820 KB（gzip），即 1368 KB 下降 40%；源码里的 dynamic import 不少于 4 处；按需加载的 chunk 不超过基线文件里记录的上限。
+- `bundle-budget.mjs` 沿用 00 的算法，检查四项：`/[projectId]` 首屏加载的单个 chunk 不超过 800 KB（raw）；First Load JS 不超过 820 KB（gzip），即 1368 KB 下降 40%；上表各切分点的重型库（exceljs、xlsx、CodeMirror、pinyin-pro、Markdown 栈、react-grid-layout、recharts）都不在 `/[projectId]` 的首屏里；按需加载的 chunk 不超过基线文件里记录的上限。归属靠 source map：只有门禁构建（`GATES_BUNDLE_SOURCEMAPS=1`，由 `serve.mjs` 设置）产出浏览器 source map，部署用的构建不带。超限时列出超限 chunk 里最大的模块与包。
 - **为什么按需加载的 chunk 单独设限**：exceljs 的浏览器构建是一个 925 KB 的文件，xlsx 是 861 KB，打包器不能拆开单个文件，所以按需加载的 chunk 不可能低于 800 KB。它们只在用户点导入或导出时才下载，不影响首屏。上限取首次实测值，只降不升。客户端同时带两个表格库是负债，但换库会改变导出文件的细节，留给 02 评估，01 不换。
 
 ### 9. 行数棘轮、分层边界、聚合审计、统一入口与 CI（T2、T3、T9、E1、T6）
