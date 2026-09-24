@@ -16,7 +16,6 @@ import bcrypt from 'bcryptjs';
 const DEV_DATABASE = 'data_canvas';
 const PERF_SEED = 20260915; // the dataset seed 00 measured with
 const PERF_ROWS = 300;
-const PERF_FIELDS = { text: 40, number: 12, url: 4, markdown: 4 };
 
 export const ACCOUNTS = {
   ownerA: { id: 'seed-user-a', email: 'gates-a@test.local', name: 'Gates A', password: 'gates-pw-a' },
@@ -103,12 +102,15 @@ async function createDemoLikeProject(
   }
 }
 
-/** Deterministic generator so two runs produce byte-identical rows. */
-function makeRandom(seed: number): () => number {
-  let state = seed >>> 0;
+/** mulberry32, identical to 00's .doveloop/scripts/lib/stats.mjs prng. */
+function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
   return () => {
-    state = (state * 1664525 + 1013904223) >>> 0;
-    return state / 0x100000000;
+    a = (a + 0x6d2b79f5) >>> 0;
+    let x = a;
+    x = Math.imul(x ^ (x >>> 15), x | 1);
+    x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
   };
 }
 
@@ -147,21 +149,22 @@ async function main() {
       await createDemoLikeProject(prisma, `seed-project-${flow}`, `门禁-${flow}`, owners);
     }
 
-    // --- performance project: the 300x60 shape 00 measured -------------------
-    const perfFields: { id: string; name: string; type: string; componentType: string; order: number }[] = [];
-    let order = 0;
-    const push = (type: string, componentType: string, count: number, prefix: string) => {
-      for (let i = 1; i <= count; i++) {
-        perfFields.push({
-          id: `seed-perf-field-${order}`, name: `${prefix}${String(i).padStart(2, '0')}`,
-          type, componentType, order: order++,
-        });
-      }
-    };
-    push('text', 'input', PERF_FIELDS.text, 'F');
-    push('number', 'input', PERF_FIELDS.number, 'N');
-    push('url', 'input', PERF_FIELDS.url, 'U');
-    push('markdown', 'markdown', PERF_FIELDS.markdown, 'M');
+    // --- performance project: 00's dataset, value for value ---------------------
+    // Same field plan, value formats and PRNG sequence as 00's
+    // .doveloop/scripts/collect-engineering-baseline.mjs (datasetCsv), so the numbers
+    // the performance gate measures stay comparable with 00's baseline.
+    const perfFields = [
+      ...Array.from({ length: 40 }, (_, i) => ({ type: 'text', componentType: 'input', index: i + 1 })),
+      ...Array.from({ length: 12 }, (_, i) => ({ type: 'number', componentType: 'input', index: 41 + i })),
+      ...Array.from({ length: 4 }, (_, i) => ({ type: 'url', componentType: 'input', index: 53 + i })),
+      ...Array.from({ length: 4 }, (_, i) => ({ type: 'markdown', componentType: 'markdown', index: 57 + i })),
+    ].map((f, order) => ({
+      id: `seed-perf-field-${order}`,
+      name: `F${String(f.index).padStart(2, '0')}`,
+      type: f.type,
+      componentType: f.componentType,
+      order,
+    }));
 
     await prisma.project.create({
       data: {
@@ -174,17 +177,19 @@ async function main() {
       },
     });
 
-    const random = makeRandom(PERF_SEED);
-    for (let r = 0; r < PERF_ROWS; r++) {
-      const row = await prisma.row.create({ data: { projectId: PERF_PROJECT_ID, order: r } });
+    const WORDS = ['数据', '画布', '审核', '标注', '样本', '规则', '批次', '字段', '记录', '结果', '质检', '清洗'];
+    const random = mulberry32(PERF_SEED);
+    for (let r = 1; r <= PERF_ROWS; r++) {
+      const row = await prisma.row.create({ data: { projectId: PERF_PROJECT_ID, order: r - 1 } });
       await prisma.cellData.createMany({
         data: perfFields.map((field) => {
-          const n = Math.floor(random() * 100000);
+          const tag = `R${String(r).padStart(3, '0')}-${field.name}`;
+          const word = () => WORDS[Math.floor(random() * WORDS.length)];
           const value =
-            field.type === 'number' ? String(n) :
-            field.type === 'url' ? `https://example.com/${n}` :
-            field.type === 'markdown' ? `**${field.name}** ${n}` :
-            `${field.name}-${n}`;
+            field.type === 'number' ? String(Math.round(random() * 100000) / 100) :
+            field.type === 'url' ? `https://example.com/${tag.toLowerCase()}` :
+            field.type === 'markdown' ? `**${tag}** ${word()}` :
+            `${tag} ${word()}${word()}`;
           return { rowId: row.id, fieldId: field.id, value };
         }),
       });

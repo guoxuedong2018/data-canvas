@@ -85,6 +85,14 @@
       "timeoutMs": 900000
     },
     {
+      "id": "perf-baseline",
+      "command": "node scripts/gates/perf-baseline.mjs",
+      "criteria": [
+        "T5"
+      ],
+      "timeoutMs": 600000
+    },
+    {
       "id": "program-audit-progress",
       "command": "node scripts/gates/phase2-program-audit.mjs --progress",
       "criteria": [

@@ -68,7 +68,7 @@
 | unit-tests | `./node_modules/.bin/vitest run` | T7 | 已登记，2026-09-23 |
 | e2e-smoke | `./node_modules/.bin/playwright test --project=smoke` | F1、F2、F3 | 已登记，2026-09-24 |
 | visual-regression | `./node_modules/.bin/playwright test --project=visual` | F2、T5 | 已登记，2026-09-24；darwin 基线 4 张已录，linux 基线由 CI 生成 |
-| perf-baseline | `node scripts/gates/perf-baseline.mjs` | T5 | 交付前登记 |
+| perf-baseline | `node scripts/gates/perf-baseline.mjs` | T5 | 已登记，2026-09-24；按需加载前的基线已录（本机） |
 | biome-ratchet | `node scripts/gates/biome-ratchet.mjs` | T1 | 交付前登记 |
 | size-ratchet | `node scripts/gates/size-ratchet.mjs` | T2 | 交付前登记 |
 | arch-boundaries | `node scripts/gates/arch-boundaries.mjs` | T3 | 交付前登记 |
@@ -105,6 +105,13 @@
   - 为让用例按可访问名称定位，给 6 个只有图标的按钮加了 `aria-label`（账号菜单、两个新建项目按钮、审阅视图的上一条/下一条、NumberWidget 的编辑/保存/取消），只加属性、不改行为。这超出了批准时列出的 `src/**` 四类改动，作为第 9 项请用户确认。NumberWidget 的可访问性缺口因此关闭；登录对话框输入框没有可访问名称的缺口仍在，用例用占位符定位。
 - **视觉基线的运行顺序。** 端到端的“新建项目”链路会在侧边栏里留下项目，所以视觉回归必须在冒烟之前、对刚种好的数据运行；`npm run gates` 按这个顺序执行，CI 同样。演示项目不被任何链路修改，头像区域打遮罩。
 - **三个棘轮门禁（2026-09-24）。** `biome-ratchet`、`size-ratchet`、`arch-boundaries` 已实现，并用临时基线证明：新增一处违规、文件变长、新 lint 错误都会非零退出并指出规则与具体文件，`--update` 拒绝上调基线。正式基线在格式化提交之后用 `--init` 记录，因为格式化会改变行数与格式错误数。当前实测：分层边界 16 处（与调研一致），Biome 1251 个错误（比 00 多 12 个，来自新加入检查范围的 tests 与 scripts）。不再引入 dependency-cruiser：TypeScript 编译器 API 一个工具就能同时检查引用与全局调用。
+- **性能门禁与按需加载前的基线（2026-09-24）。**
+  - 协议照搬 00：同一份 300×60 数据（种子数据逐值复现 00 的生成器，mulberry32 种子 20260915）、1440×900、2 次预热加 12 次采样、每次采样新开标签页、首屏冷缓存、nearest-rank p95。浏览器换成 Playwright 自带的 Chromium，不再依赖本机安装的 Chrome，CI 上也能运行。
+  - 节流口径：CPU 4 倍降速，网络 9 Mbps 下行、1.5 Mbps 上行、165 ms 延迟（DevTools "Fast 4G" 的实际参数），数值写在脚本里，不依赖预设名称。
+  - 本机（Apple M4，Node 24）基线，p95：首屏可交互 347 ms（00：358）、打开编辑器 33.9 ms（00：50.3）、输入回显 16.4 ms（00：16.3）、节流首屏可交互 3229 ms。前三项与 00 同量级；打开编辑器比 00 快，差别来自浏览器版本与驱动方式（00 用系统 Chrome 加自研 CDP 脚本），所以相对阈值只和同一机器档案下录的基线比较，不和 00 的绝对值比较。
+  - 节流首屏 3229 ms，超过 2000 ms 的绝对阈值，这是按需加载要解决的问题，所以 perf-baseline 在第 8 步之前是红的。第 8 步完成后重录基线，并在这里写明前后对比。
+  - 阈值已验证两个方向：用录好的基线复跑通过；把基线里打开编辑器的值临时改成 10 ms 后复跑，报出 `p95 26.9 ms > 12.5 ms` 并非零退出。
+  - 一次完整运行约 1 分 45 秒。基线按机器档案（平台、CPU 型号与核数、内存、Node 主版本、是否 CI）分别记录在 `.doveloop/baselines/perf.json`；CI 的档案由 CI 首次运行时录制，审阅后提交。
 - **留给后续需求的事。** 客户端同时带 xlsx 与 exceljs 两个表格库，合计约 1.8 MB，01 只把它们改成按需加载，是否合并为一个库留给 02 评估。`server/**` 的 Biome 错误只计数不修复，由 03 清理。
 - **00 的设计审计会在 01 开工后变红，这是预期的。** `phase2-design-audit` 里有一条“基线 commit 之后产品代码没有变化”，它看守的是 00 自己的约束（产品代码零改动）。01 第一步就改了 `src/app/layout.tsx` 与四个配置文件，这条检查随之报错，说明 00 的工程基线已经是历史值。`phase2-design-audit` 不在 01 的验证清单里，00 的证据绑定在 c331b82，那里它是 80/80；新的性能与包体基线由 01 的 perf-baseline 与 bundle-budget 重新采集。
 - **验证计划的刷新。** 01 的合同把验证 ID 从 22 个增加到 24 个（新增 base-hygiene 与 program-audit-progress），并改了 unit-tests 等的映射。00 的 `verification-plan.md`、`frs-export.json` 与 `.doveloop/verifications.proposal.json` 仍是 2026-09-20 的快照，与新合同不一致；它们是 00 交付时的快照，不在交付后原地改写，由 01 在自己的交付提交里一次性刷新，设计审计的交叉检查因此继续成立。这三个文件已加入 01 的 scope。

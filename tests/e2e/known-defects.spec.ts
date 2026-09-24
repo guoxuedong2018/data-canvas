@@ -48,7 +48,7 @@ test('A1 回归：300×60 项目里同一标签页连续编辑 5 次，页面始
   await signIn(page);
   await openProject(page, { id: 'seed-project-perf', name: 'phase2-baseline-300x60' });
   for (let round = 1; round <= 5; round++) {
-    await page.getByRole('gridcell', { name: /^F02-/ }).nth(round).click();
+    await page.getByRole('gridcell', { name: /^R\d{3}-F02 / }).nth(round).click();
     await page.keyboard.press('Enter');
     const editor = page.locator('textarea:focus');
     await expect(editor).toBeVisible({ timeout: 10_000 });
@@ -60,7 +60,7 @@ test('A1 回归：300×60 项目里同一标签页连续编辑 5 次，页面始
     ]);
     expect(answered, `the page stopped answering after edit round ${round}`).toBe(true);
   }
-  await expect(page.getByRole('gridcell', { name: /^F02-/ }).first()).toBeVisible();
+  await expect(page.getByRole('gridcell', { name: /^R\d{3}-F02 / }).first()).toBeVisible();
 });
 
 // Also keeps the small-project editor path covered.
