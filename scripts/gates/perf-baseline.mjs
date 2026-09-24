@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Performance gate (DC_P2_01_QUALITY_GATES, T5; verification id perf-baseline).
 //
-//   node scripts/gates/perf-baseline.mjs [--record] [--samples 12] [--warmups 2] [--json]
+//   node scripts/gates/perf-baseline.mjs [--record [--runs 5]] [--samples 12] [--warmups 2]
 //
 // Protocol copied from 00 (.doveloop/scripts/collect-engineering-baseline.mjs) so the
 // numbers stay comparable: the seeded 300x60 project with 00's exact dataset, 1440x900,
@@ -13,9 +13,13 @@
 //
 // Thresholds (ADR-12): same machine profile, each p95 within 1.25x of the recorded
 // baseline; throttled first interactive p95 at most 2000 ms. --record writes the
-// baseline for this machine profile into .doveloop/baselines/perf.json.
+// baseline for this machine profile into .doveloop/baselines/perf.json. With --runs N
+// the whole sampling runs N times and the baseline is the median p95; a metric whose
+// p95 spread across the runs ((max - min) / median) exceeds 25% is stored as
+// "report": its relative threshold is printed but does not fail. CI records with
+// --runs 5 because shared runners fluctuate; the absolute limit always blocks.
 // Needs the gate services up (node scripts/gates/serve.mjs up), or starts them itself.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { cpus, platform, arch, totalmem } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -40,7 +44,15 @@ const THROTTLED_LIMIT_MS = 2000;
 // reproducible whatever the preset is called in a future Chrome.
 const THROTTLE = { cpuRate: 4, latencyMs: 165, downloadBps: (9 * 1000 * 1000) / 8, uploadBps: (1.5 * 1000 * 1000) / 8 };
 
-const PROFILE = `${platform()}-${arch()}-${cpus()[0]?.model?.replace(/\s+/g, ' ').trim()}-${cpus().length}c-${Math.round(totalmem() / 2 ** 30)}g-node${process.versions.node.split('.')[0]}${process.env.CI ? '-ci' : ''}`;
+const RUNS = args.includes('--record') ? option('--runs', 1) : 1;
+const MAX_DISPERSION = 0.25;
+const RELATIVE_METRICS = ['buildFirstInteractive', 'cellEditOpen', 'cellTypingFeedback'];
+// GitHub assigns runners with different CPU models, so the CI profile leaves the model
+// and memory out; the runs/dispersion rule above absorbs the variation instead.
+const NODE_MAJOR = process.versions.node.split('.')[0];
+const PROFILE = process.env.CI
+  ? `ci-${platform()}-${arch()}-${cpus().length}c-node${NODE_MAJOR}`
+  : `${platform()}-${arch()}-${cpus()[0]?.model?.replace(/\s+/g, ' ').trim()}-${cpus().length}c-${Math.round(totalmem() / 2 ** 30)}g-node${NODE_MAJOR}`;
 
 const READY_SCRIPT = `(() => {
   const isReactManaged = (el) => Object.keys(el).some((k) => k.startsWith('__reactFiber'));
@@ -97,10 +109,10 @@ async function login() {
   return res.json();
 }
 
-async function main() {
+async function measure() {
   const services = await ensureServices();
   const browser = await chromium.launch();
-  const failures = [];
+  const rounds = [];
   try {
     const session = await login();
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'zh-CN' });
@@ -111,122 +123,152 @@ async function main() {
       localStorage.setItem('data-canvas-user-session', JSON.stringify(user));
     }, { access: session.accessToken, refresh: session.refreshToken, user });
     await context.addInitScript(READY_SCRIPT);
-    const url = `${BASE}/${PROJECT}?mode=build`;
-
-    // Like 00: first-interactive samples load cold (cache cleared and disabled); edit
-    // samples keep the cache, since they measure the editor rather than the load.
-    const freshPage = async ({ cold = true, throttled = false } = {}) => {
-      const page = await context.newPage();
-      const cdp = await context.newCDPSession(page);
-      await cdp.send('Network.enable');
-      if (cold) {
-        await cdp.send('Network.clearBrowserCache');
-        await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
-      }
-      if (throttled) {
-        await cdp.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE.cpuRate });
-        await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: THROTTLE.latencyMs, downloadThroughput: THROTTLE.downloadBps, uploadThroughput: THROTTLE.uploadBps });
-      }
-      return page;
-    };
-    const readyAt = (page, timeout) => page.waitForFunction(() => window.__dcReady ?? null, null, { timeout, polling: 50 }).then((h) => h.jsonValue());
-
-    const firstInteractive = [];
-    const throttledFirstInteractive = [];
-    const editOpen = [];
-    const typing = [];
-    for (let i = 0; i < WARMUPS + SAMPLES; i++) {
-      // unthrottled first interactive
-      let page = await freshPage();
-      try {
-        await page.goto(url);
-        const t = await readyAt(page, 45_000);
-        await page.waitForTimeout(1500);
-        if (i >= WARMUPS) firstInteractive.push(t);
-      } catch (e) { failures.push({ metric: 'buildFirstInteractive', run: i, reason: String(e.message).slice(0, 120) }); }
-      finally { await page.close(); }
-
-      // throttled first interactive
-      page = await freshPage({ throttled: true });
-      try {
-        await page.goto(url, { timeout: 120_000 });
-        const t = await readyAt(page, 120_000);
-        await page.waitForTimeout(1500);
-        if (i >= WARMUPS) throttledFirstInteractive.push(t);
-      } catch (e) { failures.push({ metric: 'throttledFirstInteractive', run: i, reason: String(e.message).slice(0, 120) }); }
-      finally { await page.close(); }
-
-      // edit open and typing feedback, on a fresh tab like 00
-      page = await freshPage({ cold: false });
-      try {
-        await page.goto(url);
-        await readyAt(page, 45_000);
-        const box = await pickVisibleCell(page, 1 + i);
-        await page.mouse.click(box.x, box.y);
-        await page.waitForTimeout(150);
-        await page.evaluate(() => {
-          window.__probe = {};
-          window.addEventListener('keydown', (e) => { if (e.key === 'Enter') window.__probe.enterAt = e.timeStamp; if (e.key === 'x') window.__probe.keyAt = e.timeStamp; }, true);
-        });
-        await page.keyboard.press('Enter');
-        const opened = await page.waitForFunction(() => {
-          const a = document.activeElement;
-          if (a && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT') && window.__probe.enterAt) {
-            return new Promise((res) => requestAnimationFrame(() => res(performance.now() - window.__probe.enterAt)));
-          }
-          return null;
-        }, null, { timeout: 10_000, polling: 10 }).then((h) => h.jsonValue());
-        await page.keyboard.press('x');
-        const typed = await page.waitForFunction(() => {
-          const a = document.activeElement;
-          if (a && typeof a.value === 'string' && a.value.endsWith('x') && window.__probe.keyAt) {
-            return new Promise((res) => requestAnimationFrame(() => res(performance.now() - window.__probe.keyAt)));
-          }
-          return null;
-        }, null, { timeout: 5_000, polling: 5 }).then((h) => h.jsonValue());
-        if (i >= WARMUPS) { editOpen.push(opened); typing.push(typed); }
-        await page.keyboard.press('Escape');
-        await page.waitForTimeout(200);
-      } catch (e) { failures.push({ metric: 'cellEdit', run: i, reason: String(e.message).slice(0, 120) }); }
-      finally { await page.close(); }
-      process.stdout.write(`.`);
+    for (let run = 0; run < RUNS; run++) {
+      if (RUNS > 1) process.stdout.write(`[perf-baseline] run ${run + 1}/${RUNS} `);
+      rounds.push(await round(context));
     }
-    process.stdout.write('\n');
-
-    const measured = {
-      buildFirstInteractive: summarize(firstInteractive),
-      cellEditOpen: summarize(editOpen),
-      cellTypingFeedback: summarize(typing),
-      throttledBuildFirstInteractive: summarize(throttledFirstInteractive),
-    };
-    return { measured, failures };
+    return rounds;
   } finally {
     await browser.close();
     if (services) services.kill('SIGTERM');
   }
 }
 
-const { measured, failures } = await main();
+async function round(context) {
+  const failures = [];
+  const url = `${BASE}/${PROJECT}?mode=build`;
+
+  // Like 00: first-interactive samples load cold (cache cleared and disabled); edit
+  // samples keep the cache, since they measure the editor rather than the load.
+  const freshPage = async ({ cold = true, throttled = false } = {}) => {
+    const page = await context.newPage();
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Network.enable');
+    if (cold) {
+      await cdp.send('Network.clearBrowserCache');
+      await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
+    }
+    if (throttled) {
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE.cpuRate });
+      await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: THROTTLE.latencyMs, downloadThroughput: THROTTLE.downloadBps, uploadThroughput: THROTTLE.uploadBps });
+    }
+    return page;
+  };
+  const readyAt = (page, timeout) => page.waitForFunction(() => window.__dcReady ?? null, null, { timeout, polling: 50 }).then((h) => h.jsonValue());
+
+  const firstInteractive = [];
+  const throttledFirstInteractive = [];
+  const editOpen = [];
+  const typing = [];
+  for (let i = 0; i < WARMUPS + SAMPLES; i++) {
+    // unthrottled first interactive
+    let page = await freshPage();
+    try {
+      await page.goto(url);
+      const t = await readyAt(page, 45_000);
+      await page.waitForTimeout(1500);
+      if (i >= WARMUPS) firstInteractive.push(t);
+    } catch (e) { failures.push({ metric: 'buildFirstInteractive', run: i, reason: String(e.message).slice(0, 120) }); }
+    finally { await page.close(); }
+
+    // throttled first interactive
+    page = await freshPage({ throttled: true });
+    try {
+      await page.goto(url, { timeout: 120_000 });
+      const t = await readyAt(page, 120_000);
+      await page.waitForTimeout(1500);
+      if (i >= WARMUPS) throttledFirstInteractive.push(t);
+    } catch (e) { failures.push({ metric: 'throttledFirstInteractive', run: i, reason: String(e.message).slice(0, 120) }); }
+    finally { await page.close(); }
+
+    // edit open and typing feedback, on a fresh tab like 00
+    page = await freshPage({ cold: false });
+    try {
+      await page.goto(url);
+      await readyAt(page, 45_000);
+      const box = await pickVisibleCell(page, 1 + i);
+      await page.mouse.click(box.x, box.y);
+      await page.waitForTimeout(150);
+      await page.evaluate(() => {
+        window.__probe = {};
+        window.addEventListener('keydown', (e) => { if (e.key === 'Enter') window.__probe.enterAt = e.timeStamp; if (e.key === 'x') window.__probe.keyAt = e.timeStamp; }, true);
+      });
+      await page.keyboard.press('Enter');
+      const opened = await page.waitForFunction(() => {
+        const a = document.activeElement;
+        if (a && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT') && window.__probe.enterAt) {
+          return new Promise((res) => requestAnimationFrame(() => res(performance.now() - window.__probe.enterAt)));
+        }
+        return null;
+      }, null, { timeout: 10_000, polling: 10 }).then((h) => h.jsonValue());
+      await page.keyboard.press('x');
+      const typed = await page.waitForFunction(() => {
+        const a = document.activeElement;
+        if (a && typeof a.value === 'string' && a.value.endsWith('x') && window.__probe.keyAt) {
+          return new Promise((res) => requestAnimationFrame(() => res(performance.now() - window.__probe.keyAt)));
+        }
+        return null;
+      }, null, { timeout: 5_000, polling: 5 }).then((h) => h.jsonValue());
+      if (i >= WARMUPS) { editOpen.push(opened); typing.push(typed); }
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(200);
+    } catch (e) { failures.push({ metric: 'cellEdit', run: i, reason: String(e.message).slice(0, 120) }); }
+    finally { await page.close(); }
+    process.stdout.write('.');
+  }
+  process.stdout.write('\n');
+
+  const measured = {
+    buildFirstInteractive: summarize(firstInteractive),
+    cellEditOpen: summarize(editOpen),
+    cellTypingFeedback: summarize(typing),
+    throttledBuildFirstInteractive: summarize(throttledFirstInteractive),
+  };
+  return { measured, failures };
+}
+
+const rounds = await measure();
+const METRICS = Object.keys(rounds[0].measured);
+const median = (values) => {
+  const s = [...values].sort((a, b) => a - b);
+  return s.length % 2 ? s[(s.length - 1) / 2] : Math.round(((s[s.length / 2 - 1] + s[s.length / 2]) / 2) * 10) / 10;
+};
+// The result of this invocation: per metric, the median p95 over the runs (one run in check mode).
+const p95Runs = Object.fromEntries(METRICS.map((k) => [k, rounds.map((r) => r.measured[k].p95)]));
+const result = Object.fromEntries(METRICS.map((k) => [k, median(p95Runs[k])]));
+const dispersion = Object.fromEntries(METRICS.map((k) => {
+  const v = p95Runs[k];
+  return [k, v.length > 1 ? Math.round(((Math.max(...v) - Math.min(...v)) / median(v)) * 1000) / 1000 : null];
+}));
+
 const baseline = readBaseline('perf') || { profiles: {} };
 const zeroZero = { buildFirstInteractive: 358.4, cellEditOpen: 50.3, cellTypingFeedback: 16.3 }; // 00, commit 012802a, same Apple M4 host
 const problems = [];
-if (failures.length) problems.push(...failures.map((f) => `sample failed [${f.metric}] run ${f.run}: ${f.reason}`));
-for (const [key, m] of Object.entries(measured)) if (m.count < SAMPLES) problems.push(`${key}: only ${m.count}/${SAMPLES} valid samples`);
+const reports = [];
+rounds.forEach((r, n) => {
+  for (const f of r.failures) problems.push(`sample failed [${f.metric}] run ${n + 1} sample ${f.run}: ${f.reason}`);
+  for (const [key, m] of Object.entries(r.measured)) if (m.count < SAMPLES) problems.push(`${key}: only ${m.count}/${SAMPLES} valid samples in run ${n + 1}`);
+});
 
 const reference = baseline.profiles?.[PROFILE];
 if (reference && !flag('--record')) {
-  for (const key of ['buildFirstInteractive', 'cellEditOpen', 'cellTypingFeedback']) {
+  for (const key of RELATIVE_METRICS) {
     const limit = Math.round(reference.p95[key] * RELATIVE_LIMIT * 10) / 10;
-    if (measured[key].p95 > limit) problems.push(`${key}: p95 ${measured[key].p95} ms > ${limit} ms (1.25x the recorded ${reference.p95[key]} ms)`);
+    if (result[key] <= limit) continue;
+    const line = `${key}: p95 ${result[key]} ms > ${limit} ms (1.25x the recorded ${reference.p95[key]} ms)`;
+    if (reference.relative?.[key] === 'report') reports.push(`${line}; report only, the recorded runs spread ${Math.round(reference.dispersion[key] * 100)}%`);
+    else problems.push(line);
   }
 }
-if (measured.throttledBuildFirstInteractive.p95 > THROTTLED_LIMIT_MS) problems.push(`throttledBuildFirstInteractive: p95 ${measured.throttledBuildFirstInteractive.p95} ms > ${THROTTLED_LIMIT_MS} ms`);
+if (result.throttledBuildFirstInteractive > THROTTLED_LIMIT_MS) problems.push(`throttledBuildFirstInteractive: p95 ${result.throttledBuildFirstInteractive} ms > ${THROTTLED_LIMIT_MS} ms`);
 
-console.log(`[perf-baseline] profile ${PROFILE}`);
+console.log(`[perf-baseline] profile ${PROFILE}${RUNS > 1 ? `, median of ${RUNS} runs` : ''}`);
 console.log('| metric | p50 | p95 | 00 baseline p95 | recorded p95 (this profile) |');
 console.log('| --- | --- | --- | --- | --- |');
-for (const [key, m] of Object.entries(measured)) {
-  console.log(`| ${key} | ${m.p50} | ${m.p95} | ${zeroZero[key] ?? '—'} | ${reference?.p95?.[key] ?? '—'} |`);
+for (const key of METRICS) {
+  const p50 = median(rounds.map((r) => r.measured[key].p50));
+  const spread = dispersion[key] === null ? '' : ` (runs ${p95Runs[key].join(' / ')}, spread ${Math.round(dispersion[key] * 100)}%)`;
+  console.log(`| ${key} | ${p50} | ${result[key]}${spread} | ${zeroZero[key] ?? '—'} | ${reference?.p95?.[key] ?? '—'} |`);
 }
 
 if (flag('--record')) {
@@ -238,15 +280,19 @@ if (flag('--record')) {
   baseline.profiles ||= {};
   baseline.profiles[PROFILE] = {
     recordedAt: new Date().toISOString(),
-    commit: (await import('node:child_process')).execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim(),
-    protocol: { samples: SAMPLES, warmups: WARMUPS, viewport: '1440x900', dataset: '00 300x60, seed 20260915', percentile: 'nearest-rank', throttle: THROTTLE },
-    p95: Object.fromEntries(Object.entries(measured).map(([k, m]) => [k, m.p95])),
-    samples: Object.fromEntries(Object.entries(measured).map(([k, m]) => [k, m.samples])),
+    commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim(),
+    protocol: { samples: SAMPLES, warmups: WARMUPS, runs: RUNS, viewport: '1440x900', dataset: '00 300x60, seed 20260915', percentile: 'nearest-rank', throttle: THROTTLE },
+    p95: result,
+    dispersion,
+    relative: Object.fromEntries(RELATIVE_METRICS.map((k) => [k, dispersion[k] !== null && dispersion[k] > MAX_DISPERSION ? 'report' : 'enforce'])),
+    p95Runs,
+    samples: Object.fromEntries(METRICS.map((k) => [k, rounds.at(-1).measured[k].samples])),
   };
-  writeBaseline('perf', { relativeLimit: RELATIVE_LIMIT, throttledLimitMs: THROTTLED_LIMIT_MS, zeroZero, profiles: baseline.profiles });
+  writeBaseline('perf', { relativeLimit: RELATIVE_LIMIT, throttledLimitMs: THROTTLED_LIMIT_MS, maxDispersion: MAX_DISPERSION, zeroZero, profiles: baseline.profiles });
   console.log(`[perf-baseline] recorded the baseline for ${PROFILE}`);
 }
 if (!reference && !flag('--record')) console.log('[perf-baseline] no baseline for this machine profile yet; only the absolute throttled limit was checked. Record one with --record.');
+for (const r of reports) console.log(`REPORT ${r}`);
 for (const p of problems) console.log(`FAIL ${p}`);
 if (problems.length) console.log('单跑：node scripts/gates/perf-baseline.mjs');
 process.exit(problems.length ? 1 : 0);
