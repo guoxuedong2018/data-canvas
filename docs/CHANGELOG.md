@@ -17,10 +17,12 @@
 **修复**：
 - 新增短期（120 秒）**项目实时通道令牌**：`POST /api/projects/[id]/realtime-token`，校验登录态与 `checkProjectAccess` 后签发，带 `userId` / `projectId` / `role`。它使用独立的 JWT audience，不能当作 access token 使用，登录令牌也不能冒充它。
 - SSE：浏览器通过 `?token=<项目令牌>` 建立连接（EventSource 无法带 header），其他客户端仍可用 `Authorization` header；`?userId=` 不再被读取。每次建立连接都会重新查库校验成员关系，成员被移除后已打开的事件流会被服务端关闭。前端统一经 `openProjectEventStream()` 订阅：先换令牌，连接因 HTTP 错误被永久关闭时换新令牌重连，失去权限后停止重试。
-- WebSocket：WS 服务没有数据库访问，`join` 新增 `projectToken` 字段，由服务端校验签名、audience、类型、用户与项目。校验失败回复 `join-error`（`PROJECT_TOKEN_REQUIRED` / `PROJECT_TOKEN_INVALID`），不关闭连接、不改变已有房间。其余消息类型与载荷不变。前端在每次 join 前获取令牌，join 发出之前暂存房间消息，令牌获取临时失败时退避重试。
+- WebSocket：WS 服务没有数据库访问，`join` 新增 `projectToken` 字段，由服务端校验签名、audience、类型、用户与项目。校验失败回复 `join-error`（`PROJECT_TOKEN_REQUIRED` / `PROJECT_TOKEN_INVALID`），不关闭连接、不改变已有房间。其余消息类型与载荷不变。前端在每次 join 前获取令牌，join 发出之前暂存房间消息，令牌获取临时失败时退避重试。暂存的消息记下所属项目，join 完成后只发送属于该项目的消息，其余丢弃（它们只是实时通知，数据已经通过 HTTP 保存）；退出登录时清空暂存，避免在换项目或换账号后把旧消息广播给另一个项目的成员。
 - 单格 PATCH：改用 `checkEditPermission`；`rowId` 与 `fieldId` 必须属于当前项目，属于其他项目返回 403；行/字段已不存在（并发删除）时保持原有的 `{ success: true, skipped: true }`；非字符串 id 返回 400。
 - 上传：带 `projectId` 的上传要求对该项目有编辑权限；不带 `projectId` 的上传行为不变。
 - 新增 `scripts/authz-probes.ts`：以非成员、viewer、editor 三种身份对运行中的服务做 HTTP / SSE / WebSocket 探测（只应指向隔离的测试库）。
+
+**已知遗留**：房间消息本身不带项目 id，服务端按连接当前所在的项目广播。如果切换项目之后，旧项目里一个延迟执行的保存才触发，它仍会作为新项目的消息发出。彻底解决需要消息携带项目 id、服务端校验，属于协议改动，留给实时通道重构（DC_P2_03）。
 
 **升级注意**：发布后已打开的旧页面需要刷新——旧前端不带项目令牌，SSE 会收到 401、WebSocket join 会收到 `join-error`（期间单元格变更仍由 30 秒的同步兜底拉取）。App 与 WebSocket 服务必须使用相同的 `JWT_SECRET`（现状已是如此），无需新增环境变量。
 

@@ -158,7 +158,7 @@ export class CollaborationManager {
   private messageIdCounter = 0;
   private connectionState: 'disconnected' | 'connecting' | 'connected' = 'disconnected';
   private connectionStateListeners: Array<(state: string) => void> = [];
-  private pendingQueue: Array<{ type: string; payload: Record<string, unknown> }> = []; // 等待发送的消息队列
+  private pendingQueue: Array<{ type: string; payload: Record<string, unknown>; projectId: string | null }> = []; // 等待发送的消息队列（记下入队时所属的项目）
   private joinedProjectId: string | null = null; // 已在当前连接上发出 join 的项目
   private joinSeq = 0; // 每次 join 递增，用于丢弃过期的令牌请求结果
   private joinRetried = false; // 令牌被拒后只重试一次
@@ -298,17 +298,19 @@ export class CollaborationManager {
       // join 不入队：它携带的项目令牌有效期很短，连接建立后 onopen 会重新 join
       const queueableTypes = ['cell-focus', 'cell-blur', 'cell-update', 'row-update', 'project-update'];
       if (queueableTypes.includes(type)) {
-        this.pendingQueue.push({ type, payload });
+        this.pendingQueue.push({ type, payload, projectId: this.currentProjectId });
         if (DEBUG) console.log(`[WS] ⏳ 消息入队 (${type})，队列长度: ${this.pendingQueue.length}`);
       }
     }
   }
 
-  // 发送队列中的待发消息
+  // 发送队列中的待发消息：只发属于刚加入项目的消息
+  // 服务端把房间消息广播到连接当前所在的项目，旧项目的消息发出去会泄露给另一个项目的成员；
+  // 它们只是实时通知（数据已经通过 HTTP 保存），直接丢弃
   private flushPendingQueue(): void {
     if (this.pendingQueue.length === 0) return;
-    if (DEBUG) console.log(`[WS] 📤 发送队列中的 ${this.pendingQueue.length} 条消息`);
-    const queue = [...this.pendingQueue];
+    const queue = this.pendingQueue.filter((m) => m.projectId !== null && m.projectId === this.joinedProjectId);
+    if (DEBUG) console.log(`[WS] 📤 发送队列中的 ${queue.length} 条消息，丢弃其他项目的 ${this.pendingQueue.length - queue.length} 条`);
     this.pendingQueue = [];
     queue.forEach(({ type, payload }) => {
       this.send(type, payload);
@@ -749,6 +751,7 @@ export class CollaborationManager {
     this.currentProjectId = null;
     this.cachedUsers = [];
     this.joinedProjectId = null;
+    this.pendingQueue = []; // 退出登录后不能由下一个登录的用户发出
     this.clearJoinRetry();
 
     this.stopHeartbeat();
