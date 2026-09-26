@@ -1,8 +1,8 @@
+import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
 /**
  * OpenAPI Schemas — 通用（响应信封、错误、分页）
  */
 import { z } from 'zod';
-import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
 
 extendZodWithOpenApi(z);
 
@@ -35,61 +35,69 @@ export const ErrorSchema = z.object({
  * 等不存在的类型，会导致 service 直接把脏值写库、前端无法渲染。
  * 本枚举从「平台真实类型」出发，并在下方 `normalizeFieldType()` 提供 alias 兼容。
  */
-export const FieldTypeSchema = z.enum([
-  // 展示类
-  'text',
-  'url',
-  'image',
-  'images',
-  'video',
-  'audio',
-  'iframe',
-  'html',
-  // 输入类
-  'markdown',
-  'json',
-  'single-select',
-  'multi-select',
-  'number',
-  'assignee',
-  'attachment',
-  // 执行类
-  'button',
-  // —— 以下为兼容别名（OpenAPI 调用方更易书写，service 入口会归一化）——
-  'select',
-  'multi_select',
-  'multiselect',
-  'file',
-]).openapi({
-  description: [
-    '字段类型；调用方应优先使用 canonical 形式（共 16 种）。',
-    '',
-    '**展示类**：text · url · image · images · video · audio · iframe · html',
-    '**输入类**：markdown · json · single-select · multi-select · number · assignee · attachment',
-    '**执行类**：button',
-    '',
-    '**Alias 兼容**（落库前归一化）：',
-    '- `select` → `single-select`',
-    '- `multi_select` / `multiselect` → `multi-select`',
-    '- `file` → `attachment`',
-    '',
-    '完整说明与 import 自动建字段约束见 API_REFERENCE.md §8。',
-  ].join('\n'),
-});
+export const FieldTypeSchema = z
+  .enum([
+    // 展示类
+    'text',
+    'url',
+    'image',
+    'images',
+    'video',
+    'audio',
+    'iframe',
+    'html',
+    // 输入类
+    'markdown',
+    'json',
+    'single-select',
+    'multi-select',
+    'number',
+    'assignee',
+    'attachment',
+    // 执行类
+    'button',
+    // —— 以下为兼容别名（OpenAPI 调用方更易书写，service 入口会归一化）——
+    'select',
+    'multi_select',
+    'multiselect',
+    'file',
+  ])
+  .openapi({
+    description: [
+      '字段类型；调用方应优先使用 canonical 形式（共 16 种）。',
+      '',
+      '**展示类**：text · url · image · images · video · audio · iframe · html',
+      '**输入类**：markdown · json · single-select · multi-select · number · assignee · attachment',
+      '**执行类**：button',
+      '',
+      '**Alias 兼容**（落库前归一化）：',
+      '- `select` → `single-select`',
+      '- `multi_select` / `multiselect` → `multi-select`',
+      '- `file` → `attachment`',
+      '',
+      '完整说明与 import 自动建字段约束见 API_REFERENCE.md §8。',
+    ].join('\n'),
+  });
 
 /** OpenAPI 入参类型 → 平台 canonical FieldType */
 export function normalizeFieldType(input: string | undefined): string {
   if (!input) return 'text';
   switch (input) {
-    case 'select': return 'single-select';
+    case 'select':
+      return 'single-select';
     case 'multi_select':
-    case 'multiselect': return 'multi-select';
-    case 'file': return 'attachment';
-    default: return input;
+    case 'multiselect':
+      return 'multi-select';
+    case 'file':
+      return 'attachment';
+    default:
+      return input;
   }
 }
 
-export const FieldDefinitionSchema = z.object({
-  name: z.string().min(1).max(100).openapi({ example: '模型名' }),
-  type: FieldTypeSchema.optional().default('text'),
-}).openapi({ description: '字段定义' });
+export const FieldDefinitionSchema = z
+  .object({
+    name: z.string().min(1).max(100).openapi({ example: '模型名' }),
+    type: FieldTypeSchema.optional().default('text'),
+  })
+  .openapi({ description: '字段定义' });

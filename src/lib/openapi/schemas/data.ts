@@ -1,11 +1,11 @@
+import { DEFAULT_MAX_IMPORT_ROWS } from '@/lib/constants/import';
+import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
 /**
  * OpenAPI Schemas — 数据查询 / 导入 / 导出端点
  */
 import { z } from 'zod';
-import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
 import { registry } from '../registry';
 import { ErrorSchema, successResponse } from './common';
-import { DEFAULT_MAX_IMPORT_ROWS } from '@/lib/constants/import';
 
 extendZodWithOpenApi(z);
 
@@ -14,11 +14,13 @@ extendZodWithOpenApi(z);
 export const DataQuerySchema = z.object({
   filter: z.string().optional().openapi({
     example: '[{"field":"评分","operator":"gt","value":80}]',
-    description: 'JSON 序列化的过滤规则数组。每条规则形如 `{field: 字段名, operator, value, logic?: "and"|"or"}`，与 Web UI filterRules 算子完全兼容（eq/ne/gt/lt/gte/lte/contains/not_contains/is_empty/is_not_empty/array_count_*）',
+    description:
+      'JSON 序列化的过滤规则数组。每条规则形如 `{field: 字段名, operator, value, logic?: "and"|"or"}`，与 Web UI filterRules 算子完全兼容（eq/ne/gt/lt/gte/lte/contains/not_contains/is_empty/is_not_empty/array_count_*）',
   }),
   sort: z.string().optional().openapi({
     example: '评分:desc,模型名:asc',
-    description: '排序规则。支持两种格式：(1) 简洁字符串 `字段:asc|desc`（多条用逗号分隔，或 `-字段` 表示降序）；(2) JSON 数组 `[{"field":"评分","direction":"desc"}]`',
+    description:
+      '排序规则。支持两种格式：(1) 简洁字符串 `字段:asc|desc`（多条用逗号分隔，或 `-字段` 表示降序）；(2) JSON 数组 `[{"field":"评分","direction":"desc"}]`',
   }),
   fields: z.string().optional().openapi({
     example: '模型名,评分',
@@ -40,41 +42,47 @@ export const ImportMode = z.enum(['append', 'upsert', 'replace']).openapi({
 
 // ============== 响应 Schema ==============
 
-const DataFieldSchema = z.object({
-  id: z.string().openapi({ description: '字段 ID' }),
-  name: z.string().openapi({ description: '字段名' }),
-  type: z.string().openapi({ description: '字段类型' }),
-}).openapi({
-  example: { id: 'fldA', name: '模型名', type: 'text' },
-});
+const DataFieldSchema = z
+  .object({
+    id: z.string().openapi({ description: '字段 ID' }),
+    name: z.string().openapi({ description: '字段名' }),
+    type: z.string().openapi({ description: '字段类型' }),
+  })
+  .openapi({
+    example: { id: 'fldA', name: '模型名', type: 'text' },
+  });
 
-const DataCellSchema = z.object({
-  value: z.string().openapi({ description: '单元格值；与平台 CellData.value 存储一致' }),
-  version: z.number().int().openapi({ description: '单元格版本号' }),
-}).openapi({
-  example: { value: 'GPT-4', version: 3 },
-});
+const DataCellSchema = z
+  .object({
+    value: z.string().openapi({ description: '单元格值；与平台 CellData.value 存储一致' }),
+    version: z.number().int().openapi({ description: '单元格版本号' }),
+  })
+  .openapi({
+    example: { value: 'GPT-4', version: 3 },
+  });
 
-export const DataRowSchema = z.object({
-  id: z.string().openapi({ description: '行 ID' }),
-  order: z.number().openapi({ description: '行排序值' }),
-  cells: z.record(z.string(), DataCellSchema).openapi({
-    description: '按 fieldId 索引的单元格数据；仅包含本次查询选中的字段',
+export const DataRowSchema = z
+  .object({
+    id: z.string().openapi({ description: '行 ID' }),
+    order: z.number().openapi({ description: '行排序值' }),
+    cells: z.record(z.string(), DataCellSchema).openapi({
+      description: '按 fieldId 索引的单元格数据；仅包含本次查询选中的字段',
+      example: {
+        fldA: { value: 'GPT-4', version: 3 },
+        fldB: { value: '92', version: 1 },
+      },
+    }),
+  })
+  .openapi({
     example: {
-      fldA: { value: 'GPT-4', version: 3 },
-      fldB: { value: '92', version: 1 },
+      id: 'rowA',
+      order: 1,
+      cells: {
+        fldA: { value: 'GPT-4', version: 3 },
+        fldB: { value: '92', version: 1 },
+      },
     },
-  }),
-}).openapi({
-  example: {
-    id: 'rowA',
-    order: 1,
-    cells: {
-      fldA: { value: 'GPT-4', version: 3 },
-      fldB: { value: '92', version: 1 },
-    },
-  },
-});
+  });
 
 export const DataResponseSchema = successResponse(
   z.object({
@@ -92,13 +100,18 @@ export const ImportResponseSchema = successResponse(
     skipped: z.number().int().openapi({ description: '跳过的行数（upsert no-op）' }),
     fieldsCreated: z.array(z.string()).openapi({ description: '本次创建的字段名列表' }),
     deletedRows: z.number().int().openapi({ description: 'replace 模式下被替换前的数据行数；其他模式为 0' }),
-    deletedFields: z.number().int().openapi({ description: 'replace 模式下因文件表头缺失而删除的旧字段数；其他模式为 0' }),
-    errors: z.array(
-      z.object({
-        row: z.number().int(),
-        message: z.string(),
-      }),
-    ).openapi({ description: '前 100 条行级错误' }),
+    deletedFields: z
+      .number()
+      .int()
+      .openapi({ description: 'replace 模式下因文件表头缺失而删除的旧字段数；其他模式为 0' }),
+    errors: z
+      .array(
+        z.object({
+          row: z.number().int(),
+          message: z.string(),
+        }),
+      )
+      .openapi({ description: '前 100 条行级错误' }),
     errorsTruncated: z.boolean().openapi({ description: '错误列表是否被截断（超过 100 条）' }),
     totalErrors: z.number().int(),
   }),
@@ -142,7 +155,8 @@ registry.registerPath({
     }),
     headers: z.object({
       'Idempotency-Key': z.string().openapi({
-        description: '必填，防止重试导致重复入库（推荐使用 UUID）。同 Key 仍在处理中时返回 409 IDEMPOTENCY_CONFLICT(reason=in_progress)，请稍后用同 Key 重试。',
+        description:
+          '必填，防止重试导致重复入库（推荐使用 UUID）。同 Key 仍在处理中时返回 409 IDEMPOTENCY_CONFLICT(reason=in_progress)，请稍后用同 Key 重试。',
         format: 'uuid',
       }),
     }),
@@ -150,7 +164,11 @@ registry.registerPath({
       content: {
         'multipart/form-data': {
           schema: z.object({
-            file: z.string().openapi({ type: 'string', format: 'binary', description: '要导入的文件（CSV / JSON / JSONL / XLSX），≤ 50MB' }),
+            file: z.string().openapi({
+              type: 'string',
+              format: 'binary',
+              description: '要导入的文件（CSV / JSON / JSONL / XLSX），≤ 50MB',
+            }),
             mode: ImportMode,
             keyFields: z
               .string()
@@ -172,7 +190,10 @@ registry.registerPath({
       description: '导入完成',
       content: { 'application/json': { schema: ImportResponseSchema } },
     },
-    400: { description: '参数无效 / 文件过大 / 行数超限 / 歧义 key', content: { 'application/json': { schema: ErrorSchema } } },
+    400: {
+      description: '参数无效 / 文件过大 / 行数超限 / 歧义 key',
+      content: { 'application/json': { schema: ErrorSchema } },
+    },
     401: { description: '未鉴权', content: { 'application/json': { schema: ErrorSchema } } },
     403: { description: '角色不足（需要 editor/owner）', content: { 'application/json': { schema: ErrorSchema } } },
     409: { description: '幂等冲突', content: { 'application/json': { schema: ErrorSchema } } },

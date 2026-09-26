@@ -1,13 +1,13 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
-import { Input } from '@/components/ui/input';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { Image as ImageIcon, AlertTriangle, ZoomIn, FileWarning } from 'lucide-react';
-import { checkUrlExpiration, formatExpireTime, type UrlExpirationResult } from '@/lib/urlExpiration';
-import { validateAndNormalizeImage, formatBytes, type ImageValidationResult } from '@/lib/imageUtils';
 import { ImagePreviewModal } from '@/components/shared/ImagePreviewModal';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { type ImageValidationResult, formatBytes, validateAndNormalizeImage } from '@/lib/imageUtils';
+import { type UrlExpirationResult, checkUrlExpiration, formatExpireTime } from '@/lib/urlExpiration';
+import { AlertTriangle, FileWarning, Image as ImageIcon, ZoomIn } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 
 interface ImageWidgetProps {
   fieldName: string;
@@ -43,9 +43,10 @@ export function ImageWidget({ fieldName, value, onChange }: ImageWidgetProps) {
 
   // 判断是否有警告或错误需要显示
   const hasWarning = urlExpiration?.isExpired || urlExpiration?.message || !imageValidation.isValid;
-  const warningMessage = !imageValidation.isValid 
-    ? imageValidation.error 
-    : urlExpiration?.message || (urlExpiration?.expireTime ? formatExpireTime(urlExpiration.expireTime) : '链接状态异常');
+  const warningMessage = !imageValidation.isValid
+    ? imageValidation.error
+    : urlExpiration?.message ||
+      (urlExpiration?.expireTime ? formatExpireTime(urlExpiration.expireTime) : '链接状态异常');
   const isError = !imageValidation.isValid || urlExpiration?.isExpired;
 
   // 可以预览的条件：有有效图片源且没有大小超限
@@ -59,9 +60,7 @@ export function ImageWidget({ fieldName, value, onChange }: ImageWidgetProps) {
             <CardTitle className="text-sm font-medium text-gray-700">{fieldName}</CardTitle>
             {/* Base64 大小指示 */}
             {imageValidation.isBase64 && imageValidation.sizeBytes && imageValidation.isValid && (
-              <span className="text-xs text-gray-400">
-                ({formatBytes(imageValidation.sizeBytes)})
-              </span>
+              <span className="text-xs text-gray-400">({formatBytes(imageValidation.sizeBytes)})</span>
             )}
           </div>
           {/* 警告图标 */}
@@ -70,7 +69,11 @@ export function ImageWidget({ fieldName, value, onChange }: ImageWidgetProps) {
               <Tooltip>
                 <TooltipTrigger asChild>
                   <div className={`flex items-center gap-1 ${isError ? 'text-red-500' : 'text-yellow-500'}`}>
-                    {!imageValidation.isValid ? <FileWarning className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
+                    {!imageValidation.isValid ? (
+                      <FileWarning className="w-4 h-4" />
+                    ) : (
+                      <AlertTriangle className="w-4 h-4" />
+                    )}
                   </div>
                 </TooltipTrigger>
                 <TooltipContent>
@@ -83,7 +86,7 @@ export function ImageWidget({ fieldName, value, onChange }: ImageWidgetProps) {
       </CardHeader>
       <CardContent className="flex-1 flex flex-col gap-2 min-h-0 overflow-hidden">
         {/* Image Display - 支持点击放大 */}
-        <div 
+        <div
           className={`flex-1 rounded-lg border overflow-hidden bg-gray-50 flex items-center justify-center min-h-0 relative ${
             isError ? 'border-red-300' : 'border-gray-200'
           } ${canPreview ? 'cursor-pointer' : ''}`}
@@ -100,7 +103,7 @@ export function ImageWidget({ fieldName, value, onChange }: ImageWidgetProps) {
                 onError={() => setImageError(true)}
               />
               {/* Hover 遮罩和放大按钮 */}
-              <div 
+              <div
                 className={`absolute inset-0 bg-black/40 transition-opacity flex items-center justify-center ${
                   isHovered ? 'opacity-100' : 'opacity-0'
                 }`}

@@ -4,7 +4,7 @@
  */
 
 import type { DataRow, FieldDefinition } from '../types';
-import type { WidgetConfig, AggregatedData, AggregatedValue, AggregationType, WidgetFilter } from '../types/visualize';
+import type { AggregatedData, AggregatedValue, AggregationType, WidgetConfig, WidgetFilter } from '../types/visualize';
 import { filterRows } from './filterRules';
 
 /**
@@ -20,7 +20,7 @@ function getFieldValue(row: DataRow, fieldId: string): unknown {
 function toNumber(value: unknown): number {
   if (typeof value === 'number') return value;
   if (typeof value === 'string') {
-    const parsed = parseFloat(value);
+    const parsed = Number.parseFloat(value);
     return isNaN(parsed) ? 0 : parsed;
   }
   return 0;
@@ -45,7 +45,7 @@ export function toLabel(value: unknown): string {
 export function applyFilters(rows: DataRow[], config: WidgetConfig, externalFilters?: WidgetFilter[]): DataRow[] {
   // 合并 widget 自身的 filters 和外部 filters
   const allFilters = [...(config.filters || []), ...(externalFilters || [])];
-  
+
   return filterRows(rows, allFilters);
 }
 
@@ -54,50 +54,46 @@ export function applyFilters(rows: DataRow[], config: WidgetConfig, externalFilt
  */
 function groupByField(rows: DataRow[], fieldId: string): Map<string, DataRow[]> {
   const groups = new Map<string, DataRow[]>();
-  
+
   for (const row of rows) {
     const key = toLabel(getFieldValue(row, fieldId));
     const group = groups.get(key) || [];
     group.push(row);
     groups.set(key, group);
   }
-  
+
   return groups;
 }
 
 /**
  * 计算单个分组的聚合值
  */
-function computeGroupAggregation(
-  rows: DataRow[],
-  fieldId: string,
-  aggregation: AggregationType
-): number {
+function computeGroupAggregation(rows: DataRow[], fieldId: string, aggregation: AggregationType): number {
   if (rows.length === 0) return 0;
-  
+
   switch (aggregation) {
     case 'count':
       return rows.length;
-      
+
     case 'distinct':
-      const uniqueValues = new Set(rows.map(row => toLabel(getFieldValue(row, fieldId))));
+      const uniqueValues = new Set(rows.map((row) => toLabel(getFieldValue(row, fieldId))));
       return uniqueValues.size;
-      
+
     case 'sum':
       return rows.reduce((sum, row) => sum + toNumber(getFieldValue(row, fieldId)), 0);
-      
+
     case 'avg':
       const total = rows.reduce((sum, row) => sum + toNumber(getFieldValue(row, fieldId)), 0);
       return rows.length > 0 ? total / rows.length : 0;
-      
+
     case 'min':
-      const minValues = rows.map(row => toNumber(getFieldValue(row, fieldId)));
+      const minValues = rows.map((row) => toNumber(getFieldValue(row, fieldId)));
       return Math.min(...minValues);
-      
+
     case 'max':
-      const maxValues = rows.map(row => toNumber(getFieldValue(row, fieldId)));
+      const maxValues = rows.map((row) => toNumber(getFieldValue(row, fieldId)));
       return Math.max(...maxValues);
-      
+
     default:
       return rows.length;
   }
@@ -107,69 +103,77 @@ function computeGroupAggregation(
  * 默认颜色方案
  */
 const DEFAULT_COLORS = [
-  '#3b82f6', '#10b981', '#f59e0b', '#ef4444', 
-  '#8b5cf6', '#ec4899', '#06b6d4', '#84cc16',
-  '#6366f1', '#14b8a6', '#eab308', '#f97316',
+  '#3b82f6',
+  '#10b981',
+  '#f59e0b',
+  '#ef4444',
+  '#8b5cf6',
+  '#ec4899',
+  '#06b6d4',
+  '#84cc16',
+  '#6366f1',
+  '#14b8a6',
+  '#eab308',
+  '#f97316',
 ];
 
 /**
  * 主聚合计算函数
  */
-export function computeAggregation(
-  rows: DataRow[],
-  fields: FieldDefinition[],
-  config: WidgetConfig
-): AggregatedData {
+export function computeAggregation(rows: DataRow[], fields: FieldDefinition[], config: WidgetConfig): AggregatedData {
   // 1. 应用过滤条件
   const filteredRows = applyFilters(rows, config);
-  
+
   // 2. 如果没有分组字段，返回总计
   if (!config.groupByFieldId) {
     const total = computeGroupAggregation(filteredRows, config.fieldId, config.aggregation);
     return {
       total,
-      values: [{ label: '总计', value: total, color: DEFAULT_COLORS[0] }]
+      values: [{ label: '总计', value: total, color: DEFAULT_COLORS[0] }],
     };
   }
-  
+
   // 3. 按分组字段分组
   const groups = groupByField(filteredRows, config.groupByFieldId);
-  
+
   // 4. 计算每个分组的聚合值
   const values: AggregatedValue[] = [];
   let colorIndex = 0;
   let grandTotal = 0;
-  
+
   for (const [label, groupRows] of groups) {
     const value = computeGroupAggregation(groupRows, config.fieldId, config.aggregation);
     grandTotal += value;
     values.push({
       label,
       value,
-      color: DEFAULT_COLORS[colorIndex % DEFAULT_COLORS.length]
+      color: DEFAULT_COLORS[colorIndex % DEFAULT_COLORS.length],
     });
     colorIndex++;
   }
-  
+
   // 5. 按值排序（降序）
   values.sort((a, b) => b.value - a.value);
-  
+
   return {
     total: grandTotal,
-    values
+    values,
   };
 }
 
 /**
  * 格式化数字显示
  */
-export function formatNumber(value: number, options?: {
-  decimals?: number;
-  prefix?: string;
-  suffix?: string;
-}): string {
+export function formatNumber(
+  value: number,
+  options?: {
+    decimals?: number;
+    prefix?: string;
+    suffix?: string;
+  },
+): string {
   const { decimals = 0, prefix = '', suffix = '' } = options || {};
-  
+
   // 处理大数字
   if (value >= 1000000) {
     return `${prefix}${(value / 1000000).toFixed(1)}M${suffix}`;
@@ -177,7 +181,7 @@ export function formatNumber(value: number, options?: {
   if (value >= 1000) {
     return `${prefix}${(value / 1000).toFixed(1)}K${suffix}`;
   }
-  
+
   return `${prefix}${value.toFixed(decimals)}${suffix}`;
 }
 
@@ -186,31 +190,28 @@ export function formatNumber(value: number, options?: {
  */
 export function getUniqueFieldValues(rows: DataRow[], fieldId: string): string[] {
   const values = new Set<string>();
-  
+
   for (const row of rows) {
     const value = getFieldValue(row, fieldId);
     if (Array.isArray(value)) {
-      value.forEach(v => values.add(toLabel(v)));
+      value.forEach((v) => values.add(toLabel(v)));
     } else {
       values.add(toLabel(value));
     }
   }
-  
+
   return Array.from(values).sort();
 }
 
 /**
  * 获取字段类型是否适合数值聚合
  */
-export function isNumericAggregationValid(
-  field: FieldDefinition | undefined,
-  aggregation: AggregationType
-): boolean {
+export function isNumericAggregationValid(field: FieldDefinition | undefined, aggregation: AggregationType): boolean {
   if (!field) return false;
-  
+
   // count 和 distinct 对所有字段类型都有效
   if (aggregation === 'count' || aggregation === 'distinct') return true;
-  
+
   // sum, avg, min, max 只对数字类型有效
   return field.type === 'number';
 }

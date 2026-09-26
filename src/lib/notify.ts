@@ -14,7 +14,7 @@ export const notify = {
   },
   warning(message: string) {
     channel?.postMessage({ type: 'warning', message } as NotifyPayload);
-  }
+  },
 };
 
 export type { NotifyPayload };

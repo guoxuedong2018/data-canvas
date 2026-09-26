@@ -5,12 +5,12 @@
 
 'use client';
 
-import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
-import GridLayout, { Layout } from 'react-grid-layout';
-import { Settings, X, GripVertical, Copy } from 'lucide-react';
-import { WidgetRenderer } from './WidgetRenderer';
-import type { Widget, LayoutItem, DashboardConfig, WidgetFilter, DEFAULT_LAYOUT_SIZE } from '@/types/visualize';
+import type { DEFAULT_LAYOUT_SIZE, DashboardConfig, LayoutItem, Widget, WidgetFilter } from '@/types/visualize';
 import { DEFAULT_LAYOUT_SIZE as layoutDefaults } from '@/types/visualize';
+import { Copy, GripVertical, Settings, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import GridLayout, { type Layout } from 'react-grid-layout';
+import { WidgetRenderer } from './WidgetRenderer';
 
 import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
@@ -51,20 +51,20 @@ export function DashboardCanvas({
 
   // 过滤掉已被容器关联的 Widget（它们会在容器内部渲染）
   const visibleWidgets = useMemo(() => {
-    return config.widgets.filter(w => !containedWidgetIds.has(w.id));
+    return config.widgets.filter((w) => !containedWidgetIds.has(w.id));
   }, [config.widgets, containedWidgetIds]);
 
   // 监听容器宽度变化
   useEffect(() => {
     const node = containerRef.current;
     if (!node) return;
-    
+
     // 立即获取一次宽度
     const initialWidth = node.getBoundingClientRect().width;
     if (initialWidth > 0) {
       setContainerWidth(initialWidth);
     }
-    
+
     const observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
         const newWidth = entry.contentRect.width;
@@ -80,7 +80,7 @@ export function DashboardCanvas({
   // 转换为 react-grid-layout 格式
   // 动态应用最新的 minW/minH 配置，覆盖数据库中的旧值
   const layout: Layout[] = config.layout.map((item) => {
-    const widget = config.widgets.find(w => w.id === item.i);
+    const widget = config.widgets.find((w) => w.id === item.i);
     const typeDefaults = widget ? layoutDefaults[widget.type] : null;
     return {
       i: item.i,
@@ -97,7 +97,7 @@ export function DashboardCanvas({
   // 处理布局变化
   const handleLayoutChange = (newLayout: Layout[]) => {
     if (!isEditing) return;
-    
+
     const updatedLayout: LayoutItem[] = newLayout.map((item) => ({
       i: item.i,
       x: item.x,
@@ -126,7 +126,7 @@ export function DashboardCanvas({
   const handleCopyWidget = (widget: Widget) => {
     // 生成新的 Widget ID
     const newWidgetId = `widget-${Date.now()}`;
-    
+
     // 深拷贝 Widget 配置
     const newWidget: Widget = {
       ...widget,
@@ -134,10 +134,10 @@ export function DashboardCanvas({
       title: `${widget.title} (副本)`,
       config: JSON.parse(JSON.stringify(widget.config)),
     };
-    
+
     // 查找原 Widget 的布局信息
-    const originalLayout = config.layout.find(l => l.i === widget.id);
-    
+    const originalLayout = config.layout.find((l) => l.i === widget.id);
+
     // 计算新 Widget 的位置（放在原图表正下方）
     const newLayoutItem: LayoutItem = {
       i: newWidgetId,
@@ -148,7 +148,7 @@ export function DashboardCanvas({
       minW: originalLayout?.minW ?? layoutDefaults[widget.type]?.minW ?? 2,
       minH: originalLayout?.minH ?? layoutDefaults[widget.type]?.minH ?? 2,
     };
-    
+
     onConfigChange({
       widgets: [...config.widgets, newWidget],
       layout: [...config.layout, newLayoutItem],
@@ -201,9 +201,7 @@ export function DashboardCanvas({
             {/* Widget Header */}
             <div className="flex items-center justify-between px-3 py-2 border-b border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50">
               <div className="flex items-center gap-2">
-                {isEditing && (
-                  <GripVertical className="w-4 h-4 text-gray-400 cursor-move widget-drag-handle" />
-                )}
+                {isEditing && <GripVertical className="w-4 h-4 text-gray-400 cursor-move widget-drag-handle" />}
                 <span className="text-sm font-medium text-gray-700 dark:text-gray-300 truncate">
                   {widget.title || '未命名图表'}
                 </span>

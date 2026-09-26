@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import type { AiCodeAssistRequest, AiContextPayload } from '@/lib/ai/types';
 import { tokenManager } from '@/lib/api';
-import type { AiContextPayload, AiCodeAssistRequest } from '@/lib/ai/types';
+import { useRef, useState } from 'react';
 
 export interface AiMessage {
   role: 'user' | 'assistant';
@@ -77,7 +77,7 @@ export function useAiChat({ buildContext }: UseAiChatParams) {
       promptDisplay: displayText ?? userIntent,
       startedAt,
     };
-    setMessages(prev => [...prev, userMsg, assistantMsg]);
+    setMessages((prev) => [...prev, userMsg, assistantMsg]);
 
     try {
       const abortController = new AbortController();
@@ -102,7 +102,7 @@ export function useAiChat({ buildContext }: UseAiChatParams) {
 
       if (!response.ok) {
         const err = await response.json().catch(() => ({ error: '请求失败' }));
-        setMessages(prev => {
+        setMessages((prev) => {
           const msgs = [...prev];
           const last = msgs[msgs.length - 1];
           msgs[msgs.length - 1] = {
@@ -151,7 +151,7 @@ export function useAiChat({ buildContext }: UseAiChatParams) {
           }
         }
         if (accumulated) {
-          setMessages(prev => {
+          setMessages((prev) => {
             const msgs = [...prev];
             const last = msgs[msgs.length - 1];
             msgs[msgs.length - 1] = { ...last, content: accumulated, loading: true };
@@ -160,7 +160,7 @@ export function useAiChat({ buildContext }: UseAiChatParams) {
         }
       }
 
-      setMessages(prev => {
+      setMessages((prev) => {
         const msgs = [...prev];
         const last = msgs[msgs.length - 1];
         const finalContent = accumulated.trim() || '❌ 未获得有效返回，请稍后重试';
@@ -175,7 +175,7 @@ export function useAiChat({ buildContext }: UseAiChatParams) {
       });
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') {
-        setMessages(prev => {
+        setMessages((prev) => {
           const msgs = [...prev];
           const last = msgs[msgs.length - 1];
           if (last?.role === 'assistant') {
@@ -190,7 +190,7 @@ export function useAiChat({ buildContext }: UseAiChatParams) {
           return msgs;
         });
       } else {
-        setMessages(prev => {
+        setMessages((prev) => {
           const msgs = [...prev];
           const last = msgs[msgs.length - 1];
           msgs[msgs.length - 1] = {
@@ -214,7 +214,7 @@ export function useAiChat({ buildContext }: UseAiChatParams) {
     if (isLoading) return;
     const last = messages[messages.length - 1];
     if (!last || last.role !== 'assistant' || !last.prompt) return;
-    setMessages(prev => prev.slice(0, -2));
+    setMessages((prev) => prev.slice(0, -2));
     void sendMessage(last.prompt, last.promptDisplay);
   };
 

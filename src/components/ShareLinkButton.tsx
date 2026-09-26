@@ -1,21 +1,12 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { Link2, Copy, Check, RefreshCw, Clock, AlertCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useAppStore } from '@/lib/store';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { tokenManager } from '@/lib/api';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+import { useAppStore } from '@/lib/store';
+import { AlertCircle, Check, Clock, Copy, Link2, RefreshCw } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 
 interface InviteLinkData {
   id: string;
@@ -35,14 +26,14 @@ export function ShareLinkButton() {
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
   const [generating, setGenerating] = useState(false);
-  
+
   // 追踪上一次的项目ID，用于检测项目切换
   const lastProjectIdRef = useRef<string | null>(null);
   // 追踪当前请求的版本，用于防止竞态条件
   const requestVersionRef = useRef(0);
 
   // 检查当前用户权限
-  const currentUserMember = currentProject?.members?.find(m => m.userId === currentUser?.id);
+  const currentUserMember = currentProject?.members?.find((m) => m.userId === currentUser?.id);
   const canShare = currentUserMember?.role === 'owner' || currentUserMember?.role === 'editor';
 
   // 获取或生成邀请链接
@@ -50,25 +41,27 @@ export function ShareLinkButton() {
     if (!currentProject?.id || !currentUser?.id) {
       return;
     }
-    
+
     setLoading(true);
-    
+
     try {
       // 先尝试获取现有链接
       const authToken = tokenManager.getAccessToken();
       const res = await fetch(`/api/projects/${currentProject.id}/invite-link`, {
-        headers: authToken ? {
-          'Authorization': `Bearer ${authToken}`
-        } : {}
+        headers: authToken
+          ? {
+              Authorization: `Bearer ${authToken}`,
+            }
+          : {},
       });
-      
+
       // 检查请求是否已过期（被新请求取代）
       if (requestVersionRef.current !== version) {
         return;
       }
-      
+
       const data = await res.json();
-      
+
       if (!res.ok) {
         console.error('Failed to get invite link:', data.error);
         if (res.status === 403 || res.status === 401) {
@@ -79,43 +72,42 @@ export function ShareLinkButton() {
         const link = data.data as InviteLinkData;
         const now = new Date();
         const expiresAt = link.expiresAt ? new Date(link.expiresAt) : null;
-        const isValid = link.isActive && 
-          (!expiresAt || expiresAt > now) &&
-          (!link.maxUses || link.useCount < link.maxUses);
-        
+        const isValid =
+          link.isActive && (!expiresAt || expiresAt > now) && (!link.maxUses || link.useCount < link.maxUses);
+
         if (isValid) {
           setLinkData(link);
           return;
         }
       }
-      
+
       // 再次检查请求是否已过期
       if (requestVersionRef.current !== version) {
         return;
       }
-      
+
       // 没有有效链接，自动生成新链接
       const genRes = await fetch(`/api/projects/${currentProject.id}/invite-link`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(authToken ? { 'Authorization': `Bearer ${authToken}` } : {}),
+          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
         },
-        body: JSON.stringify({})
+        body: JSON.stringify({}),
       });
-      
+
       // 最后一次检查
       if (requestVersionRef.current !== version) {
         return;
       }
-      
+
       const genData = await genRes.json();
-      
+
       if (!genRes.ok) {
         console.error('Failed to generate invite link:', genData.error);
         return;
       }
-      
+
       if (genData.success && genData.data) {
         setLinkData(genData.data);
       }
@@ -132,7 +124,7 @@ export function ShareLinkButton() {
   // 打开时获取或生成链接，项目切换时清空数据
   useEffect(() => {
     const projectId = currentProject?.id;
-    
+
     // 检测项目切换
     if (projectId !== lastProjectIdRef.current) {
       lastProjectIdRef.current = projectId || null;
@@ -144,7 +136,7 @@ export function ShareLinkButton() {
       }
       return;
     }
-    
+
     // 弹窗打开时获取链接
     if (open && projectId && currentUser?.id && !linkData && !loading) {
       requestVersionRef.current += 1;
@@ -156,7 +148,7 @@ export function ShareLinkButton() {
   // 生成新链接
   const generateLink = async () => {
     if (!currentProject?.id || !currentUser?.id) return;
-    
+
     setGenerating(true);
     try {
       const token = tokenManager.getAccessToken();
@@ -164,9 +156,9 @@ export function ShareLinkButton() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({})
+        body: JSON.stringify({}),
       });
       const data = await res.json();
       console.log('[ShareLink] generateLink response:', { ok: res.ok, data });
@@ -185,7 +177,7 @@ export function ShareLinkButton() {
   // 复制链接
   const copyLink = async () => {
     if (!linkData?.url) return;
-    
+
     try {
       await navigator.clipboard.writeText(linkData.url);
       setCopied(true);
@@ -211,7 +203,7 @@ export function ShareLinkButton() {
     const diffMs = date.getTime() - now.getTime();
     const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
     const diffDays = Math.floor(diffHours / 24);
-    
+
     if (diffMs < 0) return '已过期';
     if (diffDays > 0) return `${diffDays} 天后过期`;
     if (diffHours > 0) return `${diffHours} 小时后过期`;
@@ -267,17 +259,8 @@ export function ShareLinkButton() {
                 <TooltipProvider delayDuration={200}>
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="flex-shrink-0"
-                        onClick={copyLink}
-                      >
-                        {copied ? (
-                          <Check className="w-4 h-4 text-green-500" />
-                        ) : (
-                          <Copy className="w-4 h-4" />
-                        )}
+                      <Button variant="outline" size="sm" className="flex-shrink-0" onClick={copyLink}>
+                        {copied ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent>{copied ? '已复制' : '复制链接'}</TooltipContent>
@@ -320,12 +303,8 @@ export function ShareLinkButton() {
                 <AlertCircle className="w-8 h-8 mb-2" />
                 <p className="text-sm">生成链接失败，请重试</p>
               </div>
-              
-              <Button
-                className="w-full"
-                onClick={generateLink}
-                disabled={generating}
-              >
+
+              <Button className="w-full" onClick={generateLink} disabled={generating}>
                 {generating ? (
                   <>
                     <RefreshCw className="w-4 h-4 mr-2 animate-spin" />

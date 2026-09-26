@@ -1,109 +1,109 @@
-import { NextRequest } from 'next/server'
-import { projectEventBus } from '@/lib/serverEvents'
-import { checkProjectAccess, getAuthenticatedUserId, verifyRealtimeToken } from '@/lib/auth'
+import { checkProjectAccess, getAuthenticatedUserId, verifyRealtimeToken } from '@/lib/auth';
+import { projectEventBus } from '@/lib/serverEvents';
+import type { NextRequest } from 'next/server';
 
-export const runtime = 'nodejs'
+export const runtime = 'nodejs';
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const { id: projectId } = await params
+  const { id: projectId } = await params;
   // EventSource 无法发送自定义 header：浏览器通过 ?token= 传短期项目令牌
   // （由 POST /api/projects/[id]/realtime-token 签发）；其他客户端可用 Authorization header。
   // query 里的 userId 不可信，不再读取。
-  const { searchParams } = new URL(request.url)
-  const realtimeToken = searchParams.get('token')
+  const { searchParams } = new URL(request.url);
+  const realtimeToken = searchParams.get('token');
   const userId = realtimeToken
-    ? verifyRealtimeToken(realtimeToken, projectId)?.userId ?? null
-    : getAuthenticatedUserId(request)
+    ? (verifyRealtimeToken(realtimeToken, projectId)?.userId ?? null)
+    : getAuthenticatedUserId(request);
   if (!userId) {
-    return new Response('Unauthorized', { status: 401 })
+    return new Response('Unauthorized', { status: 401 });
   }
 
   // 令牌只证明签发时的成员关系，建立连接时再查一次库：
   // 被移出项目的用户不能用尚未过期的令牌重连
-  const { hasAccess } = await checkProjectAccess(userId, projectId)
+  const { hasAccess } = await checkProjectAccess(userId, projectId);
   if (!hasAccess) {
-    return new Response('Forbidden', { status: 403 })
+    return new Response('Forbidden', { status: 403 });
   }
 
   // 用于跟踪连接状态和清理资源
-  let isClosed = false
-  let heartbeatInterval: ReturnType<typeof setInterval> | null = null
-  let unsubscribeFn: (() => void) | null = null
+  let isClosed = false;
+  let heartbeatInterval: ReturnType<typeof setInterval> | null = null;
+  let unsubscribeFn: (() => void) | null = null;
 
   const cleanup = () => {
     if (heartbeatInterval) {
-      clearInterval(heartbeatInterval)
-      heartbeatInterval = null
+      clearInterval(heartbeatInterval);
+      heartbeatInterval = null;
     }
     if (unsubscribeFn) {
-      unsubscribeFn()
-      unsubscribeFn = null
+      unsubscribeFn();
+      unsubscribeFn = null;
     }
-  }
+  };
 
   const stream = new ReadableStream({
     start(controller) {
-      const enc = new TextEncoder()
+      const enc = new TextEncoder();
 
       const send = (data: unknown) => {
         // 检查连接是否已关闭，避免向已关闭的 controller 写入
-        if (isClosed) return
+        if (isClosed) return;
         try {
-          controller.enqueue(enc.encode(`data: ${JSON.stringify(data)}\n\n`))
+          controller.enqueue(enc.encode(`data: ${JSON.stringify(data)}\n\n`));
         } catch {
           // Controller 已关闭，标记并清理
-          isClosed = true
-          cleanup()
+          isClosed = true;
+          cleanup();
         }
-      }
+      };
 
       // 成员被移除后重新校验；失去访问权（或无法确认）的连接立即关闭，
       // 客户端重连时会在上面的成员校验处被拒绝
       const closeIfAccessRevoked = async () => {
         const stillHasAccess = await checkProjectAccess(userId, projectId)
           .then((r) => r.hasAccess)
-          .catch(() => false)
-        if (stillHasAccess || isClosed) return
-        isClosed = true
-        cleanup()
+          .catch(() => false);
+        if (stillHasAccess || isClosed) return;
+        isClosed = true;
+        cleanup();
         try {
-          controller.close()
+          controller.close();
         } catch {}
-      }
+      };
 
       // 初始握手
-      send({ type: 'connected', payload: { projectId } })
+      send({ type: 'connected', payload: { projectId } });
 
       unsubscribeFn = projectEventBus.subscribe(projectId, (evt) => {
-        send(evt)
+        send(evt);
         if (evt.type === 'member-removed') {
-          void closeIfAccessRevoked()
+          void closeIfAccessRevoked();
         }
-      })
+      });
 
       heartbeatInterval = setInterval(() => {
-        send({ type: 'ping', payload: Date.now() })
-      }, 15000)
+        send({ type: 'ping', payload: Date.now() });
+      }, 15000);
 
       try {
-        controller.enqueue(enc.encode('retry: 5000\n\n'))
+        controller.enqueue(enc.encode('retry: 5000\n\n'));
       } catch {
-        isClosed = true
-        cleanup()
+        isClosed = true;
+        cleanup();
       }
     },
     cancel() {
       // 客户端断开连接时调用
-      isClosed = true
-      cleanup()
-    }
-  })
+      isClosed = true;
+      cleanup();
+    },
+  });
 
   return new Response(stream, {
     headers: {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',
-      'Connection': 'keep-alive',
+      Connection: 'keep-alive',
     },
-  })
+  });
 }

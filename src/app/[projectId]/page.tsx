@@ -1,51 +1,73 @@
 'use client';
 
-import { useEffect, useRef, useState, Suspense } from 'react';
-import { useParams, useRouter } from 'next/navigation';
-import { Sidebar } from '@/components/Sidebar';
-import { TopBar } from '@/components/TopBar';
-import { TableView } from '@/components/TableView';
 import { CanvasView } from '@/components/CanvasView';
-import { VisualizeView } from '@/components/VisualizeView';
 import { EmptyProjectsGuide } from '@/components/EmptyProjectsGuide';
+import { Sidebar } from '@/components/Sidebar';
+import { TableView } from '@/components/TableView';
+import { TopBar } from '@/components/TopBar';
+import { VisualizeView } from '@/components/VisualizeView';
 import { PageLoading } from '@/components/ui/LoadingSpinner';
-import { useAppStore } from '@/lib/store';
 import { collaborationManager } from '@/lib/collaborationManager';
-import { openProjectEventStream } from '@/lib/projectEvents';
 import { useUrlParams } from '@/lib/hooks/useUrlParams';
+import { openProjectEventStream } from '@/lib/projectEvents';
+import { useAppStore } from '@/lib/store';
+import { useParams, useRouter } from 'next/navigation';
+import { Suspense, useEffect, useRef, useState } from 'react';
 
 export default function ProjectPage() {
   const params = useParams();
   const router = useRouter();
   const projectIdFromUrl = params.projectId as string;
-  
-  const { viewMode, currentProject, projects, currentProjectId, switchProject, restoreSession, currentUser, reloadCurrentProject, loadHistory, applyCellChanges, applyRowDelete, applyRowAdd, restoreFilters, loadProjects, applyViewConfigChange, applyFieldsReorder, loadCellLocks, applyCellLockAdd, applyCellLockRemove, isLoading, hasLoadedProject } = useAppStore();
-  const sseRef = useRef<(() => void) | null>(null)
-  const [isMounted, setIsMounted] = useState(false)
-  const [isProjectLoaded, setIsProjectLoaded] = useState(false)
-  const [isSessionRestored, setIsSessionRestored] = useState(false)
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
-  
+
+  const {
+    viewMode,
+    currentProject,
+    projects,
+    currentProjectId,
+    switchProject,
+    restoreSession,
+    currentUser,
+    reloadCurrentProject,
+    loadHistory,
+    applyCellChanges,
+    applyRowDelete,
+    applyRowAdd,
+    restoreFilters,
+    loadProjects,
+    applyViewConfigChange,
+    applyFieldsReorder,
+    loadCellLocks,
+    applyCellLockAdd,
+    applyCellLockRemove,
+    isLoading,
+    hasLoadedProject,
+  } = useAppStore();
+  const sseRef = useRef<(() => void) | null>(null);
+  const [isMounted, setIsMounted] = useState(false);
+  const [isProjectLoaded, setIsProjectLoaded] = useState(false);
+  const [isSessionRestored, setIsSessionRestored] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
   // URL 参数同步（项目加载完成后启用）
   const urlParamsEnabled = isProjectLoaded && !!currentProject;
   useUrlParams(projectIdFromUrl, urlParamsEnabled);
 
   // 确保客户端已挂载
   useEffect(() => {
-    setIsMounted(true)
-    restoreFilters()
+    setIsMounted(true);
+    restoreFilters();
     // 恢复侧边栏状态
-    const savedCollapsed = localStorage.getItem('sidebar-collapsed')
+    const savedCollapsed = localStorage.getItem('sidebar-collapsed');
     if (savedCollapsed === 'true') {
-      setSidebarCollapsed(true)
+      setSidebarCollapsed(true);
     }
-  }, [restoreFilters])
+  }, [restoreFilters]);
 
   // 持久化侧边栏状态
   const handleSidebarCollapsedChange = (collapsed: boolean) => {
-    setSidebarCollapsed(collapsed)
-    localStorage.setItem('sidebar-collapsed', String(collapsed))
-  }
+    setSidebarCollapsed(collapsed);
+    localStorage.setItem('sidebar-collapsed', String(collapsed));
+  };
 
   // 恢复会话（登录态持久化）
   useEffect(() => {
@@ -74,7 +96,7 @@ export default function ProjectPage() {
   useEffect(() => {
     if (isProjectLoaded && projectIdFromUrl && projects.length > 0) {
       // 检查项目是否存在
-      const projectExists = projects.some(p => p.id === projectIdFromUrl);
+      const projectExists = projects.some((p) => p.id === projectIdFromUrl);
       if (projectExists) {
         if (currentProjectId !== projectIdFromUrl) {
           switchProject(projectIdFromUrl);
@@ -94,13 +116,13 @@ export default function ProjectPage() {
         currentUser.id,
         currentUser.name,
         currentUser.avatar,
-        currentProjectId || undefined
+        currentProjectId || undefined,
       );
     }
     return () => {
       collaborationManager.endSession();
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser]); // 仅在用户变化时重新启动会话
 
   // 切换项目时更新协作会话
@@ -115,9 +137,8 @@ export default function ProjectPage() {
   // 订阅 WebSocket 消息以同步数据
   useEffect(() => {
     if (!currentUser || !currentProjectId) return;
-    
+
     const unsubscribe = collaborationManager.onMessage((type, payload) => {
-      
       if (type === 'cell-update') {
         const { rowId, fieldId, value } = payload as { rowId: string; fieldId: string; value: unknown };
         if (rowId && fieldId) {
@@ -135,7 +156,12 @@ export default function ProjectPage() {
         }
       } else if (type === 'project-update') {
         // 检查是否为视图配置变更（增量更新，避免全量重载）
-        const { action, viewId, visibleFields, fieldIds } = payload as { action?: string; viewId?: string; visibleFields?: string[]; fieldIds?: string[] };
+        const { action, viewId, visibleFields, fieldIds } = payload as {
+          action?: string;
+          viewId?: string;
+          visibleFields?: string[];
+          fieldIds?: string[];
+        };
         if (action === 'update-view' && viewId && Array.isArray(visibleFields)) {
           applyViewConfigChange(viewId, { visibleFields });
         } else if (action === 'reorder-fields' && Array.isArray(fieldIds)) {
@@ -163,89 +189,105 @@ export default function ProjectPage() {
     return () => {
       unsubscribe();
     };
-  }, [currentUser, currentProjectId, applyCellChanges, applyRowDelete, applyRowAdd, reloadCurrentProject, loadHistory, applyViewConfigChange, applyCellLockAdd, applyCellLockRemove]);
+  }, [
+    currentUser,
+    currentProjectId,
+    applyCellChanges,
+    applyRowDelete,
+    applyRowAdd,
+    reloadCurrentProject,
+    loadHistory,
+    applyViewConfigChange,
+    applyCellLockAdd,
+    applyCellLockRemove,
+  ]);
 
   // 订阅服务端事件（SSE）
   useEffect(() => {
-    if (!isMounted || !currentUser || !currentProjectId) return
+    if (!isMounted || !currentUser || !currentProjectId) return;
     try {
       // EventSource 无法发送自定义 header：先换取短期项目令牌，再通过 ?token= 建立连接
       sseRef.current = openProjectEventStream(currentProjectId, (data) => {
         try {
-          const type = data?.type
-          if (!type) return
-          
+          const type = data?.type;
+          if (!type) return;
+
           if (viewMode === 'review' && (type === 'view-updated' || type === 'current-view-changed')) {
-            return
+            return;
           }
-          
+
           if (type === 'cells-batch-updated' && data?.payload?.changes) {
-            applyCellChanges?.(data.payload.changes)
-            return
+            applyCellChanges?.(data.payload.changes);
+            return;
           }
-          
+
           if (type === 'cell-metadata-updated' && data?.payload) {
-            window.dispatchEvent(new CustomEvent('cell-metadata-updated', { detail: data.payload }))
-            return
+            window.dispatchEvent(new CustomEvent('cell-metadata-updated', { detail: data.payload }));
+            return;
           }
-          
+
           // cell-updated: 单元格更新已通过 WebSocket cell-update 增量同步，无需全量重载
           // member 变更需要 reload（权限相关）
           if (type === 'member-added' || type === 'member-removed' || type === 'member-role-changed') {
-            reloadCurrentProject?.()
+            reloadCurrentProject?.();
           }
-          
+
           // 视图配置变更：不触发全量重载（WebSocket project-update 已处理增量更新）
           if (type === 'view-updated' || type === 'current-view-changed') {
-            return
+            return;
           }
-          
+
           // 字段重排序：已通过 WebSocket project-update 增量处理，跳过避免闪回
           if (type === 'fields-reordered') {
-            return
+            return;
           }
-          
+
           // 行增删：已通过 WebSocket row-update 增量处理，无需全量重载
           if (type === 'rows-added' || type === 'rows-removed') {
             // 跳过，已通过 WebSocket row-update 处理
-            return
+            return;
           }
-          
+
           // 字段增删：需要全量重载（影响表格结构）
           // 注意：WebSocket project-update 也会触发 reload，但由于 reload 是幂等的，重复调用问题不大
           if (type === 'fields-added' || type === 'fields-removed' || type === 'field-updated') {
-            reloadCurrentProject?.()
-            return
+            reloadCurrentProject?.();
+            return;
           }
-          
+
           // 锁定事件：增量更新锁定列表
           if (type === 'lock-added' && data?.payload) {
-            applyCellLockAdd(data.payload)
-            return
+            applyCellLockAdd(data.payload);
+            return;
           }
           if (type === 'lock-removed' && data?.payload?.lockId) {
-            applyCellLockRemove(data.payload.lockId)
-            return
+            applyCellLockRemove(data.payload.lockId);
+            return;
           }
-          
+
           // 历史记录更新：仅刷新历史列表，无需重载项目
           if (type === 'history-updated') {
-            loadHistory?.()
-            return
+            loadHistory?.();
+            return;
           }
-          
+
           // 项目级别更新（配置、元数据等）：需要全量重载
           if (type === 'project-updated' || type === 'data-imported' || type === 'rows-changed') {
-            reloadCurrentProject?.()
-            loadHistory?.()
+            reloadCurrentProject?.();
+            loadHistory?.();
           }
         } catch {}
-      })
+      });
     } catch {}
     return () => {
-      if (sseRef.current) { try { sseRef.current() } catch {} ; sseRef.current = null }
-    }
-  }, [isMounted, viewMode, currentUser, currentProjectId, reloadCurrentProject, loadHistory, applyCellChanges])
+      if (sseRef.current) {
+        try {
+          sseRef.current();
+        } catch {}
+        sseRef.current = null;
+      }
+    };
+  }, [isMounted, viewMode, currentUser, currentProjectId, reloadCurrentProject, loadHistory, applyCellChanges]);
 
   // 避免 hydration 错误
   if (!isMounted) {
@@ -255,7 +297,7 @@ export default function ProjectPage() {
   // 首次加载：会话恢复中、项目列表加载中、首次项目数据加载中 → 页面级 Loading
   // hasLoadedProject 存在 store 中，切换路由不会重置
   const showPageLoading = !isSessionRestored || !isProjectLoaded || (!hasLoadedProject && isLoading);
-  
+
   if (showPageLoading) {
     return <PageLoading text="加载中..." />;
   }

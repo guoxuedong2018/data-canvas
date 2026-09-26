@@ -1,9 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { Plus } from 'lucide-react';
+import { FieldTypeIcon, actionFieldTypes, displayFieldTypes, inputFieldTypes } from '@/components/FieldTypeIcon';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
   Dialog,
   DialogContent,
@@ -13,22 +11,15 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import {
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-} from '@/components/ui/dropdown-menu';
+import { DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { notify } from '@/lib/notify';
 import { useAppStore } from '@/lib/store';
 import { generateUniqueFieldName } from '@/lib/utils';
-import { notify } from '@/lib/notify';
-import { FieldTypeIcon, displayFieldTypes, inputFieldTypes, actionFieldTypes } from '@/components/FieldTypeIcon';
-import type { FieldType, ComponentType, FieldDefinition } from '@/types';
+import type { ComponentType, FieldDefinition, FieldType } from '@/types';
+import { Plus } from 'lucide-react';
+import { useState } from 'react';
 
 interface AddFieldDialogProps {
   onAddField: (field: FieldDefinition) => void;
@@ -37,22 +28,22 @@ interface AddFieldDialogProps {
 
 // 类型到组件的映射
 const fieldTypeToComponent: Record<FieldType, ComponentType> = {
-  'text': 'textarea',
-  'markdown': 'markdown-editor',
-  'url': 'input',
-  'image': 'image-viewer',
-  'images': 'image-gallery',
-  'video': 'video-player',
-  'audio': 'audio-player',
-  'iframe': 'iframe-embed',
-  'html': 'html-viewer',
-  'number': 'number-input',
+  text: 'textarea',
+  markdown: 'markdown-editor',
+  url: 'input',
+  image: 'image-viewer',
+  images: 'image-gallery',
+  video: 'video-player',
+  audio: 'audio-player',
+  iframe: 'iframe-embed',
+  html: 'html-viewer',
+  number: 'number-input',
   'single-select': 'select',
   'multi-select': 'multi-select',
-  'json': 'json-editor',
-  'attachment': 'attachment-uploader',
-  'assignee': 'assignee-select',
-  'button': 'button-trigger',
+  json: 'json-editor',
+  attachment: 'attachment-uploader',
+  assignee: 'assignee-select',
+  button: 'button-trigger',
 };
 
 export function AddFieldDialog({ onAddField, trigger }: AddFieldDialogProps) {
@@ -65,12 +56,12 @@ export function AddFieldDialog({ onAddField, trigger }: AddFieldDialogProps) {
     if (!fieldName.trim()) return;
 
     const componentType = fieldTypeToComponent[fieldType] || 'textarea';
-    
+
     // 检查字段名是否重复，自动生成唯一名称
-    const existingNames = currentProject?.fields.map(f => f.name) || [];
+    const existingNames = currentProject?.fields.map((f) => f.name) || [];
     const trimmedName = fieldName.trim();
     const uniqueName = generateUniqueFieldName(trimmedName, existingNames);
-    
+
     if (uniqueName !== trimmedName) {
       notify.info(`字段名 "${trimmedName}" 已存在，已自动重命名为 "${uniqueName}"`);
     }
@@ -85,14 +76,14 @@ export function AddFieldDialog({ onAddField, trigger }: AddFieldDialogProps) {
         tool: 'user-input',
         reasoningEffort: 'Low',
         aiCitations: false,
-        prompt: ''
+        prompt: '',
       },
       layout: {
         x: 0,
         y: 0,
         w: 4,
-        h: 4
-      }
+        h: 4,
+      },
     };
 
     // 注意: 历史记录由 store.addField 内部处理，这里不需要重复调用
@@ -116,9 +107,7 @@ export function AddFieldDialog({ onAddField, trigger }: AddFieldDialogProps) {
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Add New Field</DialogTitle>
-          <DialogDescription>
-            Create a new field to collect data in your table.
-          </DialogDescription>
+          <DialogDescription>Create a new field to collect data in your table.</DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-4">
           <div className="space-y-2">
@@ -143,7 +132,7 @@ export function AddFieldDialog({ onAddField, trigger }: AddFieldDialogProps) {
               </SelectTrigger>
               <SelectContent>
                 <DropdownMenuLabel className="px-2 py-1.5 text-xs font-semibold">信息展示</DropdownMenuLabel>
-                {displayFieldTypes.map(option => (
+                {displayFieldTypes.map((option) => (
                   <SelectItem key={option.value} value={option.value}>
                     <div className="flex items-center gap-2">
                       <FieldTypeIcon type={option.value} size="sm" />
@@ -153,7 +142,7 @@ export function AddFieldDialog({ onAddField, trigger }: AddFieldDialogProps) {
                 ))}
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel className="px-2 py-1.5 text-xs font-semibold">数据输入</DropdownMenuLabel>
-                {inputFieldTypes.map(option => (
+                {inputFieldTypes.map((option) => (
                   <SelectItem key={option.value} value={option.value}>
                     <div className="flex items-center gap-2">
                       <FieldTypeIcon type={option.value} size="sm" />
@@ -163,7 +152,7 @@ export function AddFieldDialog({ onAddField, trigger }: AddFieldDialogProps) {
                 ))}
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel className="px-2 py-1.5 text-xs font-semibold">动作</DropdownMenuLabel>
-                {actionFieldTypes.map(option => (
+                {actionFieldTypes.map((option) => (
                   <SelectItem key={option.value} value={option.value}>
                     <div className="flex items-center gap-2">
                       <FieldTypeIcon type={option.value} size="sm" />

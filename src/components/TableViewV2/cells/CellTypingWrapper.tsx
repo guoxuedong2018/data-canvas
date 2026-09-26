@@ -1,13 +1,13 @@
 /**
  * 单元格 Typing Indicator 包装器
- * 
+ *
  * 用于在单元格中显示其他用户正在输入的状态
  */
 
 'use client';
 
-import { ReactNode } from 'react';
 import { useAllTypingStates } from '@/lib/useTypingIndicator';
+import type { ReactNode } from 'react';
 
 interface CellTypingWrapperProps {
   rowId: string;
@@ -20,14 +20,14 @@ interface CellTypingWrapperProps {
  */
 export function CellTypingWrapper({ rowId, fieldId, children }: CellTypingWrapperProps) {
   const { isTyping, getTypingUser } = useAllTypingStates();
-  
+
   const typing = isTyping(rowId, fieldId);
   const typingUser = getTypingUser(rowId, fieldId);
-  
+
   if (!typing) {
     return <>{children}</>;
   }
-  
+
   return (
     <div className="relative w-full h-full">
       {children}
@@ -51,14 +51,14 @@ export function CellTypingWrapper({ rowId, fieldId, children }: CellTypingWrappe
  */
 export function TypingIndicator({ rowId, fieldId }: { rowId: string; fieldId: string }) {
   const { isTyping, getTypingUser } = useAllTypingStates();
-  
+
   const typing = isTyping(rowId, fieldId);
   const typingUser = getTypingUser(rowId, fieldId);
-  
+
   if (!typing || !typingUser) {
     return null;
   }
-  
+
   return (
     <div className="flex items-center gap-1 text-xs text-blue-600">
       <span className="flex gap-0.5">

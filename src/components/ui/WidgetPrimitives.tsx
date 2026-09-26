@@ -1,8 +1,8 @@
 'use client';
 
-import { type ReactNode } from 'react';
-import { cn } from '@/lib/utils';
 import { Card } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
+import type { ReactNode } from 'react';
 
 /**
  * Widget 标题区域样式常量
@@ -33,11 +33,7 @@ interface WidgetCardProps {
  * ```
  */
 export function WidgetCard({ className, children }: WidgetCardProps) {
-  return (
-    <Card className={cn('h-full flex flex-col overflow-hidden', className)}>
-      {children}
-    </Card>
-  );
+  return <Card className={cn('h-full flex flex-col overflow-hidden', className)}>{children}</Card>;
 }
 
 // ─── WidgetContent ────────────────────────────────────────────────────────────
@@ -65,11 +61,7 @@ interface WidgetContentProps {
  * ```
  */
 export function WidgetContent({ className, children }: WidgetContentProps) {
-  return (
-    <div className={cn('flex-1 min-h-0 p-2', className)}>
-      {children}
-    </div>
-  );
+  return <div className={cn('flex-1 min-h-0 p-2', className)}>{children}</div>;
 }
 
 // ─── WidgetHeader ─────────────────────────────────────────────────────────────
@@ -173,11 +165,7 @@ export function WidgetHeader({ fieldName, icon, extra, actions, toolbar, noBorde
         )}
       </div>
       {/* 工具栏行（可选）：内容右对齐，border-b 下移至此 */}
-      {hasToolbar && (
-        <div className="px-3 pb-1.5 flex items-center justify-end gap-1">
-          {toolbar}
-        </div>
-      )}
+      {hasToolbar && <div className="px-3 pb-1.5 flex items-center justify-end gap-1">{toolbar}</div>}
     </div>
   );
 }

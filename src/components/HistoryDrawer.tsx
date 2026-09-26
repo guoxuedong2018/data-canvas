@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { History, X, RotateCcw, Undo2, User, Clock, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAppStore } from '@/lib/store';
-import type { HistoryEntry, HistoryActionType, SnapshotType } from '@/types';
+import type { HistoryActionType, HistoryEntry, SnapshotType } from '@/types';
+import { ChevronLeft, ChevronRight, Clock, History, Loader2, RotateCcw, Undo2, User, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 // 操作类型的中文标签
 const ACTION_LABELS: Record<HistoryActionType, string> = {
@@ -60,36 +60,36 @@ function formatTime(timestamp: string): string {
 }
 
 // 判断快照类型和操作能力
-function getSnapshotInfo(entry: HistoryEntry): { 
-  type: SnapshotType; 
-  canRecover: boolean; 
+function getSnapshotInfo(entry: HistoryEntry): {
+  type: SnapshotType;
+  canRecover: boolean;
   buttonText: string;
   buttonIcon: 'rollback' | 'recover';
   description: string;
 } {
   const snapshotType = entry.snapshotSummary?.type || entry.snapshot?.type || 'full_snapshot';
-  
+
   if (snapshotType === 'full_snapshot') {
     // 检查是否有有效的统计数据
     const fieldsCount = entry.snapshotSummary?.fieldsCount || entry.snapshot?.fields?.length || 0;
     const rowsCount = entry.snapshotSummary?.rowsCount || entry.snapshot?.data?.length || 0;
     const truncated = entry.snapshotSummary?.truncated;
-    
+
     // 如果统计数据都为 0，显示"包含完整快照"而不是无意义的"0 个字段, 0 行数据"
     let description = '包含完整快照，可回滚到此状态';
     if (fieldsCount > 0 || rowsCount > 0) {
       description = `${fieldsCount} 个字段, ${rowsCount} 行数据${truncated ? ' (已截断)' : ''}`;
     }
-    
+
     return {
       type: 'full_snapshot',
       canRecover: true,
       buttonText: '回滚',
       buttonIcon: 'rollback',
-      description
+      description,
     };
   }
-  
+
   if (snapshotType === 'affected_data') {
     const isDeleteRow = entry.actionType === 'delete_row';
     const isDeleteField = entry.actionType === 'delete_field';
@@ -99,17 +99,17 @@ function getSnapshotInfo(entry: HistoryEntry): {
         canRecover: true,
         buttonText: '找回',
         buttonIcon: 'recover',
-        description: isDeleteRow ? '可找回被删除的行' : '可找回被删除的字段和数据'
+        description: isDeleteRow ? '可找回被删除的行' : '可找回被删除的字段和数据',
       };
     }
   }
-  
+
   return {
     type: snapshotType as SnapshotType,
     canRecover: false,
     buttonText: '',
     buttonIcon: 'rollback',
-    description: '无可恢复数据'
+    description: '无可恢复数据',
   };
 }
 
@@ -147,9 +147,7 @@ function HistoryItem({ entry, onRollback }: HistoryItemProps) {
               {formatTime(entry.timestamp)}
             </span>
           </div>
-          <div className="text-xs text-gray-400 mt-1">
-            {snapshotInfo.description}
-          </div>
+          <div className="text-xs text-gray-400 mt-1">{snapshotInfo.description}</div>
         </div>
         <div className="flex-shrink-0">
           {snapshotInfo.canRecover ? (
@@ -202,7 +200,15 @@ interface HistoryDrawerProps {
 }
 
 export function HistoryDrawer({ open, onClose }: HistoryDrawerProps) {
-  const { getProjectHistory, rollbackToHistory, currentProject, loadHistory, loadPrevHistory, loadNextHistory, historyPagination } = useAppStore();
+  const {
+    getProjectHistory,
+    rollbackToHistory,
+    currentProject,
+    loadHistory,
+    loadPrevHistory,
+    loadNextHistory,
+    historyPagination,
+  } = useAppStore();
   const history = getProjectHistory();
   const projectId = currentProject?.id;
 
@@ -221,11 +227,8 @@ export function HistoryDrawer({ open, onClose }: HistoryDrawerProps) {
   return (
     <>
       {/* 遮罩层 */}
-      <div
-        className="fixed inset-0 bg-black/20 z-[100]"
-        onClick={onClose}
-      />
-      
+      <div className="fixed inset-0 bg-black/20 z-[100]" onClick={onClose} />
+
       {/* 抽屉 */}
       <div className="fixed right-0 top-0 h-full w-96 bg-white shadow-xl z-[101] flex flex-col">
         {/* 头部 */}
@@ -262,11 +265,7 @@ export function HistoryDrawer({ open, onClose }: HistoryDrawerProps) {
           ) : (
             <div>
               {history.map((entry) => (
-                <HistoryItem
-                  key={entry.id}
-                  entry={entry}
-                  onRollback={rollbackToHistory}
-                />
+                <HistoryItem key={entry.id} entry={entry} onRollback={rollbackToHistory} />
               ))}
             </div>
           )}
@@ -285,11 +284,9 @@ export function HistoryDrawer({ open, onClose }: HistoryDrawerProps) {
               <ChevronLeft className="w-4 h-4" />
               上一页
             </Button>
-            
-            <span className="text-xs text-gray-500">
-              第 {currentPage} 页
-            </span>
-            
+
+            <span className="text-xs text-gray-500">第 {currentPage} 页</span>
+
             <Button
               variant="outline"
               size="sm"
@@ -313,12 +310,7 @@ export function HistoryButton() {
 
   return (
     <>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => setDrawerOpen(true)}
-        className="gap-1"
-      >
+      <Button variant="outline" size="sm" onClick={() => setDrawerOpen(true)} className="gap-1">
         <History className="h-4 w-4" />
         历史
       </Button>

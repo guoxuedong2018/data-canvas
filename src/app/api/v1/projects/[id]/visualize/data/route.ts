@@ -1,17 +1,17 @@
+import { computeAggregation } from '@/lib/aggregation';
+import { OpenApiError } from '@/lib/openapi/errors';
+import { WidgetDataQuerySchema } from '@/lib/openapi/schemas/visualize';
+import { flattenVisualizeConfig, makeWidgetKey } from '@/lib/openapi/services/visualize.service';
+import { withOpenApiRoute } from '@/lib/openapi/withOpenApiRoute';
+import { prisma } from '@/lib/prisma';
+import type { DataRow, FieldDefinition } from '@/types';
+import type { WidgetFilter } from '@/types/visualize';
 /**
  * GET /api/v1/projects/:id/visualize/data — 单个 Widget 的聚合数据
  *
  * Phase 1 仅支持基础图表类型（kpi / bar / line / pie / table）。
  */
 import { NextResponse } from 'next/server';
-import { withOpenApiRoute } from '@/lib/openapi/withOpenApiRoute';
-import { WidgetDataQuerySchema } from '@/lib/openapi/schemas/visualize';
-import { prisma } from '@/lib/prisma';
-import { OpenApiError } from '@/lib/openapi/errors';
-import { computeAggregation } from '@/lib/aggregation';
-import { flattenVisualizeConfig, makeWidgetKey } from '@/lib/openapi/services/visualize.service';
-import type { FieldDefinition, DataRow } from '@/types';
-import type { WidgetFilter } from '@/types/visualize';
 import { z } from 'zod';
 
 const SUPPORTED_BASIC_TYPES = new Set(['kpi', 'bar', 'line', 'pie', 'table']);
@@ -46,8 +46,8 @@ export const GET = withOpenApiRoute({
     // 多 Tab 看板下可能存在同 widgetId 的副本（手工拷贝 / 模板复用）；优先按 tabId+widgetId 复合定位，
     // 未传 tabId 时回退到首个匹配以保持向后兼容（Round 5 Item 3）
     const widget = tabId
-      ? widgets.find(w => w.id === widgetId && w.tabId === tabId)
-      : widgets.find(w => w.id === widgetId);
+      ? widgets.find((w) => w.id === widgetId && w.tabId === tabId)
+      : widgets.find((w) => w.id === widgetId);
 
     if (!widget) {
       throw new OpenApiError({
@@ -82,15 +82,10 @@ export const GET = withOpenApiRoute({
     // 详见 src/components/visualize/WidgetRenderer.tsx 的 mergedFilters
     const ownFilters = (widget.config?.filters ?? []) as WidgetFilter[];
     const inherited = inheritedFilters[makeWidgetKey(widget.tabId, widget.id)] ?? [];
-    const mergedConfig = inherited.length > 0
-      ? { ...widget.config, filters: [...ownFilters, ...inherited] }
-      : widget.config;
+    const mergedConfig =
+      inherited.length > 0 ? { ...widget.config, filters: [...ownFilters, ...inherited] } : widget.config;
 
-    const aggregatedData = computeAggregation(
-      rows,
-      project.fields as unknown as FieldDefinition[],
-      mergedConfig,
-    );
+    const aggregatedData = computeAggregation(rows, project.fields as unknown as FieldDefinition[], mergedConfig);
 
     return NextResponse.json({
       success: true,

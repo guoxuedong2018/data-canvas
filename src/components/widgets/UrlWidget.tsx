@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { Link2, Edit2, Check, X, ExternalLink } from 'lucide-react';
-import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Check, Edit2, ExternalLink, Link2, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
 
 /**
  * 链接数据结构
@@ -14,8 +14,8 @@ import { Label } from '@/components/ui/label';
  * 2. JSON 对象 { text: string, url: string }
  */
 interface LinkData {
-  text: string;  // 显示文本
-  url: string;   // 链接地址
+  text: string; // 显示文本
+  url: string; // 链接地址
 }
 
 interface UrlWidgetProps {
@@ -68,10 +68,10 @@ function serializeLinkValue(data: LinkData): string {
 
 export function UrlWidget({ fieldName, value, onChange, disabled = false }: UrlWidgetProps) {
   const [isEditing, setIsEditing] = useState(false);
-  
+
   // 解析当前值
   const linkData = useMemo(() => parseLinkValue(value), [value]);
-  
+
   // 编辑状态
   const [editText, setEditText] = useState(linkData.text);
   const [editUrl, setEditUrl] = useState(linkData.url);
@@ -153,13 +153,7 @@ export function UrlWidget({ fieldName, value, onChange, disabled = false }: UrlW
             {fieldName}
           </CardTitle>
           {!isEditing ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleStartEdit}
-              className="h-6 w-6 p-0"
-              disabled={disabled}
-            >
+            <Button variant="ghost" size="sm" onClick={handleStartEdit} className="h-6 w-6 p-0" disabled={disabled}>
               <Edit2 className="w-3 h-3" />
             </Button>
           ) : (

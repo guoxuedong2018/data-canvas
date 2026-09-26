@@ -19,18 +19,18 @@ export interface ImageValidationResult {
  */
 export function isBase64Image(value: string): boolean {
   if (!value) return false;
-  
+
   // 带 data URI 前缀的 Base64
   if (value.startsWith('data:image/')) {
     return true;
   }
-  
+
   // 纯 Base64 字符串（无前缀，至少 100 字符以避免误判）
   // Base64 字符集: A-Z, a-z, 0-9, +, /, =
   if (/^[A-Za-z0-9+/=]{100,}$/.test(value)) {
     return true;
   }
-  
+
   return false;
 }
 
@@ -45,7 +45,7 @@ export function getBase64SizeBytes(base64String: string): number {
   if (dataUriMatch) {
     base64 = dataUriMatch[1];
   }
-  
+
   // 移除填充字符并计算
   const padding = (base64.match(/=/g) || []).length;
   return Math.floor((base64.length * 3) / 4) - padding;
@@ -100,7 +100,7 @@ export function validateAndNormalizeImage(value: string): ImageValidationResult 
   // 带 data URI 前缀的 Base64
   if (trimmedValue.startsWith('data:image/')) {
     const sizeBytes = getBase64SizeBytes(trimmedValue);
-    
+
     if (sizeBytes > BASE64_SIZE_LIMIT) {
       return {
         isValid: false,
@@ -110,7 +110,7 @@ export function validateAndNormalizeImage(value: string): ImageValidationResult 
         error: `图片过大 (${formatBytes(sizeBytes)})，超过 ${formatBytes(BASE64_SIZE_LIMIT)} 限制`,
       };
     }
-    
+
     return {
       isValid: true,
       normalizedSrc: trimmedValue,
@@ -122,7 +122,7 @@ export function validateAndNormalizeImage(value: string): ImageValidationResult 
   // 纯 Base64 字符串（无前缀）
   if (/^[A-Za-z0-9+/=]{100,}$/.test(trimmedValue)) {
     const sizeBytes = getBase64SizeBytes(trimmedValue);
-    
+
     if (sizeBytes > BASE64_SIZE_LIMIT) {
       return {
         isValid: false,
@@ -132,7 +132,7 @@ export function validateAndNormalizeImage(value: string): ImageValidationResult 
         error: `图片过大 (${formatBytes(sizeBytes)})，超过 ${formatBytes(BASE64_SIZE_LIMIT)} 限制`,
       };
     }
-    
+
     // 自动补全为 PNG 格式的 data URI（最通用）
     return {
       isValid: true,

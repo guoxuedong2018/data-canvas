@@ -1,0 +1,6 @@
+# Mechanical changes that git blame should skip. Enable locally with:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# GitHub applies this file automatically.
+
+# 2026-09-26 one-off biome check --write over src (DC_P2_01_QUALITY_GATES)
+42ca022a9890a4e139e6c53ea5da86d14435847e

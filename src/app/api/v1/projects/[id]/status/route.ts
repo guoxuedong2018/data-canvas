@@ -1,8 +1,8 @@
+import { setProjectStatus } from '@/lib/openapi/services/project.service';
 /**
  * PATCH /api/v1/projects/:id/status — 切换项目状态（active / completed）
  */
 import { withOpenApiRoute } from '@/lib/openapi/withOpenApiRoute';
-import { setProjectStatus } from '@/lib/openapi/services/project.service';
 import { z } from 'zod';
 
 export const PATCH = withOpenApiRoute({

@@ -1,3 +1,4 @@
+import { checkProjectAccess } from '@/lib/auth';
 /**
  * OpenAPI Service — 项目创建 / 详情聚合
  *
@@ -7,12 +8,11 @@
  * - 每个工号必须已在千机建档（先登录一次）
  */
 import { prisma } from '@/lib/prisma';
-import { Prisma } from '@prisma/client';
+import { invalidateProjectCache } from '@/lib/projectCache';
+import { broadcastViaWS, projectEventBus } from '@/lib/serverEvents';
+import type { Prisma } from '@prisma/client';
 import { OpenApiError } from '../errors';
 import { normalizeFieldType } from '../schemas/common';
-import { checkProjectAccess } from '@/lib/auth';
-import { invalidateProjectCache } from '@/lib/projectCache';
-import { projectEventBus, broadcastViaWS } from '@/lib/serverEvents';
 
 export async function createProject(opts: {
   name: string;
@@ -72,7 +72,7 @@ export async function createProject(opts: {
     const view = await tx.view.create({
       data: {
         name: 'Main',
-        visibleFields: createdFields.map(f => f.id),
+        visibleFields: createdFields.map((f) => f.id),
         projectId: proj.id,
       },
     });
@@ -164,12 +164,7 @@ export async function getProjectList(userId: string, status?: string) {
     }),
   ]);
 
-  const projectIds = [
-    ...new Set([
-      ...memberships.map((m) => m.projectId),
-      ...ownedProjects.map((p) => p.id),
-    ]),
-  ];
+  const projectIds = [...new Set([...memberships.map((m) => m.projectId), ...ownedProjects.map((p) => p.id)])];
 
   const whereClause: Prisma.ProjectWhereInput = { id: { in: projectIds } };
   if (status) {
@@ -205,11 +200,7 @@ export async function getProjectList(userId: string, status?: string) {
   }));
 }
 
-export async function setProjectStatus(
-  projectId: string,
-  userId: string,
-  status: 'active' | 'completed',
-) {
+export async function setProjectStatus(projectId: string, userId: string, status: 'active' | 'completed') {
   // 权限校验：仅 owner / admin 可切换状态
   const access = await checkProjectAccess(userId, projectId);
   if (!access.hasAccess || !['owner', 'admin'].includes(access.role || '')) {
@@ -230,17 +221,15 @@ export async function setProjectStatus(
     return {
       id: projectId,
       status,
-      completedAt: status === 'completed' ? current.completedAt?.toISOString() ?? null : null,
-      completedBy: status === 'completed' ? current.completedBy ?? null : null,
+      completedAt: status === 'completed' ? (current.completedAt?.toISOString() ?? null) : null,
+      completedBy: status === 'completed' ? (current.completedBy ?? null) : null,
     };
   }
 
   const completedAt = status === 'completed' ? new Date() : null;
   const completedBy = status === 'completed' ? userId : null;
 
-  const actionLabel = status === 'completed'
-    ? '项目标记为已完成'
-    : '项目重新激活';
+  const actionLabel = status === 'completed' ? '项目标记为已完成' : '项目重新激活';
 
   await prisma.$transaction([
     prisma.project.update({

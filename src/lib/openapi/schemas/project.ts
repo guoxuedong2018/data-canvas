@@ -1,59 +1,67 @@
+import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
 /**
  * OpenAPI Schemas — 项目相关端点
  */
 import { z } from 'zod';
-import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
 import { registry } from '../registry';
-import { ErrorSchema, successResponse, FieldDefinitionSchema } from './common';
+import { ErrorSchema, FieldDefinitionSchema, successResponse } from './common';
 
 extendZodWithOpenApi(z);
 
 // ============== Schema 定义 ==============
 
-export const FieldSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  type: z.string(),
-  order: z.number().int(),
-}).openapi({ description: '字段信息' });
+export const FieldSchema = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    type: z.string(),
+    order: z.number().int(),
+  })
+  .openapi({ description: '字段信息' });
 
-export const ProjectMemberSchema = z.object({
-  userId: z.string(),
-  name: z.string(),
-  email: z.string().nullable().openapi({ description: '成员邮箱' }),
-  role: z.enum(['owner', 'editor', 'viewer']),
-}).openapi({ description: '项目成员信息' });
+export const ProjectMemberSchema = z
+  .object({
+    userId: z.string(),
+    name: z.string(),
+    email: z.string().nullable().openapi({ description: '成员邮箱' }),
+    role: z.enum(['owner', 'editor', 'viewer']),
+  })
+  .openapi({ description: '项目成员信息' });
 
-export const ProjectSchema = z.object({
-  id: z.string().openapi({ example: 'ckxxx...' }),
-  name: z.string().openapi({ example: '模型评测' }),
-  status: z.string().openapi({ example: 'active', description: '项目状态：active | completed' }),
-  completedAt: z.string().nullable().openapi({ format: 'date-time', description: '完成时间' }),
-  completedBy: z.string().nullable().openapi({ description: '标记完成的用户 ID' }),
-  source: z.string().openapi({ example: 'manual', description: '项目来源：manual | openapi' }),
-  createdAt: z.string().openapi({ format: 'date-time' }),
-  updatedAt: z.string().openapi({ format: 'date-time' }),
-  fields: z.array(FieldSchema),
-  members: z.array(ProjectMemberSchema),
-  stats: z.object({
-    rowCount: z.number().int().openapi({ example: 120 }),
-    fieldCount: z.number().int().openapi({ example: 8 }),
-    memberCount: z.number().int().openapi({ example: 3 }),
-  }),
-}).openapi({ description: '项目详情' });
+export const ProjectSchema = z
+  .object({
+    id: z.string().openapi({ example: 'ckxxx...' }),
+    name: z.string().openapi({ example: '模型评测' }),
+    status: z.string().openapi({ example: 'active', description: '项目状态：active | completed' }),
+    completedAt: z.string().nullable().openapi({ format: 'date-time', description: '完成时间' }),
+    completedBy: z.string().nullable().openapi({ description: '标记完成的用户 ID' }),
+    source: z.string().openapi({ example: 'manual', description: '项目来源：manual | openapi' }),
+    createdAt: z.string().openapi({ format: 'date-time' }),
+    updatedAt: z.string().openapi({ format: 'date-time' }),
+    fields: z.array(FieldSchema),
+    members: z.array(ProjectMemberSchema),
+    stats: z.object({
+      rowCount: z.number().int().openapi({ example: 120 }),
+      fieldCount: z.number().int().openapi({ example: 8 }),
+      memberCount: z.number().int().openapi({ example: 3 }),
+    }),
+  })
+  .openapi({ description: '项目详情' });
 
-export const ProjectListItemSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  isCollaborative: z.boolean(),
-  status: z.string().openapi({ example: 'active', description: '项目状态：active | completed' }),
-  source: z.string().openapi({ example: 'manual', description: '项目来源：manual | openapi' }),
-  rowCount: z.number().int(),
-  fieldCount: z.number().int(),
-  memberCount: z.number().int(),
-  createdAt: z.string().openapi({ format: 'date-time' }),
-  updatedAt: z.string().openapi({ format: 'date-time' }),
-}).openapi({ description: '项目列表条目' });
+export const ProjectListItemSchema = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    isCollaborative: z.boolean(),
+    status: z.string().openapi({ example: 'active', description: '项目状态：active | completed' }),
+    source: z.string().openapi({ example: 'manual', description: '项目来源：manual | openapi' }),
+    rowCount: z.number().int(),
+    fieldCount: z.number().int(),
+    memberCount: z.number().int(),
+    createdAt: z.string().openapi({ format: 'date-time' }),
+    updatedAt: z.string().openapi({ format: 'date-time' }),
+  })
+  .openapi({ description: '项目列表条目' });
 
 // --- Request schemas ---
 
@@ -74,12 +82,21 @@ export const AddMembersBodySchema = z.object({
   members: z
     .array(
       z.object({
-        email: z.string().email().openapi({ example: 'carol@example.com', description: '成员邮箱，必须已在系统中注册' }),
-        role: z.enum(['editor', 'viewer']).default('editor').openapi({ description: '成员角色（owner 不可通过此接口赋予）' }),
+        email: z
+          .string()
+          .email()
+          .openapi({ example: 'carol@example.com', description: '成员邮箱，必须已在系统中注册' }),
+        role: z
+          .enum(['editor', 'viewer'])
+          .default('editor')
+          .openapi({ description: '成员角色（owner 不可通过此接口赋予）' }),
       }),
     )
     .min(1)
-    .openapi({ description: '最多 50 人；同工号已存在则 no-op；不允许降权或移除（超过 50 人由 handler 抛 BATCH_TOO_LARGE，对齐 README F7）' }),
+    .openapi({
+      description:
+        '最多 50 人；同工号已存在则 no-op；不允许降权或移除（超过 50 人由 handler 抛 BATCH_TOO_LARGE，对齐 README F7）',
+    }),
 });
 
 // ============== OpenAPI 注册 ==============
@@ -93,7 +110,8 @@ registry.registerPath({
   request: {
     headers: z.object({
       'Idempotency-Key': z.string().optional().openapi({
-        description: '推荐提供以防重复创建。若同 Key 请求仍在处理中，将返回 409 IDEMPOTENCY_CONFLICT(reason=in_progress)，请稍后用同 Key 重试。',
+        description:
+          '推荐提供以防重复创建。若同 Key 请求仍在处理中，将返回 409 IDEMPOTENCY_CONFLICT(reason=in_progress)，请稍后用同 Key 重试。',
         format: 'uuid',
       }),
     }),
@@ -204,7 +222,8 @@ registry.registerPath({
     params: z.object({ id: z.string() }),
     headers: z.object({
       'Idempotency-Key': z.string().optional().openapi({
-        description: '推荐提供以防重复追加成员。若同 Key 请求仍在处理中，将返回 409 IDEMPOTENCY_CONFLICT(reason=in_progress)，请稍后用同 Key 重试。',
+        description:
+          '推荐提供以防重复追加成员。若同 Key 请求仍在处理中，将返回 409 IDEMPOTENCY_CONFLICT(reason=in_progress)，请稍后用同 Key 重试。',
         format: 'uuid',
       }),
     }),

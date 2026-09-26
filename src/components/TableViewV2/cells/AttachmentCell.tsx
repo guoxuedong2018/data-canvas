@@ -7,25 +7,25 @@
 
 'use client';
 
-import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
-import type { RenderCellProps } from 'react-data-grid';
-import type { DataRow, FieldDefinition } from '@/types';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
-import { Paperclip, Upload, X, Download } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { useAppStore } from '@/lib/store';
-import { useFileUpload, type FileState } from '@/hooks/useFileUpload';
 import { FilePreview } from '@/components/file-preview';
+import { Button } from '@/components/ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Progress } from '@/components/ui/progress';
+import { type FileState, useFileUpload } from '@/hooks/useFileUpload';
 import {
-  parseAttachmentValue,
-  serializeAttachmentValue,
+  type AttachmentItem,
+  canPreviewFile,
   formatFileSize,
   getFileIcon,
-  canPreviewFile,
-  type AttachmentItem,
+  parseAttachmentValue,
+  serializeAttachmentValue,
 } from '@/lib/fileTypes';
+import { useAppStore } from '@/lib/store';
+import { cn } from '@/lib/utils';
+import type { DataRow, FieldDefinition } from '@/types';
+import { Download, Paperclip, Upload, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { RenderCellProps } from 'react-data-grid';
 
 interface AttachmentCellProps extends RenderCellProps<DataRow> {
   field: FieldDefinition;
@@ -39,16 +39,16 @@ export function AttachmentCell({ row, column, field, onCellUpdate }: AttachmentC
   const fieldId = field.id;
 
   // 当前项目（用于存储路径分区）
-  const currentProject = useAppStore(state => state.currentProject);
+  const currentProject = useAppStore((state) => state.currentProject);
 
   // 锁定状态 - 被他人锁定或无编辑权限时禁止编辑
   // 订阅 cellLocks 确保锁定状态变化时重新计算
-  const cellLocks = useAppStore(state => state.cellLocks);
-  const canEditCell = useAppStore(state => state.canEditCell);
+  const cellLocks = useAppStore((state) => state.cellLocks);
+  const canEditCell = useAppStore((state) => state.canEditCell);
   const canEdit = useMemo(
     () => canEditCell(rowId, fieldId),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [cellLocks, rowId, fieldId, canEditCell]
+    [cellLocks, rowId, fieldId, canEditCell],
   );
 
   // 解析附件列表
@@ -57,33 +57,41 @@ export function AttachmentCell({ row, column, field, onCellUpdate }: AttachmentC
   // 并发上传成功回调闭包内取最新值，必须用 ref 承接，否则
   // 多个 onSuccess 各自基于初始 props 累加，最后写入覆盖前面（INC-164）
   const valueRef = useRef<unknown>(value);
-  useEffect(() => { valueRef.current = value; }, [value]);
+  useEffect(() => {
+    valueRef.current = value;
+  }, [value]);
 
   // 更新附件
-  const handleUpdate = useCallback((items: AttachmentItem[]) => {
-    const serialized = serializeAttachmentValue(items, true);
-    valueRef.current = serialized;
-    onCellUpdate?.(rowId, fieldId, serialized);
-  }, [rowId, fieldId, onCellUpdate]);
+  const handleUpdate = useCallback(
+    (items: AttachmentItem[]) => {
+      const serialized = serializeAttachmentValue(items, true);
+      valueRef.current = serialized;
+      onCellUpdate?.(rowId, fieldId, serialized);
+    },
+    [rowId, fieldId, onCellUpdate],
+  );
 
   // 上传成功
-  const handleUploadSuccess = useCallback((item: AttachmentItem) => {
-    const current = parseAttachmentValue(String(valueRef.current || ''));
-    handleUpdate([...current, item]);
-  }, [handleUpdate]);
+  const handleUploadSuccess = useCallback(
+    (item: AttachmentItem) => {
+      const current = parseAttachmentValue(String(valueRef.current || ''));
+      handleUpdate([...current, item]);
+    },
+    [handleUpdate],
+  );
 
   // 删除附件
-  const handleRemove = useCallback((index: number) => {
-    const current = parseAttachmentValue(String(valueRef.current || ''));
-    handleUpdate(current.filter((_, i) => i !== index));
-  }, [handleUpdate]);
+  const handleRemove = useCallback(
+    (index: number) => {
+      const current = parseAttachmentValue(String(valueRef.current || ''));
+      handleUpdate(current.filter((_, i) => i !== index));
+    },
+    [handleUpdate],
+  );
 
   // 摘要显示
-  const summary = attachments.length === 0
-    ? null
-    : attachments.length === 1
-      ? attachments[0].name
-      : `${attachments.length} 个文件`;
+  const summary =
+    attachments.length === 0 ? null : attachments.length === 1 ? attachments[0].name : `${attachments.length} 个文件`;
 
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
@@ -168,7 +176,7 @@ function AttachmentPopover({
     onSuccess: onUploadSuccess,
   });
 
-  const pendingFiles = uploadingFiles.filter(f => f.status === 'uploading' || f.status === 'pending');
+  const pendingFiles = uploadingFiles.filter((f) => f.status === 'uploading' || f.status === 'pending');
   const inputProps = getInputProps();
 
   // 弹窗挂载期间注册全局 paste 监听，让 Cmd+V 粘贴图片/文件直接上传
@@ -200,7 +208,7 @@ function AttachmentPopover({
                 />
               );
             })}
-            {pendingFiles.map(file => (
+            {pendingFiles.map((file) => (
               <MiniUploadingCard key={file.id} file={file} onRemove={() => removeFile(file.id)} />
             ))}
           </div>
@@ -280,10 +288,10 @@ function MiniAttachmentCard({
 
         {/* 文件信息 */}
         <div className="flex-1 min-w-0">
-          <p className="text-xs truncate" title={attachment.name}>{attachment.name}</p>
-          {attachment.size > 0 && (
-            <p className="text-[10px] text-gray-400">{formatFileSize(attachment.size)}</p>
-          )}
+          <p className="text-xs truncate" title={attachment.name}>
+            {attachment.name}
+          </p>
+          {attachment.size > 0 && <p className="text-[10px] text-gray-400">{formatFileSize(attachment.size)}</p>}
         </div>
 
         {/* 操作按钮 */}
@@ -339,14 +347,9 @@ function MiniUploadingCard({ file, onRemove }: { file: FileState; onRemove: () =
               <span className="text-[10px] text-blue-600 w-6 text-right">{file.progress}%</span>
             </div>
           )}
-          {file.status === 'error' && (
-            <p className="text-[10px] text-red-500 mt-0.5">{file.error}</p>
-          )}
+          {file.status === 'error' && <p className="text-[10px] text-red-500 mt-0.5">{file.error}</p>}
         </div>
-        <button
-          className="p-0.5 rounded hover:bg-blue-100 text-blue-400"
-          onClick={onRemove}
-        >
+        <button className="p-0.5 rounded hover:bg-blue-100 text-blue-400" onClick={onRemove}>
           <X className="w-3 h-3" />
         </button>
       </div>

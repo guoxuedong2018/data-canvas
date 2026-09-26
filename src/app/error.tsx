@@ -6,10 +6,10 @@
  * 关键：不泄露敏感的错误堆栈信息
  */
 
-import { useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
-import { AlertCircle, RefreshCw, Home, LogIn } from 'lucide-react';
 import { isAuthenticationError } from '@/lib/errors';
+import { AlertCircle, Home, LogIn, RefreshCw } from 'lucide-react';
+import { useEffect, useMemo } from 'react';
 
 interface ErrorProps {
   error: Error & { digest?: string };
@@ -19,7 +19,7 @@ interface ErrorProps {
 export default function Error({ error, reset }: ErrorProps) {
   // 检测是否为认证错误
   const isAuthError = useMemo(() => isAuthenticationError(error), [error]);
-  
+
   useEffect(() => {
     // 安全地记录错误（仅在开发环境打印详情）
     if (process.env.NODE_ENV === 'development') {
@@ -44,16 +44,13 @@ export default function Error({ error, reset }: ErrorProps) {
             )}
           </div>
         </div>
-        
+
         <div className="space-y-2">
-          <h1 className="text-2xl font-bold text-foreground">
-            {isAuthError ? '登录已过期' : '页面出错了'}
-          </h1>
+          <h1 className="text-2xl font-bold text-foreground">{isAuthError ? '登录已过期' : '页面出错了'}</h1>
           <p className="text-muted-foreground">
-            {isAuthError 
+            {isAuthError
               ? '您的登录会话已过期，请重新登录以继续使用。'
-              : '抱歉，页面加载时遇到了问题。请尝试刷新页面或返回首页。'
-            }
+              : '抱歉，页面加载时遇到了问题。请尝试刷新页面或返回首页。'}
           </p>
           {/* 仅在开发环境显示错误详情 */}
           {process.env.NODE_ENV === 'development' && (
@@ -70,23 +67,21 @@ export default function Error({ error, reset }: ErrorProps) {
           )}
           {/* 生产环境显示错误摘要（用于支持追踪） */}
           {process.env.NODE_ENV === 'production' && error.digest && (
-            <p className="mt-2 text-xs text-muted-foreground">
-              错误代码: {error.digest}
-            </p>
+            <p className="mt-2 text-xs text-muted-foreground">错误代码: {error.digest}</p>
           )}
         </div>
-        
+
         <div className="flex gap-4 justify-center">
           {isAuthError ? (
             // 认证错误：显示重新登录按钮
-            <Button onClick={() => window.location.href = '/'}>
+            <Button onClick={() => (window.location.href = '/')}>
               <LogIn className="h-4 w-4 mr-2" />
               重新登录
             </Button>
           ) : (
             // 其他错误：显示返回首页和重试按钮
             <>
-              <Button variant="outline" onClick={() => window.location.href = '/'}>
+              <Button variant="outline" onClick={() => (window.location.href = '/')}>
                 <Home className="h-4 w-4 mr-2" />
                 返回首页
               </Button>

@@ -1,21 +1,25 @@
+import { createHash } from 'crypto';
+import { DEFAULT_MAX_IMPORT_ROWS } from '@/lib/constants/import';
+import { getLogger } from '@/lib/log/app-logger';
+import { OpenApiError } from '@/lib/openapi/errors';
+import { checkMemoryPressure } from '@/lib/openapi/middleware/memoryGuard';
+import { type ImportMode, importData } from '@/lib/openapi/services/dataImport.service';
+import {
+  checkIdempotency,
+  recordIdempotency,
+  releaseIdempotencyReservation,
+} from '@/lib/openapi/services/idempotency.service';
+import { withOpenApiRoute } from '@/lib/openapi/withOpenApiRoute';
+import { prisma } from '@/lib/prisma';
+import { invalidateProjectCache } from '@/lib/projectCache';
+import { projectEventBus } from '@/lib/serverEvents';
 /**
  * POST /api/v1/projects/:id/data/import — 数据导入（CSV / JSON / JSONL / XLSX）
  *
  * Idempotency-Key 必填（防重复导入）。
  * 文件通过 multipart/form-data 上传，handler 自行解析。
  */
-import { NextRequest, NextResponse } from 'next/server';
-import { withOpenApiRoute } from '@/lib/openapi/withOpenApiRoute';
-import { importData, type ImportMode } from '@/lib/openapi/services/dataImport.service';
-import { checkIdempotency, recordIdempotency, releaseIdempotencyReservation } from '@/lib/openapi/services/idempotency.service';
-import { OpenApiError } from '@/lib/openapi/errors';
-import { checkMemoryPressure } from '@/lib/openapi/middleware/memoryGuard';
-import { projectEventBus } from '@/lib/serverEvents';
-import { getLogger } from '@/lib/log/app-logger';
-import { invalidateProjectCache } from '@/lib/projectCache';
-import { prisma } from '@/lib/prisma';
-import { DEFAULT_MAX_IMPORT_ROWS } from '@/lib/constants/import';
-import { createHash } from 'crypto';
+import { type NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
 const IMPORT_MODES: ImportMode[] = ['append', 'upsert', 'replace'];
@@ -58,7 +62,10 @@ export const POST = async (req: NextRequest, rc: { params: Promise<Record<string
       const importMode = mode as ImportMode;
 
       const keyFields = keyFieldsRaw
-        ? keyFieldsRaw.split(',').map((s) => s.trim()).filter(Boolean)
+        ? keyFieldsRaw
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
         : [];
 
       // 读取文件 buffer
@@ -133,9 +140,15 @@ export const POST = async (req: NextRequest, rc: { params: Promise<Record<string
               responseBody,
             });
           } catch (recordErr) {
-            console.error('[openapi] recordIdempotency failed after business succeeded; keeping reservation in_progress to prevent double-write', {
-              apiKeyId, idempotencyKey, endpoint: `POST /v1/projects/${params.id}/data/import`, error: recordErr,
-            });
+            console.error(
+              '[openapi] recordIdempotency failed after business succeeded; keeping reservation in_progress to prevent double-write',
+              {
+                apiKeyId,
+                idempotencyKey,
+                endpoint: `POST /v1/projects/${params.id}/data/import`,
+                error: recordErr,
+              },
+            );
           }
         }
 

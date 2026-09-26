@@ -4,15 +4,15 @@
 
 'use client';
 
-import { KpiWidget } from './KpiWidget';
+import type { DashboardConfig, Widget, WidgetFilter } from '@/types/visualize';
+import { AggregationTableWidget } from './AggregationTableWidget';
 import { BarWidget } from './BarWidget';
+import { ComparisonTableWidget } from './ComparisonTableWidget';
+import { ContainerWidget } from './ContainerWidget';
+import { KpiWidget } from './KpiWidget';
 import { LineWidget } from './LineWidget';
 import { PieWidget } from './PieWidget';
 import { TableWidget } from './TableWidget';
-import { ComparisonTableWidget } from './ComparisonTableWidget';
-import { AggregationTableWidget } from './AggregationTableWidget';
-import { ContainerWidget } from './ContainerWidget';
-import type { Widget, WidgetFilter, DashboardConfig } from '@/types/visualize';
 
 interface WidgetRendererProps {
   widget: Widget;
@@ -39,10 +39,7 @@ export function WidgetRenderer({
   onConfigChange,
 }: WidgetRendererProps) {
   // 合并全局筛选 + 容器/外部筛选，统一作为 externalFilters 传给各 Widget
-  const mergedFilters: WidgetFilter[] = [
-    ...(globalFilters || []),
-    ...(externalFilters || []),
-  ];
+  const mergedFilters: WidgetFilter[] = [...(globalFilters || []), ...(externalFilters || [])];
 
   switch (widget.type) {
     case 'kpi':

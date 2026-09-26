@@ -7,14 +7,9 @@
 
 'use client';
 
-import { useState, useCallback, useRef, useEffect } from 'react';
-import { uploadFile, type UploadResult } from '@/lib/uploadClient';
-import {
-  detectFileCategory,
-  FILE_CATEGORIES,
-  type FileCategory,
-  type AttachmentItem,
-} from '@/lib/fileTypes';
+import { type AttachmentItem, FILE_CATEGORIES, type FileCategory, detectFileCategory } from '@/lib/fileTypes';
+import { type UploadResult, uploadFile } from '@/lib/uploadClient';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 // ============= 类型定义 =============
 
@@ -25,10 +20,10 @@ export interface FileState {
   size: number;
   type: string;
   category: FileCategory;
-  preview?: string;      // blob URL（仅图片/视频）
+  preview?: string; // blob URL（仅图片/视频）
   status: 'pending' | 'uploading' | 'success' | 'error';
-  progress: number;      // 0-100
-  url?: string;          // 上传后的远程 URL
+  progress: number; // 0-100
+  url?: string; // 上传后的远程 URL
   error?: string;
 }
 
@@ -52,15 +47,7 @@ export interface UseFileUploadOptions {
 // ============= Hook =============
 
 export function useFileUpload(options: UseFileUploadOptions = {}) {
-  const {
-    accept,
-    maxFiles = 20,
-    maxSize,
-    multiple = true,
-    projectId,
-    onSuccess,
-    onError,
-  } = options;
+  const { accept, maxFiles = 20, maxSize, multiple = true, projectId, onSuccess, onError } = options;
 
   const [files, setFiles] = useState<FileState[]>([]);
   const [isDragging, setIsDragging] = useState(false);
@@ -68,12 +55,12 @@ export function useFileUpload(options: UseFileUploadOptions = {}) {
   const dragCounterRef = useRef(0);
 
   // 是否有文件正在上传
-  const isUploading = files.some(f => f.status === 'uploading');
+  const isUploading = files.some((f) => f.status === 'uploading');
 
   // 清理 blob URLs
   useEffect(() => {
     return () => {
-      files.forEach(f => {
+      files.forEach((f) => {
         if (f.preview) URL.revokeObjectURL(f.preview);
       });
     };
@@ -86,144 +73,147 @@ export function useFileUpload(options: UseFileUploadOptions = {}) {
   /**
    * 验证单个文件
    */
-  const validateFile = useCallback((file: File): string | null => {
-    const category = detectFileCategory(file);
-    const config = FILE_CATEGORIES[category];
+  const validateFile = useCallback(
+    (file: File): string | null => {
+      const category = detectFileCategory(file);
+      const config = FILE_CATEGORIES[category];
 
-    // 大小校验
-    const limit = maxSize || config.maxSize;
-    if (file.size > limit) {
-      const limitMB = Math.round(limit / 1024 / 1024);
-      return `文件大小超过 ${limitMB}MB 限制`;
-    }
+      // 大小校验
+      const limit = maxSize || config.maxSize;
+      if (file.size > limit) {
+        const limitMB = Math.round(limit / 1024 / 1024);
+        return `文件大小超过 ${limitMB}MB 限制`;
+      }
 
-    // accept 校验
-    if (accept) {
-      const accepted = matchAccept(file, accept);
-      if (!accepted) return '不支持的文件类型';
-    }
+      // accept 校验
+      if (accept) {
+        const accepted = matchAccept(file, accept);
+        if (!accepted) return '不支持的文件类型';
+      }
 
-    return null;
-  }, [accept, maxSize]);
+      return null;
+    },
+    [accept, maxSize],
+  );
 
   /**
    * 上传单个文件
    */
-  const uploadSingleFile = useCallback(async (fileState: FileState) => {
-    setFiles(prev => prev.map(f =>
-      f.id === fileState.id ? { ...f, status: 'uploading' as const, progress: 0 } : f
-    ));
+  const uploadSingleFile = useCallback(
+    async (fileState: FileState) => {
+      setFiles((prev) =>
+        prev.map((f) => (f.id === fileState.id ? { ...f, status: 'uploading' as const, progress: 0 } : f)),
+      );
 
-    try {
-      const result: UploadResult = await uploadFile(fileState.file, {
-        projectId,
-        onProgress: (percent) => {
-          setFiles(prev => prev.map(f =>
-            f.id === fileState.id ? { ...f, progress: percent } : f
-          ));
-        },
-      });
+      try {
+        const result: UploadResult = await uploadFile(fileState.file, {
+          projectId,
+          onProgress: (percent) => {
+            setFiles((prev) => prev.map((f) => (f.id === fileState.id ? { ...f, progress: percent } : f)));
+          },
+        });
 
-      if (result.success && result.url) {
-        setFiles(prev => prev.map(f =>
-          f.id === fileState.id
-            ? { ...f, status: 'success' as const, progress: 100, url: result.url }
-            : f
-        ));
+        if (result.success && result.url) {
+          setFiles((prev) =>
+            prev.map((f) =>
+              f.id === fileState.id ? { ...f, status: 'success' as const, progress: 100, url: result.url } : f,
+            ),
+          );
 
-        const attachment: AttachmentItem = {
-          url: result.url,
-          key: result.key,
-          name: fileState.name,
-          size: fileState.size,
-          type: fileState.type,
-          uploadedAt: new Date().toISOString(),
-        };
-        onSuccess?.(attachment);
-      } else {
-        const errorMsg = result.error || '上传失败';
-        setFiles(prev => prev.map(f =>
-          f.id === fileState.id
-            ? { ...f, status: 'error' as const, error: errorMsg }
-            : f
-        ));
+          const attachment: AttachmentItem = {
+            url: result.url,
+            key: result.key,
+            name: fileState.name,
+            size: fileState.size,
+            type: fileState.type,
+            uploadedAt: new Date().toISOString(),
+          };
+          onSuccess?.(attachment);
+        } else {
+          const errorMsg = result.error || '上传失败';
+          setFiles((prev) =>
+            prev.map((f) => (f.id === fileState.id ? { ...f, status: 'error' as const, error: errorMsg } : f)),
+          );
+          onError?.(fileState.file, errorMsg);
+        }
+      } catch (err) {
+        const errorMsg = err instanceof Error ? err.message : '上传失败';
+        setFiles((prev) =>
+          prev.map((f) => (f.id === fileState.id ? { ...f, status: 'error' as const, error: errorMsg } : f)),
+        );
         onError?.(fileState.file, errorMsg);
       }
-    } catch (err) {
-      const errorMsg = err instanceof Error ? err.message : '上传失败';
-      setFiles(prev => prev.map(f =>
-        f.id === fileState.id
-          ? { ...f, status: 'error' as const, error: errorMsg }
-          : f
-      ));
-      onError?.(fileState.file, errorMsg);
-    }
-  }, [projectId, onSuccess, onError]);
+    },
+    [projectId, onSuccess, onError],
+  );
 
   /**
    * 添加文件并开始上传
    */
-  const addFiles = useCallback((fileList: FileList | File[]) => {
-    const incoming = Array.from(fileList);
-    if (incoming.length === 0) return;
+  const addFiles = useCallback(
+    (fileList: FileList | File[]) => {
+      const incoming = Array.from(fileList);
+      if (incoming.length === 0) return;
 
-    // 数量限制
-    const currentCount = files.filter(f => f.status !== 'error').length;
-    const available = Math.max(0, maxFiles - currentCount);
-    const toAdd = multiple ? incoming.slice(0, available) : [incoming[0]];
+      // 数量限制
+      const currentCount = files.filter((f) => f.status !== 'error').length;
+      const available = Math.max(0, maxFiles - currentCount);
+      const toAdd = multiple ? incoming.slice(0, available) : [incoming[0]];
 
-    const newStates: FileState[] = [];
+      const newStates: FileState[] = [];
 
-    for (const file of toAdd) {
-      const error = validateFile(file);
-      if (error) {
-        onError?.(file, error);
-        continue;
+      for (const file of toAdd) {
+        const error = validateFile(file);
+        if (error) {
+          onError?.(file, error);
+          continue;
+        }
+
+        const category = detectFileCategory(file);
+        const preview = category === 'image' || category === 'video' ? URL.createObjectURL(file) : undefined;
+
+        const state: FileState = {
+          id: genId(),
+          file,
+          name: file.name,
+          size: file.size,
+          type: file.type,
+          category,
+          preview,
+          status: 'pending',
+          progress: 0,
+        };
+
+        newStates.push(state);
       }
 
-      const category = detectFileCategory(file);
-      const preview = (category === 'image' || category === 'video')
-        ? URL.createObjectURL(file)
-        : undefined;
+      if (newStates.length === 0) return;
 
-      const state: FileState = {
-        id: genId(),
-        file,
-        name: file.name,
-        size: file.size,
-        type: file.type,
-        category,
-        preview,
-        status: 'pending',
-        progress: 0,
-      };
+      // 单文件模式：替换
+      if (!multiple) {
+        // 清理旧 preview
+        files.forEach((f) => {
+          if (f.preview) URL.revokeObjectURL(f.preview);
+        });
+        setFiles(newStates);
+      } else {
+        setFiles((prev) => [...prev, ...newStates]);
+      }
 
-      newStates.push(state);
-    }
-
-    if (newStates.length === 0) return;
-
-    // 单文件模式：替换
-    if (!multiple) {
-      // 清理旧 preview
-      files.forEach(f => { if (f.preview) URL.revokeObjectURL(f.preview); });
-      setFiles(newStates);
-    } else {
-      setFiles(prev => [...prev, ...newStates]);
-    }
-
-    // 逐个上传
-    newStates.forEach(s => uploadSingleFile(s));
-  }, [files, multiple, maxFiles, validateFile, uploadSingleFile, onError]);
+      // 逐个上传
+      newStates.forEach((s) => uploadSingleFile(s));
+    },
+    [files, multiple, maxFiles, validateFile, uploadSingleFile, onError],
+  );
 
   /**
    * 移除文件
    */
   const removeFile = useCallback((id: string) => {
-    setFiles(prev => {
-      const target = prev.find(f => f.id === id);
+    setFiles((prev) => {
+      const target = prev.find((f) => f.id === id);
       if (target?.preview) URL.revokeObjectURL(target.preview);
-      return prev.filter(f => f.id !== id);
+      return prev.filter((f) => f.id !== id);
     });
   }, []);
 
@@ -231,56 +221,64 @@ export function useFileUpload(options: UseFileUploadOptions = {}) {
    * 清空所有文件
    */
   const clearFiles = useCallback(() => {
-    files.forEach(f => { if (f.preview) URL.revokeObjectURL(f.preview); });
+    files.forEach((f) => {
+      if (f.preview) URL.revokeObjectURL(f.preview);
+    });
     setFiles([]);
   }, [files]);
 
   // ============= 拖放 =============
 
-  const getRootProps = useCallback((): React.HTMLAttributes<HTMLDivElement> => ({
-    onDragEnter: (e: React.DragEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-      dragCounterRef.current++;
-      if (e.dataTransfer.items.length > 0) {
-        setIsDragging(true);
-      }
-    },
-    onDragOver: (e: React.DragEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-    },
-    onDragLeave: (e: React.DragEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-      dragCounterRef.current--;
-      if (dragCounterRef.current === 0) {
+  const getRootProps = useCallback(
+    (): React.HTMLAttributes<HTMLDivElement> => ({
+      onDragEnter: (e: React.DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dragCounterRef.current++;
+        if (e.dataTransfer.items.length > 0) {
+          setIsDragging(true);
+        }
+      },
+      onDragOver: (e: React.DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+      },
+      onDragLeave: (e: React.DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dragCounterRef.current--;
+        if (dragCounterRef.current === 0) {
+          setIsDragging(false);
+        }
+      },
+      onDrop: (e: React.DragEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dragCounterRef.current = 0;
         setIsDragging(false);
-      }
-    },
-    onDrop: (e: React.DragEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-      dragCounterRef.current = 0;
-      setIsDragging(false);
-      if (e.dataTransfer.files.length > 0) {
-        addFiles(e.dataTransfer.files);
-      }
-    },
-  }), [addFiles]);
+        if (e.dataTransfer.files.length > 0) {
+          addFiles(e.dataTransfer.files);
+        }
+      },
+    }),
+    [addFiles],
+  );
 
-  const getInputProps = useCallback((): React.InputHTMLAttributes<HTMLInputElement> => ({
-    type: 'file',
-    accept: accept || undefined,
-    multiple,
-    className: 'hidden',
-    onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
-      if (e.target.files && e.target.files.length > 0) {
-        addFiles(e.target.files);
-      }
-      e.target.value = '';
-    },
-  }), [accept, multiple, addFiles]);
+  const getInputProps = useCallback(
+    (): React.InputHTMLAttributes<HTMLInputElement> => ({
+      type: 'file',
+      accept: accept || undefined,
+      multiple,
+      className: 'hidden',
+      onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+        if (e.target.files && e.target.files.length > 0) {
+          addFiles(e.target.files);
+        }
+        e.target.value = '';
+      },
+    }),
+    [accept, multiple, addFiles],
+  );
 
   /**
    * 打开文件选择对话框
@@ -292,23 +290,26 @@ export function useFileUpload(options: UseFileUploadOptions = {}) {
   /**
    * 处理粘贴事件（返回 handler，由调用方注册）
    */
-  const handlePaste = useCallback((e: ClipboardEvent) => {
-    const items = e.clipboardData?.items;
-    if (!items) return;
+  const handlePaste = useCallback(
+    (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
 
-    const pastedFiles: File[] = [];
-    for (const item of items) {
-      if (item.kind === 'file') {
-        const file = item.getAsFile();
-        if (file) pastedFiles.push(file);
+      const pastedFiles: File[] = [];
+      for (const item of items) {
+        if (item.kind === 'file') {
+          const file = item.getAsFile();
+          if (file) pastedFiles.push(file);
+        }
       }
-    }
 
-    if (pastedFiles.length > 0) {
-      e.preventDefault();
-      addFiles(pastedFiles);
-    }
-  }, [addFiles]);
+      if (pastedFiles.length > 0) {
+        e.preventDefault();
+        addFiles(pastedFiles);
+      }
+    },
+    [addFiles],
+  );
 
   return {
     files,
@@ -331,10 +332,10 @@ export function useFileUpload(options: UseFileUploadOptions = {}) {
 
 /** 检查文件是否匹配 accept 字符串 */
 function matchAccept(file: File, accept: string): boolean {
-  const tokens = accept.split(',').map(t => t.trim().toLowerCase());
+  const tokens = accept.split(',').map((t) => t.trim().toLowerCase());
   const ext = '.' + (file.name.split('.').pop()?.toLowerCase() || '');
 
-  return tokens.some(token => {
+  return tokens.some((token) => {
     if (token.startsWith('.')) {
       return ext === token;
     }
