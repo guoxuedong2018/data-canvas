@@ -1,0 +1,24 @@
+{
+  "rules": [
+    "no-collab-manager-in-ui",
+    "no-transport-in-ui",
+    "no-interval-in-ui"
+  ],
+  "violations": {
+    "no-collab-manager-in-ui src/app/[projectId]/page.tsx": 1,
+    "no-collab-manager-in-ui src/app/page.tsx": 1,
+    "no-collab-manager-in-ui src/components/AuthDialog.tsx": 1,
+    "no-interval-in-ui src/components/AuthDialog.tsx": 1,
+    "no-collab-manager-in-ui src/components/CanvasView.tsx": 1,
+    "no-collab-manager-in-ui src/components/CollaboratorsPanel.tsx": 1,
+    "no-collab-manager-in-ui src/components/OfflineIndicator.tsx": 1,
+    "no-interval-in-ui src/components/TableViewV2/editors/withCellLock.tsx": 1,
+    "no-collab-manager-in-ui src/components/TableViewV2/hooks/useCollaboration.tsx": 1,
+    "no-interval-in-ui src/components/UndoRedoButtons.tsx": 1,
+    "no-collab-manager-in-ui src/components/UserMenu.tsx": 1,
+    "no-collab-manager-in-ui src/components/UserSettingsDialog.tsx": 1,
+    "no-interval-in-ui src/components/python/AiChatPanel.tsx": 1,
+    "no-collab-manager-in-ui src/components/widgets/useReviewLock.tsx": 1
+  },
+  "updatedAt": "2026-09-26T13:57:09.679Z"
+}

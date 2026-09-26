@@ -66,6 +66,30 @@
       "timeoutMs": 120000
     },
     {
+      "id": "biome-ratchet",
+      "command": "node scripts/gates/biome-ratchet.mjs",
+      "criteria": [
+        "T1"
+      ],
+      "timeoutMs": 300000
+    },
+    {
+      "id": "size-ratchet",
+      "command": "node scripts/gates/size-ratchet.mjs",
+      "criteria": [
+        "T2"
+      ],
+      "timeoutMs": 120000
+    },
+    {
+      "id": "arch-boundaries",
+      "command": "node scripts/gates/arch-boundaries.mjs",
+      "criteria": [
+        "T3"
+      ],
+      "timeoutMs": 120000
+    },
+    {
       "id": "unit-tests",
       "command": "./node_modules/.bin/vitest run",
       "criteria": [
