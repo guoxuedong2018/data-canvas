@@ -13,8 +13,8 @@
  * 该模式确保 (check, execute, record) 整体原子：唯一索引在并发场景下只放一个请求进入业务。
  */
 import { createHash } from 'crypto';
-import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { Prisma } from '@prisma/client';
 import { OpenApiError } from '../errors';
 
 const TTL_HOURS = 24;
@@ -82,10 +82,7 @@ export async function checkIdempotency(opts: {
     });
     return { hit: false, reservationId: reservation.id }; // 拿到锁
   } catch (e) {
-    if (
-      !(e instanceof Prisma.PrismaClientKnownRequestError) ||
-      e.code !== 'P2002'
-    ) {
+    if (!(e instanceof Prisma.PrismaClientKnownRequestError) || e.code !== 'P2002') {
       throw e;
     }
     // 唯一索引冲突 → 已有记录，进入读取分支

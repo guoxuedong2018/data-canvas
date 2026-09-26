@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 /**
  * OpenAPI — 导入内存保护
  *
@@ -10,11 +11,10 @@
  * 的也是 rss。实测分配 600MB Buffer 后 heapUsed/limit 仍为 0.1%，而 rss 已达 431MB。
  */
 import os from 'node:os';
-import fs from 'node:fs';
-import { OpenApiError } from '../errors';
 import { getLogger } from '@/lib/log/app-logger';
+import { OpenApiError } from '../errors';
 
-const MEMORY_PRESSURE_RATIO = 0.80;
+const MEMORY_PRESSURE_RATIO = 0.8;
 const RETRY_AFTER_SECONDS = 10;
 
 /**

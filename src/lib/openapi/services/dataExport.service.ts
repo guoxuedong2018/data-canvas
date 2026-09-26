@@ -1,3 +1,4 @@
+import { filterRows } from '@/lib/filterRules';
 /**
  * OpenAPI Service — 数据导出
  *
@@ -5,7 +6,6 @@
  * XLSX 使用 exceljs streaming writer 避免 OOM。
  */
 import { prisma } from '@/lib/prisma';
-import { filterRows } from '@/lib/filterRules';
 import type { WidgetFilter } from '@/types/visualize';
 import { OpenApiError } from '../errors';
 
@@ -14,8 +14,8 @@ export type ExportFormat = 'csv' | 'json' | 'jsonl' | 'xlsx';
 interface ExportOptions {
   projectId: string;
   format: ExportFormat;
-  filter?: string;         // JSON 序列化的 WidgetFilter[]
-  fields?: string;         // 逗号分隔的字段名
+  filter?: string; // JSON 序列化的 WidgetFilter[]
+  fields?: string; // 逗号分隔的字段名
 }
 
 interface FieldRow {
@@ -57,7 +57,12 @@ async function loadProjectData(opts: ExportOptions) {
   // 过滤字段
   let selectedFields = allFields;
   if (opts.fields) {
-    const wanted = new Set(opts.fields.split(',').map((s) => s.trim()).filter(Boolean));
+    const wanted = new Set(
+      opts.fields
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    );
     selectedFields = allFields.filter((f) => wanted.has(f.name));
   }
 
@@ -194,9 +199,13 @@ export async function exportToXlsx(opts: ExportOptions): Promise<Response> {
 
 export async function exportData(opts: ExportOptions): Promise<Response> {
   switch (opts.format) {
-    case 'json':   return exportToJson(opts);
-    case 'jsonl':  return exportToJsonl(opts);
-    case 'csv':    return exportToCsv(opts);
-    case 'xlsx':   return exportToXlsx(opts);
+    case 'json':
+      return exportToJson(opts);
+    case 'jsonl':
+      return exportToJsonl(opts);
+    case 'csv':
+      return exportToCsv(opts);
+    case 'xlsx':
+      return exportToXlsx(opts);
   }
 }

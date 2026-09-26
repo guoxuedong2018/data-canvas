@@ -1,13 +1,13 @@
 'use client';
 
-import { useState } from 'react';
-import { RefreshCw, FileCode } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { WidgetCard, WidgetContent, WidgetHeader } from '@/components/ui/WidgetPrimitives';
+import { Button } from '@/components/ui/button';
+import { FileCode, RefreshCw } from 'lucide-react';
+import { useState } from 'react';
 
 interface HtmlWidgetProps {
   fieldName: string;
-  value: string;        // HTML 源码
+  value: string; // HTML 源码
   onChange: (value: string) => void;
   disabled?: boolean;
 }
@@ -24,7 +24,7 @@ export function HtmlWidget({ fieldName, value }: HtmlWidgetProps) {
             variant="ghost"
             size="sm"
             className="h-7 w-7 p-0"
-            onClick={() => setRefreshKey(k => k + 1)}
+            onClick={() => setRefreshKey((k) => k + 1)}
             title="刷新"
             disabled={!value}
           >

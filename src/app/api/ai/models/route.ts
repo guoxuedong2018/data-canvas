@@ -1,14 +1,14 @@
-import { NextResponse } from 'next/server'
+import { NextResponse } from 'next/server';
 
 export interface AIModelOption {
-  value: string
-  label: string
-  description: string
+  value: string;
+  label: string;
+  description: string;
 }
 
 export interface AIConfig {
-  default: string
-  models: AIModelOption[]
+  default: string;
+  models: AIModelOption[];
 }
 
 /**
@@ -18,22 +18,22 @@ export interface AIConfig {
  * 列表中第一个模型为默认模型
  */
 export function parseAIConfig(): AIConfig {
-  const raw = process.env.AI_MODELS || ''
+  const raw = process.env.AI_MODELS || '';
 
   const models: AIModelOption[] = raw
     .split(',')
-    .map(s => s.trim())
+    .map((s) => s.trim())
     .filter(Boolean)
-    .map(s => {
-      const [value = '', label = '', description = ''] = s.split(':')
-      return { value: value.trim(), label: label.trim(), description: description.trim() }
+    .map((s) => {
+      const [value = '', label = '', description = ''] = s.split(':');
+      return { value: value.trim(), label: label.trim(), description: description.trim() };
     })
-    .filter(m => m.value)
+    .filter((m) => m.value);
 
-  return { default: models[0]?.value || '', models }
+  return { default: models[0]?.value || '', models };
 }
 
 export async function GET() {
-  const config = parseAIConfig()
-  return NextResponse.json(config)
+  const config = parseAIConfig();
+  return NextResponse.json(config);
 }

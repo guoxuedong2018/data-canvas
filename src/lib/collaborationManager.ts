@@ -48,7 +48,7 @@ export interface LockRequestResult {
  * 获取 WebSocket URL
  * 优先使用环境变量，否则根据当前页面协议自动推断
  * http -> ws, https -> wss
- * 
+ *
  * 支持两种模式：
  * 1. 独立 WS 服务：ws://host:3001 或 wss://ws.domain.com
  * 2. 合并模式：wss://domain.com/ws (与 Next.js 同端口)
@@ -58,16 +58,16 @@ function getWebSocketUrl(): string {
   if (process.env.NEXT_PUBLIC_WS_URL) {
     return process.env.NEXT_PUBLIC_WS_URL;
   }
-  
+
   // 服务端渲染时使用默认值
   if (typeof window === 'undefined') {
     return 'ws://localhost:3001';
   }
-  
+
   // 客户端根据页面协议自动选择 ws/wss
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   const host = window.location.hostname;
-  
+
   // HTTPS 环境下，默认使用合并模式 (同端口 /ws 路径)
   // 这样可以避免 WSS 证书问题
   if (window.location.protocol === 'https:') {
@@ -75,7 +75,7 @@ function getWebSocketUrl(): string {
     const port = window.location.port ? `:${window.location.port}` : '';
     return `${protocol}//${host}${port}/ws`;
   }
-  
+
   // HTTP 环境下，使用独立端口
   const port = process.env.NEXT_PUBLIC_WS_PORT || '3001';
   return `${protocol}//${host}:${port}`;
@@ -125,7 +125,16 @@ const MESSAGE_TIMEOUT = 5000; // 消息确认超时时间
 const TOKEN_REFRESH_INTERVAL = 60 * 60 * 1000; // 1小时 - Token 有效期24小时，每小时刷新一次确保活跃
 const DEBUG = process.env.NODE_ENV === 'development'; // 开发环境打印调试日志
 // 依赖项目房间的消息：服务端在 join 成功前会直接丢弃它们
-const ROOM_MESSAGE_TYPES = ['cell-focus', 'cell-blur', 'cell-update', 'row-update', 'project-update', 'cell-lock-request', 'cell-lock-release', 'cell-typing'];
+const ROOM_MESSAGE_TYPES = [
+  'cell-focus',
+  'cell-blur',
+  'cell-update',
+  'row-update',
+  'project-update',
+  'cell-lock-request',
+  'cell-lock-release',
+  'cell-typing',
+];
 
 type MessageHandler = (type: string, payload: Record<string, unknown>) => void;
 
@@ -164,7 +173,7 @@ export class CollaborationManager {
   private joinRetried = false; // 令牌被拒后只重试一次
   private joinRetryTimer: NodeJS.Timeout | null = null; // 项目令牌获取失败后的退避重试
   private joinFetchFailures = 0;
-  
+
   // 单元格锁定相关
   private pendingLockCallbacks: Map<string, (result: CellLockResult) => void> = new Map();
   private cellLockListeners: Array<(state: CellLockState) => void> = []; // 锁定状态变化监听器
@@ -181,7 +190,9 @@ export class CollaborationManager {
 
   // Typing 状态相关
   private typingStates: Map<string, { userId: string; userName: string; timestamp: number }> = new Map();
-  private typingListeners: Array<(states: Map<string, { userId: string; userName: string; timestamp: number }>) => void> = [];
+  private typingListeners: Array<
+    (states: Map<string, { userId: string; userName: string; timestamp: number }>) => void
+  > = [];
   private typingCleanupTimer: NodeJS.Timeout | null = null;
 
   // 连接 WebSocket
@@ -252,12 +263,14 @@ export class CollaborationManager {
 
       this.ws.onclose = (event) => {
         // 打印断开原因
-        console.log(`[WS] ❌ Disconnected, code: ${event.code}, reason: ${event.reason || 'none'}, wasClean: ${event.wasClean}`);
+        console.log(
+          `[WS] ❌ Disconnected, code: ${event.code}, reason: ${event.reason || 'none'}, wasClean: ${event.wasClean}`,
+        );
         this.isConnecting = false;
         this.joinedProjectId = null;
         this.setConnectionState('disconnected');
         this.stopHeartbeat();
-        
+
         // 如果是认证失败（1008），等待 Token 刷新后重连
         if (event.code === 1008) {
           console.warn('[WS] Authentication failed (1008), waiting for token refresh');
@@ -270,7 +283,7 @@ export class CollaborationManager {
           }, 2000);
           return;
         }
-        
+
         this.scheduleReconnect();
       };
 
@@ -297,7 +310,15 @@ export class CollaborationManager {
       // WebSocket 未就绪时，关键消息加入队列避免丢失
       // join 不入队：它携带的项目令牌有效期很短，连接建立后 onopen 会重新 join
       // 锁请求与释放也要入队：丢掉的锁请求 5 秒后超时，会被编辑器当作"他人正在编辑"而关闭，输入的内容随之丢失
-      const queueableTypes = ['cell-focus', 'cell-blur', 'cell-update', 'row-update', 'project-update', 'cell-lock-request', 'cell-lock-release'];
+      const queueableTypes = [
+        'cell-focus',
+        'cell-blur',
+        'cell-update',
+        'row-update',
+        'project-update',
+        'cell-lock-request',
+        'cell-lock-release',
+      ];
       if (queueableTypes.includes(type)) {
         this.pendingQueue.push({ type, payload, projectId: this.currentProjectId });
         if (DEBUG) console.log(`[WS] ⏳ 消息入队 (${type})，队列长度: ${this.pendingQueue.length}`);
@@ -311,7 +332,10 @@ export class CollaborationManager {
   private flushPendingQueue(): void {
     if (this.pendingQueue.length === 0) return;
     const queue = this.pendingQueue.filter((m) => m.projectId !== null && m.projectId === this.joinedProjectId);
-    if (DEBUG) console.log(`[WS] 📤 发送队列中的 ${queue.length} 条消息，丢弃其他项目的 ${this.pendingQueue.length - queue.length} 条`);
+    if (DEBUG)
+      console.log(
+        `[WS] 📤 发送队列中的 ${queue.length} 条消息，丢弃其他项目的 ${this.pendingQueue.length - queue.length} 条`,
+      );
     this.pendingQueue = [];
     queue.forEach(({ type, payload }) => {
       this.send(type, payload);
@@ -334,7 +358,7 @@ export class CollaborationManager {
         timestamp: Date.now(),
         retries: 0,
         resolve,
-        reject
+        reject,
       };
 
       this.pendingMessages.set(messageId, message);
@@ -408,18 +432,18 @@ export class CollaborationManager {
   // 设置连接状态
   private setConnectionState(state: 'disconnected' | 'connecting' | 'connected'): void {
     this.connectionState = state;
-    this.connectionStateListeners.forEach(listener => listener(state));
+    this.connectionStateListeners.forEach((listener) => listener(state));
   }
 
   // 处理收到的消息
   private handleMessage(message: { type: string; payload?: Record<string, unknown> }): void {
     const { type, payload } = message;
-    
+
     // 调试日志
     if (DEBUG && type !== 'heartbeat-ack') {
       console.log(`[WS] 📥 ${type}`, payload);
     }
-    
+
     // 确保 payload 存在
     if (!payload) {
       // 对于某些消息类型，payload 可能不存在
@@ -444,7 +468,11 @@ export class CollaborationManager {
     switch (type) {
       case 'users-update': {
         const users = payload.users as ActiveUser[];
-        if (DEBUG) console.log(`[WS] 👥 users-update: ${users.length} 用户在线`, users.map(u => u.userName));
+        if (DEBUG)
+          console.log(
+            `[WS] 👥 users-update: ${users.length} 用户在线`,
+            users.map((u) => u.userName),
+          );
         this.cachedUsers = users;
         this.notifyListeners();
         break;
@@ -484,24 +512,24 @@ export class CollaborationManager {
           reason?: string;
         };
         const key = `${rowId}:${fieldId}`;
-        
+
         // 先检查 pendingLockCallbacks（requestCellLock 使用）
         const callback = this.pendingLockCallbacks.get(key);
         if (callback) {
           this.pendingLockCallbacks.delete(key);
-          callback({ 
-            success: granted, 
-            holder: lock ? { id: lock.userId, name: lock.userName } : undefined 
+          callback({
+            success: granted,
+            holder: lock ? { id: lock.userId, name: lock.userName } : undefined,
           });
         }
-        
+
         // 再检查 pendingLockRequests（兼容旧逻辑）
         const pending = this.pendingLockRequests.get(key);
         if (pending) {
           this.pendingLockRequests.delete(key);
           pending.resolve({ granted, lock, reason });
         }
-        
+
         // 更新本地锁缓存
         if (granted && lock) {
           this.cellLocks.set(key, lock);
@@ -516,7 +544,7 @@ export class CollaborationManager {
           const key = `${lock.rowId}:${lock.fieldId}`;
           this.cellLocks.set(key, lock);
           // 通知锁状态监听器
-          this.lockListeners.forEach(listener => listener('acquired', lock));
+          this.lockListeners.forEach((listener) => listener('acquired', lock));
         }
         break;
       }
@@ -528,7 +556,16 @@ export class CollaborationManager {
         const lock = this.cellLocks.get(key);
         this.cellLocks.delete(key);
         // 通知锁状态监听器
-        this.lockListeners.forEach(listener => listener('released', { rowId, fieldId, userId: lock?.userId || '', userName: lock?.userName || '', lockedAt: 0, expiresAt: 0 }));
+        this.lockListeners.forEach((listener) =>
+          listener('released', {
+            rowId,
+            fieldId,
+            userId: lock?.userId || '',
+            userName: lock?.userName || '',
+            lockedAt: 0,
+            expiresAt: 0,
+          }),
+        );
         break;
       }
 
@@ -556,7 +593,7 @@ export class CollaborationManager {
       case 'row-update':
       case 'project-update': {
         // 通知消息处理器
-        this.messageHandlers.forEach(handler => handler(type, payload));
+        this.messageHandlers.forEach((handler) => handler(type, payload));
         // 同时通过本地 BroadcastChannel 通知其他标签页
         if (this.localChannel) {
           this.localChannel.postMessage({ type, payload });
@@ -568,7 +605,7 @@ export class CollaborationManager {
         // 批量消息处理：服务端将多条消息合并发送
         const messages = payload.messages as Array<{ type: string; payload: Record<string, unknown> }>;
         if (Array.isArray(messages)) {
-          messages.forEach(msg => {
+          messages.forEach((msg) => {
             // 递归处理每条消息
             this.handleMessage({ type: msg.type, payload: msg.payload });
           });
@@ -623,12 +660,12 @@ export class CollaborationManager {
   private scheduleReconnect(): void {
     if (this.reconnectTimer) return;
     if (!this.currentUserId) return; // 用户已退出，不重连
-    
+
     // 检查重连次数
     if (this.reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
       // 使用 warn 而非 error，因为这是预期的行为（服务器可能未运行）
       console.warn('WebSocket: Max reconnect attempts reached. Collaboration features disabled.');
-      this.connectionStateListeners.forEach(listener => listener('failed'));
+      this.connectionStateListeners.forEach((listener) => listener('failed'));
       // 60秒后重置重连计数，允许用户操作后再次尝试
       setTimeout(() => {
         this.reconnectAttempts = 0;
@@ -641,7 +678,9 @@ export class CollaborationManager {
     const delay = Math.min(RECONNECT_DELAY * Math.pow(2, this.reconnectAttempts - 1), 30000);
     if (this.reconnectAttempts <= 3) {
       // 只在前几次重连时打印日志，避免日志刷屏
-      console.log(`WebSocket: Reconnecting (${this.reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS}) in ${delay/1000}s...`);
+      console.log(
+        `WebSocket: Reconnecting (${this.reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS}) in ${delay / 1000}s...`,
+      );
     }
 
     this.reconnectTimer = setTimeout(() => {
@@ -653,10 +692,10 @@ export class CollaborationManager {
   // 开始会话（用户上线）
   startSession(userId: string, userName: string, userAvatar?: string, projectId?: string): void {
     if (DEBUG) console.log(`[WS] 🚀 startSession: user=${userName}, project=${projectId || 'none'}`);
-    
+
     const hadProject = !!this.currentProjectId;
     const projectChanged = projectId && this.currentProjectId !== projectId;
-    
+
     this.currentUserId = userId;
     this.currentUserName = userName;
     this.currentUserAvatar = userAvatar;
@@ -664,7 +703,7 @@ export class CollaborationManager {
 
     // 连接 WebSocket
     this.connect();
-    
+
     // 如果连接已就绪且项目变化了，立即发送 join
     if (this.ws && this.ws.readyState === WebSocket.OPEN && projectId) {
       if (projectChanged || !hadProject) {
@@ -680,7 +719,7 @@ export class CollaborationManager {
       this.localChannel = new BroadcastChannel(LOCAL_CHANNEL_KEY);
       this.localChannel.onmessage = (event) => {
         if (event?.data?.type && event.data.payload) {
-          this.messageHandlers.forEach(handler => handler(event.data.type, event.data.payload));
+          this.messageHandlers.forEach((handler) => handler(event.data.type, event.data.payload));
         }
       };
     } catch {
@@ -703,7 +742,7 @@ export class CollaborationManager {
   // 切换项目
   switchProject(projectId: string): void {
     if (DEBUG) console.log(`[WS] 🔄 switchProject: ${this.currentProjectId} -> ${projectId}`);
-    
+
     // 如果是同一个项目，检查是否已经有用户列表
     if (this.currentProjectId === projectId) {
       // 如果用户列表为空，可能之前 join 失败了，重新发送
@@ -771,7 +810,9 @@ export class CollaborationManager {
     }
 
     if (this.localChannel) {
-      try { this.localChannel.close(); } catch {}
+      try {
+        this.localChannel.close();
+      } catch {}
       this.localChannel = null;
     }
 
@@ -832,7 +873,7 @@ export class CollaborationManager {
     // 立即通知当前状态
     callback(this.connectionState);
     return () => {
-      this.connectionStateListeners = this.connectionStateListeners.filter(l => l !== callback);
+      this.connectionStateListeners = this.connectionStateListeners.filter((l) => l !== callback);
     };
   }
 
@@ -849,12 +890,12 @@ export class CollaborationManager {
   // 启动 Token 自动刷新（主动定时刷新）
   private startTokenRefresh(): void {
     this.stopTokenRefresh();
-    
+
     // 每 1 小时检查一次（Token 有效期 24 小时）
     this.tokenRefreshTimer = setInterval(() => {
       this.checkAndRefreshToken();
     }, TOKEN_REFRESH_INTERVAL);
-    
+
     console.log('[WS] 🔄 Token auto-refresh started (interval: 60min)');
   }
 
@@ -889,7 +930,7 @@ export class CollaborationManager {
       const response = await fetch('/api/auth/refresh', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken })
+        body: JSON.stringify({ refreshToken }),
       });
 
       if (response.ok) {
@@ -898,7 +939,7 @@ export class CollaborationManager {
           // ⭐ 关键：将新 Token 存入 localStorage
           localStorage.setItem('data_canvas_token', data.accessToken);
           console.log('[WS] ✅ Token 已刷新并保存');
-          
+
           // 如果当前连接正常，重连以使用新 Token
           if (this.ws?.readyState === WebSocket.OPEN) {
             this.reconnect();
@@ -910,7 +951,7 @@ export class CollaborationManager {
       } else {
         const errorData = await response.json().catch(() => ({}));
         console.warn('[WS] ⚠️ Token 刷新失败:', response.status, errorData.error || '');
-        
+
         // 如果是 401，说明 Refresh Token 也过期了，需要重新登录
         if (response.status === 401) {
           console.error('[WS] ❌ Refresh Token 已过期，需要重新登录');
@@ -965,9 +1006,9 @@ export class CollaborationManager {
       if (document.visibilityState === 'visible') {
         const now = Date.now();
         const hiddenDuration = now - this.lastVisibleTime;
-        
+
         console.log(`[WS] 📢 页面重新激活，隐藏时长: ${Math.round(hiddenDuration / 1000)}s`);
-        
+
         // 如果隐藏超过 1 分钟，检查连接状态
         if (hiddenDuration > 60 * 1000) {
           // 无论连接状态如何，都先刷新 Token
@@ -984,7 +1025,7 @@ export class CollaborationManager {
           console.log('[WS] 🔄 短时间隐藏后断开，尝试重连...');
           this.connect();
         }
-        
+
         this.lastVisibleTime = now;
       } else {
         // 页面隐藏时记录时间
@@ -1008,9 +1049,7 @@ export class CollaborationManager {
   // 检查单元格是否被其他用户编辑
   isCellBeingEdited(rowId: string, fieldId: string): { isEditing: boolean; user?: ActiveUser } {
     const otherUser = this.cachedUsers.find(
-      u => u.userId !== this.currentUserId &&
-      u.currentCell?.rowId === rowId &&
-      u.currentCell?.fieldId === fieldId
+      (u) => u.userId !== this.currentUserId && u.currentCell?.rowId === rowId && u.currentCell?.fieldId === fieldId,
     );
     return {
       isEditing: !!otherUser,
@@ -1028,7 +1067,7 @@ export class CollaborationManager {
 
     // 返回取消订阅函数
     return () => {
-      this.listeners = this.listeners.filter(l => l !== callback);
+      this.listeners = this.listeners.filter((l) => l !== callback);
     };
   }
 
@@ -1036,18 +1075,18 @@ export class CollaborationManager {
   onMessage(handler: MessageHandler): () => void {
     this.messageHandlers.push(handler);
     return () => {
-      this.messageHandlers = this.messageHandlers.filter(h => h !== handler);
+      this.messageHandlers = this.messageHandlers.filter((h) => h !== handler);
     };
   }
 
   // 通知所有监听器
   private notifyListeners(): void {
-    this.listeners.forEach(listener => listener(this.cachedUsers));
+    this.listeners.forEach((listener) => listener(this.cachedUsers));
   }
 
   // 获取其他活跃用户（不包括当前用户）
   getOtherActiveUsers(): ActiveUser[] {
-    return this.cachedUsers.filter(u => u.userId !== this.currentUserId);
+    return this.cachedUsers.filter((u) => u.userId !== this.currentUserId);
   }
 
   // 获取所有活跃用户（静态方法，用于兼容旧代码）
@@ -1071,17 +1110,23 @@ export class CollaborationManager {
 
       // 检查 WebSocket 状态
       const wsState = this.ws?.readyState;
-      const wsStateStr = wsState === WebSocket.OPEN ? 'OPEN' : 
-                         wsState === WebSocket.CONNECTING ? 'CONNECTING' :
-                         wsState === WebSocket.CLOSING ? 'CLOSING' :
-                         wsState === WebSocket.CLOSED ? 'CLOSED' : 'NONE';
+      const wsStateStr =
+        wsState === WebSocket.OPEN
+          ? 'OPEN'
+          : wsState === WebSocket.CONNECTING
+            ? 'CONNECTING'
+            : wsState === WebSocket.CLOSING
+              ? 'CLOSING'
+              : wsState === WebSocket.CLOSED
+                ? 'CLOSED'
+                : 'NONE';
       console.log(`[Lock] 请求锁: ${rowId}:${fieldId}, WS状态: ${wsStateStr}`);
 
       const lockKey = `${rowId}:${fieldId}`;
-      
+
       // 设置回调
       this.pendingLockCallbacks.set(lockKey, resolve);
-      
+
       // 发送锁定请求
       this.send('cell-lock-request', {
         projectId: this.currentProjectId,
@@ -1124,7 +1169,7 @@ export class CollaborationManager {
   onCellLockChange(callback: (state: CellLockState) => void): () => void {
     this.cellLockListeners.push(callback);
     return () => {
-      this.cellLockListeners = this.cellLockListeners.filter(l => l !== callback);
+      this.cellLockListeners = this.cellLockListeners.filter((l) => l !== callback);
     };
   }
 
@@ -1132,20 +1177,22 @@ export class CollaborationManager {
    * 通知单元格锁定状态变化
    */
   private notifyCellLockListeners(state: CellLockState): void {
-    this.cellLockListeners.forEach(listener => listener(state));
+    this.cellLockListeners.forEach((listener) => listener(state));
   }
 
   /**
    * 订阅 typing 状态变化
    */
-  onTypingChange(callback: (states: Map<string, { userId: string; userName: string; timestamp: number }>) => void): () => void {
+  onTypingChange(
+    callback: (states: Map<string, { userId: string; userName: string; timestamp: number }>) => void,
+  ): () => void {
     this.typingListeners.push(callback);
     // 立即通知当前状态
     callback(this.typingStates);
     // 启动清理定时器
     this.startTypingCleanup();
     return () => {
-      this.typingListeners = this.typingListeners.filter(l => l !== callback);
+      this.typingListeners = this.typingListeners.filter((l) => l !== callback);
     };
   }
 
@@ -1165,7 +1212,7 @@ export class CollaborationManager {
    * 通知 typing 监听器
    */
   private notifyTypingListeners(): void {
-    this.typingListeners.forEach(listener => listener(this.typingStates));
+    this.typingListeners.forEach((listener) => listener(this.typingStates));
   }
 
   /**

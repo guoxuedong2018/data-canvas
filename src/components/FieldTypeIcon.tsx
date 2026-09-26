@@ -2,30 +2,30 @@
 
 /**
  * 字段类型图标组件
- * 
+ *
  * 统一的字段类型图标映射，使用 lucide-react 图标
  * 用于 FieldConfigPanel、AddFieldDialog、TableView 表头等
  */
 
+import type { FieldType } from '@/types';
 import {
-  Type,
-  Link,
+  Braces,
+  CheckSquare,
+  CircleDot,
+  FileCode,
+  FileText,
+  Globe,
+  Hash,
   Image,
   Images,
-  Video,
-  Music,
-  Globe,
-  FileText,
-  Braces,
-  CircleDot,
-  CheckSquare,
-  Hash,
-  User,
-  FileCode,
-  Paperclip,
+  Link,
   MousePointerClick,
+  Music,
+  Paperclip,
+  Type,
+  User,
+  Video,
 } from 'lucide-react';
-import type { FieldType } from '@/types';
 
 // 图标大小类型
 type IconSize = 'sm' | 'md' | 'lg';
@@ -49,7 +49,7 @@ interface FieldTypeIconProps {
 export function FieldTypeIcon({ type, size = 'md', className = '' }: FieldTypeIconProps) {
   const sizeClass = iconSizeMap[size];
   const baseClass = `${sizeClass} ${className}`.trim();
-  
+
   switch (type) {
     // 展示类
     case 'text':
@@ -129,15 +129,9 @@ export const inputFieldTypes: FieldTypeOption[] = [
 /**
  * 动作类字段类型（触发工作流等）
  */
-export const actionFieldTypes: FieldTypeOption[] = [
-  { value: 'button', label: 'Button（工作流）' },
-];
+export const actionFieldTypes: FieldTypeOption[] = [{ value: 'button', label: 'Button（工作流）' }];
 
 /**
  * 所有字段类型
  */
-export const allFieldTypes: FieldTypeOption[] = [
-  ...displayFieldTypes,
-  ...inputFieldTypes,
-  ...actionFieldTypes,
-];
+export const allFieldTypes: FieldTypeOption[] = [...displayFieldTypes, ...inputFieldTypes, ...actionFieldTypes];

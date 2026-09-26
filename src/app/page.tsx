@@ -1,45 +1,64 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { Sidebar } from '@/components/Sidebar';
-import { TopBar } from '@/components/TopBar';
-import TableView from '@/components/TableView';
 import { CanvasView } from '@/components/CanvasView';
-import { VisualizeView } from '@/components/VisualizeView';
-import { LandingPage } from '@/components/LandingPage';
 import { EmptyProjectsGuide } from '@/components/EmptyProjectsGuide';
+import { LandingPage } from '@/components/LandingPage';
+import { Sidebar } from '@/components/Sidebar';
+import TableView from '@/components/TableView';
+import { TopBar } from '@/components/TopBar';
+import { VisualizeView } from '@/components/VisualizeView';
 import { PageLoading } from '@/components/ui/LoadingSpinner';
-import { useAppStore } from '@/lib/store';
+import { useSyncFallback } from '@/hooks/useSyncFallback';
 import { collaborationManager } from '@/lib/collaborationManager';
 import { openProjectEventStream } from '@/lib/projectEvents';
-import { useSyncFallback } from '@/hooks/useSyncFallback';
+import { useAppStore } from '@/lib/store';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
 
 export default function Home() {
-  const { viewMode, currentProject, projects, currentProjectId, switchProject, restoreSession, currentUser, reloadCurrentProject, loadHistory, applyCellChanges, applyRowDelete, applyRowAdd, restoreFilters, applyViewConfigChange, applyFieldsReorder, loadCellLocks, applyCellLockAdd, applyCellLockRemove } = useAppStore();
-  const sseRef = useRef<(() => void) | null>(null)
-  const [isMounted, setIsMounted] = useState(false)
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const {
+    viewMode,
+    currentProject,
+    projects,
+    currentProjectId,
+    switchProject,
+    restoreSession,
+    currentUser,
+    reloadCurrentProject,
+    loadHistory,
+    applyCellChanges,
+    applyRowDelete,
+    applyRowAdd,
+    restoreFilters,
+    applyViewConfigChange,
+    applyFieldsReorder,
+    loadCellLocks,
+    applyCellLockAdd,
+    applyCellLockRemove,
+  } = useAppStore();
+  const sseRef = useRef<(() => void) | null>(null);
+  const [isMounted, setIsMounted] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   // 实时同步最终一致性兜底：WS 丢包时按 30s 轮询自愈 cell 变更
-  useSyncFallback(currentProjectId)
+  useSyncFallback(currentProjectId);
 
   // 确保客户端已挂载
   useEffect(() => {
-    setIsMounted(true)
-    restoreFilters()
+    setIsMounted(true);
+    restoreFilters();
     // 恢复侧边栏状态
-    const savedCollapsed = localStorage.getItem('sidebar-collapsed')
+    const savedCollapsed = localStorage.getItem('sidebar-collapsed');
     if (savedCollapsed === 'true') {
-      setSidebarCollapsed(true)
+      setSidebarCollapsed(true);
     }
-  }, [restoreFilters])
+  }, [restoreFilters]);
 
   // 持久化侧边栏状态
   const handleSidebarCollapsedChange = (collapsed: boolean) => {
-    setSidebarCollapsed(collapsed)
-    localStorage.setItem('sidebar-collapsed', String(collapsed))
-  }
+    setSidebarCollapsed(collapsed);
+    localStorage.setItem('sidebar-collapsed', String(collapsed));
+  };
 
   // 恢复会话（登录态持久化）
   const [isSessionRestored, setIsSessionRestored] = useState(false);
@@ -69,13 +88,13 @@ export default function Home() {
         currentUser.id,
         currentUser.name,
         currentUser.avatar,
-        currentProjectId || undefined
+        currentProjectId || undefined,
       );
     }
     return () => {
       // 页面卸载时结束会话，清理心跳与监听
       collaborationManager.endSession();
-    }
+    };
   }, [currentUser]);
 
   // 切换项目时更新协作会话
@@ -89,13 +108,13 @@ export default function Home() {
 
   // 订阅 WebSocket 消息以同步数据
   const reloadTimerRef = useRef<NodeJS.Timeout | null>(null);
-  
+
   useEffect(() => {
     if (!currentUser || !currentProjectId) return;
 
     const unsubscribe = collaborationManager.onMessage((type, payload) => {
       console.log('WebSocket message received:', type, payload);
-      
+
       if (type === 'cell-update') {
         // 直接应用单元格更新，不重新加载整个项目
         const { rowId, fieldId, value } = payload as { rowId: string; fieldId: string; value: unknown };
@@ -120,7 +139,12 @@ export default function Home() {
         }
       } else if (type === 'project-update') {
         // 检查是否为视图配置变更（增量更新，避免全量重载）
-        const { action, viewId, visibleFields, fieldIds } = payload as { action?: string; viewId?: string; visibleFields?: string[]; fieldIds?: string[] };
+        const { action, viewId, visibleFields, fieldIds } = payload as {
+          action?: string;
+          viewId?: string;
+          visibleFields?: string[];
+          fieldIds?: string[];
+        };
         if (action === 'update-view' && viewId && Array.isArray(visibleFields)) {
           applyViewConfigChange(viewId, { visibleFields });
         } else if (action === 'reorder-fields' && Array.isArray(fieldIds)) {
@@ -152,93 +176,109 @@ export default function Home() {
       unsubscribe();
       if (reloadTimerRef.current) clearTimeout(reloadTimerRef.current);
     };
-  }, [currentUser, currentProjectId, applyCellChanges, applyRowDelete, applyRowAdd, reloadCurrentProject, applyViewConfigChange, applyFieldsReorder, applyCellLockAdd, applyCellLockRemove]);
+  }, [
+    currentUser,
+    currentProjectId,
+    applyCellChanges,
+    applyRowDelete,
+    applyRowAdd,
+    reloadCurrentProject,
+    applyViewConfigChange,
+    applyFieldsReorder,
+    applyCellLockAdd,
+    applyCellLockRemove,
+  ]);
 
   // 订阅服务端事件（SSE）
   useEffect(() => {
-    if (!isMounted || !currentUser || !currentProjectId) return
+    if (!isMounted || !currentUser || !currentProjectId) return;
     try {
       // EventSource 无法发送自定义 header：先换取短期项目令牌，再通过 ?token= 建立连接
       sseRef.current = openProjectEventStream(currentProjectId, (data) => {
         try {
-          const type = data?.type
-          if (!type) return
-          
+          const type = data?.type;
+          if (!type) return;
+
           // review 模式下跳过布局相关的同步事件
           if (viewMode === 'review' && (type === 'view-updated' || type === 'current-view-changed')) {
-            return
+            return;
           }
-          
+
           // 批量单元格更新：局部应用，无需整页刷新
           if (type === 'cells-batch-updated' && data?.payload?.changes) {
-            applyCellChanges?.(data.payload.changes)
-            return
+            applyCellChanges?.(data.payload.changes);
+            return;
           }
-          
+
           // 单元格 metadata 更新（高亮同步）
           if (type === 'cell-metadata-updated' && data?.payload) {
             // 广播给 MarkdownWidget 组件
-            window.dispatchEvent(new CustomEvent('cell-metadata-updated', { detail: data.payload }))
-            return
+            window.dispatchEvent(new CustomEvent('cell-metadata-updated', { detail: data.payload }));
+            return;
           }
-          
+
           // cell-updated: 单元格更新已通过 WebSocket cell-update 增量同步，无需全量重载
           // member 变更需要 reload（权限相关）
           if (type === 'member-added' || type === 'member-removed' || type === 'member-role-changed') {
-            reloadCurrentProject?.()
+            reloadCurrentProject?.();
           }
-          
+
           // 视图配置变更：不触发全量重载（WebSocket project-update 已处理增量更新）
           if (type === 'view-updated' || type === 'current-view-changed') {
-            return
+            return;
           }
-          
+
           // 字段重排序：已通过 WebSocket project-update 增量处理，跳过避免闪回
           if (type === 'fields-reordered') {
-            return
+            return;
           }
-          
+
           // 行增删：已通过 WebSocket row-update 增量处理，无需全量重载
           if (type === 'rows-added' || type === 'rows-removed') {
             // 跳过，已通过 WebSocket row-update 处理
-            return
+            return;
           }
-          
+
           // 字段增删：需要全量重载（影响表格结构）
           // 注意：WebSocket project-update 也会触发 reload，但由于 reload 是幂等的，重复调用问题不大
           if (type === 'fields-added' || type === 'fields-removed' || type === 'field-updated') {
-            reloadCurrentProject?.()
-            return
+            reloadCurrentProject?.();
+            return;
           }
-          
+
           // 锁定事件：增量更新锁定列表
           if (type === 'lock-added' && data?.payload) {
-            applyCellLockAdd(data.payload)
-            return
+            applyCellLockAdd(data.payload);
+            return;
           }
           if (type === 'lock-removed' && data?.payload?.lockId) {
-            applyCellLockRemove(data.payload.lockId)
-            return
+            applyCellLockRemove(data.payload.lockId);
+            return;
           }
-          
+
           // 历史记录更新：仅刷新历史列表，无需重载项目
           if (type === 'history-updated') {
-            loadHistory?.()
-            return
+            loadHistory?.();
+            return;
           }
-          
+
           // 项目级别更新（配置、元数据等）：需要全量重载
           if (type === 'project-updated' || type === 'data-imported' || type === 'rows-changed') {
-            reloadCurrentProject?.()
-            loadHistory?.()
+            reloadCurrentProject?.();
+            loadHistory?.();
           }
         } catch {}
-      })
+      });
     } catch {}
     return () => {
-      if (sseRef.current) { try { sseRef.current() } catch {} ; sseRef.current = null }
-    }
-  }, [isMounted, viewMode, currentUser, currentProjectId, reloadCurrentProject, loadHistory, applyCellChanges])
+      if (sseRef.current) {
+        try {
+          sseRef.current();
+        } catch {}
+        sseRef.current = null;
+      }
+    };
+  }, [isMounted, viewMode, currentUser, currentProjectId, reloadCurrentProject, loadHistory, applyCellChanges]);
 
   // 自动选中首个项目并跳转
   const router = useRouter();

@@ -27,10 +27,7 @@ export interface ProjectEvent {
  * 会永久关闭（readyState === CLOSED），此时换新令牌重建连接。
  * 失去项目访问权（401/403）后不再重试。
  */
-export function openProjectEventStream(
-  projectId: string,
-  onEvent: (event: ProjectEvent) => void
-): () => void {
+export function openProjectEventStream(projectId: string, onEvent: (event: ProjectEvent) => void): () => void {
   let source: EventSource | null = null;
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
   let attempts = 0;
@@ -90,7 +87,9 @@ export function openProjectEventStream(
       retryTimer = null;
     }
     if (source) {
-      try { source.close(); } catch {}
+      try {
+        source.close();
+      } catch {}
       source = null;
     }
   };

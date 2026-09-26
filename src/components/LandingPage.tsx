@@ -1,20 +1,10 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
-import { Button } from '@/components/ui/button';
 import { AuthDialog } from '@/components/AuthDialog';
 import { BrandLogo } from '@/components/BrandLogo';
-import {
-  ArrowRight,
-  Table2,
-  Layers,
-  BarChart3,
-  Users,
-  Zap,
-  Globe,
-  Lock,
-  Sparkles,
-} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { ArrowRight, BarChart3, Globe, Layers, Lock, Sparkles, Table2, Users, Zap } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 
 // ============ Scroll Animation Hook ============
 
@@ -30,7 +20,7 @@ function useScrollAnimation(threshold = 0.15) {
           observer.disconnect();
         }
       },
-      { threshold }
+      { threshold },
     );
     if (ref.current) observer.observe(ref.current);
     return () => observer.disconnect();
@@ -229,10 +219,38 @@ export function LandingPage() {
                     </div>
                     {/* Data rows */}
                     {[
-                      { name: 'Data Pipeline', status: 'Active', statusColor: 'bg-emerald-500', priority: 'High', assignee: 'Alex', score: '94' },
-                      { name: 'ML Training', status: 'Review', statusColor: 'bg-blue-500', priority: 'Medium', assignee: 'Sarah', score: '87' },
-                      { name: 'API Gateway', status: 'Active', statusColor: 'bg-emerald-500', priority: 'High', assignee: 'James', score: '91' },
-                      { name: 'Dashboard v2', status: 'Draft', statusColor: 'bg-zinc-500', priority: 'Low', assignee: 'Emily', score: '76' },
+                      {
+                        name: 'Data Pipeline',
+                        status: 'Active',
+                        statusColor: 'bg-emerald-500',
+                        priority: 'High',
+                        assignee: 'Alex',
+                        score: '94',
+                      },
+                      {
+                        name: 'ML Training',
+                        status: 'Review',
+                        statusColor: 'bg-blue-500',
+                        priority: 'Medium',
+                        assignee: 'Sarah',
+                        score: '87',
+                      },
+                      {
+                        name: 'API Gateway',
+                        status: 'Active',
+                        statusColor: 'bg-emerald-500',
+                        priority: 'High',
+                        assignee: 'James',
+                        score: '91',
+                      },
+                      {
+                        name: 'Dashboard v2',
+                        status: 'Draft',
+                        statusColor: 'bg-zinc-500',
+                        priority: 'Low',
+                        assignee: 'Emily',
+                        score: '76',
+                      },
                     ].map((row, i) => (
                       <div
                         key={row.name}
@@ -272,12 +290,8 @@ export function LandingPage() {
       <section className="relative bg-white text-zinc-900 py-28">
         <div className="max-w-6xl mx-auto px-6">
           <FadeIn className="text-center mb-16">
-            <p className="text-sm font-medium text-blue-600 tracking-wide uppercase mb-3">
-              Three Views, One Platform
-            </p>
-            <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-5">
-              Everything your data needs
-            </h2>
+            <p className="text-sm font-medium text-blue-600 tracking-wide uppercase mb-3">Three Views, One Platform</p>
+            <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-5">Everything your data needs</h2>
             <p className="text-zinc-500 text-lg max-w-2xl mx-auto">
               Seamlessly switch between building, reviewing, and analyzing — no context switching, no friction.
             </p>
@@ -292,14 +306,12 @@ export function LandingPage() {
                 </div>
                 <h3 className="text-lg font-semibold mb-2">Build</h3>
                 <p className="text-zinc-500 text-[15px] leading-relaxed mb-5">
-                  A powerful grid editor with real-time collaboration. Custom field types, smart imports, and advanced filtering — all at your fingertips.
+                  A powerful grid editor with real-time collaboration. Custom field types, smart imports, and advanced
+                  filtering — all at your fingertips.
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {['Custom Fields', 'AI Automation', 'Smart Filters'].map((tag) => (
-                    <span
-                      key={tag}
-                      className="px-2.5 py-1 text-xs bg-blue-50 text-blue-600 rounded-full font-medium"
-                    >
+                    <span key={tag} className="px-2.5 py-1 text-xs bg-blue-50 text-blue-600 rounded-full font-medium">
                       {tag}
                     </span>
                   ))}
@@ -315,7 +327,8 @@ export function LandingPage() {
                 </div>
                 <h3 className="text-lg font-semibold mb-2">Review</h3>
                 <p className="text-zinc-500 text-[15px] leading-relaxed mb-5">
-                  An immersive detail view for deep record review. Rich Markdown rendering, auto layouts, and fluid navigation for every row.
+                  An immersive detail view for deep record review. Rich Markdown rendering, auto layouts, and fluid
+                  navigation for every row.
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {['Rich Rendering', 'Auto Layout', 'Markdown'].map((tag) => (
@@ -338,14 +351,12 @@ export function LandingPage() {
                 </div>
                 <h3 className="text-lg font-semibold mb-2">Visualize</h3>
                 <p className="text-zinc-500 text-[15px] leading-relaxed mb-5">
-                  Turn your data into actionable insights. Customizable dashboards, interactive charts, and real-time metrics — all live.
+                  Turn your data into actionable insights. Customizable dashboards, interactive charts, and real-time
+                  metrics — all live.
                 </p>
                 <div className="flex flex-wrap gap-1.5">
                   {['Dashboards', 'Live Charts', 'AI Reports'].map((tag) => (
-                    <span
-                      key={tag}
-                      className="px-2.5 py-1 text-xs bg-cyan-50 text-cyan-600 rounded-full font-medium"
-                    >
+                    <span key={tag} className="px-2.5 py-1 text-xs bg-cyan-50 text-cyan-600 rounded-full font-medium">
                       {tag}
                     </span>
                   ))}
@@ -370,14 +381,11 @@ export function LandingPage() {
 
         <div className="relative z-10 max-w-6xl mx-auto px-6">
           <FadeIn className="text-center mb-16">
-            <p className="text-sm font-medium text-emerald-400 tracking-wide uppercase mb-3">
-              Built for scale
-            </p>
-            <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-5">
-              Why teams choose Coala
-            </h2>
+            <p className="text-sm font-medium text-emerald-400 tracking-wide uppercase mb-3">Built for scale</p>
+            <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-5">Why teams choose Coala</h2>
             <p className="text-zinc-400 text-lg max-w-2xl mx-auto">
-              From solo researchers to enterprise teams — the infrastructure you need without the complexity you don&apos;t.
+              From solo researchers to enterprise teams — the infrastructure you need without the complexity you
+              don&apos;t.
             </p>
           </FadeIn>
 
@@ -430,40 +438,34 @@ export function LandingPage() {
       <section className="bg-white text-zinc-900 py-24">
         <div className="max-w-6xl mx-auto px-6">
           <FadeIn className="text-center mb-14">
-            <h2 className="text-3xl md:text-4xl font-bold tracking-tight mb-4">
-              Trusted by teams everywhere
-            </h2>
-            <p className="text-zinc-500 text-lg">
-              Researchers, engineers, and analysts use Coala to move faster.
-            </p>
+            <h2 className="text-3xl md:text-4xl font-bold tracking-tight mb-4">Trusted by teams everywhere</h2>
+            <p className="text-zinc-500 text-lg">Researchers, engineers, and analysts use Coala to move faster.</p>
           </FadeIn>
 
           <FadeIn delay={100}>
             <div className="grid md:grid-cols-3 gap-5">
               {[
                 {
-                  quote: 'Coala replaced 3 different tools for us. The real-time collaboration alone saved our team hours every week.',
+                  quote:
+                    'Coala replaced 3 different tools for us. The real-time collaboration alone saved our team hours every week.',
                   name: 'Alex Chen',
                   role: 'Data Engineering Lead',
                 },
                 {
-                  quote: 'The Canvas view is a game changer for reviewing LLM outputs. Markdown rendering plus custom layouts — exactly what we needed.',
+                  quote:
+                    'The Canvas view is a game changer for reviewing LLM outputs. Markdown rendering plus custom layouts — exactly what we needed.',
                   name: 'Sarah Kim',
                   role: 'ML Research Scientist',
                 },
                 {
-                  quote: 'We went from raw spreadsheets to interactive dashboards in minutes. The visualization layer is incredibly intuitive.',
+                  quote:
+                    'We went from raw spreadsheets to interactive dashboards in minutes. The visualization layer is incredibly intuitive.',
                   name: 'James Wu',
                   role: 'Product Manager',
                 },
               ].map((testimonial) => (
-                <div
-                  key={testimonial.name}
-                  className="p-6 rounded-2xl border border-zinc-200 bg-zinc-50/50"
-                >
-                  <p className="text-[15px] text-zinc-600 leading-relaxed mb-5">
-                    &ldquo;{testimonial.quote}&rdquo;
-                  </p>
+                <div key={testimonial.name} className="p-6 rounded-2xl border border-zinc-200 bg-zinc-50/50">
+                  <p className="text-[15px] text-zinc-600 leading-relaxed mb-5">&ldquo;{testimonial.quote}&rdquo;</p>
                   <div>
                     <p className="font-semibold text-sm text-zinc-900">{testimonial.name}</p>
                     <p className="text-sm text-zinc-400">{testimonial.role}</p>
@@ -482,9 +484,7 @@ export function LandingPage() {
 
         <div className="relative z-10 max-w-3xl mx-auto px-6 text-center">
           <FadeIn>
-            <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-5">
-              Start building with Coala today
-            </h2>
+            <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-5">Start building with Coala today</h2>
           </FadeIn>
           <FadeIn delay={80}>
             <p className="text-lg text-zinc-400 mb-10 max-w-xl mx-auto">
@@ -511,18 +511,12 @@ export function LandingPage() {
             <BrandLogo />
             <span className="font-semibold text-sm">Coala</span>
           </div>
-          <p className="text-zinc-500 text-sm">
-            © {new Date().getFullYear()} Coala QIANJI. All rights reserved.
-          </p>
+          <p className="text-zinc-500 text-sm">© {new Date().getFullYear()} Coala QIANJI. All rights reserved.</p>
         </div>
       </footer>
 
       {/* ===== Auth Dialog ===== */}
-      <AuthDialog
-        open={authDialogOpen}
-        onOpenChange={setAuthDialogOpen}
-        defaultMode={authMode}
-      />
+      <AuthDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} defaultMode={authMode} />
     </div>
   );
 }

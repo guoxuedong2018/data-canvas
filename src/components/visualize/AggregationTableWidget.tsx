@@ -1,12 +1,12 @@
 /**
  * 自定义聚合对比表 Widget
  * 支持自定义行聚合规则，多列对比，汇总指标
- * 
+ *
  * 支持两种规则格式：
  * - aggregationRulesV2: 新格式，支持多种匹配方式（prefix/suffix/contains/regex/range）
  * - aggregationRules: 旧格式，仅支持精确匹配（兼容）
  * - autoAggregation: 自动前缀聚合（根据分隔符自动分组）
- * 
+ *
  * 支持两种展示模式：
  * - table: 表格模式（默认）
  * - stacked-bar: 堆叠百分比柱状图
@@ -14,19 +14,14 @@
 
 'use client';
 
-import React, { useMemo, useState, useEffect } from 'react';
-import { Info } from 'lucide-react';
-import { useAppStore } from '@/lib/store';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { applyFilters } from '@/lib/aggregation';
 import { aggregateByRules, convertLegacyRules, generateAutoPrefixRules } from '@/lib/aggregationRules';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+import { useAppStore } from '@/lib/store';
+import type { AggregationRule, Widget, WidgetFilter } from '@/types/visualize';
+import { Info } from 'lucide-react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { AggregationStackedChart } from './AggregationStackedChart';
-import type { Widget, AggregationRule, WidgetFilter } from '@/types/visualize';
 
 /**
  * 根据百分比值计算单元格背景色
@@ -34,15 +29,15 @@ import type { Widget, AggregationRule, WidgetFilter } from '@/types/visualize';
  */
 function getPercentageColor(percentage: number, isDark: boolean): string {
   if (percentage <= 0) return 'transparent';
-  
+
   // 将百分比映射到 0-1，使用开方缩放让小值差异更明显
   const normalized = Math.min(percentage, 100) / 100;
   const t = Math.pow(normalized, 0.6);
-  
+
   // 色相从蓝色(220°)渐变到橙色(30°)
   // 低值蓝色 -> 中值青/绿 -> 高值黄/橙
   const hue = 220 - t * 190; // 220° to 30°
-  
+
   if (isDark) {
     const saturation = 70 + t * 20; // 70% to 90%
     const lightness = 30 + t * 10; // 30% to 40%
@@ -88,10 +83,10 @@ interface ColumnData {
   fieldId: string;
   label: string;
   showPercentage: boolean;
-  total: number;                   // 未去重的合计（聚合行量级之和）
-  effectiveTotal: number;          // 有效总计（去重后的有效行数）
-  values: Map<string, number>;     // aggregated label -> count
-  rawValues: Map<string, number>;  // original value -> count
+  total: number; // 未去重的合计（聚合行量级之和）
+  effectiveTotal: number; // 有效总计（去重后的有效行数）
+  values: Map<string, number>; // aggregated label -> count
+  rawValues: Map<string, number>; // original value -> count
 }
 
 interface AggregatedRow {
@@ -113,9 +108,9 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
     checkDarkMode();
     // 监听 class 变化
     const observer = new MutationObserver(checkDarkMode);
-    observer.observe(document.documentElement, { 
-      attributes: true, 
-      attributeFilter: ['class'] 
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class'],
     });
     return () => observer.disconnect();
   }, []);
@@ -124,23 +119,26 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
   const sourceFieldOptions = useMemo((): string[] => {
     const sourceFieldId = widget.config.aggregationSourceFieldId;
     if (!sourceFieldId) return [];
-    
-    const sourceField = fields.find(f => f.id === sourceFieldId);
+
+    const sourceField = fields.find((f) => f.id === sourceFieldId);
     // 优先使用字段配置的 options
     if (sourceField?.config?.options && sourceField.config.options.length > 0) {
       return sourceField.config.options;
     }
-    
+
     // 回退：从实际数据中收集（拆分多选）
     const splitCellValue = (cellValue: unknown): string[] => {
       if (cellValue === undefined || cellValue === null || cellValue === '') {
         return [];
       }
       const strValue = String(cellValue);
-      const parts = strValue.split(/[,;，；\n]+/).map(s => s.trim()).filter(s => s !== '');
+      const parts = strValue
+        .split(/[,;，；\n]+/)
+        .map((s) => s.trim())
+        .filter((s) => s !== '');
       return parts.length > 0 ? parts : [strValue];
     };
-    
+
     const filteredRows = applyFilters(rows, widget.config, externalFilters);
     const allValuesSet = new Set<string>();
     for (const row of filteredRows) {
@@ -160,7 +158,7 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
       const delimiter = widget.config.autoAggregation.delimiter || '-';
       return generateAutoPrefixRules(sourceFieldOptions, delimiter);
     }
-    
+
     if (widget.config.aggregationRulesV2?.length) {
       return widget.config.aggregationRulesV2;
     }
@@ -168,12 +166,17 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
       return convertLegacyRules(widget.config.aggregationRules);
     }
     return [];
-  }, [widget.config.aggregationRulesV2, widget.config.aggregationRules, widget.config.autoAggregation, sourceFieldOptions]);
+  }, [
+    widget.config.aggregationRulesV2,
+    widget.config.aggregationRules,
+    widget.config.autoAggregation,
+    sourceFieldOptions,
+  ]);
 
   // 构建聚合行配置（使用新的规则引擎）
   const aggregatedRows = useMemo((): AggregatedRow[] => {
     const sourceFieldId = widget.config.aggregationSourceFieldId;
-    
+
     if (!sourceFieldId) return [];
 
     // 使用字段配置的选项值作为规则匹配的基准
@@ -181,10 +184,10 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
 
     // 使用规则引擎进行聚合
     const aggregationMap = aggregateByRules(allValues, rules);
-    
+
     // 转换为 AggregatedRow 格式
     const result: AggregatedRow[] = [];
-    
+
     // 先按规则顺序添加有规则的行
     for (const rule of rules) {
       const originalValues = aggregationMap.get(rule.label);
@@ -196,13 +199,13 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
         });
       }
     }
-    
+
     // 再添加未匹配规则的独立值（按数字降序或字母排序）
     // 注意：如果已配置了聚合规则，则只显示规则覆盖的值，跳过未覆盖的独立值
     if (rules.length === 0) {
-      const ruleLabels = new Set(rules.map(r => r.label));
+      const ruleLabels = new Set(rules.map((r) => r.label));
       const independentValues: AggregatedRow[] = [];
-      
+
       for (const [label, originalValues] of aggregationMap) {
         if (!ruleLabels.has(label)) {
           independentValues.push({
@@ -212,15 +215,15 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
           });
         }
       }
-      
+
       // 排序独立值
       independentValues.sort((a, b) => {
-        const na = parseFloat(a.label);
-        const nb = parseFloat(b.label);
+        const na = Number.parseFloat(a.label);
+        const nb = Number.parseFloat(b.label);
         if (!isNaN(na) && !isNaN(nb)) return nb - na; // 数字降序
         return a.label.localeCompare(b.label);
       });
-      
+
       result.push(...independentValues);
     }
 
@@ -231,7 +234,7 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
   const columns = useMemo((): ColumnData[] => {
     const aggColumns = widget.config.aggregationColumns || [];
     const sourceFieldId = widget.config.aggregationSourceFieldId;
-    
+
     if (aggColumns.length === 0 || !sourceFieldId) return [];
 
     // 应用过滤条件（包含外部筛选）
@@ -244,7 +247,10 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
       }
       const strValue = String(cellValue);
       // 支持常见的多选分隔符：逗号、分号、换行
-      const parts = strValue.split(/[,;，；\n]+/).map(s => s.trim()).filter(s => s !== '');
+      const parts = strValue
+        .split(/[,;，；\n]+/)
+        .map((s) => s.trim())
+        .filter((s) => s !== '');
       return parts.length > 0 ? parts : [strValue];
     };
 
@@ -260,7 +266,7 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
     const columnsData: ColumnData[] = [];
 
     for (const colConfig of aggColumns) {
-      const field = fields.find(f => f.id === colConfig.fieldId);
+      const field = fields.find((f) => f.id === colConfig.fieldId);
       const aggregatedValues = new Map<string, number>();
       // rawValues 记录每个选项值在该列中匹配的行数（用于钻取和显示）
       const rawValues = new Map<string, number>();
@@ -270,18 +276,18 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
       // 单元格(聚合行X, 列Y) = 聚合行X匹配的去重行数
       // 匹配条件：列Y字段的值**包含**聚合行X的任一原始选项值
       // 注意：一行只计数一次，即使同时匹配多个原始选项值
-      
+
       // 为每个选项值统计：该选项值在该列中出现的行数
       for (const optionValue of allOptionValues) {
         let count = 0;
         for (const row of filteredRows) {
           const colValue = row[colConfig.fieldId];
-          
+
           // 列字段必须有值
           if (colValue === undefined || colValue === null || colValue === '') {
             continue;
           }
-          
+
           // 检查列字段值是否包含该选项值
           const colOptions = splitCellValue(colValue);
           if (colOptions.includes(optionValue)) {
@@ -291,7 +297,7 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
         rawValues.set(optionValue.trim(), count);
         // 注意：total 不在这里累加，改为按聚合行计算去重行数
       }
-      
+
       // 根据聚合规则计算聚合后的值
       // 聚合行的值 = 匹配其任一原始选项值的**去重行数**（与钻取逻辑一致）
       for (const aggRow of aggregatedRows) {
@@ -304,7 +310,11 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
           }
           const colOptions = splitCellValue(colValue);
           // 只要匹配任一原始选项值，就计数（每行最多计一次）
-          if (aggRow.originalValues.some(origValue => colOptions.includes(origValue) || colOptions.includes(origValue.trim()))) {
+          if (
+            aggRow.originalValues.some(
+              (origValue) => colOptions.includes(origValue) || colOptions.includes(origValue.trim()),
+            )
+          ) {
             matchedRowCount++;
           }
         }
@@ -321,7 +331,7 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
           allOriginalValues.add(v.trim());
         }
       }
-      
+
       let effectiveTotal = 0;
       for (const row of filteredRows) {
         const colValue = row[colConfig.fieldId];
@@ -330,7 +340,7 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
         }
         const colOptions = splitCellValue(colValue);
         // 只要列值包含任一有效选项值，就计入有效总计（每行最多计一次）
-        if (colOptions.some(opt => allOriginalValues.has(opt))) {
+        if (colOptions.some((opt) => allOriginalValues.has(opt))) {
           effectiveTotal++;
         }
       }
@@ -353,7 +363,7 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
   const diffReferenceColumn = useMemo(() => {
     const refFieldId = widget.config.aggregationReferenceColumnId;
     if (!widget.config.showAggregationDiff || !refFieldId) return null;
-    return columns.find(col => col.fieldId === refFieldId) || null;
+    return columns.find((col) => col.fieldId === refFieldId) || null;
   }, [columns, widget.config.showAggregationDiff, widget.config.aggregationReferenceColumnId]);
 
   // 计算汇总指标
@@ -361,7 +371,7 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
     const metrics = widget.config.summaryMetrics || [];
     if (metrics.length === 0 || columns.length === 0) return [];
 
-    return metrics.map(metric => {
+    return metrics.map((metric) => {
       const columnValues: Array<{ label: string; value: string }> = [];
 
       for (const col of columns) {
@@ -371,7 +381,7 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
           let sum = 0;
           for (const v of metric.includeValues || []) {
             // 在 aggregatedRows 中查找对应的行
-            const aggRow = aggregatedRows.find(r => r.label === v);
+            const aggRow = aggregatedRows.find((r) => r.label === v);
             if (aggRow) {
               sum += col.values.get(aggRow.label) || 0;
             } else {
@@ -383,14 +393,14 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
           // 计算指定值占总数的比例（基于有效行数 effectiveTotal）
           let sum = 0;
           for (const v of metric.includeValues || []) {
-            const aggRow = aggregatedRows.find(r => r.label === v);
+            const aggRow = aggregatedRows.find((r) => r.label === v);
             if (aggRow) {
               sum += col.values.get(aggRow.label) || 0;
             } else {
               sum += col.rawValues.get(v) || 0;
             }
           }
-          const pct = col.effectiveTotal > 0 ? (sum / col.effectiveTotal * 100) : 0;
+          const pct = col.effectiveTotal > 0 ? (sum / col.effectiveTotal) * 100 : 0;
           value = `${pct.toFixed(2)}%`;
         }
         columnValues.push({ label: col.label, value });
@@ -406,41 +416,44 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
       return [];
     }
     const strValue = String(cellValue);
-    const parts = strValue.split(/[,;，；\n]+/).map(s => s.trim()).filter(s => s !== '');
+    const parts = strValue
+      .split(/[,;，；\n]+/)
+      .map((s) => s.trim())
+      .filter((s) => s !== '');
     return parts.length > 0 ? parts : [strValue];
   };
 
   // 处理行点击钻取
   const handleRowClick = (aggRow: AggregatedRow, column: ColumnData) => {
     if (!onDrillDown) return;
-    
+
     const sourceFieldId = widget.config.aggregationSourceFieldId;
     if (!sourceFieldId) return;
 
     const filteredRows = applyFilters(rows, widget.config, externalFilters);
-    const drillRows = filteredRows.filter(row => {
+    const drillRows = filteredRows.filter((row) => {
       const colValue = row[column.fieldId];
-      
+
       // 列字段必须有值
       if (colValue === undefined || colValue === null || colValue === '') {
         return false;
       }
-      
+
       // 检查列字段值是否包含聚合行的任一原始选项值
       const colOptions = splitCellValueForDrill(colValue);
-      return aggRow.originalValues.some(origValue => colOptions.includes(origValue));
+      return aggRow.originalValues.some((origValue) => colOptions.includes(origValue));
     });
-    
+
     onDrillDown(`${column.label} - ${aggRow.label}`, drillRows);
   };
 
   // 处理图表点击（用于堆叠图模式）
   const handleChartSegmentClick = (columnLabel: string, rowLabel: string) => {
     if (!onDrillDown) return;
-    
-    const column = columns.find(col => col.label === columnLabel);
-    const aggRow = aggregatedRows.find(row => row.label === rowLabel);
-    
+
+    const column = columns.find((col) => col.label === columnLabel);
+    const aggRow = aggregatedRows.find((row) => row.label === rowLabel);
+
     if (column && aggRow) {
       handleRowClick(aggRow, column);
     }
@@ -487,7 +500,7 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
           <tr className="border-b-2 border-gray-300 dark:border-gray-600">
             <th className="text-left py-2 px-3 font-semibold text-gray-700 dark:text-gray-200 bg-gray-50 dark:bg-gray-800 sticky left-0 w-[140px] min-w-[140px] max-w-[140px]">
               <span className="break-words whitespace-normal">
-                {fields.find(f => f.id === widget.config.aggregationSourceFieldId)?.name || '分组'}
+                {fields.find((f) => f.id === widget.config.aggregationSourceFieldId)?.name || '分组'}
               </span>
             </th>
             {columns.map((col, colIdx) => (
@@ -502,9 +515,7 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
           </tr>
           {/* 第二行：子标题 */}
           <tr className="border-b border-gray-200 dark:border-gray-700">
-            <th className="text-left py-1 px-3 text-xs font-medium text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800 sticky left-0">
-              
-            </th>
+            <th className="text-left py-1 px-3 text-xs font-medium text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800 sticky left-0"></th>
             {columns.map((col, colIdx) => (
               <React.Fragment key={`header-${colIdx}`}>
                 <th
@@ -543,9 +554,7 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
             >
               <td className="py-2 px-3 font-medium text-gray-900 dark:text-gray-100 sticky left-0 bg-white dark:bg-gray-950 w-[140px] min-w-[140px] max-w-[140px]">
                 <div className="flex items-center gap-1.5">
-                  <span className="break-words whitespace-normal text-sm leading-snug">
-                    {aggRow.label}
-                  </span>
+                  <span className="break-words whitespace-normal text-sm leading-snug">{aggRow.label}</span>
                   {aggRow.isAggregated && (
                     <TooltipProvider delayDuration={200}>
                       <Tooltip>
@@ -570,15 +579,15 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
               {columns.map((col, colIdx) => {
                 const count = col.values.get(aggRow.label) || 0;
                 // 占比按有效行数（effectiveTotal）计算，更具严谨性
-                const percentage = col.effectiveTotal > 0 ? (count / col.effectiveTotal * 100) : 0;
+                const percentage = col.effectiveTotal > 0 ? (count / col.effectiveTotal) * 100 : 0;
                 const bgColor = getPercentageColor(percentage, isDarkMode);
                 const textColor = getPercentageTextColor(percentage, isDarkMode);
-                
+
                 // 差值计算
-                const refCount = diffReferenceColumn ? (diffReferenceColumn.values.get(aggRow.label) || 0) : 0;
+                const refCount = diffReferenceColumn ? diffReferenceColumn.values.get(aggRow.label) || 0 : 0;
                 const diff = count - refCount;
                 const showDiffCol = diffReferenceColumn && col.fieldId !== diffReferenceColumn.fieldId;
-                
+
                 return (
                   <React.Fragment key={`${colIdx}-${aggRow.label}`}>
                     <td
@@ -600,14 +609,15 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
                     {showDiffCol && (
                       <td
                         className={`py-2 px-3 text-right font-mono text-xs ${
-                          diff > 0 
-                            ? 'text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20' 
-                            : diff < 0 
-                            ? 'text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20' 
-                            : 'text-gray-400'
+                          diff > 0
+                            ? 'text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20'
+                            : diff < 0
+                              ? 'text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20'
+                              : 'text-gray-400'
                         }`}
                       >
-                        {diff > 0 ? '+' : ''}{diff.toLocaleString()}
+                        {diff > 0 ? '+' : ''}
+                        {diff.toLocaleString()}
                       </td>
                     )}
                   </React.Fragment>
@@ -630,9 +640,7 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
                       </span>
                     </TooltipTrigger>
                     <TooltipContent side="right" className="max-w-xs">
-                      <div className="text-xs">
-                        去重后的有效数据行数，占比基于此值计算
-                      </div>
+                      <div className="text-xs">去重后的有效数据行数，占比基于此值计算</div>
                     </TooltipContent>
                   </Tooltip>
                 </TooltipProvider>
@@ -641,102 +649,89 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
             {columns.map((col, colIdx) => {
               const effectiveDiff = diffReferenceColumn ? col.effectiveTotal - diffReferenceColumn.effectiveTotal : 0;
               const showDiffCol = diffReferenceColumn && col.fieldId !== diffReferenceColumn.fieldId;
-              
+
               return (
-              <React.Fragment key={`effective-${colIdx}`}>
-                <td
-                  className="py-2 px-3 text-right font-mono text-emerald-900 dark:text-emerald-100 border-l border-emerald-200 dark:border-emerald-700"
-                >
-                  {col.effectiveTotal.toLocaleString()}
-                </td>
-                {col.showPercentage && (
-                  <td
-                    className="py-2 px-3 text-right font-mono text-emerald-600 dark:text-emerald-400"
-                  >
-                    100%
+                <React.Fragment key={`effective-${colIdx}`}>
+                  <td className="py-2 px-3 text-right font-mono text-emerald-900 dark:text-emerald-100 border-l border-emerald-200 dark:border-emerald-700">
+                    {col.effectiveTotal.toLocaleString()}
                   </td>
-                )}
-                {showDiffCol && (
-                  <td
-                    className={`py-2 px-3 text-right font-mono text-xs ${
-                      effectiveDiff > 0 
-                        ? 'text-green-600 dark:text-green-400' 
-                        : effectiveDiff < 0 
-                        ? 'text-red-600 dark:text-red-400' 
-                        : 'text-gray-400'
-                    }`}
-                  >
-                    {effectiveDiff > 0 ? '+' : ''}{effectiveDiff.toLocaleString()}
-                  </td>
-                )}
-              </React.Fragment>
-            );})}
+                  {col.showPercentage && (
+                    <td className="py-2 px-3 text-right font-mono text-emerald-600 dark:text-emerald-400">100%</td>
+                  )}
+                  {showDiffCol && (
+                    <td
+                      className={`py-2 px-3 text-right font-mono text-xs ${
+                        effectiveDiff > 0
+                          ? 'text-green-600 dark:text-green-400'
+                          : effectiveDiff < 0
+                            ? 'text-red-600 dark:text-red-400'
+                            : 'text-gray-400'
+                      }`}
+                    >
+                      {effectiveDiff > 0 ? '+' : ''}
+                      {effectiveDiff.toLocaleString()}
+                    </td>
+                  )}
+                </React.Fragment>
+              );
+            })}
           </tr>
-          
+
           {/* 合计行（未去重，可选显示） */}
           {widget.config.showRawSumRow && (
-          <tr className="bg-gray-100 dark:bg-gray-800 font-semibold border-t border-gray-300 dark:border-gray-600">
-            <td className="py-2 px-3 text-gray-700 dark:text-gray-200 sticky left-0 bg-gray-100 dark:bg-gray-800">
-              <div className="flex items-center gap-1.5">
-                <span>合计</span>
-                <TooltipProvider delayDuration={200}>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <span className="inline-flex items-center justify-center flex-shrink-0 w-4 h-4 rounded-full bg-gray-200 dark:bg-gray-700 cursor-help">
-                        <Info className="w-3 h-3 text-gray-500 dark:text-gray-400" />
-                      </span>
-                    </TooltipTrigger>
-                    <TooltipContent side="right" className="max-w-xs">
-                      <div className="text-xs">
-                        各聚合行量级的简单求和（未去重，同一行可能被多次计入）
-                      </div>
-                    </TooltipContent>
-                  </Tooltip>
-                </TooltipProvider>
-              </div>
-            </td>
-            {columns.map((col, colIdx) => {
-              const totalDiff = diffReferenceColumn ? col.total - diffReferenceColumn.total : 0;
-              const showDiffCol = diffReferenceColumn && col.fieldId !== diffReferenceColumn.fieldId;
-              
-              return (
-              <React.Fragment key={`total-${colIdx}`}>
-                <td
-                  className="py-2 px-3 text-right font-mono text-gray-900 dark:text-gray-100 border-l border-gray-200 dark:border-gray-700"
-                >
-                  {col.total.toLocaleString()}
-                </td>
-                {col.showPercentage && (
-                  <td
-                    className="py-2 px-3 text-right font-mono text-gray-600 dark:text-gray-400"
-                  >
-                    -
-                  </td>
-                )}
-                {showDiffCol && (
-                  <td
-                    className={`py-2 px-3 text-right font-mono text-xs ${
-                      totalDiff > 0 
-                        ? 'text-green-600 dark:text-green-400' 
-                        : totalDiff < 0 
-                        ? 'text-red-600 dark:text-red-400' 
-                        : 'text-gray-400'
-                    }`}
-                  >
-                    {totalDiff > 0 ? '+' : ''}{totalDiff.toLocaleString()}
-                  </td>
-                )}
-              </React.Fragment>
-            );})}
-          </tr>
+            <tr className="bg-gray-100 dark:bg-gray-800 font-semibold border-t border-gray-300 dark:border-gray-600">
+              <td className="py-2 px-3 text-gray-700 dark:text-gray-200 sticky left-0 bg-gray-100 dark:bg-gray-800">
+                <div className="flex items-center gap-1.5">
+                  <span>合计</span>
+                  <TooltipProvider delayDuration={200}>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <span className="inline-flex items-center justify-center flex-shrink-0 w-4 h-4 rounded-full bg-gray-200 dark:bg-gray-700 cursor-help">
+                          <Info className="w-3 h-3 text-gray-500 dark:text-gray-400" />
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent side="right" className="max-w-xs">
+                        <div className="text-xs">各聚合行量级的简单求和（未去重，同一行可能被多次计入）</div>
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                </div>
+              </td>
+              {columns.map((col, colIdx) => {
+                const totalDiff = diffReferenceColumn ? col.total - diffReferenceColumn.total : 0;
+                const showDiffCol = diffReferenceColumn && col.fieldId !== diffReferenceColumn.fieldId;
+
+                return (
+                  <React.Fragment key={`total-${colIdx}`}>
+                    <td className="py-2 px-3 text-right font-mono text-gray-900 dark:text-gray-100 border-l border-gray-200 dark:border-gray-700">
+                      {col.total.toLocaleString()}
+                    </td>
+                    {col.showPercentage && (
+                      <td className="py-2 px-3 text-right font-mono text-gray-600 dark:text-gray-400">-</td>
+                    )}
+                    {showDiffCol && (
+                      <td
+                        className={`py-2 px-3 text-right font-mono text-xs ${
+                          totalDiff > 0
+                            ? 'text-green-600 dark:text-green-400'
+                            : totalDiff < 0
+                              ? 'text-red-600 dark:text-red-400'
+                              : 'text-gray-400'
+                        }`}
+                      >
+                        {totalDiff > 0 ? '+' : ''}
+                        {totalDiff.toLocaleString()}
+                      </td>
+                    )}
+                  </React.Fragment>
+                );
+              })}
+            </tr>
           )}
-          
+
           {/* 汇总指标行 */}
           {summaryMetrics.map((metric, idx) => (
-            <tr
-              key={idx}
-              className="bg-amber-50 dark:bg-amber-900/20 border-t border-amber-200 dark:border-amber-800"
-            >
+            <tr key={idx} className="bg-amber-50 dark:bg-amber-900/20 border-t border-amber-200 dark:border-amber-800">
               <td className="py-2 px-3 text-amber-800 dark:text-amber-200 font-medium sticky left-0 bg-amber-50 dark:bg-amber-900/20">
                 {metric.label}
               </td>

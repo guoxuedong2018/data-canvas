@@ -2,7 +2,7 @@
 
 /**
  * POC: 基于 AST 注入的 Markdown 标记渲染器
- * 
+ *
  * 核心思路：
  * 1. 使用 remark 解析 Markdown 为 AST
  * 2. AST 节点包含 position 信息（offset）
@@ -10,21 +10,22 @@
  * 4. 渲染为 React 组件
  */
 
-import React, { useMemo, useCallback, useRef, useState } from 'react';
-import { unified } from 'unified';
-import remarkParse from 'remark-parse';
-import remarkGfm from 'remark-gfm';
-import remarkRehype from 'remark-rehype';
-import rehypeReact from 'rehype-react';
+import type { Parent, Root, RootContent, Text } from 'mdast';
+import type React from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import * as prod from 'react/jsx-runtime';
-import type { Root, RootContent, Text, Parent } from 'mdast';
+import rehypeReact from 'rehype-react';
+import remarkGfm from 'remark-gfm';
+import remarkParse from 'remark-parse';
+import remarkRehype from 'remark-rehype';
+import { unified } from 'unified';
 import type { Node } from 'unist';
 
 // 标记数据模型
 export interface TextMark {
   id: string;
-  startOffset: number;  // 在源 Markdown 中的起始位置
-  endOffset: number;    // 结束位置
+  startOffset: number; // 在源 Markdown 中的起始位置
+  endOffset: number; // 结束位置
   type: 'highlight' | 'color';
   style: {
     backgroundColor?: string;
@@ -86,9 +87,7 @@ function remarkInjectMarks(marks: TextMark[]) {
         const nodeText = node.value;
 
         // 找出与这个文本节点重叠的标记
-        const overlappingMarks = sortedMarks.filter(mark => 
-          mark.startOffset < nodeEnd && mark.endOffset > nodeStart
-        );
+        const overlappingMarks = sortedMarks.filter((mark) => mark.startOffset < nodeEnd && mark.endOffset > nodeStart);
 
         if (overlappingMarks.length === 0) {
           return node;
@@ -96,14 +95,14 @@ function remarkInjectMarks(marks: TextMark[]) {
 
         // 将文本节点按标记位置切分
         const segments: Array<{ text: string; mark: TextMark | null }> = [];
-        let currentPos = nodeStart;
+        const currentPos = nodeStart;
         const text = nodeText;
 
         // 收集所有切分点
         const breakpoints = new Set<number>();
         breakpoints.add(nodeStart);
         breakpoints.add(nodeEnd);
-        
+
         for (const mark of overlappingMarks) {
           if (mark.startOffset > nodeStart && mark.startOffset < nodeEnd) {
             breakpoints.add(mark.startOffset);
@@ -120,17 +119,17 @@ function remarkInjectMarks(marks: TextMark[]) {
           const segStart = sortedBreakpoints[i];
           const segEnd = sortedBreakpoints[i + 1];
           const segText = text.slice(segStart - nodeStart, segEnd - nodeStart);
-          
+
           // 找到覆盖这个片段的标记（取第一个）
-          const coveringMark = overlappingMarks.find(mark =>
-            mark.startOffset <= segStart && mark.endOffset >= segEnd
+          const coveringMark = overlappingMarks.find(
+            (mark) => mark.startOffset <= segStart && mark.endOffset >= segEnd,
           );
 
           segments.push({ text: segText, mark: coveringMark || null });
         }
 
         // 生成新节点
-        const newNodes: Node[] = segments.map(seg => {
+        const newNodes: Node[] = segments.map((seg) => {
           if (seg.mark) {
             // 创建 mark 节点
             const markNode: MarkNode = {
@@ -139,10 +138,10 @@ function remarkInjectMarks(marks: TextMark[]) {
                 hName: 'mark',
                 hProperties: {
                   'data-mark-id': seg.mark.id,
-                  style: `background-color: ${seg.mark.style.backgroundColor || 'transparent'}; color: ${seg.mark.style.color || 'inherit'}; padding: 1px 2px; border-radius: 2px; cursor: pointer;`
-                }
+                  style: `background-color: ${seg.mark.style.backgroundColor || 'transparent'}; color: ${seg.mark.style.color || 'inherit'}; padding: 1px 2px; border-radius: 2px; cursor: pointer;`,
+                },
               },
-              children: [{ type: 'text', value: seg.text } as Text]
+              children: [{ type: 'text', value: seg.text } as Text],
             };
             return markNode;
           } else {
@@ -177,12 +176,7 @@ function remarkInjectMarks(marks: TextMark[]) {
 /**
  * 主组件
  */
-export function MarkdownWithMarks({
-  content,
-  marks,
-  onAddMark,
-  onRemoveMark,
-}: MarkdownWithMarksProps) {
+export function MarkdownWithMarks({ content, marks, onAddMark, onRemoveMark }: MarkdownWithMarksProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [selectedMarkId, setSelectedMarkId] = useState<string | null>(null);
 
@@ -233,7 +227,7 @@ export function MarkdownWithMarks({
     if (!selection || selection.isCollapsed) return;
 
     const range = selection.getRangeAt(0);
-    
+
     // 计算选区在源文本中的位置
     // 这里需要一个从 DOM 位置映射回源文本 offset 的逻辑
     // 简化版：使用 selection 的文本内容在源文本中查找
@@ -247,18 +241,20 @@ export function MarkdownWithMarks({
     const endOffset = startOffset + selectedText.length;
 
     console.log('Selection:', { selectedText, startOffset, endOffset });
-    
+
     // 清除选区
     selection.removeAllRanges();
-
   }, [content, onAddMark]);
 
   // 点击删除标记
-  const handleMarkClick = useCallback((markId: string) => {
-    if (onRemoveMark) {
-      onRemoveMark(markId);
-    }
-  }, [onRemoveMark]);
+  const handleMarkClick = useCallback(
+    (markId: string) => {
+      if (onRemoveMark) {
+        onRemoveMark(markId);
+      }
+    },
+    [onRemoveMark],
+  );
 
   return (
     <div className="relative">
@@ -278,7 +274,7 @@ export function MarkdownWithMarks({
           </button>
         </div>
       )}
-      
+
       {/* Markdown 渲染区域 */}
       <div
         ref={containerRef}
@@ -317,45 +313,41 @@ This is the second paragraph with \`inline code\`.`;
     // 测试 1: 简单文本标记
     {
       id: 'mark-1',
-      startOffset: 14,  // "Hello" 的位置
-      endOffset: 25,    // "Hello World"
+      startOffset: 14, // "Hello" 的位置
+      endOffset: 25, // "Hello World"
       type: 'highlight',
-      style: { backgroundColor: '#fef08a', color: '#713f12' }
+      style: { backgroundColor: '#fef08a', color: '#713f12' },
     },
     // 测试 2: 加粗文本中的标记
     {
-      id: 'mark-2', 
-      startOffset: 38,  // "bold" 的位置
-      endOffset: 47,    // "bold text"
+      id: 'mark-2',
+      startOffset: 38, // "bold" 的位置
+      endOffset: 47, // "bold text"
       type: 'highlight',
-      style: { backgroundColor: '#bbf7d0', color: '#14532d' }
+      style: { backgroundColor: '#bbf7d0', color: '#14532d' },
     },
     // 测试 3: 列表项中的标记
     {
       id: 'mark-3',
-      startOffset: 89,  // "Item 1" 的位置
+      startOffset: 89, // "Item 1" 的位置
       endOffset: 95,
       type: 'highlight',
-      style: { backgroundColor: '#bfdbfe', color: '#1e3a8a' }
+      style: { backgroundColor: '#bfdbfe', color: '#1e3a8a' },
     },
     // 测试 4: 跨行标记（关键测试）
     {
       id: 'mark-4',
-      startOffset: 176,  // "first paragraph" 开始
-      endOffset: 220,    // 跨越换行
+      startOffset: 176, // "first paragraph" 开始
+      endOffset: 220, // 跨越换行
       type: 'highlight',
-      style: { backgroundColor: '#fbcfe8', color: '#831843' }
+      style: { backgroundColor: '#fbcfe8', color: '#831843' },
     },
   ]);
 
   // 显示字符位置的辅助函数
   const renderWithOffsets = (text: string) => {
     return text.split('').map((char, i) => (
-      <span 
-        key={i} 
-        className="hover:bg-yellow-200 cursor-pointer"
-        title={`offset: ${i}`}
-      >
+      <span key={i} className="hover:bg-yellow-200 cursor-pointer" title={`offset: ${i}`}>
         {char === '\n' ? <span className="text-gray-400">↵{'\n'}</span> : char}
       </span>
     ));
@@ -367,15 +359,15 @@ This is the second paragraph with \`inline code\`.`;
       startOffset,
       endOffset,
       type: 'highlight',
-      style: { backgroundColor: color, color: '#000' }
+      style: { backgroundColor: color, color: '#000' },
     };
-    setMarks(prev => [...prev, newMark]);
+    setMarks((prev) => [...prev, newMark]);
   };
 
   return (
     <div className="p-4 space-y-6">
       <h3 className="text-xl font-bold">AST 注入标记 POC 验证</h3>
-      
+
       {/* 源文本显示 */}
       <div className="p-4 bg-gray-100 rounded">
         <h4 className="text-sm font-semibold mb-2">源文本（悬停查看 offset）:</h4>
@@ -389,16 +381,18 @@ This is the second paragraph with \`inline code\`.`;
       <div className="p-4 bg-gray-100 rounded">
         <h4 className="text-sm font-semibold mb-2">当前标记:</h4>
         <div className="space-y-1">
-          {marks.map(m => (
+          {marks.map((m) => (
             <div key={m.id} className="flex items-center gap-2 text-xs">
               <button
                 className="text-red-500 hover:text-red-700"
-                onClick={() => setMarks(prev => prev.filter(x => x.id !== m.id))}
+                onClick={() => setMarks((prev) => prev.filter((x) => x.id !== m.id))}
               >
                 ✕
               </button>
-              <span className="font-mono">[{m.startOffset}-{m.endOffset}]</span>
-              <span 
+              <span className="font-mono">
+                [{m.startOffset}-{m.endOffset}]
+              </span>
+              <span
                 className="px-2 py-0.5 rounded"
                 style={{ backgroundColor: m.style.backgroundColor, color: m.style.color }}
               >
@@ -415,7 +409,7 @@ This is the second paragraph with \`inline code\`.`;
         <MarkdownWithMarks
           content={testContent}
           marks={marks}
-          onRemoveMark={(id) => setMarks(prev => prev.filter(m => m.id !== id))}
+          onRemoveMark={(id) => setMarks((prev) => prev.filter((m) => m.id !== id))}
         />
       </div>
 
@@ -423,10 +417,30 @@ This is the second paragraph with \`inline code\`.`;
       <div className="p-4 bg-blue-50 rounded text-sm">
         <h4 className="font-semibold mb-2">✅ 验证要点:</h4>
         <ul className="list-disc list-inside space-y-1">
-          <li><span className="px-1 rounded" style={{backgroundColor: '#fef08a'}}>黄色</span>: 普通文本 "Hello World"</li>
-          <li><span className="px-1 rounded" style={{backgroundColor: '#bbf7d0'}}>绿色</span>: 加粗文本中的 "bold text"</li>
-          <li><span className="px-1 rounded" style={{backgroundColor: '#bfdbfe'}}>蓝色</span>: 列表项 "Item 1"</li>
-          <li><span className="px-1 rounded" style={{backgroundColor: '#fbcfe8'}}>粉色</span>: 跨行文本（关键测试）</li>
+          <li>
+            <span className="px-1 rounded" style={{ backgroundColor: '#fef08a' }}>
+              黄色
+            </span>
+            : 普通文本 "Hello World"
+          </li>
+          <li>
+            <span className="px-1 rounded" style={{ backgroundColor: '#bbf7d0' }}>
+              绿色
+            </span>
+            : 加粗文本中的 "bold text"
+          </li>
+          <li>
+            <span className="px-1 rounded" style={{ backgroundColor: '#bfdbfe' }}>
+              蓝色
+            </span>
+            : 列表项 "Item 1"
+          </li>
+          <li>
+            <span className="px-1 rounded" style={{ backgroundColor: '#fbcfe8' }}>
+              粉色
+            </span>
+            : 跨行文本（关键测试）
+          </li>
         </ul>
       </div>
     </div>

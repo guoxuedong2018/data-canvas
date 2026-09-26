@@ -1,16 +1,12 @@
 'use client';
 
-import { useMemo, useState, useRef } from 'react';
-import { User, ChevronDown, X } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import {
-  AssigneeSelectDropdown,
-  AssigneeDisplay,
-  type AssigneeOption,
-} from '@/components/ui/select-core';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { AssigneeDisplay, type AssigneeOption, AssigneeSelectDropdown } from '@/components/ui/select-core';
 import { useAppStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
+import { ChevronDown, User, X } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
 
 interface AssigneeWidgetProps {
   fieldName: string;
@@ -27,7 +23,7 @@ export function AssigneeWidget({ fieldName, value, onChange, disabled = false }:
   // 从项目成员构建选项列表
   const assigneeOptions: AssigneeOption[] = useMemo(() => {
     if (!currentProject?.members) return [];
-    return currentProject.members.map(member => ({
+    return currentProject.members.map((member) => ({
       userId: member.userId,
       name: member.userName || member.userId,
       email: member.userEmail,
@@ -56,19 +52,11 @@ export function AssigneeWidget({ fieldName, value, onChange, disabled = false }:
           variant="outline"
           onClick={() => !disabled && setOpen(!open)}
           disabled={disabled}
-          className={cn(
-            'w-full justify-between h-9 text-sm font-normal',
-            !value && 'text-muted-foreground'
-          )}
+          className={cn('w-full justify-between h-9 text-sm font-normal', !value && 'text-muted-foreground')}
         >
           <AssigneeDisplay value={value} options={assigneeOptions} placeholder="选择负责人..." />
           <div className="flex items-center gap-1">
-            {value && !disabled && (
-              <X
-                className="h-4 w-4 opacity-50 hover:opacity-100"
-                onClick={handleClear}
-              />
-            )}
+            {value && !disabled && <X className="h-4 w-4 opacity-50 hover:opacity-100" onClick={handleClear} />}
             <ChevronDown className="h-4 w-4 opacity-50" />
           </div>
         </Button>

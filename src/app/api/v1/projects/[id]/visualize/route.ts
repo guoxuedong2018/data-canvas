@@ -1,12 +1,12 @@
+import { OpenApiError } from '@/lib/openapi/errors';
+import { VisualizeConfigSchema } from '@/lib/openapi/schemas/visualize';
+import { flattenVisualizeConfig } from '@/lib/openapi/services/visualize.service';
+import { withOpenApiRoute } from '@/lib/openapi/withOpenApiRoute';
+import { prisma } from '@/lib/prisma';
 /**
  * GET /api/v1/projects/:id/visualize — 获取看板配置（只读）
  */
 import { NextResponse } from 'next/server';
-import { withOpenApiRoute } from '@/lib/openapi/withOpenApiRoute';
-import { prisma } from '@/lib/prisma';
-import { OpenApiError } from '@/lib/openapi/errors';
-import { VisualizeConfigSchema } from '@/lib/openapi/schemas/visualize';
-import { flattenVisualizeConfig } from '@/lib/openapi/services/visualize.service';
 
 // 导入 schemas 以确保 OpenAPI registry 注册
 import '@/lib/openapi/schemas/visualize';

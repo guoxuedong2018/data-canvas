@@ -1,10 +1,10 @@
 'use client';
 
-import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAppStore } from '@/lib/store';
-import { FolderPlus, Users, LogOut, Copy, Check } from 'lucide-react';
+import { Check, Copy, FolderPlus, LogOut, Users } from 'lucide-react';
+import { useState } from 'react';
 
 /**
  * 空项目引导页面
@@ -18,7 +18,7 @@ export function EmptyProjectsGuide() {
 
   const handleCreateProject = async () => {
     if (!newProjectName.trim()) return;
-    
+
     setIsCreating(true);
     try {
       await createProject(newProjectName.trim());
@@ -53,12 +53,8 @@ export function EmptyProjectsGuide() {
           <div className="w-16 h-16 bg-blue-500 rounded-full flex items-center justify-center mx-auto mb-4 text-white text-2xl font-bold">
             {currentUser?.name?.charAt(0).toUpperCase() || 'U'}
           </div>
-          <h1 className="text-2xl font-semibold text-gray-900">
-            欢迎，{currentUser?.name || '用户'}
-          </h1>
-          <p className="text-gray-500 mt-2">
-            您还没有任何项目，请选择以下方式开始
-          </p>
+          <h1 className="text-2xl font-semibold text-gray-900">欢迎，{currentUser?.name || '用户'}</h1>
+          <p className="text-gray-500 mt-2">您还没有任何项目，请选择以下方式开始</p>
         </div>
 
         {/* 选项卡片 */}
@@ -83,10 +79,7 @@ export function EmptyProjectsGuide() {
                 disabled={isCreating}
                 className="flex-1"
               />
-              <Button 
-                onClick={handleCreateProject}
-                disabled={!newProjectName.trim() || isCreating}
-              >
+              <Button onClick={handleCreateProject} disabled={!newProjectName.trim() || isCreating}>
                 {isCreating ? '创建中...' : '创建'}
               </Button>
             </div>
@@ -104,22 +97,18 @@ export function EmptyProjectsGuide() {
               </div>
             </div>
             <div className="bg-gray-50 rounded-lg p-4 text-sm text-gray-600">
-              <p>项目 Owner 可以在项目中点击右上角的协作者图标，通过您的<strong>邮箱地址</strong>将您添加为协作者。</p>
+              <p>
+                项目 Owner 可以在项目中点击右上角的协作者图标，通过您的<strong>邮箱地址</strong>将您添加为协作者。
+              </p>
               <div className="mt-3 flex items-center gap-2">
                 <span className="text-gray-500">您的邮箱：</span>
-                <code className="font-mono bg-gray-200 px-2 py-1 rounded text-gray-800">
-                  {currentUser?.email}
-                </code>
+                <code className="font-mono bg-gray-200 px-2 py-1 rounded text-gray-800">{currentUser?.email}</code>
                 <button
                   onClick={handleCopyEmail}
                   className="p-1.5 hover:bg-gray-200 rounded-md transition-colors"
                   title="复制邮箱"
                 >
-                  {copied ? (
-                    <Check className="w-4 h-4 text-green-600" />
-                  ) : (
-                    <Copy className="w-4 h-4 text-gray-500" />
-                  )}
+                  {copied ? <Check className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4 text-gray-500" />}
                 </button>
               </div>
             </div>
@@ -128,11 +117,7 @@ export function EmptyProjectsGuide() {
 
         {/* 退出登录 */}
         <div className="mt-6 text-center">
-          <Button 
-            variant="ghost" 
-            onClick={handleLogout}
-            className="text-gray-500 hover:text-gray-700"
-          >
+          <Button variant="ghost" onClick={handleLogout} className="text-gray-500 hover:text-gray-700">
             <LogOut className="w-4 h-4 mr-2" />
             退出登录
           </Button>

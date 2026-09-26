@@ -1,12 +1,7 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
-import { Search, Plus, Users, MoreHorizontal, Pencil, Trash2, Copy, PanelLeftClose, PanelLeft, FileText, Shield, BookOpen, ExternalLink, Code2 } from 'lucide-react';
 import { BrandLogo } from '@/components/BrandLogo';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { useAppStore } from '@/lib/store';
 import {
   Dialog,
   DialogContent,
@@ -15,18 +10,29 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
+import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Switch } from '@/components/ui/switch';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { useAppStore } from '@/lib/store';
+import {
+  BookOpen,
+  Code2,
+  Copy,
+  ExternalLink,
+  FileText,
+  MoreHorizontal,
+  PanelLeft,
+  PanelLeftClose,
+  Pencil,
+  Plus,
+  Search,
+  Shield,
+  Trash2,
+  Users,
+} from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
 
 interface SidebarProps {
   collapsed?: boolean;
@@ -49,7 +55,16 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
   const [duplicating, setDuplicating] = useState(false);
   const [openPopoverId, setOpenPopoverId] = useState<string | null>(null);
   const [hasViewedDocs, setHasViewedDocs] = useState(true); // 默认 true 避免闪烁
-  const { projects, currentProjectId, createProject, duplicateProject, switchProject, deleteProject, renameProject, currentUser } = useAppStore();
+  const {
+    projects,
+    currentProjectId,
+    createProject,
+    duplicateProject,
+    switchProject,
+    deleteProject,
+    renameProject,
+    currentUser,
+  } = useAppStore();
 
   // 帮助文档链接
   const DOC_URL = '';
@@ -71,23 +86,23 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
   // 注意：排序已在 store 层统一处理（sortProjectsByTime），这里只做过滤和去重
   const accessibleProjects = useMemo(() => {
     if (!currentUser) return projects; // 未登录时显示所有项目（兼容旧数据）
-    
+
     // Admin 用户可访问所有项目
-    const filtered = currentUser.isAdmin 
-      ? projects 
-      : projects.filter(project => {
+    const filtered = currentUser.isAdmin
+      ? projects
+      : projects.filter((project) => {
           // 项目创建者（owner）
           if (project.owner === currentUser.id) return true;
           // 没有 owner 的旧项目，显示给所有人
           if (!project.owner) return true;
           // 是项目成员
-          if (project.members?.some(m => m.userId === currentUser.id)) return true;
+          if (project.members?.some((m) => m.userId === currentUser.id)) return true;
           return false;
         });
-    
+
     // 去重：确保每个项目 ID 只出现一次（保持原有顺序）
     const seen = new Set<string>();
-    return filtered.filter(project => {
+    return filtered.filter((project) => {
       if (seen.has(project.id)) return false;
       seen.add(project.id);
       return true;
@@ -100,7 +115,7 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
       const projectId = await createProject(newProjectName.trim());
       setNewProjectName('');
       setCreateDialogOpen(false);
-      
+
       // 跳转到新建的项目
       if (projectId) {
         router.push(`/${projectId}`);
@@ -169,7 +184,9 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
 
   return (
     <TooltipProvider delayDuration={300}>
-      <div className={`${collapsed ? 'w-14' : 'w-52'} bg-gray-50 border-r border-gray-200 flex flex-col h-full transition-all duration-200`}>
+      <div
+        className={`${collapsed ? 'w-14' : 'w-52'} bg-gray-50 border-r border-gray-200 flex flex-col h-full transition-all duration-200`}
+      >
         {/* Logo - 与 TopBar 高度对齐 */}
         <div className="h-14 px-4 border-b border-gray-200 flex items-center">
           <div className="flex items-center gap-2.5">
@@ -183,10 +200,7 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
           <div className="px-3 py-2">
             <div className="relative">
               <Search className="absolute left-2 top-2.5 h-4 w-4 text-gray-400" />
-              <Input
-                placeholder="搜索"
-                className="pl-8 h-9 text-sm"
-              />
+              <Input placeholder="搜索" className="pl-8 h-9 text-sm" />
               <Button
                 variant="ghost"
                 size="sm"
@@ -204,12 +218,7 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
           <div className="px-2 py-2 space-y-1">
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="w-full h-9 p-0"
-                  onClick={() => setCreateDialogOpen(true)}
-                >
+                <Button variant="ghost" size="sm" className="w-full h-9 p-0" onClick={() => setCreateDialogOpen(true)}>
                   <Plus className="h-4 w-4" />
                 </Button>
               </TooltipTrigger>
@@ -222,11 +231,9 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
         <div className="flex-1 px-2 py-2 overflow-y-auto">
           <div className="space-y-1">
             {accessibleProjects.length === 0 ? (
-              <div className="text-xs text-gray-500 text-center py-4">
-                {collapsed ? '' : '暂无项目'}
-              </div>
+              <div className="text-xs text-gray-500 text-center py-4">{collapsed ? '' : '暂无项目'}</div>
             ) : (
-              accessibleProjects.map(project => {
+              accessibleProjects.map((project) => {
                 // 收起状态下的项目图标
                 if (collapsed) {
                   return (
@@ -235,9 +242,7 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
                         <button
                           type="button"
                           className={`w-full h-9 flex items-center justify-center rounded-md ${
-                            currentProjectId === project.id
-                              ? 'bg-gray-200'
-                              : 'hover:bg-gray-100'
+                            currentProjectId === project.id ? 'bg-gray-200' : 'hover:bg-gray-100'
                           }`}
                           onClick={() => {
                             router.push(`/${project.id}`);
@@ -246,23 +251,19 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
                           <FileText className="w-4 h-4 text-gray-400" />
                         </button>
                       </TooltipTrigger>
-                      <TooltipContent side="right">
-                        {project.name}
-                      </TooltipContent>
+                      <TooltipContent side="right">{project.name}</TooltipContent>
                     </Tooltip>
                   );
                 }
-                
+
                 // 展开状态下的完整项目项
                 const isOwner = !project.owner || project.owner === currentUser?.id;
-                
+
                 return (
                   <div
                     key={project.id}
                     className={`group flex items-center w-full rounded-md text-sm font-normal ${
-                      currentProjectId === project.id
-                        ? 'bg-gray-200'
-                        : 'hover:bg-gray-100'
+                      currentProjectId === project.id ? 'bg-gray-200' : 'hover:bg-gray-100'
                     }`}
                   >
                     <button
@@ -275,9 +276,12 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
                       <FileText className="w-4 h-4 text-gray-400 mr-2 flex-shrink-0" />
                       <span className="truncate flex-1">{project.name}</span>
                     </button>
-                    
+
                     {/* More Options Popover */}
-                    <Popover open={openPopoverId === project.id} onOpenChange={(open) => setOpenPopoverId(open ? project.id : null)}>
+                    <Popover
+                      open={openPopoverId === project.id}
+                      onOpenChange={(open) => setOpenPopoverId(open ? project.id : null)}
+                    >
                       <PopoverTrigger asChild>
                         <button
                           type="button"
@@ -303,7 +307,7 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
                               </div>
                             </div>
                           </div>
-                          
+
                           {/* Actions */}
                           <button
                             type="button"
@@ -368,9 +372,7 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
                     )}
                   </Button>
                 </TooltipTrigger>
-                {collapsed && (
-                  <TooltipContent side="right">系统监控</TooltipContent>
-                )}
+                {collapsed && <TooltipContent side="right">系统监控</TooltipContent>}
               </Tooltip>
             </div>
           )}
@@ -388,25 +390,19 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
                   {collapsed ? (
                     <>
                       <BookOpen className="h-4 w-4" />
-                      {!hasViewedDocs && (
-                        <span className="absolute top-1 right-1 w-2 h-2 bg-blue-500 rounded-full" />
-                      )}
+                      {!hasViewedDocs && <span className="absolute top-1 right-1 w-2 h-2 bg-blue-500 rounded-full" />}
                     </>
                   ) : (
                     <>
                       <BookOpen className="h-4 w-4 mr-2" />
                       <span className="text-sm flex-1 text-left">文档中心</span>
                       <ExternalLink className="h-3 w-3 opacity-50" />
-                      {!hasViewedDocs && (
-                        <span className="absolute top-1 right-1 w-2 h-2 bg-blue-500 rounded-full" />
-                      )}
+                      {!hasViewedDocs && <span className="absolute top-1 right-1 w-2 h-2 bg-blue-500 rounded-full" />}
                     </>
                   )}
                 </Button>
               </TooltipTrigger>
-              {collapsed && (
-                <TooltipContent side="right">文档中心</TooltipContent>
-              )}
+              {collapsed && <TooltipContent side="right">文档中心</TooltipContent>}
             </Tooltip>
           </div>
 
@@ -431,12 +427,10 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
                   )}
                 </Button>
               </TooltipTrigger>
-              {collapsed && (
-                <TooltipContent side="right">API 文档</TooltipContent>
-              )}
+              {collapsed && <TooltipContent side="right">API 文档</TooltipContent>}
             </Tooltip>
           </div>
-          
+
           {/* 展开/收起按钮 */}
           <div className="h-10 px-2 flex items-center border-t border-gray-200">
             <Tooltip>
@@ -457,142 +451,141 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
                   )}
                 </Button>
               </TooltipTrigger>
-              {collapsed && (
-                <TooltipContent side="right">展开侧边栏</TooltipContent>
-              )}
+              {collapsed && <TooltipContent side="right">展开侧边栏</TooltipContent>}
             </Tooltip>
           </div>
         </div>
 
-      {/* Create Project Dialog */}
-      <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>新建项目</DialogTitle>
-            <DialogDescription>
-              请输入新项目名称
-            </DialogDescription>
-          </DialogHeader>
-          <div className="py-4">
-            <Input
-              placeholder="项目名称..."
-              value={newProjectName}
-              onChange={(e) => setNewProjectName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  handleCreateProject();
-                }
-              }}
-              autoFocus
-            />
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setCreateDialogOpen(false)}>
-              取消
-            </Button>
-            <Button onClick={handleCreateProject} disabled={!newProjectName.trim()}>
-              创建
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Rename Project Dialog */}
-      <Dialog open={renameDialogOpen} onOpenChange={setRenameDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>重命名项目</DialogTitle>
-            <DialogDescription>
-              请输入「{projectToRename?.name}」的新名称
-            </DialogDescription>
-          </DialogHeader>
-          <div className="py-4">
-            <Input
-              placeholder="新项目名称..."
-              value={renameValue}
-              onChange={(e) => setRenameValue(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  handleRenameProject();
-                }
-              }}
-              autoFocus
-            />
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setRenameDialogOpen(false)}>
-              取消
-            </Button>
-            <Button 
-              onClick={handleRenameProject} 
-              disabled={!renameValue.trim() || renameValue.trim() === projectToRename?.name}
-            >
-              重命名
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Delete Project Dialog */}
-      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>删除项目</DialogTitle>
-            <DialogDescription>
-              确定要删除「{projectToDelete?.name}」吗？此操作无法撤销。
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleteDialogOpen(false)}>
-              取消
-            </Button>
-            <Button variant="destructive" onClick={handleDeleteProject}>
-              删除
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Duplicate Project Dialog */}
-      <Dialog open={duplicateDialogOpen} onOpenChange={(open) => { if (!duplicating) setDuplicateDialogOpen(open); }}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>复制项目</DialogTitle>
-            <DialogDescription>
-              基于「{projectToDuplicate?.name}」创建一个新项目（字段与视图配置会一并复制）
-            </DialogDescription>
-          </DialogHeader>
-          <div className="py-4 space-y-4">
-            <Input
-              placeholder="新项目名称..."
-              value={duplicateName}
-              onChange={(e) => setDuplicateName(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') handleDuplicateProject(); }}
-              autoFocus
-            />
-            <div className="flex items-center justify-between rounded-lg border border-gray-200 p-3">
-              <div>
-                <div className="text-sm font-medium text-gray-800">同时复制数据行</div>
-                <div className="text-xs text-gray-500 mt-0.5">关闭则只复制字段与视图结构，不复制数据</div>
-              </div>
-              <Switch
-                checked={duplicateIncludeData}
-                onCheckedChange={setDuplicateIncludeData}
-                disabled={duplicating}
+        {/* Create Project Dialog */}
+        <Dialog open={createDialogOpen} onOpenChange={setCreateDialogOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>新建项目</DialogTitle>
+              <DialogDescription>请输入新项目名称</DialogDescription>
+            </DialogHeader>
+            <div className="py-4">
+              <Input
+                placeholder="项目名称..."
+                value={newProjectName}
+                onChange={(e) => setNewProjectName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    handleCreateProject();
+                  }
+                }}
+                autoFocus
               />
             </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDuplicateDialogOpen(false)} disabled={duplicating}>
-              取消
-            </Button>
-            <Button onClick={handleDuplicateProject} disabled={!duplicateName.trim() || duplicating}>
-              {duplicating ? '创建中...' : '创建副本'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setCreateDialogOpen(false)}>
+                取消
+              </Button>
+              <Button onClick={handleCreateProject} disabled={!newProjectName.trim()}>
+                创建
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Rename Project Dialog */}
+        <Dialog open={renameDialogOpen} onOpenChange={setRenameDialogOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>重命名项目</DialogTitle>
+              <DialogDescription>请输入「{projectToRename?.name}」的新名称</DialogDescription>
+            </DialogHeader>
+            <div className="py-4">
+              <Input
+                placeholder="新项目名称..."
+                value={renameValue}
+                onChange={(e) => setRenameValue(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    handleRenameProject();
+                  }
+                }}
+                autoFocus
+              />
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setRenameDialogOpen(false)}>
+                取消
+              </Button>
+              <Button
+                onClick={handleRenameProject}
+                disabled={!renameValue.trim() || renameValue.trim() === projectToRename?.name}
+              >
+                重命名
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Delete Project Dialog */}
+        <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>删除项目</DialogTitle>
+              <DialogDescription>确定要删除「{projectToDelete?.name}」吗？此操作无法撤销。</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setDeleteDialogOpen(false)}>
+                取消
+              </Button>
+              <Button variant="destructive" onClick={handleDeleteProject}>
+                删除
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Duplicate Project Dialog */}
+        <Dialog
+          open={duplicateDialogOpen}
+          onOpenChange={(open) => {
+            if (!duplicating) setDuplicateDialogOpen(open);
+          }}
+        >
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>复制项目</DialogTitle>
+              <DialogDescription>
+                基于「{projectToDuplicate?.name}」创建一个新项目（字段与视图配置会一并复制）
+              </DialogDescription>
+            </DialogHeader>
+            <div className="py-4 space-y-4">
+              <Input
+                placeholder="新项目名称..."
+                value={duplicateName}
+                onChange={(e) => setDuplicateName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleDuplicateProject();
+                }}
+                autoFocus
+              />
+              <div className="flex items-center justify-between rounded-lg border border-gray-200 p-3">
+                <div>
+                  <div className="text-sm font-medium text-gray-800">同时复制数据行</div>
+                  <div className="text-xs text-gray-500 mt-0.5">关闭则只复制字段与视图结构，不复制数据</div>
+                </div>
+                <Switch
+                  checked={duplicateIncludeData}
+                  onCheckedChange={setDuplicateIncludeData}
+                  disabled={duplicating}
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setDuplicateDialogOpen(false)} disabled={duplicating}>
+                取消
+              </Button>
+              <Button onClick={handleDuplicateProject} disabled={!duplicateName.trim() || duplicating}>
+                {duplicating ? '创建中...' : '创建副本'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
     </TooltipProvider>
   );
 }

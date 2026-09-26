@@ -33,7 +33,7 @@ function generateCode(): string {
  * @returns { code, cooldown } on success, or { error, retryAfter } if still in cooldown.
  */
 export function createVerificationCode(
-  email: string
+  email: string,
 ): { code: string; cooldown: number } | { error: string; retryAfter: number } {
   const normalizedEmail = email.toLowerCase().trim();
   const existing = codeStore.get(normalizedEmail);
@@ -100,12 +100,15 @@ export function deleteCode(email: string): void {
 
 // Periodically clean up expired codes (every 10 minutes).
 if (typeof setInterval !== 'undefined') {
-  setInterval(() => {
-    const now = Date.now();
-    for (const [email, entry] of codeStore.entries()) {
-      if (now > entry.expiresAt) {
-        codeStore.delete(email);
+  setInterval(
+    () => {
+      const now = Date.now();
+      for (const [email, entry] of codeStore.entries()) {
+        if (now > entry.expiresAt) {
+          codeStore.delete(email);
+        }
       }
-    }
-  }, 10 * 60 * 1000);
+    },
+    10 * 60 * 1000,
+  );
 }

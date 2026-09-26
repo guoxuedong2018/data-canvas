@@ -1,14 +1,14 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { ImagePreviewModal } from '@/components/shared/ImagePreviewModal';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { Images, LayoutGrid, Rows, ZoomIn, AlertTriangle, FileWarning } from 'lucide-react';
-import { checkUrlExpiration, formatExpireTime, type UrlExpirationResult } from '@/lib/urlExpiration';
-import { validateAndNormalizeImage, type ImageValidationResult } from '@/lib/imageUtils';
-import { ImagePreviewModal } from '@/components/shared/ImagePreviewModal';
+import { type ImageValidationResult, validateAndNormalizeImage } from '@/lib/imageUtils';
+import { type UrlExpirationResult, checkUrlExpiration, formatExpireTime } from '@/lib/urlExpiration';
+import { AlertTriangle, FileWarning, Images, LayoutGrid, Rows, ZoomIn } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 
 interface ImageGalleryWidgetProps {
   fieldName: string;
@@ -47,15 +47,15 @@ function parseImageUrls(value: string): string[] {
   if (trimmed.includes('\n')) {
     return trimmed
       .split('\n')
-      .map(s => s.trim())
-      .filter(s => s !== '' && (s.startsWith('http') || s.startsWith('/') || s.startsWith('data:image/')));
+      .map((s) => s.trim())
+      .filter((s) => s !== '' && (s.startsWith('http') || s.startsWith('/') || s.startsWith('data:image/')));
   }
 
   if (trimmed.includes(',') && !trimmed.startsWith('data:')) {
     return trimmed
       .split(',')
-      .map(s => s.trim())
-      .filter(s => s !== '' && (s.startsWith('http') || s.startsWith('/') || s.startsWith('data:image/')));
+      .map((s) => s.trim())
+      .filter((s) => s !== '' && (s.startsWith('http') || s.startsWith('/') || s.startsWith('data:image/')));
   }
 
   // 单个图片（URL 或 Base64）
@@ -82,7 +82,7 @@ interface ProcessedImage {
 }
 
 function processImageUrls(urls: string[]): ProcessedImage[] {
-  return urls.map(url => {
+  return urls.map((url) => {
     const validation = validateAndNormalizeImage(url);
     const expiration = validation.isBase64 ? null : checkUrlExpiration(url);
     return {
@@ -101,22 +101,17 @@ interface ImageGalleryWidgetProps {
   layout?: 'horizontal' | 'vertical' | 'grid';
 }
 
-export function ImageGalleryWidget({ 
-  fieldName, 
-  value, 
-  onChange,
-  layout = 'grid'
-}: ImageGalleryWidgetProps) {
+export function ImageGalleryWidget({ fieldName, value, onChange, layout = 'grid' }: ImageGalleryWidgetProps) {
   const [imageErrors, setImageErrors] = useState<Set<string>>(new Set());
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   const [currentLayout, setCurrentLayout] = useState<'horizontal' | 'vertical' | 'grid'>(layout);
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
   const imageUrls = useMemo(() => parseImageUrls(value), [value]);
-  
+
   // 处理图片列表（验证 + 过期检测）
   const processedImages = useMemo(() => processImageUrls(imageUrls), [imageUrls]);
-  
+
   // 获取可预览的图片索引映射（原始索引 -> 预览索引）
   const previewableIndices = useMemo(() => {
     const indices: number[] = [];
@@ -127,11 +122,11 @@ export function ImageGalleryWidget({
     });
     return indices;
   }, [processedImages]);
-  
+
   // 获取可预览的图片 src 列表（用于预览模态框）
-  const previewableSrcs = useMemo(() => 
-    previewableIndices.map(idx => processedImages[idx].normalizedSrc),
-    [previewableIndices, processedImages]
+  const previewableSrcs = useMemo(
+    () => previewableIndices.map((idx) => processedImages[idx].normalizedSrc),
+    [previewableIndices, processedImages],
   );
 
   // 当图片列表变化时，检查并重置 previewIndex
@@ -145,12 +140,12 @@ export function ImageGalleryWidget({
   }, [previewableSrcs.length, previewIndex]);
 
   // 统计问题图片数量
-  const expiredCount = processedImages.filter(img => img.expiration?.isExpired).length;
-  const warningCount = processedImages.filter(img => img.expiration?.message && !img.expiration?.isExpired).length;
-  const invalidCount = processedImages.filter(img => !img.validation.isValid).length;
+  const expiredCount = processedImages.filter((img) => img.expiration?.isExpired).length;
+  const warningCount = processedImages.filter((img) => img.expiration?.message && !img.expiration?.isExpired).length;
+  const invalidCount = processedImages.filter((img) => !img.validation.isValid).length;
 
   const handleImageError = (url: string) => {
-    setImageErrors(prev => new Set(prev).add(url));
+    setImageErrors((prev) => new Set(prev).add(url));
   };
 
   // 根据布局获取容器样式
@@ -222,13 +217,17 @@ export function ImageGalleryWidget({
               <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <div className={'flex items-center gap-1 ' + (expiredCount > 0 ? 'text-red-500' : 'text-yellow-500')}>
+                    <div
+                      className={'flex items-center gap-1 ' + (expiredCount > 0 ? 'text-red-500' : 'text-yellow-500')}
+                    >
                       <AlertTriangle className="w-4 h-4" />
                       <span className="text-xs">{expiredCount > 0 ? expiredCount : warningCount}</span>
                     </div>
                   </TooltipTrigger>
                   <TooltipContent>
-                    <p>{expiredCount > 0 ? expiredCount + ' 张图片链接已过期' : warningCount + ' 张图片链接即将过期'}</p>
+                    <p>
+                      {expiredCount > 0 ? expiredCount + ' 张图片链接已过期' : warningCount + ' 张图片链接即将过期'}
+                    </p>
                   </TooltipContent>
                 </Tooltip>
               </TooltipProvider>
@@ -285,12 +284,16 @@ export function ImageGalleryWidget({
                     const hasError = !validation.isValid || imageErrors.has(originalUrl);
                     const previewIdx = previewableIndices.indexOf(index);
                     const canPreview = validation.isValid && previewIdx !== -1;
-                    
+
                     return (
-                      <div 
+                      <div
                         key={originalUrl + '-' + index}
                         className={`flex-shrink-0 relative rounded-lg overflow-hidden border bg-white ${canPreview ? 'cursor-pointer' : ''} ${
-                          !validation.isValid ? 'border-red-300' : expiration?.isExpired ? 'border-red-300' : 'border-gray-200'
+                          !validation.isValid
+                            ? 'border-red-300'
+                            : expiration?.isExpired
+                              ? 'border-red-300'
+                              : 'border-gray-200'
                         }`}
                         onClick={() => canPreview && setPreviewIndex(previewIdx)}
                         onMouseEnter={() => setHoveredIndex(index)}
@@ -320,24 +323,37 @@ export function ImageGalleryWidget({
                           <TooltipProvider>
                             <Tooltip>
                               <TooltipTrigger asChild>
-                                <div className={'absolute top-1 right-1 p-0.5 rounded ' + (expiration.isExpired ? 'bg-red-500' : 'bg-yellow-500')}>
+                                <div
+                                  className={
+                                    'absolute top-1 right-1 p-0.5 rounded ' +
+                                    (expiration.isExpired ? 'bg-red-500' : 'bg-yellow-500')
+                                  }
+                                >
                                   <AlertTriangle className="h-3 w-3 text-white" />
                                 </div>
                               </TooltipTrigger>
                               <TooltipContent>
-                                <p>{expiration.message || (expiration.expireTime ? formatExpireTime(expiration.expireTime) : '链接状态异常')}</p>
+                                <p>
+                                  {expiration.message ||
+                                    (expiration.expireTime ? formatExpireTime(expiration.expireTime) : '链接状态异常')}
+                                </p>
                               </TooltipContent>
                             </Tooltip>
                           </TooltipProvider>
                         )}
                         {/* Hover 遮罩 */}
                         {canPreview && (
-                          <div className={`absolute inset-0 bg-black/40 transition-opacity flex items-center justify-center ${isHovered ? 'opacity-100' : 'opacity-0'}`}>
+                          <div
+                            className={`absolute inset-0 bg-black/40 transition-opacity flex items-center justify-center ${isHovered ? 'opacity-100' : 'opacity-0'}`}
+                          >
                             <Button
                               variant="secondary"
                               size="icon"
                               className="h-8 w-8"
-                              onClick={(e) => { e.stopPropagation(); setPreviewIndex(previewIdx); }}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setPreviewIndex(previewIdx);
+                              }}
                               title="查看大图"
                             >
                               <ZoomIn className="h-4 w-4" />
@@ -372,12 +388,16 @@ export function ImageGalleryWidget({
                     const hasError = !validation.isValid || imageErrors.has(originalUrl);
                     const previewIdx = previewableIndices.indexOf(index);
                     const canPreview = validation.isValid && previewIdx !== -1;
-                    
+
                     return (
-                      <div 
+                      <div
                         key={originalUrl + '-' + index}
                         className={`relative rounded-lg overflow-hidden border bg-white ${canPreview ? 'cursor-pointer' : ''} ${
-                          !validation.isValid ? 'border-red-300' : expiration?.isExpired ? 'border-red-300' : 'border-gray-200'
+                          !validation.isValid
+                            ? 'border-red-300'
+                            : expiration?.isExpired
+                              ? 'border-red-300'
+                              : 'border-gray-200'
                         } ${getItemClass()}`}
                         onClick={() => canPreview && setPreviewIndex(previewIdx)}
                         onMouseEnter={() => setHoveredIndex(index)}
@@ -407,24 +427,37 @@ export function ImageGalleryWidget({
                           <TooltipProvider>
                             <Tooltip>
                               <TooltipTrigger asChild>
-                                <div className={'absolute top-1 right-1 p-0.5 rounded ' + (expiration.isExpired ? 'bg-red-500' : 'bg-yellow-500')}>
+                                <div
+                                  className={
+                                    'absolute top-1 right-1 p-0.5 rounded ' +
+                                    (expiration.isExpired ? 'bg-red-500' : 'bg-yellow-500')
+                                  }
+                                >
                                   <AlertTriangle className="h-3 w-3 text-white" />
                                 </div>
                               </TooltipTrigger>
                               <TooltipContent>
-                                <p>{expiration.message || (expiration.expireTime ? formatExpireTime(expiration.expireTime) : '链接状态异常')}</p>
+                                <p>
+                                  {expiration.message ||
+                                    (expiration.expireTime ? formatExpireTime(expiration.expireTime) : '链接状态异常')}
+                                </p>
                               </TooltipContent>
                             </Tooltip>
                           </TooltipProvider>
                         )}
                         {/* Hover 遮罩 */}
                         {canPreview && (
-                          <div className={`absolute inset-0 bg-black/40 transition-opacity flex items-center justify-center ${isHovered ? 'opacity-100' : 'opacity-0'}`}>
+                          <div
+                            className={`absolute inset-0 bg-black/40 transition-opacity flex items-center justify-center ${isHovered ? 'opacity-100' : 'opacity-0'}`}
+                          >
                             <Button
                               variant="secondary"
                               size="icon"
                               className="h-8 w-8"
-                              onClick={(e) => { e.stopPropagation(); setPreviewIndex(previewIdx); }}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setPreviewIndex(previewIdx);
+                              }}
                               title="查看大图"
                             >
                               <ZoomIn className="h-4 w-4" />

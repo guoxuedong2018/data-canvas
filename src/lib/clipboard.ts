@@ -1,6 +1,6 @@
 /**
  * 剪贴板工具函数
- * 
+ *
  * 解决生产环境中 navigator.clipboard API 的限制：
  * 1. HTTPS 要求：readText() 只能在安全上下文（HTTPS 或 localhost）中工作
  * 2. 用户手势要求：必须由用户操作直接触发
@@ -13,19 +13,21 @@
  */
 export function isSecureContext(): boolean {
   if (typeof window === 'undefined') return false;
-  return window.isSecureContext || 
-         window.location.protocol === 'https:' || 
-         window.location.hostname === 'localhost' ||
-         window.location.hostname === '127.0.0.1';
+  return (
+    window.isSecureContext ||
+    window.location.protocol === 'https:' ||
+    window.location.hostname === 'localhost' ||
+    window.location.hostname === '127.0.0.1'
+  );
 }
 
 /**
  * 检查剪贴板 API 是否可用
  */
 export function isClipboardAvailable(): boolean {
-  return typeof navigator !== 'undefined' && 
-         'clipboard' in navigator && 
-         typeof navigator.clipboard.readText === 'function';
+  return (
+    typeof navigator !== 'undefined' && 'clipboard' in navigator && typeof navigator.clipboard.readText === 'function'
+  );
 }
 
 /**
@@ -36,15 +38,15 @@ export async function checkClipboardPermission(): Promise<'granted' | 'denied' |
   if (!isClipboardAvailable()) {
     return 'unavailable';
   }
-  
+
   try {
     // Safari 不支持 permissions API
     if (!navigator.permissions) {
       return 'prompt';
     }
-    
-    const permission = await navigator.permissions.query({ 
-      name: 'clipboard-read' as PermissionName 
+
+    const permission = await navigator.permissions.query({
+      name: 'clipboard-read' as PermissionName,
     });
     return permission.state;
   } catch {
@@ -65,7 +67,7 @@ export async function writeToClipboard(text: string): Promise<boolean> {
       await navigator.clipboard.writeText(text);
       return true;
     }
-    
+
     // 回退：使用 execCommand（已废弃但仍广泛支持）
     return fallbackCopyText(text);
   } catch (error) {
@@ -84,13 +86,13 @@ export async function readFromClipboard(): Promise<string | null> {
     console.warn('[clipboard] Clipboard API not available');
     return null;
   }
-  
+
   // 检查安全上下文
   if (!isSecureContext()) {
     console.warn('[clipboard] Not in secure context (HTTPS required for clipboard access)');
     return null;
   }
-  
+
   try {
     const text = await navigator.clipboard.readText();
     return text;
@@ -118,7 +120,7 @@ function fallbackCopyText(text: string): boolean {
   try {
     const textArea = document.createElement('textarea');
     textArea.value = text;
-    
+
     // 避免滚动到底部
     textArea.style.cssText = `
       position: fixed;
@@ -133,14 +135,14 @@ function fallbackCopyText(text: string): boolean {
       background: transparent;
       opacity: 0;
     `;
-    
+
     document.body.appendChild(textArea);
     textArea.focus();
     textArea.select();
-    
+
     const success = document.execCommand('copy');
     document.body.removeChild(textArea);
-    
+
     return success;
   } catch {
     return false;
@@ -154,14 +156,14 @@ export function getClipboardUnavailableReason(): string {
   if (typeof navigator === 'undefined') {
     return '浏览器不支持';
   }
-  
+
   if (!('clipboard' in navigator)) {
     return '浏览器不支持剪贴板 API';
   }
-  
+
   if (!isSecureContext()) {
     return '需要 HTTPS 安全连接';
   }
-  
+
   return '未知原因';
 }

@@ -1,8 +1,8 @@
+import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
 /**
  * OpenAPI Schemas — API Key 管理端点
  */
 import { z } from 'zod';
-import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
 import { registry } from '../registry';
 import { ErrorSchema, successResponse } from './common';
 
@@ -21,14 +21,16 @@ export const CreateApiKeyBodySchema = z.object({
     .openapi({ example: 90, description: '有效期天数（1-3650）；不传表示永不过期' }),
 });
 
-export const ApiKeyItemSchema = z.object({
-  id: z.string().openapi({ example: 'ckxxx...' }),
-  name: z.string().openapi({ example: 'CI Pipeline' }),
-  keyPrefix: z.string().openapi({ example: 'qj_a1b2c3d4', description: 'Key 前缀（仅供识别，不是完整 Key）' }),
-  expiresAt: z.string().nullable().openapi({ example: '2026-08-11T10:00:00.000Z', format: 'date-time' }),
-  isActive: z.boolean().openapi({ example: true }),
-  createdAt: z.string().openapi({ example: '2026-05-13T10:00:00.000Z', format: 'date-time' }),
-}).openapi({ description: 'API Key 信息' });
+export const ApiKeyItemSchema = z
+  .object({
+    id: z.string().openapi({ example: 'ckxxx...' }),
+    name: z.string().openapi({ example: 'CI Pipeline' }),
+    keyPrefix: z.string().openapi({ example: 'qj_a1b2c3d4', description: 'Key 前缀（仅供识别，不是完整 Key）' }),
+    expiresAt: z.string().nullable().openapi({ example: '2026-08-11T10:00:00.000Z', format: 'date-time' }),
+    isActive: z.boolean().openapi({ example: true }),
+    createdAt: z.string().openapi({ example: '2026-05-13T10:00:00.000Z', format: 'date-time' }),
+  })
+  .openapi({ description: 'API Key 信息' });
 
 export const CreateApiKeyResponseSchema = successResponse(
   ApiKeyItemSchema.extend({
@@ -40,9 +42,7 @@ export const CreateApiKeyResponseSchema = successResponse(
 );
 
 export const ListApiKeysResponseSchema = successResponse(z.array(ApiKeyItemSchema));
-export const DeleteApiKeyResponseSchema = successResponse(
-  z.object({ id: z.string(), isActive: z.literal(false) }),
-);
+export const DeleteApiKeyResponseSchema = successResponse(z.object({ id: z.string(), isActive: z.literal(false) }));
 
 // ============== OpenAPI 注册 ==============
 
@@ -51,8 +51,9 @@ registry.registerPath({
   path: '/auth/keys',
   tags: ['API Keys'],
   summary: '新建 API Key',
-  description: '**需要 Web 登录态（Cookie / JWT），不能用 API Key 调用。**\n\n新建成功后明文 Key 仅返回一次，请立即保存。',
-  security: [],  // 此端点用 JWT，不是 ApiKeyAuth
+  description:
+    '**需要 Web 登录态（Cookie / JWT），不能用 API Key 调用。**\n\n新建成功后明文 Key 仅返回一次，请立即保存。',
+  security: [], // 此端点用 JWT，不是 ApiKeyAuth
   request: {
     body: {
       content: { 'application/json': { schema: CreateApiKeyBodySchema } },

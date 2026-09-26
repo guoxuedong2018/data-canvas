@@ -26,15 +26,7 @@ const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="192.12911987304
 const LOGO_DATA_URI = `data:image/svg+xml,${encodeURIComponent(LOGO_SVG)}`;
 
 export function BrandLogo({ width = 28, height = 28, className = '' }: BrandLogoProps) {
-  return (
-    <img
-      src={LOGO_DATA_URI}
-      width={width}
-      height={height}
-      alt="Coala"
-      className={`flex-shrink-0 ${className}`}
-    />
-  );
+  return <img src={LOGO_DATA_URI} width={width} height={height} alt="Coala" className={`flex-shrink-0 ${className}`} />;
 }
 
 export default BrandLogo;

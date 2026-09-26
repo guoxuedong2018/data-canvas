@@ -1,15 +1,15 @@
 'use client';
 
-import { ChevronRight, Circle, Headphones, MessageCircle, FileText } from 'lucide-react';
-import { useAppStore } from '@/lib/store';
-import { ImportDataDialog } from '@/components/ImportDataDialog';
-import { ProjectStatusControl } from '@/components/ProjectStatusControl';
-import { ExportDataDialog } from '@/components/ExportDataDialog';
-import { UserMenu } from '@/components/UserMenu';
 import { CollaboratorsPanel } from '@/components/CollaboratorsPanel';
+import { ExportDataDialog } from '@/components/ExportDataDialog';
+import { ImportDataDialog } from '@/components/ImportDataDialog';
 import { KeyboardShortcutsHelp } from '@/components/KeyboardShortcutsHelp';
+import { ProjectStatusControl } from '@/components/ProjectStatusControl';
+import { UserMenu } from '@/components/UserMenu';
 import { Button } from '@/components/ui/button';
+import { useAppStore } from '@/lib/store';
 import type { ViewMode } from '@/types';
+import { ChevronRight, Circle, FileText, Headphones, MessageCircle } from 'lucide-react';
 
 export function TopBar() {
   const { viewMode, setViewMode, currentProject, importData, isViewer } = useAppStore();
@@ -19,7 +19,7 @@ export function TopBar() {
   const viewModes: { id: ViewMode; label: string }[] = [
     { id: 'build', label: '构建' },
     { id: 'review', label: '审阅' },
-    { id: 'visualize', label: '分析' }
+    { id: 'visualize', label: '分析' },
   ];
 
   return (
@@ -34,23 +34,19 @@ export function TopBar() {
         </span>
         {/* 只读标识 */}
         {readOnly && (
-          <span className="px-1.5 py-0.5 text-xs bg-gray-100 text-gray-500 rounded flex-shrink-0">
-            只读
-          </span>
+          <span className="px-1.5 py-0.5 text-xs bg-gray-100 text-gray-500 rounded flex-shrink-0">只读</span>
         )}
       </div>
 
       {/* Center: View Mode Tabs - 居中显示 */}
       <div className="flex-1 flex justify-center">
         <div className="flex gap-6">
-          {viewModes.map(mode => (
+          {viewModes.map((mode) => (
             <button
               key={mode.id}
               onClick={() => setViewMode(mode.id)}
               className={`px-3 py-1.5 text-sm font-medium transition-colors ${
-                viewMode === mode.id
-                  ? 'text-gray-900 border-b-2 border-gray-900'
-                  : 'text-gray-500 hover:text-gray-700'
+                viewMode === mode.id ? 'text-gray-900 border-b-2 border-gray-900' : 'text-gray-500 hover:text-gray-700'
               }`}
             >
               {mode.label}
@@ -63,7 +59,7 @@ export function TopBar() {
       <div className="w-72 flex gap-2 items-center justify-end">
         {/* 快捷键提示 */}
         <KeyboardShortcutsHelp />
-        
+
         {/* 帮助按钮 - hover 展开 */}
         <div className="relative group">
           <Button
@@ -95,7 +91,7 @@ export function TopBar() {
             </div>
           </div>
         </div>
-        
+
         {/* 分隔符 */}
         <div className="h-6 w-px bg-gray-300 mx-1" />
 

@@ -1,14 +1,18 @@
+import { CreateProjectBodySchema } from '@/lib/openapi/schemas/project';
+import {
+  checkIdempotency,
+  recordIdempotency,
+  releaseIdempotencyReservation,
+} from '@/lib/openapi/services/idempotency.service';
+import { createProject, getProjectList } from '@/lib/openapi/services/project.service';
+import { withOpenApiRoute } from '@/lib/openapi/withOpenApiRoute';
 /**
  * POST /api/v1/projects  — 创建项目
  * GET  /api/v1/projects  — 项目列表
  */
 import { NextResponse } from 'next/server';
-import { withOpenApiRoute } from '@/lib/openapi/withOpenApiRoute';
-import { CreateProjectBodySchema } from '@/lib/openapi/schemas/project';
-import { createProject, getProjectList } from '@/lib/openapi/services/project.service';
-import { checkIdempotency, recordIdempotency, releaseIdempotencyReservation } from '@/lib/openapi/services/idempotency.service';
-import { z } from 'zod';
 import type { NextRequest } from 'next/server';
+import { z } from 'zod';
 
 // 导入 schemas 以确保 OpenAPI registry 注册
 import '@/lib/openapi/schemas/project';
@@ -67,9 +71,15 @@ export const POST = async (req: NextRequest, rc: { params: Promise<Record<string
               responseBody,
             });
           } catch (recordErr) {
-            console.error('[openapi] recordIdempotency failed after business succeeded; keeping reservation in_progress to prevent double-write', {
-              apiKeyId, idempotencyKey, endpoint: 'POST /v1/projects', error: recordErr,
-            });
+            console.error(
+              '[openapi] recordIdempotency failed after business succeeded; keeping reservation in_progress to prevent double-write',
+              {
+                apiKeyId,
+                idempotencyKey,
+                endpoint: 'POST /v1/projects',
+                error: recordErr,
+              },
+            );
           }
         }
 

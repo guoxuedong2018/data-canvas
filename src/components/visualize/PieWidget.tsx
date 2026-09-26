@@ -4,18 +4,11 @@
 
 'use client';
 
-import { useMemo } from 'react';
-import {
-  PieChart,
-  Pie,
-  Cell,
-  Tooltip,
-  ResponsiveContainer,
-  Legend,
-} from 'recharts';
+import { applyFilters, computeAggregation, toLabel } from '@/lib/aggregation';
 import { useAppStore } from '@/lib/store';
-import { computeAggregation, applyFilters, toLabel } from '@/lib/aggregation';
 import type { Widget, WidgetFilter } from '@/types/visualize';
+import { useMemo } from 'react';
+import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 
 interface PieWidgetProps {
   widget: Widget;
@@ -31,7 +24,7 @@ export function PieWidget({ widget, onDrillDown, externalFilters }: PieWidgetPro
   const data = useMemo(() => {
     if (!widget.config.fieldId) return null;
     // 合并外部筛选条件
-    const configWithFilters = externalFilters?.length 
+    const configWithFilters = externalFilters?.length
       ? { ...widget.config, filters: [...(widget.config.filters || []), ...externalFilters] }
       : widget.config;
     return computeAggregation(rows, fields, configWithFilters);
@@ -39,18 +32,18 @@ export function PieWidget({ widget, onDrillDown, externalFilters }: PieWidgetPro
 
   const handlePieClick = (entry: any) => {
     if (!onDrillDown || !entry) return;
-    
+
     const label = entry.name;
-    
+
     let filtered = applyFilters(rows, widget.config, externalFilters);
-    
+
     if (widget.config.groupByFieldId) {
-      filtered = filtered.filter(row => {
+      filtered = filtered.filter((row) => {
         const rowValue = row[widget.config.groupByFieldId!];
         return toLabel(rowValue) === label;
       });
     }
-    
+
     onDrillDown(`${widget.title} - ${label}`, filtered);
   };
 
@@ -74,7 +67,7 @@ export function PieWidget({ widget, onDrillDown, externalFilters }: PieWidgetPro
     <div className="h-full w-full p-2">
       <ResponsiveContainer width="100%" height="100%">
         <PieChart>
-                    <Pie
+          <Pie
             data={chartData}
             cx="50%"
             cy="50%"
@@ -82,11 +75,15 @@ export function PieWidget({ widget, onDrillDown, externalFilters }: PieWidgetPro
             outerRadius={showLegend ? '70%' : '80%'}
             paddingAngle={2}
             dataKey="value"
-            label={widget.config.showLabel !== false ? ({ name, percent }: { name?: string; percent?: number }) => {
-              const displayName = name || '';
-              const displayPercent = percent ?? 0;
-              return `${displayName.length > 8 ? displayName.slice(0, 8) + '..' : displayName} ${(displayPercent * 100).toFixed(0)}%`;
-            } : false}
+            label={
+              widget.config.showLabel !== false
+                ? ({ name, percent }: { name?: string; percent?: number }) => {
+                    const displayName = name || '';
+                    const displayPercent = percent ?? 0;
+                    return `${displayName.length > 8 ? displayName.slice(0, 8) + '..' : displayName} ${(displayPercent * 100).toFixed(0)}%`;
+                  }
+                : false
+            }
             labelLine={widget.config.showLabel !== false}
             onClick={handlePieClick}
             cursor="pointer"
@@ -105,12 +102,7 @@ export function PieWidget({ widget, onDrillDown, externalFilters }: PieWidgetPro
             }}
           />
           {showLegend && (
-            <Legend
-              layout="vertical"
-              align="right"
-              verticalAlign="middle"
-              wrapperStyle={{ fontSize: '11px' }}
-            />
+            <Legend layout="vertical" align="right" verticalAlign="middle" wrapperStyle={{ fontSize: '11px' }} />
           )}
         </PieChart>
       </ResponsiveContainer>

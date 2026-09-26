@@ -13,7 +13,7 @@
  *
  * 兼容旧顶层结构 `{ widgets, layout }`：归到一个隐式 tab `'default'` 下。
  */
-import type { Widget, WidgetFilter, LayoutItem, DashboardTab, MultiTabDashboardConfig } from '@/types/visualize';
+import type { DashboardTab, LayoutItem, MultiTabDashboardConfig, Widget, WidgetFilter } from '@/types/visualize';
 
 export interface FlatWidget extends Widget {
   /** widget 所属的 Tab ID（多 Tab 看板时） */
@@ -38,11 +38,7 @@ export function makeWidgetKey(tabId: string, widgetId: string): string {
 }
 
 function isMultiTabConfig(config: unknown): config is MultiTabDashboardConfig {
-  return (
-    typeof config === 'object' &&
-    config !== null &&
-    Array.isArray((config as { tabs?: unknown }).tabs)
-  );
+  return typeof config === 'object' && config !== null && Array.isArray((config as { tabs?: unknown }).tabs);
 }
 
 function buildInheritedFilters(
@@ -96,7 +92,7 @@ export function flattenVisualizeConfig(config: unknown): FlatVisualizeConfig {
   // 兼容历史顶层结构 { widgets, layout, globalFilters? }
   const legacy = config as { widgets?: Widget[]; layout?: LayoutItem[]; globalFilters?: WidgetFilter[] };
   const legacyWidgets = legacy.widgets ?? [];
-  const widgets: FlatWidget[] = legacyWidgets.map(w => ({ ...w, tabId: 'default' }));
+  const widgets: FlatWidget[] = legacyWidgets.map((w) => ({ ...w, tabId: 'default' }));
   const inheritedFilters: Record<string, WidgetFilter[]> = {};
   buildInheritedFilters('default', legacyWidgets, legacy.globalFilters, inheritedFilters);
   return {

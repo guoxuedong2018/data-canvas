@@ -1,13 +1,13 @@
 'use client';
 
-import { useEffect, useRef, useState, useCallback } from 'react';
-import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
-import { Music, Play, Pause, RotateCcw, Volume2, VolumeX, Loader2, AlertTriangle, Settings } from 'lucide-react';
-import { checkUrlExpiration, formatExpireTime, type UrlExpirationResult } from '@/lib/urlExpiration';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { type UrlExpirationResult, checkUrlExpiration, formatExpireTime } from '@/lib/urlExpiration';
+import { AlertTriangle, Loader2, Music, Pause, Play, RotateCcw, Settings, Volume2, VolumeX } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 interface AudioWidgetProps {
   fieldName: string;
@@ -23,7 +23,7 @@ export function AudioWidget({ fieldName, value, onChange, autoPlay = false, onAu
   const currentUrlRef = useRef<string>('');
   const prevValueRef = useRef<string>('');
   const hasAutoPlayedRef = useRef(false);
-  
+
   const [isPlaying, setIsPlaying] = useState(false);
   const [isReady, setIsReady] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -50,102 +50,105 @@ export function AudioWidget({ fieldName, value, onChange, autoPlay = false, onAu
     return mins + ':' + secs.toString().padStart(2, '0');
   };
 
-  const loadAudio = useCallback((url: string) => {
-    if (!url || !isMountedRef.current) return;
-    if (url === currentUrlRef.current && isReady) return;
+  const loadAudio = useCallback(
+    (url: string) => {
+      if (!url || !isMountedRef.current) return;
+      if (url === currentUrlRef.current && isReady) return;
 
-    const expirationCheck = checkUrlExpiration(url);
-    if (expirationCheck.isExpired) {
-      setError(expirationCheck.message || '资源链接已过期');
-      setIsLoading(false);
-      return;
-    }
-
-    setIsLoading(true);
-    setIsReady(false);
-    setError(null);
-    setCurrentTime(0);
-    setDuration(0);
-    setIsPlaying(false);
-    currentUrlRef.current = url;
-
-    // 清理旧的 audio 元素
-    if (audioRef.current) {
-      audioRef.current.pause();
-      audioRef.current.removeAttribute('src');
-      audioRef.current.load();
-    }
-
-    // 创建新的 audio 元素
-    const audio = document.createElement('audio');
-    audio.preload = 'metadata';
-    
-    const handleError = () => {
-      if (!isMountedRef.current || currentUrlRef.current !== url) return;
-      
-      const audioError = audio.error;
-      if (audioError) {
-        switch (audioError.code) {
-          case MediaError.MEDIA_ERR_ABORTED:
-            return;
-          case MediaError.MEDIA_ERR_NETWORK:
-            setError('网络错误，无法加载音频');
-            break;
-          case MediaError.MEDIA_ERR_DECODE:
-            setError('音频解码失败');
-            break;
-          case MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED:
-            setError('音频格式不支持或链接无效');
-            break;
-          default:
-            setError('无法加载音频文件');
-        }
-      } else {
-        setError('无法加载音频文件');
+      const expirationCheck = checkUrlExpiration(url);
+      if (expirationCheck.isExpired) {
+        setError(expirationCheck.message || '资源链接已过期');
+        setIsLoading(false);
+        return;
       }
-      setIsLoading(false);
+
+      setIsLoading(true);
       setIsReady(false);
-    };
-    
-    const handleCanPlay = () => {
-      if (!isMountedRef.current || currentUrlRef.current !== url) return;
-      setIsReady(true);
-      setIsLoading(false);
-      setDuration(audio.duration);
       setError(null);
-    };
-
-    const handleTimeUpdate = () => {
-      if (!isMountedRef.current) return;
-      setCurrentTime(audio.currentTime);
-    };
-
-    const handleEnded = () => {
-      if (!isMountedRef.current) return;
-      setIsPlaying(false);
       setCurrentTime(0);
-    };
-
-    const handlePlay = () => {
-      if (!isMountedRef.current) return;
-      setIsPlaying(true);
-    };
-
-    const handlePause = () => {
-      if (!isMountedRef.current) return;
+      setDuration(0);
       setIsPlaying(false);
-    };
+      currentUrlRef.current = url;
 
-    audio.addEventListener('error', handleError);
-    audio.addEventListener('canplay', handleCanPlay, { once: true });
-    audio.addEventListener('timeupdate', handleTimeUpdate);
-    audio.addEventListener('ended', handleEnded);
-    audio.addEventListener('play', handlePlay);
-    audio.addEventListener('pause', handlePause);
-    
-    audioRef.current = audio;
-    audio.src = url;
-  }, [isReady]);
+      // 清理旧的 audio 元素
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current.removeAttribute('src');
+        audioRef.current.load();
+      }
+
+      // 创建新的 audio 元素
+      const audio = document.createElement('audio');
+      audio.preload = 'metadata';
+
+      const handleError = () => {
+        if (!isMountedRef.current || currentUrlRef.current !== url) return;
+
+        const audioError = audio.error;
+        if (audioError) {
+          switch (audioError.code) {
+            case MediaError.MEDIA_ERR_ABORTED:
+              return;
+            case MediaError.MEDIA_ERR_NETWORK:
+              setError('网络错误，无法加载音频');
+              break;
+            case MediaError.MEDIA_ERR_DECODE:
+              setError('音频解码失败');
+              break;
+            case MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED:
+              setError('音频格式不支持或链接无效');
+              break;
+            default:
+              setError('无法加载音频文件');
+          }
+        } else {
+          setError('无法加载音频文件');
+        }
+        setIsLoading(false);
+        setIsReady(false);
+      };
+
+      const handleCanPlay = () => {
+        if (!isMountedRef.current || currentUrlRef.current !== url) return;
+        setIsReady(true);
+        setIsLoading(false);
+        setDuration(audio.duration);
+        setError(null);
+      };
+
+      const handleTimeUpdate = () => {
+        if (!isMountedRef.current) return;
+        setCurrentTime(audio.currentTime);
+      };
+
+      const handleEnded = () => {
+        if (!isMountedRef.current) return;
+        setIsPlaying(false);
+        setCurrentTime(0);
+      };
+
+      const handlePlay = () => {
+        if (!isMountedRef.current) return;
+        setIsPlaying(true);
+      };
+
+      const handlePause = () => {
+        if (!isMountedRef.current) return;
+        setIsPlaying(false);
+      };
+
+      audio.addEventListener('error', handleError);
+      audio.addEventListener('canplay', handleCanPlay, { once: true });
+      audio.addEventListener('timeupdate', handleTimeUpdate);
+      audio.addEventListener('ended', handleEnded);
+      audio.addEventListener('play', handlePlay);
+      audio.addEventListener('pause', handlePause);
+
+      audioRef.current = audio;
+      audio.src = url;
+    },
+    [isReady],
+  );
 
   // 初始化和清理
   useEffect(() => {
@@ -237,12 +240,19 @@ export function AudioWidget({ fieldName, value, onChange, autoPlay = false, onAu
               <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <div className={'flex items-center gap-1 ' + (urlExpiration.isExpired ? 'text-red-500' : 'text-yellow-500')}>
+                    <div
+                      className={
+                        'flex items-center gap-1 ' + (urlExpiration.isExpired ? 'text-red-500' : 'text-yellow-500')
+                      }
+                    >
                       <AlertTriangle className="w-4 h-4" />
                     </div>
                   </TooltipTrigger>
                   <TooltipContent>
-                    <p>{urlExpiration.message || (urlExpiration.expireTime ? formatExpireTime(urlExpiration.expireTime) : '链接状态异常')}</p>
+                    <p>
+                      {urlExpiration.message ||
+                        (urlExpiration.expireTime ? formatExpireTime(urlExpiration.expireTime) : '链接状态异常')}
+                    </p>
                   </TooltipContent>
                 </Tooltip>
               </TooltipProvider>
@@ -302,7 +312,7 @@ export function AudioWidget({ fieldName, value, onChange, autoPlay = false, onAu
           ) : (
             <div className="w-full space-y-3">
               {/* 进度条 */}
-              <div 
+              <div
                 className="w-full h-2 bg-gray-200 rounded-full cursor-pointer relative"
                 onClick={(e) => {
                   if (!audioRef.current || !isReady || !duration) return;
@@ -314,12 +324,12 @@ export function AudioWidget({ fieldName, value, onChange, autoPlay = false, onAu
                   setCurrentTime(newTime);
                 }}
               >
-                <div 
+                <div
                   className="h-full bg-blue-500 rounded-full transition-all"
                   style={{ width: (duration > 0 ? (currentTime / duration) * 100 : 0) + '%' }}
                 />
               </div>
-              
+
               {/* 控制按钮 */}
               <div className="flex items-center justify-center gap-2">
                 <Button variant="ghost" size="icon" className="h-8 w-8" onClick={restart}>
@@ -332,7 +342,7 @@ export function AudioWidget({ fieldName, value, onChange, autoPlay = false, onAu
                   {isMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
                 </Button>
               </div>
-              
+
               {/* 时间显示 */}
               <div className="text-center text-xs text-gray-500 font-mono">
                 {formatTime(currentTime)} / {formatTime(duration)}

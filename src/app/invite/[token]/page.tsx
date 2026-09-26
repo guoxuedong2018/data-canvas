@@ -1,13 +1,13 @@
 'use client';
 
-import { useEffect, useState, use } from 'react';
-import { useRouter } from 'next/navigation';
-import { Users, FileText, Clock, AlertCircle, CheckCircle2, LogIn } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { AuthDialog } from '@/components/AuthDialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAppStore } from '@/lib/store';
-import { AuthDialog } from '@/components/AuthDialog';
+import { AlertCircle, CheckCircle2, Clock, FileText, LogIn, Users } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { use, useEffect, useState } from 'react';
 
 interface InviteInfo {
   projectId: string;
@@ -29,7 +29,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
   const { token } = use(params);
   const router = useRouter();
   const { currentUser, loadProjects } = useAppStore();
-  
+
   const [inviteInfo, setInviteInfo] = useState<InviteInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [accepting, setAccepting] = useState(false);
@@ -43,7 +43,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
       try {
         const res = await fetch(`/api/invite/${token}`);
         const data = await res.json();
-        
+
         if (data.success) {
           setInviteInfo(data.data);
         } else {
@@ -74,11 +74,11 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(authToken ? { 'Authorization': `Bearer ${authToken}` } : {}),
-        }
+          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+        },
       });
       const data = await res.json();
-      
+
       if (data.success) {
         if (data.data.alreadyMember) {
           alert('你已经是该项目的成员了，即将跳转到项目页面');
@@ -103,7 +103,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
       // 用户刚登录且之前点击了加入按钮
       handleAccept();
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser, inviteInfo?.isValid, pendingAccept]);
 
   // 格式化过期时间
@@ -115,7 +115,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
       month: 'long',
       day: 'numeric',
       hour: '2-digit',
-      minute: '2-digit'
+      minute: '2-digit',
     });
   };
 
@@ -177,9 +177,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
               <AlertCircle className="w-8 h-8 text-yellow-500" />
             </div>
             <CardTitle className="text-xl">{getInvalidReasonText(inviteInfo.invalidReason)}</CardTitle>
-            <CardDescription>
-              请联系项目管理员获取新的邀请链接
-            </CardDescription>
+            <CardDescription>请联系项目管理员获取新的邀请链接</CardDescription>
           </CardHeader>
           <CardFooter className="flex justify-center">
             <Button variant="outline" onClick={() => router.push('/')}>
@@ -199,19 +197,15 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
             <CheckCircle2 className="w-8 h-8 text-primary" />
           </div>
           <CardTitle className="text-xl">项目邀请</CardTitle>
-          <CardDescription>
-            你收到了一个项目邀请
-          </CardDescription>
+          <CardDescription>你收到了一个项目邀请</CardDescription>
         </CardHeader>
-        
+
         <CardContent className="space-y-6">
           {/* 邀请人信息 */}
           <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-lg">
             <Avatar className="h-10 w-10">
               <AvatarImage src={inviteInfo.inviter.avatar || undefined} />
-              <AvatarFallback>
-                {inviteInfo.inviter.name.charAt(0).toUpperCase()}
-              </AvatarFallback>
+              <AvatarFallback>{inviteInfo.inviter.name.charAt(0).toUpperCase()}</AvatarFallback>
             </Avatar>
             <div>
               <p className="font-medium">{inviteInfo.inviter.name}</p>
@@ -254,44 +248,27 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
         <CardFooter className="flex flex-col gap-3">
           {currentUser ? (
             <>
-              <Button 
-                className="w-full" 
-                onClick={handleAccept}
-                disabled={accepting}
-              >
+              <Button className="w-full" onClick={handleAccept} disabled={accepting}>
                 {accepting ? '加入中...' : '加入项目'}
               </Button>
-              <Button 
-                variant="ghost" 
-                className="w-full text-gray-500"
-                onClick={() => router.push('/')}
-              >
+              <Button variant="ghost" className="w-full text-gray-500" onClick={() => router.push('/')}>
                 取消
               </Button>
             </>
           ) : (
             <>
-              <Button 
-                className="w-full" 
-                onClick={() => setShowAuthDialog(true)}
-              >
+              <Button className="w-full" onClick={() => setShowAuthDialog(true)}>
                 <LogIn className="w-4 h-4 mr-2" />
                 登录后加入
               </Button>
-              <p className="text-xs text-gray-400 text-center">
-                需要登录才能加入项目
-              </p>
+              <p className="text-xs text-gray-400 text-center">需要登录才能加入项目</p>
             </>
           )}
         </CardFooter>
       </Card>
 
       {/* 登录/注册对话框 */}
-      <AuthDialog 
-        open={showAuthDialog} 
-        onOpenChange={setShowAuthDialog}
-        defaultMode="login"
-      />
+      <AuthDialog open={showAuthDialog} onOpenChange={setShowAuthDialog} defaultMode="login" />
     </div>
   );
 }

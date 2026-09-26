@@ -1,9 +1,8 @@
 'use client';
 
-import { useState } from 'react';
-import { UserPlus, Mail, Search, Edit3, Eye } from 'lucide-react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import {
   Dialog,
   DialogContent,
@@ -13,18 +12,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
-import { useAppStore } from '@/lib/store';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { userApi } from '@/lib/api';
+import { useAppStore } from '@/lib/store';
 import type { User } from '@/types';
+import { Edit3, Eye, Mail, Search, UserPlus } from 'lucide-react';
+import { useState } from 'react';
 
 interface InviteUserDialogProps {
   trigger?: React.ReactNode;
@@ -47,8 +41,8 @@ export function InviteUserDialog({ trigger }: InviteUserDialogProps) {
     try {
       // 从数据库搜索用户
       const users = await userApi.getAll();
-      const user = users.find(u => u.email === searchEmail.trim());
-      
+      const user = users.find((u) => u.email === searchEmail.trim());
+
       if (user && user.id !== currentUser?.id) {
         setSearchResults([user]);
       } else if (user && user.id === currentUser?.id) {
@@ -70,7 +64,7 @@ export function InviteUserDialog({ trigger }: InviteUserDialogProps) {
     }
 
     // 检查用户是否已经在项目中
-    const isMember = currentProject.members?.some(m => m.userId === selectedUser.id);
+    const isMember = currentProject.members?.some((m) => m.userId === selectedUser.id);
     if (isMember) {
       alert(`${selectedUser.name} 已经是项目成员`);
       return;
@@ -78,16 +72,16 @@ export function InviteUserDialog({ trigger }: InviteUserDialogProps) {
 
     // 添加用户到项目成员（使用选定的角色）
     const success = await addProjectMember(selectedUser.email, selectedRole);
-    
+
     if (success) {
       const roleLabel = selectedRole === 'editor' ? '编辑者' : '查看者';
       alert(
         `✅ 邀请成功！\n\n` +
-        `用户 "${selectedUser.name}" (${selectedUser.email}) 已被添加为 ${roleLabel}。\n\n` +
-        `💡 提示：\n` +
-        `1. 该用户需要在其他浏览器标签页或窗口中登录\n` +
-        `2. 登录后即可在项目列表中看到此项目\n` +
-        `3. 开始协作编辑！`
+          `用户 "${selectedUser.name}" (${selectedUser.email}) 已被添加为 ${roleLabel}。\n\n` +
+          `💡 提示：\n` +
+          `1. 该用户需要在其他浏览器标签页或窗口中登录\n` +
+          `2. 登录后即可在项目列表中看到此项目\n` +
+          `3. 开始协作编辑！`,
       );
     } else {
       alert('邀请失败，请重试');
@@ -116,9 +110,7 @@ export function InviteUserDialog({ trigger }: InviteUserDialogProps) {
             <UserPlus className="w-5 h-5" />
             邀请用户到项目
           </DialogTitle>
-          <DialogDescription>
-            搜索并邀请已注册的用户加入 "{currentProject?.name || '当前项目'}"
-          </DialogDescription>
+          <DialogDescription>搜索并邀请已注册的用户加入 "{currentProject?.name || '当前项目'}"</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-4">
@@ -179,9 +171,7 @@ export function InviteUserDialog({ trigger }: InviteUserDialogProps) {
                     <p className="text-xs text-gray-500 truncate">{user.email}</p>
                   </div>
 
-                  {selectedUser?.id === user.id && (
-                    <Badge className="bg-blue-500">已选择</Badge>
-                  )}
+                  {selectedUser?.id === user.id && <Badge className="bg-blue-500">已选择</Badge>}
                 </div>
               ))}
             </div>
@@ -234,11 +224,7 @@ export function InviteUserDialog({ trigger }: InviteUserDialogProps) {
         </div>
 
         <DialogFooter className="flex-col gap-2">
-          <Button
-            onClick={handleInvite}
-            disabled={!selectedUser}
-            className="w-full"
-          >
+          <Button onClick={handleInvite} disabled={!selectedUser} className="w-full">
             <UserPlus className="w-4 h-4 mr-2" />
             邀请到项目
           </Button>

@@ -1,13 +1,11 @@
 /**
  * 单元格右键菜单组件
- * 
+ *
  * 支持快速锁定/解锁行或列
  */
 
 'use client';
 
-import { useCallback } from 'react';
-import { Lock, Unlock, Rows3, Columns3 } from 'lucide-react';
 import {
   ContextMenu,
   ContextMenuContent,
@@ -18,8 +16,10 @@ import {
   ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from '@/components/ui/context-menu';
-import { useAppStore } from '@/lib/store';
 import { notify } from '@/lib/notify';
+import { useAppStore } from '@/lib/store';
+import { Columns3, Lock, Rows3, Unlock } from 'lucide-react';
+import { useCallback } from 'react';
 
 interface CellContextMenuProps {
   /** 当前选中的行 ID */
@@ -34,92 +34,84 @@ interface CellContextMenuProps {
   children: React.ReactNode;
 }
 
-export function CellContextMenu({
-  rowId,
-  fieldId,
-  fieldName,
-  rowIndex,
-  children,
-}: CellContextMenuProps) {
-  const isOwner = useAppStore(state => state.isOwner);
-  const isCellLocked = useAppStore(state => state.isCellLocked);
-  const addCellLock = useAppStore(state => state.addCellLock);
-  const removeCellLock = useAppStore(state => state.removeCellLock);
-  const cellLocks = useAppStore(state => state.cellLocks);
-  
+export function CellContextMenu({ rowId, fieldId, fieldName, rowIndex, children }: CellContextMenuProps) {
+  const isOwner = useAppStore((state) => state.isOwner);
+  const isCellLocked = useAppStore((state) => state.isCellLocked);
+  const addCellLock = useAppStore((state) => state.addCellLock);
+  const removeCellLock = useAppStore((state) => state.removeCellLock);
+  const cellLocks = useAppStore((state) => state.cellLocks);
+
   const canManage = isOwner();
-  
+
   // 检查行/列是否已锁定
-  const isRowLocked = rowId ? cellLocks.some(l => l.lockType === 'row' && l.targetId === rowId) : false;
-  const isColumnLocked = fieldId ? cellLocks.some(l => l.lockType === 'column' && l.targetId === fieldId) : false;
-  
+  const isRowLocked = rowId ? cellLocks.some((l) => l.lockType === 'row' && l.targetId === rowId) : false;
+  const isColumnLocked = fieldId ? cellLocks.some((l) => l.lockType === 'column' && l.targetId === fieldId) : false;
+
   // 获取行/列的锁定记录
-  const rowLock = rowId ? cellLocks.find(l => l.lockType === 'row' && l.targetId === rowId) : null;
-  const columnLock = fieldId ? cellLocks.find(l => l.lockType === 'column' && l.targetId === fieldId) : null;
-  
+  const rowLock = rowId ? cellLocks.find((l) => l.lockType === 'row' && l.targetId === rowId) : null;
+  const columnLock = fieldId ? cellLocks.find((l) => l.lockType === 'column' && l.targetId === fieldId) : null;
+
   // 锁定行
   const handleLockRow = useCallback(async () => {
     if (!rowId) return;
-    
+
     // 乐观更新已在 store 中处理，这里立即显示成功提示
     notify.success(`已锁定第 ${(rowIndex ?? 0) + 1} 行`);
-    
+
     const success = await addCellLock('row', rowId);
     if (!success) {
       // 如果失败，store 会自动回滚，这里显示错误
       notify.error('锁定行失败，已回滚');
     }
   }, [rowId, rowIndex, addCellLock]);
-  
+
   // 解锁行
   const handleUnlockRow = useCallback(async () => {
     if (!rowLock) return;
-    
+
     // 乐观更新已在 store 中处理，这里立即显示成功提示
     notify.success(`已解锁第 ${(rowIndex ?? 0) + 1} 行`);
-    
+
     const success = await removeCellLock(rowLock.id);
     if (!success) {
       notify.error('解锁行失败，已回滚');
     }
   }, [rowLock, rowIndex, removeCellLock]);
-  
+
   // 锁定列
   const handleLockColumn = useCallback(async () => {
     if (!fieldId) return;
-    
+
     // 乐观更新已在 store 中处理，这里立即显示成功提示
     notify.success(`已锁定「${fieldName || fieldId}」列`);
-    
+
     const success = await addCellLock('column', fieldId);
     if (!success) {
       notify.error('锁定列失败，已回滚');
     }
   }, [fieldId, fieldName, addCellLock]);
-  
+
   // 解锁列
   const handleUnlockColumn = useCallback(async () => {
     if (!columnLock) return;
-    
+
     // 乐观更新已在 store 中处理，这里立即显示成功提示
     notify.success(`已解锁「${fieldName || fieldId}」列`);
-    
+
     const success = await removeCellLock(columnLock.id);
     if (!success) {
       notify.error('解锁列失败，已回滚');
     }
   }, [columnLock, fieldName, fieldId, removeCellLock]);
-  
+
   // 如果不是 Owner，不显示菜单
   if (!canManage) {
     return <>{children}</>;
   }
-  
+
   return (
     <ContextMenu>
-      <ContextMenuTrigger asChild>
-        {children}
-      </ContextMenuTrigger>
+      <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
       <ContextMenuContent className="w-48">
         {/* 行锁定选项 */}
         {rowId && (
@@ -137,7 +129,7 @@ export function CellContextMenu({
             )}
           </>
         )}
-        
+
         {/* 列锁定选项 */}
         {fieldId && (
           <>

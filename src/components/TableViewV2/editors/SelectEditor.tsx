@@ -1,16 +1,16 @@
 /**
  * 单选编辑器
- * 
+ *
  * 适用于: single-select 类型
  * 使用 Portal 渲染到 body，避免父容器 overflow 裁剪
  */
 
-import { useRef, useEffect, useState, useCallback } from 'react';
-import { createPortal } from 'react-dom';
-import type { RenderEditCellProps } from 'react-data-grid';
-import type { DataRow, FieldDefinition } from '@/types';
-import { useEditorBase } from './useEditorBase';
 import { getOptionColor } from '@/components/ui/select-core';
+import type { DataRow, FieldDefinition } from '@/types';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { RenderEditCellProps } from 'react-data-grid';
+import { createPortal } from 'react-dom';
+import { useEditorBase } from './useEditorBase';
 
 interface SelectEditorProps extends RenderEditCellProps<DataRow> {
   field: FieldDefinition;
@@ -25,20 +25,18 @@ export function SelectEditor({ row, column, onRowChange, onClose, options }: Sel
   const [position, setPosition] = useState<{ top: number; left: number; width: number } | null>(null);
   const rawValue = row[column.key];
   const currentValue = rawValue != null ? String(rawValue) : '';
-  
+
   // 过滤选项
-  const filteredOptions = options.filter(option =>
-    option.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredOptions = options.filter((option) => option.toLowerCase().includes(searchTerm.toLowerCase()));
   const fieldId = column.key as string;
-  
+
   // 使用统一的编辑器基类
   const { getLatestRow, recordOptimisticUpdate } = useEditorBase({
     rowId: row.id,
     fieldId,
     row,
   });
-  
+
   // 获取单元格位置
   useEffect(() => {
     if (placeholderRef.current) {
@@ -53,32 +51,32 @@ export function SelectEditor({ row, column, onRowChange, onClose, options }: Sel
       }
     }
   }, []);
-  
+
   useEffect(() => {
     if (position) {
       containerRef.current?.focus();
     }
   }, [position]);
-  
+
   const handleSelect = (value: string) => {
     recordOptimisticUpdate(value);
     onRowChange({ ...getLatestRow(), [column.key]: value }, true);
   };
-  
+
   const handleClear = () => {
     recordOptimisticUpdate('');
     onRowChange({ ...getLatestRow(), [column.key]: '' }, true);
   };
-  
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
     switch (e.key) {
       case 'ArrowDown':
         e.preventDefault();
-        setFocusedIndex(prev => Math.min(prev + 1, filteredOptions.length - 1));
+        setFocusedIndex((prev) => Math.min(prev + 1, filteredOptions.length - 1));
         break;
       case 'ArrowUp':
         e.preventDefault();
-        setFocusedIndex(prev => Math.max(prev - 1, 0));
+        setFocusedIndex((prev) => Math.max(prev - 1, 0));
         break;
       case 'Enter':
         e.preventDefault();
@@ -97,13 +95,13 @@ export function SelectEditor({ row, column, onRowChange, onClose, options }: Sel
         break;
     }
   };
-  
+
   const dropdownContent = position && (
     <div
       ref={containerRef}
       tabIndex={0}
       className="bg-white border border-gray-200 rounded-md shadow-xl max-h-[240px] overflow-auto"
-      style={{ 
+      style={{
         position: 'fixed',
         top: position.top,
         left: position.left,
@@ -148,7 +146,7 @@ export function SelectEditor({ row, column, onRowChange, onClose, options }: Sel
         const color = getOptionColor(option, originalIndex);
         const isSelected = option === currentValue;
         const isFocused = filteredOptions.indexOf(option) === focusedIndex;
-        
+
         return (
           <button
             key={option}
@@ -160,23 +158,17 @@ export function SelectEditor({ row, column, onRowChange, onClose, options }: Sel
             `}
             onClick={() => handleSelect(option)}
           >
-            <span className={`px-2 py-0.5 rounded text-xs ${color.bg} ${color.text}`}>
-              {option}
-            </span>
-            {isSelected && (
-              <span className="ml-auto text-blue-500">{'✓'}</span>
-            )}
+            <span className={`px-2 py-0.5 rounded text-xs ${color.bg} ${color.text}`}>{option}</span>
+            {isSelected && <span className="ml-auto text-blue-500">{'✓'}</span>}
           </button>
         );
       })}
       {filteredOptions.length === 0 && (
-        <div className="px-3 py-2 text-sm text-gray-400">
-          {options.length === 0 ? '暂无选项' : '没有匹配的选项'}
-        </div>
+        <div className="px-3 py-2 text-sm text-gray-400">{options.length === 0 ? '暂无选项' : '没有匹配的选项'}</div>
       )}
     </div>
   );
-  
+
   return (
     <>
       <div ref={placeholderRef} className="w-full h-full" />
