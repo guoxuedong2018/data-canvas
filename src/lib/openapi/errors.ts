@@ -50,11 +50,17 @@ export const ERROR_CODES = {
   INVALID_FILTER: { status: 400, message: 'filter 参数语法无效' },
 
   // 项目生命周期
-  PROJECT_COMPLETED: { status: 409, message: '项目已标记为已完成，导入被拒绝。如需强制覆盖，请添加 ?force=true 参数。' },
+  PROJECT_COMPLETED: {
+    status: 409,
+    message: '项目已标记为已完成，导入被拒绝。如需强制覆盖，请添加 ?force=true 参数。',
+  },
 
   // 看板
   WIDGET_NOT_FOUND: { status: 404, message: '指定的 Widget 不存在' },
-  UNSUPPORTED_WIDGET_TYPE: { status: 400, message: 'API 仅支持基础图表的数据导出（kpi / bar / line / pie / table），请在 Web UI「分析」Tab 中查看该 Widget' },
+  UNSUPPORTED_WIDGET_TYPE: {
+    status: 400,
+    message: 'API 仅支持基础图表的数据导出（kpi / bar / line / pie / table），请在 Web UI「分析」Tab 中查看该 Widget',
+  },
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_CODES;
@@ -115,10 +121,7 @@ export interface FailureResponse {
   };
 }
 
-export function handleAndReturnErrorResponse(
-  err: unknown,
-  origin?: string,
-): NextResponse<FailureResponse> {
+export function handleAndReturnErrorResponse(err: unknown, origin?: string): NextResponse<FailureResponse> {
   if (err instanceof OpenApiError) {
     const headers: Record<string, string> = {};
     // retryAfterSeconds 是内部信号：只用于注入 Retry-After header，不透传进响应体

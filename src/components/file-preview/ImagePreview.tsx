@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
-import { ZoomIn } from 'lucide-react';
-import { cn } from '@/lib/utils';
 import { ImagePreviewModal } from '@/components/shared/ImagePreviewModal';
+import { cn } from '@/lib/utils';
+import { ZoomIn } from 'lucide-react';
+import { useState } from 'react';
 
 interface ImagePreviewProps {
   url: string;
@@ -19,21 +19,12 @@ export function ImagePreview({ url, className, zoomable = true, onError }: Image
   return (
     <>
       <div
-        className={cn(
-          'relative rounded-lg overflow-hidden bg-gray-50',
-          zoomable && 'cursor-pointer',
-          className
-        )}
+        className={cn('relative rounded-lg overflow-hidden bg-gray-50', zoomable && 'cursor-pointer', className)}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
         onClick={() => zoomable && setShowModal(true)}
       >
-        <img
-          src={url}
-          alt="preview"
-          className="w-full h-auto block"
-          onError={onError}
-        />
+        <img src={url} alt="preview" className="w-full h-auto block" onError={onError} />
         {zoomable && isHovered && (
           <div className="absolute inset-0 bg-black/30 flex items-center justify-center transition-opacity">
             <ZoomIn className="w-6 h-6 text-white" />
@@ -42,12 +33,7 @@ export function ImagePreview({ url, className, zoomable = true, onError }: Image
       </div>
 
       {showModal && (
-        <ImagePreviewModal
-          images={[url]}
-          currentIndex={0}
-          onClose={() => setShowModal(false)}
-          onNavigate={() => {}}
-        />
+        <ImagePreviewModal images={[url]} currentIndex={0} onClose={() => setShowModal(false)} onNavigate={() => {}} />
       )}
     </>
   );

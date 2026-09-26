@@ -1,15 +1,11 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import { ChevronDown, X } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { 
-  SingleSelectDropdown, 
-  SingleSelectDisplay,
-  type SingleSelectOption 
-} from '@/components/ui/select-core';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { SingleSelectDisplay, SingleSelectDropdown, type SingleSelectOption } from '@/components/ui/select-core';
 import { cn } from '@/lib/utils';
+import { ChevronDown, X } from 'lucide-react';
+import { useRef, useState } from 'react';
 
 interface SelectWidgetProps {
   fieldName: string;
@@ -24,7 +20,7 @@ export function SelectWidget({ fieldName, value, onChange, options = [], disable
   const triggerRef = useRef<HTMLButtonElement>(null);
 
   // 转换为通用格式
-  const selectOptions: SingleSelectOption[] = options.map(opt => ({
+  const selectOptions: SingleSelectOption[] = options.map((opt) => ({
     label: opt,
     value: opt,
   }));
@@ -49,19 +45,11 @@ export function SelectWidget({ fieldName, value, onChange, options = [], disable
           variant="outline"
           onClick={() => !disabled && setOpen(!open)}
           disabled={disabled}
-          className={cn(
-            'w-full justify-between h-9 text-sm font-normal',
-            !value && 'text-muted-foreground'
-          )}
+          className={cn('w-full justify-between h-9 text-sm font-normal', !value && 'text-muted-foreground')}
         >
           <SingleSelectDisplay value={value} options={options} placeholder="选择一个选项..." />
           <div className="flex items-center gap-1">
-            {value && !disabled && (
-              <X
-                className="h-4 w-4 opacity-50 hover:opacity-100"
-                onClick={handleClear}
-              />
-            )}
+            {value && !disabled && <X className="h-4 w-4 opacity-50 hover:opacity-100" onClick={handleClear} />}
             <ChevronDown className="h-4 w-4 opacity-50" />
           </div>
         </Button>

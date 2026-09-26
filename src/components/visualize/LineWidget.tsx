@@ -4,19 +4,11 @@
 
 'use client';
 
-import { useMemo } from 'react';
-import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-} from 'recharts';
+import { applyFilters, computeAggregation, toLabel } from '@/lib/aggregation';
 import { useAppStore } from '@/lib/store';
-import { computeAggregation, applyFilters, toLabel } from '@/lib/aggregation';
 import type { Widget, WidgetFilter } from '@/types/visualize';
+import { useMemo } from 'react';
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 interface LineWidgetProps {
   widget: Widget;
@@ -32,7 +24,7 @@ export function LineWidget({ widget, onDrillDown, externalFilters }: LineWidgetP
   const data = useMemo(() => {
     if (!widget.config.fieldId) return null;
     // 合并外部筛选条件
-    const configWithFilters = externalFilters?.length 
+    const configWithFilters = externalFilters?.length
       ? { ...widget.config, filters: [...(widget.config.filters || []), ...externalFilters] }
       : widget.config;
     return computeAggregation(rows, fields, configWithFilters);
@@ -40,22 +32,22 @@ export function LineWidget({ widget, onDrillDown, externalFilters }: LineWidgetP
 
   const handleDotClick = (entry: any, event: any) => {
     if (!onDrillDown || !entry) return;
-    
+
     // entry might be the payload itself or contain payload
     const dataItem = entry.payload || entry;
     const label = dataItem.fullName;
-    
+
     if (!label) return;
-    
+
     let filtered = applyFilters(rows, widget.config, externalFilters);
-    
+
     if (widget.config.groupByFieldId) {
-      filtered = filtered.filter(row => {
+      filtered = filtered.filter((row) => {
         const rowValue = row[widget.config.groupByFieldId!];
         return toLabel(rowValue) === label;
       });
     }
-    
+
     onDrillDown(`${widget.title} - ${label}`, filtered);
   };
 
@@ -78,13 +70,7 @@ export function LineWidget({ widget, onDrillDown, externalFilters }: LineWidgetP
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 20 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-          <XAxis 
-            dataKey="name" 
-            tick={{ fontSize: 11 }} 
-            angle={-30}
-            textAnchor="end"
-            height={50}
-          />
+          <XAxis dataKey="name" tick={{ fontSize: 11 }} angle={-30} textAnchor="end" height={50} />
           <YAxis tick={{ fontSize: 11 }} width={40} />
           <Tooltip
             formatter={(value: number) => [value, '数值']}
@@ -101,7 +87,7 @@ export function LineWidget({ widget, onDrillDown, externalFilters }: LineWidgetP
               fontSize: '12px',
             }}
           />
-                    <Line
+          <Line
             type="monotone"
             dataKey="value"
             stroke="#3b82f6"

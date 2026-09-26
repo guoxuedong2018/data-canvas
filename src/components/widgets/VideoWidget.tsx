@@ -1,7 +1,7 @@
 'use client';
 
-import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { Video } from 'lucide-react';
 
 interface VideoWidgetProps {
@@ -20,11 +20,7 @@ export function VideoWidget({ fieldName, value, onChange }: VideoWidgetProps) {
         {/* Video Player */}
         <div className="flex-1 rounded-lg border border-gray-200 overflow-hidden bg-black flex items-center justify-center min-h-[120px]">
           {value ? (
-            <video
-              src={value}
-              controls
-              className="w-full h-full"
-            >
+            <video src={value} controls className="w-full h-full">
               Your browser does not support the video tag.
             </video>
           ) : (

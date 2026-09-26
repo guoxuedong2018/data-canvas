@@ -1,12 +1,8 @@
 'use client';
 
-import { Keyboard } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Keyboard } from 'lucide-react';
 
 interface ShortcutItem {
   keys: string[];
@@ -27,7 +23,7 @@ const SHORTCUTS: ShortcutItem[] = [
 // 按适用范围分组
 function groupByScope(shortcuts: ShortcutItem[]) {
   const groups: Record<string, ShortcutItem[]> = {};
-  shortcuts.forEach(s => {
+  shortcuts.forEach((s) => {
     const scope = s.scope || '通用';
     if (!groups[scope]) groups[scope] = [];
     groups[scope].push(s);
@@ -50,12 +46,7 @@ export function KeyboardShortcutsHelp() {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-8 px-2 hover:bg-gray-100 transition-colors"
-          title="快捷键"
-        >
+        <Button variant="ghost" size="sm" className="h-8 px-2 hover:bg-gray-100 transition-colors" title="快捷键">
           <Keyboard className="w-4 h-4 text-gray-600" />
         </Button>
       </PopoverTrigger>
@@ -70,10 +61,7 @@ export function KeyboardShortcutsHelp() {
               <div className="text-xs text-gray-500 font-medium px-2 py-1">{scope}</div>
               <div className="space-y-1">
                 {items.map((item, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-center justify-between px-2 py-1.5 rounded hover:bg-gray-50"
-                  >
+                  <div key={idx} className="flex items-center justify-between px-2 py-1.5 rounded hover:bg-gray-50">
                     <span className="text-sm text-gray-700">{item.description}</span>
                     <div className="flex items-center gap-1">
                       {item.keys.map((k, i) => (

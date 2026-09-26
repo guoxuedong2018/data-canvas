@@ -1,3 +1,6 @@
+import { CreateApiKeyBodySchema } from '@/lib/openapi/schemas/apiKey';
+import { createApiKey, listApiKeys } from '@/lib/openapi/services/apiKey.service';
+import { withOpenApiRoute } from '@/lib/openapi/withOpenApiRoute';
 /**
  * POST  /api/v1/auth/keys  — 新建 API Key
  * GET   /api/v1/auth/keys  — 获取 Key 列表
@@ -5,9 +8,6 @@
  * 鉴权：Web 登录态（JWT/Cookie），不能用 API Key 调用。
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { withOpenApiRoute } from '@/lib/openapi/withOpenApiRoute';
-import { CreateApiKeyBodySchema } from '@/lib/openapi/schemas/apiKey';
-import { createApiKey, listApiKeys } from '@/lib/openapi/services/apiKey.service';
 import { z } from 'zod';
 
 // 导入 schemas 以确保 OpenAPI registry 注册

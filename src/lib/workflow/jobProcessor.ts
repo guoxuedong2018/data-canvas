@@ -11,10 +11,10 @@
  * 重试调度（次数 / 指数退避 / 延迟）由队列引擎负责，处理器只负责"执行一次 + 落库状态"。
  */
 import prisma from '@/lib/prisma';
-import { Prisma } from '@prisma/client';
-import { broadcastViaWS, createCellBatchUpdatePayload } from '@/lib/serverEvents';
-import { executePythonRow } from './pythonExecutor';
 import type { JobContext, QueueJobData } from '@/lib/queue';
+import { broadcastViaWS, createCellBatchUpdatePayload } from '@/lib/serverEvents';
+import { Prisma } from '@prisma/client';
+import { executePythonRow } from './pythonExecutor';
 
 interface MappingItem {
   variableName: string;
@@ -26,9 +26,7 @@ interface MappingItem {
  * 任何改变按钮 cellData 的状态流转都必须调用，否则刷新/SSE 重连后前端 304 命中旧快照。
  */
 function touchProject(projectId: string): void {
-  prisma.project
-    .update({ where: { id: projectId }, data: { updatedAt: new Date() } })
-    .catch(() => {});
+  prisma.project.update({ where: { id: projectId }, data: { updatedAt: new Date() } }).catch(() => {});
 }
 
 function broadcastCell(projectId: string, rowId: string, fieldId: string, value: string): void {
@@ -199,16 +197,20 @@ export async function processWorkflowJob(data: QueueJobData, ctx: JobContext): P
   } catch (error) {
     const errorMsg = error instanceof Error ? error.message : 'Unknown error';
     const isFinal = ctx.attemptsMade >= ctx.maxAttempts;
-    console.error(
-      `[workflow-worker] job ${job.id} 失败 (尝试 ${ctx.attemptsMade}/${ctx.maxAttempts})：${errorMsg}`,
-    );
+    console.error(`[workflow-worker] job ${job.id} 失败 (尝试 ${ctx.attemptsMade}/${ctx.maxAttempts})：${errorMsg}`);
 
     if (isFinal) {
       // 终态：先落库 job failed，再回写按钮 failed（字段可能已删除 → 容错）
       await prisma.workflowJob
         .update({
           where: { id: job.id },
-          data: { status: 'failed', attempts: ctx.attemptsMade, error: errorMsg, duration: Date.now() - startTime, completedAt: new Date() },
+          data: {
+            status: 'failed',
+            attempts: ctx.attemptsMade,
+            error: errorMsg,
+            duration: Date.now() - startTime,
+            completedAt: new Date(),
+          },
         })
         .catch((e) => console.error('[workflow-worker] 标记 job failed 失败:', e));
       await prisma.cellData

@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { LogOut, User as UserIcon, Settings } from 'lucide-react';
+import { AuthDialog } from '@/components/AuthDialog';
+import { UserSettingsDialog } from '@/components/UserSettingsDialog';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -12,11 +12,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { useAppStore } from '@/lib/store';
-import { AuthDialog } from '@/components/AuthDialog';
-import { UserSettingsDialog } from '@/components/UserSettingsDialog';
 import { collaborationManager } from '@/lib/collaborationManager';
+import { useAppStore } from '@/lib/store';
+import { LogOut, Settings, User as UserIcon } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
 
 export function UserMenu() {
   const router = useRouter();
@@ -36,12 +36,7 @@ export function UserMenu() {
   if (!currentUser) {
     return (
       <>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => setAuthDialogOpen(true)}
-          className="gap-2"
-        >
+        <Button variant="outline" size="sm" onClick={() => setAuthDialogOpen(true)} className="gap-2">
           <UserIcon className="w-4 h-4" />
           登录
         </Button>
@@ -52,7 +47,7 @@ export function UserMenu() {
 
   const initials = currentUser.name
     .split(' ')
-    .map(n => n[0])
+    .map((n) => n[0])
     .join('')
     .toUpperCase()
     .slice(0, 2);
@@ -63,9 +58,7 @@ export function UserMenu() {
         <Button variant="ghost" className="relative h-9 w-9 rounded-full" aria-label="账号菜单">
           <Avatar className="h-9 w-9">
             <AvatarImage src={currentUser.avatar} alt={currentUser.name} />
-            <AvatarFallback className="bg-blue-500 text-white">
-              {initials}
-            </AvatarFallback>
+            <AvatarFallback className="bg-blue-500 text-white">{initials}</AvatarFallback>
           </Avatar>
         </Button>
       </DropdownMenuTrigger>
@@ -73,9 +66,7 @@ export function UserMenu() {
         <DropdownMenuLabel className="font-normal">
           <div className="flex flex-col space-y-1">
             <p className="text-sm font-medium leading-none">{currentUser.name}</p>
-            <p className="text-xs leading-none text-muted-foreground">
-              {currentUser.email}
-            </p>
+            <p className="text-xs leading-none text-muted-foreground">{currentUser.email}</p>
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />

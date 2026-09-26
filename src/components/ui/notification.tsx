@@ -1,6 +1,6 @@
-"use client";
-import { useEffect, useState } from 'react';
+'use client';
 import type { NotifyPayload } from '@/lib/notify';
+import { useEffect, useState } from 'react';
 
 // 全局递增计数器，确保每个消息 id 唯一
 let notificationIdCounter = 0;
@@ -34,10 +34,10 @@ export function NotificationContainer() {
             m.type === 'success'
               ? 'bg-green-50 border border-green-200 text-green-700'
               : m.type === 'error'
-              ? 'bg-red-50 border border-red-200 text-red-700'
-              : m.type === 'warning'
-              ? 'bg-yellow-50 border border-yellow-200 text-yellow-700'
-              : 'bg-slate-50 border border-slate-200 text-slate-700'
+                ? 'bg-red-50 border border-red-200 text-red-700'
+                : m.type === 'warning'
+                  ? 'bg-yellow-50 border border-yellow-200 text-yellow-700'
+                  : 'bg-slate-50 border border-slate-200 text-slate-700'
           }`}
         >
           {m.message}

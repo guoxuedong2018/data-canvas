@@ -1,17 +1,17 @@
 /**
  * 多选标签编辑器
- * 
+ *
  * 适用于: multi-select 类型
  * 使用 Portal 渲染到 body，避免父容器 overflow 裁剪
  */
 
-import { useRef, useEffect, useState, useCallback } from 'react';
-import { createPortal } from 'react-dom';
-import type { RenderEditCellProps } from 'react-data-grid';
-import type { DataRow, FieldDefinition } from '@/types';
-import { useEditorBase } from './useEditorBase';
-import { Check } from 'lucide-react';
 import { getOptionColor } from '@/components/ui/select-core';
+import type { DataRow, FieldDefinition } from '@/types';
+import { Check } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { RenderEditCellProps } from 'react-data-grid';
+import { createPortal } from 'react-dom';
+import { useEditorBase } from './useEditorBase';
 
 interface TagsEditorProps extends RenderEditCellProps<DataRow> {
   field: FieldDefinition;
@@ -32,28 +32,30 @@ export function TagsEditor({ row, column, onRowChange, onClose, options }: TagsE
   const [searchTerm, setSearchTerm] = useState('');
   const [position, setPosition] = useState<{ top: number; left: number; width: number } | null>(null);
   const fieldId = column.key as string;
-  
+
   // 过滤选项
-  const filteredOptions = options.filter(option =>
-    option.toLowerCase().includes(searchTerm.toLowerCase())
-  );
-  
+  const filteredOptions = options.filter((option) => option.toLowerCase().includes(searchTerm.toLowerCase()));
+
   // 使用统一的编辑器基类
   const { getLatestRow, recordOptimisticUpdate } = useEditorBase({
     rowId: row.id,
     fieldId,
     row,
   });
-  
+
   // 使用本地状态管理选中的标签，避免依赖 row 导致闭包问题
   const parseValue = (val: unknown): string[] => {
     if (Array.isArray(val)) return val.map(String);
-    if (typeof val === 'string' && val) return val.split(',').map(s => s.trim()).filter(Boolean);
+    if (typeof val === 'string' && val)
+      return val
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
     return [];
   };
-  
+
   const [selectedTags, setSelectedTags] = useState<string[]>(() => parseValue(row[column.key]));
-  
+
   // 获取单元格位置
   useEffect(() => {
     if (placeholderRef.current) {
@@ -68,45 +70,46 @@ export function TagsEditor({ row, column, onRowChange, onClose, options }: TagsE
       }
     }
   }, []);
-  
+
   useEffect(() => {
     if (position) {
       containerRef.current?.focus();
     }
   }, [position]);
-  
+
   // 保存 onRowChange 引用，避免依赖数组问题
   const onRowChangeRef = useRef(onRowChange);
   onRowChangeRef.current = onRowChange;
-  
-  const toggleTag = useCallback((tag: string) => {
-    setSelectedTags(prevTags => {
-      const newTags = prevTags.includes(tag)
-        ? prevTags.filter(t => t !== tag)
-        : [...prevTags, tag];
-      
-      const newValue = newTags.join(', ');
-      recordOptimisticUpdate(newValue);
-      
-      // 使用 setTimeout 将状态更新移到下一个事件循环
-      setTimeout(() => {
-        const latestRow = getLatestRow();
-        onRowChangeRef.current({ ...latestRow, [column.key]: newValue });
-      }, 0);
-      
-      return newTags;
-    });
-  }, [column.key, recordOptimisticUpdate, getLatestRow]);
-  
+
+  const toggleTag = useCallback(
+    (tag: string) => {
+      setSelectedTags((prevTags) => {
+        const newTags = prevTags.includes(tag) ? prevTags.filter((t) => t !== tag) : [...prevTags, tag];
+
+        const newValue = newTags.join(', ');
+        recordOptimisticUpdate(newValue);
+
+        // 使用 setTimeout 将状态更新移到下一个事件循环
+        setTimeout(() => {
+          const latestRow = getLatestRow();
+          onRowChangeRef.current({ ...latestRow, [column.key]: newValue });
+        }, 0);
+
+        return newTags;
+      });
+    },
+    [column.key, recordOptimisticUpdate, getLatestRow],
+  );
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
     switch (e.key) {
       case 'ArrowDown':
         e.preventDefault();
-        setFocusedIndex(prev => Math.min(prev + 1, filteredOptions.length - 1));
+        setFocusedIndex((prev) => Math.min(prev + 1, filteredOptions.length - 1));
         break;
       case 'ArrowUp':
         e.preventDefault();
-        setFocusedIndex(prev => Math.max(prev - 1, 0));
+        setFocusedIndex((prev) => Math.max(prev - 1, 0));
         break;
       case 'Enter':
         e.preventDefault();
@@ -125,7 +128,7 @@ export function TagsEditor({ row, column, onRowChange, onClose, options }: TagsE
         break;
     }
   };
-  
+
   const dropdownContent = position && (
     <div
       ref={containerRef}
@@ -162,24 +165,21 @@ export function TagsEditor({ row, column, onRowChange, onClose, options }: TagsE
           autoFocus
         />
       </div>
-      
+
       {/* 已选标签预览 */}
       {selectedTags.length > 0 && (
         <div className="px-3 py-2 border-b bg-gray-50 flex flex-wrap gap-1">
           {selectedTags.map((tag) => {
             const color = getTagColor(tag, options);
             return (
-              <span
-                key={tag}
-                className={`px-2 py-0.5 rounded text-xs ${color.bg} ${color.text}`}
-              >
+              <span key={tag} className={`px-2 py-0.5 rounded text-xs ${color.bg} ${color.text}`}>
                 {tag}
               </span>
             );
           })}
         </div>
       )}
-      
+
       {/* 选项列表 */}
       <div className="py-1">
         {filteredOptions.map((option) => {
@@ -187,7 +187,7 @@ export function TagsEditor({ row, column, onRowChange, onClose, options }: TagsE
           const originalIndex = options.indexOf(option);
           const isFocused = filteredOptions.indexOf(option) === focusedIndex;
           const color = getOptionColor(option, originalIndex);
-          
+
           return (
             <button
               key={option}
@@ -198,25 +198,23 @@ export function TagsEditor({ row, column, onRowChange, onClose, options }: TagsE
               `}
               onClick={() => toggleTag(option)}
             >
-              <div className={`
+              <div
+                className={`
                 w-4 h-4 rounded border flex items-center justify-center
                 ${isSelected ? 'bg-blue-500 border-blue-500' : 'border-gray-300'}
-              `}>
+              `}
+              >
                 {isSelected && <Check className="w-3 h-3 text-white" />}
               </div>
-              <span className={`px-2 py-0.5 rounded text-xs ${color.bg} ${color.text}`}>
-                {option}
-              </span>
+              <span className={`px-2 py-0.5 rounded text-xs ${color.bg} ${color.text}`}>{option}</span>
             </button>
           );
         })}
         {filteredOptions.length === 0 && (
-          <div className="px-3 py-2 text-sm text-gray-400">
-            {options.length === 0 ? '暂无选项' : '没有匹配的选项'}
-          </div>
+          <div className="px-3 py-2 text-sm text-gray-400">{options.length === 0 ? '暂无选项' : '没有匹配的选项'}</div>
         )}
       </div>
-      
+
       {/* 完成按钮 */}
       <div className="px-3 py-2 border-t">
         <button
@@ -229,7 +227,7 @@ export function TagsEditor({ row, column, onRowChange, onClose, options }: TagsE
       </div>
     </div>
   );
-  
+
   return (
     <>
       <div ref={placeholderRef} className="w-full h-full" />

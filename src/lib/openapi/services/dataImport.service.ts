@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 /**
  * OpenAPI Service — 数据导入
  *
@@ -15,7 +16,6 @@
  */
 import { prisma } from '@/lib/prisma';
 import { Prisma } from '@prisma/client';
-import { randomUUID } from 'node:crypto';
 import { OpenApiError } from '../errors';
 
 const MAX_FILE_SIZE_BYTES = 300 * 1024 * 1024; // 300MB
@@ -32,7 +32,7 @@ export interface ImportResult {
   inserted: number;
   updated: number;
   skipped: number;
-  fieldsCreated: string[];  // P1-1: 本次新建的字段名列表
+  fieldsCreated: string[]; // P1-1: 本次新建的字段名列表
   deletedRows: number;
   deletedFields: number;
   errors: Array<{ row: number; message: string }>;
@@ -42,7 +42,7 @@ export interface ImportResult {
 }
 
 interface ParsedRow {
-  index: number;           // 1-based row number (skipping header)
+  index: number; // 1-based row number (skipping header)
   data: Record<string, string>;
 }
 
@@ -218,9 +218,7 @@ async function createImportHistoryEntry(params: {
 }): Promise<string> {
   const { projectId, userId, mode, rowCount, db, onCreated } = params;
   const snapshot = await buildProjectHistorySnapshot(projectId, db);
-  const actionLabel = mode === 'replace'
-    ? `API 导入替换: ${rowCount} 行`
-    : `API 导入数据: ${mode} ${rowCount} 行`;
+  const actionLabel = mode === 'replace' ? `API 导入替换: ${rowCount} 行` : `API 导入数据: ${mode} ${rowCount} 行`;
 
   const entry = await db.historyEntry.create({
     data: {
@@ -297,10 +295,7 @@ async function parseCsv(buffer: Uint8Array): Promise<{ headers: string[]; rows: 
   return { headers, rows };
 }
 
-async function parseJsonOrJsonl(
-  buffer: Uint8Array,
-  ext: string,
-): Promise<{ headers: string[]; rows: ParsedRow[] }> {
+async function parseJsonOrJsonl(buffer: Uint8Array, ext: string): Promise<{ headers: string[]; rows: ParsedRow[] }> {
   const text = Buffer.from(buffer).toString('utf-8').trim();
   if (!text) {
     return { headers: [], rows: [] };
@@ -308,7 +303,10 @@ async function parseJsonOrJsonl(
 
   // 按行解析 JSONL；返回 null 表示某行不是合法 JSON
   const tryParseJsonl = (): Record<string, unknown>[] | null => {
-    const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+    const lines = text
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
     const out: Record<string, unknown>[] = [];
     for (const line of lines) {
       try {
@@ -399,13 +397,10 @@ async function parseXlsx(buffer: Uint8Array): Promise<{ headers: string[]; rows:
   const headerRow = allRows.find((r) => r && r.some(Boolean));
   if (!headerRow) return { headers: [], rows: [] };
 
-  const headers: string[] = Array.from(
-    { length: Math.max(0, headerRow.length - 1) },
-    (_, index) => {
-      const header = headerRow[index + 1]; // ExcelJS uses 1-based row values
-      return header == null ? '' : String(header).trim();
-    },
-  );
+  const headers: string[] = Array.from({ length: Math.max(0, headerRow.length - 1) }, (_, index) => {
+    const header = headerRow[index + 1]; // ExcelJS uses 1-based row values
+    return header == null ? '' : String(header).trim();
+  });
 
   const rows: ParsedRow[] = [];
   let rowIdx = 0;
@@ -567,52 +562,55 @@ async function replaceProjectData(params: {
 }): Promise<Pick<ImportResult, 'fieldsCreated' | 'deletedRows' | 'deletedFields' | 'historyEntryId'>> {
   const { projectId, headers, rows, userId } = params;
 
-  return prisma.$transaction(async (tx) => {
-    const historyEntryId = userId
-      ? await createImportHistoryEntry({ projectId, userId, mode: 'replace', rowCount: rows.length, db: tx })
-      : undefined;
+  return prisma.$transaction(
+    async (tx) => {
+      const historyEntryId = userId
+        ? await createImportHistoryEntry({ projectId, userId, mode: 'replace', rowCount: rows.length, db: tx })
+        : undefined;
 
-    const deletedRows = await tx.row.count({ where: { projectId } });
-    await tx.row.deleteMany({ where: { projectId } });
+      const deletedRows = await tx.row.count({ where: { projectId } });
+      await tx.row.deleteMany({ where: { projectId } });
 
-    const { fieldMap, fieldsCreated, deletedFields, orderedFieldIds } = await syncFieldsForReplace(
-      projectId,
-      headers,
-      tx,
-    );
+      const { fieldMap, fieldsCreated, deletedFields, orderedFieldIds } = await syncFieldsForReplace(
+        projectId,
+        headers,
+        tx,
+      );
 
-    await createRowsWithCells({
-      projectId,
-      headers,
-      rows,
-      fieldMap,
-      db: tx,
-    });
+      await createRowsWithCells({
+        projectId,
+        headers,
+        rows,
+        fieldMap,
+        db: tx,
+      });
 
-    await tx.view.updateMany({
-      where: { projectId },
-      data: {
-        visibleFields: orderedFieldIds,
-        sortBy: null,
-        filterBy: Prisma.JsonNull,
-      },
-    });
+      await tx.view.updateMany({
+        where: { projectId },
+        data: {
+          visibleFields: orderedFieldIds,
+          sortBy: null,
+          filterBy: Prisma.JsonNull,
+        },
+      });
 
-    await tx.project.update({
-      where: { id: projectId },
-      data: { updatedAt: new Date() },
-    });
+      await tx.project.update({
+        where: { id: projectId },
+        data: { updatedAt: new Date() },
+      });
 
-    return {
-      fieldsCreated,
-      deletedRows,
-      deletedFields,
-      historyEntryId,
-    };
-  }, {
-    maxWait: 30000,
-    timeout: 120000,
-  });
+      return {
+        fieldsCreated,
+        deletedRows,
+        deletedFields,
+        historyEntryId,
+      };
+    },
+    {
+      maxWait: 30000,
+      timeout: 120000,
+    },
+  );
 }
 
 // ============== Main import function ==============
@@ -622,10 +620,10 @@ export async function importData(opts: {
   fileBuffer: Uint8Array;
   fileName: string;
   mode: ImportMode;
-  keyFields?: string[];   // upsert 模式的 key 字段名
+  keyFields?: string[]; // upsert 模式的 key 字段名
   maxRows: number;
   createFields?: boolean; // P1-1: 是否允许自动建新字段（默认 true）
-  userId?: string;        // 记录导入历史用；Open API apiKey 模式必传
+  userId?: string; // 记录导入历史用；Open API apiKey 模式必传
 }): Promise<ImportResult> {
   const { projectId, fileBuffer, fileName, mode, keyFields, maxRows, createFields = true, userId } = opts;
 
@@ -746,16 +744,16 @@ export async function importData(opts: {
 
     historyEntryId = userId
       ? await createImportHistoryEntry({
-        projectId,
-        userId,
-        mode,
-        rowCount: rows.length,
-        db: prisma,
-        onCreated: (id) => {
-          historyEntryId = id;
-          sideEffectsCommitted = true;
-        },
-      })
+          projectId,
+          userId,
+          mode,
+          rowCount: rows.length,
+          db: prisma,
+          onCreated: (id) => {
+            historyEntryId = id;
+            sideEffectsCommitted = true;
+          },
+        })
       : undefined;
 
     // 自动建字段（仅 text 类型；createFields=false 时跳过，仅使用已有字段）
@@ -912,9 +910,15 @@ export async function importData(opts: {
       throw err;
     }
     const message = err instanceof Error ? err.message : String(err);
-    console.error('[openapi] importData aborted after side-effects committed; returning partial result to lock idempotency', {
-      projectId, mode, historyEntryId, error: err,
-    });
+    console.error(
+      '[openapi] importData aborted after side-effects committed; returning partial result to lock idempotency',
+      {
+        projectId,
+        mode,
+        historyEntryId,
+        error: err,
+      },
+    );
     return {
       imported: 0,
       inserted: 0,

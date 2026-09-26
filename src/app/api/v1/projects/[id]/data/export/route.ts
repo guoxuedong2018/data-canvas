@@ -1,10 +1,10 @@
+import { ExportQuerySchema } from '@/lib/openapi/schemas/data';
+import { exportData } from '@/lib/openapi/services/dataExport.service';
+import { withOpenApiRoute } from '@/lib/openapi/withOpenApiRoute';
 /**
  * GET /api/v1/projects/:id/data/export — 数据导出（CSV / JSON / JSONL / XLSX）
  */
-import { NextRequest, NextResponse } from 'next/server';
-import { withOpenApiRoute } from '@/lib/openapi/withOpenApiRoute';
-import { ExportQuerySchema } from '@/lib/openapi/schemas/data';
-import { exportData } from '@/lib/openapi/services/dataExport.service';
+import { type NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 
 export const GET = async (req: NextRequest, rc: { params: Promise<Record<string, string>> }) => {

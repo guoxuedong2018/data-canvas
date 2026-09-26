@@ -7,16 +7,13 @@
  * 注意：使用 STORAGE_DRIVER=s3 等其他驱动时，url 直接指向对象存储，不会经过本路由。
  */
 
-import { NextRequest, NextResponse } from 'next/server';
 import { promises as fs } from 'fs';
+import { getLogger } from '@/lib/log/app-logger';
 import { resolveKeyPath } from '@/lib/storage/localDiskDriver';
 import { getMimeType } from '@/lib/storage/mimeTypes';
-import { getLogger } from '@/lib/log/app-logger';
+import { type NextRequest, NextResponse } from 'next/server';
 
-export async function GET(
-  _request: NextRequest,
-  { params }: { params: Promise<{ key: string[] }> }
-) {
+export async function GET(_request: NextRequest, { params }: { params: Promise<{ key: string[] }> }) {
   try {
     const { key } = await params;
     const keyPath = (key || []).join('/');

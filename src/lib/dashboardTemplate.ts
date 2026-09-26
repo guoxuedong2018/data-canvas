@@ -3,18 +3,18 @@
  * 支持发布到模板库、从模板库应用配置
  */
 
+import { tokenManager } from '@/lib/api';
 import type { FieldDefinition } from '@/types';
 import type {
   DashboardTemplate,
+  MultiTabDashboardConfig,
   TemplateFieldRequirement,
   TemplateImportResult,
-  WidgetImportResult,
-  MultiTabDashboardConfig,
   Widget,
   WidgetConfig,
+  WidgetImportResult,
 } from '@/types/visualize';
 import { APP_VERSION, TEMPLATE_VERSION } from '@/types/visualize';
-import { tokenManager } from '@/lib/api';
 
 // ============= 类型定义 =============
 
@@ -56,12 +56,9 @@ export function normalizeFieldName(name: string): string {
 /**
  * 按字段名匹配字段
  */
-export function matchFieldByName(
-  templateFieldName: string,
-  projectFields: FieldDefinition[]
-): FieldDefinition | null {
+export function matchFieldByName(templateFieldName: string, projectFields: FieldDefinition[]): FieldDefinition | null {
   const normalizedName = normalizeFieldName(templateFieldName);
-  return projectFields.find(f => normalizeFieldName(f.name) === normalizedName) || null;
+  return projectFields.find((f) => normalizeFieldName(f.name) === normalizedName) || null;
 }
 
 /**
@@ -120,19 +117,19 @@ function collectConfigFieldIds(config: WidgetConfig): string[] {
   if (config.comparisonReferenceColumnId) ids.push(config.comparisonReferenceColumnId);
   if (config.aggregationReferenceColumnId) ids.push(config.aggregationReferenceColumnId);
 
-  config.comparisonColumns?.forEach(col => {
+  config.comparisonColumns?.forEach((col) => {
     if (col.fieldId) ids.push(col.fieldId);
   });
 
-  config.aggregationColumns?.forEach(col => {
+  config.aggregationColumns?.forEach((col) => {
     if (col.fieldId) ids.push(col.fieldId);
   });
 
-  config.filters?.forEach(f => {
+  config.filters?.forEach((f) => {
     if (f.fieldId) ids.push(f.fieldId);
   });
 
-  config.tableColumns?.forEach(colId => {
+  config.tableColumns?.forEach((colId) => {
     if (colId) ids.push(colId);
   });
 
@@ -142,7 +139,7 @@ function collectConfigFieldIds(config: WidgetConfig): string[] {
   }
 
   // 容器筛选条件
-  config.containerFilters?.forEach(f => {
+  config.containerFilters?.forEach((f) => {
     if (f.fieldId) ids.push(f.fieldId);
   });
 
@@ -157,7 +154,7 @@ function collectAllFieldIds(config: MultiTabDashboardConfig): Set<string> {
 
   for (const tab of config.tabs) {
     for (const widget of tab.widgets) {
-      collectConfigFieldIds(widget.config).forEach(id => ids.add(id));
+      collectConfigFieldIds(widget.config).forEach((id) => ids.add(id));
     }
   }
 
@@ -169,7 +166,7 @@ function collectAllFieldIds(config: MultiTabDashboardConfig): Set<string> {
  */
 function deepReplaceFieldIds(
   config: MultiTabDashboardConfig,
-  fieldIdToName: Map<string, string>
+  fieldIdToName: Map<string, string>,
 ): MultiTabDashboardConfig {
   const replaceId = (id: string | undefined): string => {
     if (!id) return '';
@@ -194,21 +191,25 @@ function deepReplaceFieldIds(
     compareFieldId: c.compareFieldId ? replaceId(c.compareFieldId) : undefined,
     aggregationSourceFieldId: c.aggregationSourceFieldId ? replaceId(c.aggregationSourceFieldId) : undefined,
     comparisonReferenceColumnId: c.comparisonReferenceColumnId ? replaceId(c.comparisonReferenceColumnId) : undefined,
-    aggregationReferenceColumnId: c.aggregationReferenceColumnId ? replaceId(c.aggregationReferenceColumnId) : undefined,
+    aggregationReferenceColumnId: c.aggregationReferenceColumnId
+      ? replaceId(c.aggregationReferenceColumnId)
+      : undefined,
     comparisonColumns: c.comparisonColumns?.map(replaceColumnConfig),
     aggregationColumns: c.aggregationColumns?.map(replaceColumnConfig),
-    filters: c.filters?.map(f => ({
+    filters: c.filters?.map((f) => ({
       ...f,
       fieldId: replaceId(f.fieldId),
     })),
-    tableColumns: c.tableColumns?.map(colId => replaceId(colId)),
+    tableColumns: c.tableColumns?.map((colId) => replaceId(colId)),
     // 自动聚合配置
-    autoAggregation: c.autoAggregation ? {
-      ...c.autoAggregation,
-      sourceFieldId: c.autoAggregation.sourceFieldId ? replaceId(c.autoAggregation.sourceFieldId) : undefined,
-    } : undefined,
+    autoAggregation: c.autoAggregation
+      ? {
+          ...c.autoAggregation,
+          sourceFieldId: c.autoAggregation.sourceFieldId ? replaceId(c.autoAggregation.sourceFieldId) : undefined,
+        }
+      : undefined,
     // 容器筛选条件
-    containerFilters: c.containerFilters?.map(f => ({
+    containerFilters: c.containerFilters?.map((f) => ({
       ...f,
       fieldId: replaceId(f.fieldId),
     })),
@@ -218,9 +219,9 @@ function deepReplaceFieldIds(
 
   return {
     ...config,
-    tabs: config.tabs.map(tab => ({
+    tabs: config.tabs.map((tab) => ({
       ...tab,
-      widgets: tab.widgets.map(widget => ({
+      widgets: tab.widgets.map((widget) => ({
         ...widget,
         config: replaceConfig(widget.config),
       })),
@@ -236,7 +237,7 @@ export function prepareTemplateForPublish(
   fields: FieldDefinition[],
   templateName: string,
   description?: string,
-  category?: string
+  category?: string,
 ): {
   name: string;
   description?: string;
@@ -253,7 +254,7 @@ export function prepareTemplateForPublish(
   const addedFieldNames = new Set<string>();
 
   for (const fieldId of usedFieldIds) {
-    const field = fields.find(f => f.id === fieldId);
+    const field = fields.find((f) => f.id === fieldId);
     if (field) {
       fieldIdToName.set(fieldId, field.name);
       if (!addedFieldNames.has(field.name)) {
@@ -297,20 +298,20 @@ function collectWidgetFieldNames(widget: Widget): { required: string[]; optional
   if (config.comparisonReferenceColumnId) optional.push(config.comparisonReferenceColumnId);
   if (config.aggregationReferenceColumnId) optional.push(config.aggregationReferenceColumnId);
 
-  config.comparisonColumns?.forEach(col => {
+  config.comparisonColumns?.forEach((col) => {
     if (col.fieldId) required.push(col.fieldId);
   });
 
-  config.aggregationColumns?.forEach(col => {
+  config.aggregationColumns?.forEach((col) => {
     if (col.fieldId) required.push(col.fieldId);
   });
 
-  config.filters?.forEach(f => {
+  config.filters?.forEach((f) => {
     if (f.fieldId) optional.push(f.fieldId);
   });
 
   // 表格列也需要匹配（显示的列字段名）
-  config.tableColumns?.forEach(colName => {
+  config.tableColumns?.forEach((colName) => {
     if (colName) optional.push(colName);
   });
 
@@ -327,7 +328,7 @@ function collectWidgetFieldNames(widget: Widget): { required: string[]; optional
  */
 function analyzeWidgets(
   config: MultiTabDashboardConfig,
-  nameToId: Map<string, string>
+  nameToId: Map<string, string>,
 ): TemplateImportResult['widgets'] {
   const success: WidgetImportResult[] = [];
   const partial: WidgetImportResult[] = [];
@@ -384,7 +385,7 @@ function analyzeWidgets(
 function deepReplaceFieldNames(
   config: MultiTabDashboardConfig,
   nameToId: Map<string, string>,
-  validWidgetIds?: Set<string>
+  validWidgetIds?: Set<string>,
 ): MultiTabDashboardConfig {
   const replaceName = (name: string | undefined): string => {
     if (!name) return '';
@@ -414,45 +415,63 @@ function deepReplaceFieldNames(
     fieldId: replaceName(c.fieldId),
     groupByFieldId: c.groupByFieldId ? replaceName(c.groupByFieldId) || undefined : undefined,
     compareFieldId: c.compareFieldId ? replaceName(c.compareFieldId) || undefined : undefined,
-    aggregationSourceFieldId: c.aggregationSourceFieldId ? replaceName(c.aggregationSourceFieldId) || undefined : undefined,
-    comparisonReferenceColumnId: c.comparisonReferenceColumnId ? replaceName(c.comparisonReferenceColumnId) || undefined : undefined,
-    aggregationReferenceColumnId: c.aggregationReferenceColumnId ? replaceName(c.aggregationReferenceColumnId) || undefined : undefined,
+    aggregationSourceFieldId: c.aggregationSourceFieldId
+      ? replaceName(c.aggregationSourceFieldId) || undefined
+      : undefined,
+    comparisonReferenceColumnId: c.comparisonReferenceColumnId
+      ? replaceName(c.comparisonReferenceColumnId) || undefined
+      : undefined,
+    aggregationReferenceColumnId: c.aggregationReferenceColumnId
+      ? replaceName(c.aggregationReferenceColumnId) || undefined
+      : undefined,
     // 过滤掉映射失败的列（fieldId 为空的）
-    comparisonColumns: c.comparisonColumns?.map(replaceColumnConfig).filter((col): col is NonNullable<typeof col> => col !== null),
-    aggregationColumns: c.aggregationColumns?.map(replaceColumnConfig).filter((col): col is NonNullable<typeof col> => col !== null),
-    filters: c.filters?.map(f => ({
-      ...f,
-      fieldId: replaceName(f.fieldId),
-    })).filter(f => f.fieldId),
-    tableColumns: c.tableColumns?.map(colName => replaceName(colName)).filter(Boolean),
+    comparisonColumns: c.comparisonColumns
+      ?.map(replaceColumnConfig)
+      .filter((col): col is NonNullable<typeof col> => col !== null),
+    aggregationColumns: c.aggregationColumns
+      ?.map(replaceColumnConfig)
+      .filter((col): col is NonNullable<typeof col> => col !== null),
+    filters: c.filters
+      ?.map((f) => ({
+        ...f,
+        fieldId: replaceName(f.fieldId),
+      }))
+      .filter((f) => f.fieldId),
+    tableColumns: c.tableColumns?.map((colName) => replaceName(colName)).filter(Boolean),
     // 自动聚合配置
-    autoAggregation: c.autoAggregation ? {
-      ...c.autoAggregation,
-      sourceFieldId: c.autoAggregation.sourceFieldId ? replaceName(c.autoAggregation.sourceFieldId) || undefined : undefined,
-    } : undefined,
+    autoAggregation: c.autoAggregation
+      ? {
+          ...c.autoAggregation,
+          sourceFieldId: c.autoAggregation.sourceFieldId
+            ? replaceName(c.autoAggregation.sourceFieldId) || undefined
+            : undefined,
+        }
+      : undefined,
     // 容器筛选条件 - 映射字段名到字段 ID
-    containerFilters: c.containerFilters?.map(f => ({
-      ...f,
-      fieldId: replaceName(f.fieldId),
-    })).filter(f => f.fieldId),
+    containerFilters: c.containerFilters
+      ?.map((f) => ({
+        ...f,
+        fieldId: replaceName(f.fieldId),
+      }))
+      .filter((f) => f.fieldId),
     // 容器关联的 Widget ID 需要加时间戳后缀（因为所有 widget.id 都加了后缀）
-    containerWidgetIds: c.containerWidgetIds?.map(id => `${id}-${timestamp}`),
+    containerWidgetIds: c.containerWidgetIds?.map((id) => `${id}-${timestamp}`),
   });
 
   return {
     ...config,
-    tabs: config.tabs.map(tab => ({
+    tabs: config.tabs.map((tab) => ({
       ...tab,
       widgets: tab.widgets
-        .filter(widget => !validWidgetIds || validWidgetIds.has(widget.id))
-        .map(widget => ({
+        .filter((widget) => !validWidgetIds || validWidgetIds.has(widget.id))
+        .map((widget) => ({
           ...widget,
           id: `${widget.id}-${timestamp}`,
           config: replaceConfig(widget.config),
         })),
       layout: tab.layout
-        .filter(item => !validWidgetIds || validWidgetIds.has(item.i))
-        .map(item => ({
+        .filter((item) => !validWidgetIds || validWidgetIds.has(item.i))
+        .map((item) => ({
           ...item,
           i: `${item.i}-${timestamp}`,
         })),
@@ -465,7 +484,7 @@ function deepReplaceFieldNames(
  */
 export function analyzeTemplateApplication(
   template: DashboardTemplate,
-  targetFields: FieldDefinition[]
+  targetFields: FieldDefinition[],
 ): TemplateImportResult {
   // 1. 版本兼容性检查
   const versionCheck = checkVersionCompatibility(template);
@@ -487,7 +506,7 @@ export function analyzeTemplateApplication(
     const targetId = nameToId.get(normalizedName);
 
     if (targetId) {
-      const targetField = targetFields.find(f => f.id === targetId);
+      const targetField = targetFields.find((f) => f.id === targetId);
       fieldSummary.matched.push({
         templateName: req.name,
         targetId,
@@ -503,8 +522,8 @@ export function analyzeTemplateApplication(
 
   // 5. 生成预览配置
   const validWidgetIds = new Set([
-    ...widgetResults.success.map(r => r.widget.id),
-    ...widgetResults.partial.map(r => r.widget.id),
+    ...widgetResults.success.map((r) => r.widget.id),
+    ...widgetResults.partial.map((r) => r.widget.id),
   ]);
 
   const config = deepReplaceFieldNames(template.config, nameToId, validWidgetIds);
@@ -526,19 +545,19 @@ export type CustomFieldMapping = Map<string, string>;
 export function reanalyzeWithCustomMapping(
   template: DashboardTemplate,
   targetFields: FieldDefinition[],
-  customMapping: CustomFieldMapping
+  customMapping: CustomFieldMapping,
 ): TemplateImportResult {
   // 1. 版本兼容性检查
   const versionCheck = checkVersionCompatibility(template);
 
   // 2. 构建字段映射（自动匹配 + 自定义映射）
   const nameToId = new Map<string, string>();
-  
+
   // 先用自动匹配
   for (const field of targetFields) {
     nameToId.set(normalizeFieldName(field.name), field.id);
   }
-  
+
   // 再用自定义映射覆盖（支持未匹配字段的手动映射）
   for (const [templateName, targetId] of customMapping) {
     if (targetId) {
@@ -557,7 +576,7 @@ export function reanalyzeWithCustomMapping(
     const targetId = nameToId.get(normalizedName);
 
     if (targetId) {
-      const targetField = targetFields.find(f => f.id === targetId);
+      const targetField = targetFields.find((f) => f.id === targetId);
       fieldSummary.matched.push({
         templateName: req.name,
         targetId,
@@ -573,8 +592,8 @@ export function reanalyzeWithCustomMapping(
 
   // 5. 生成预览配置
   const validWidgetIds = new Set([
-    ...widgetResults.success.map(r => r.widget.id),
-    ...widgetResults.partial.map(r => r.widget.id),
+    ...widgetResults.success.map((r) => r.widget.id),
+    ...widgetResults.partial.map((r) => r.widget.id),
   ]);
 
   const config = deepReplaceFieldNames(template.config, nameToId, validWidgetIds);
@@ -593,15 +612,15 @@ export function reanalyzeWithCustomMapping(
 export function applyTemplate(
   template: DashboardTemplate,
   targetFields: FieldDefinition[],
-  options?: { includePartial?: boolean; customMapping?: CustomFieldMapping }
+  options?: { includePartial?: boolean; customMapping?: CustomFieldMapping },
 ): MultiTabDashboardConfig {
   const nameToId = new Map<string, string>();
-  
+
   // 自动匹配
   for (const field of targetFields) {
     nameToId.set(normalizeFieldName(field.name), field.id);
   }
-  
+
   // 自定义映射覆盖
   if (options?.customMapping) {
     for (const [templateName, targetId] of options.customMapping) {
@@ -614,8 +633,8 @@ export function applyTemplate(
   const widgetResults = analyzeWidgets(template.config, nameToId);
 
   const validWidgetIds = new Set([
-    ...widgetResults.success.map(r => r.widget.id),
-    ...(options?.includePartial !== false ? widgetResults.partial.map(r => r.widget.id) : []),
+    ...widgetResults.success.map((r) => r.widget.id),
+    ...(options?.includePartial !== false ? widgetResults.partial.map((r) => r.widget.id) : []),
   ]);
 
   return deepReplaceFieldNames(template.config, nameToId, validWidgetIds);
@@ -626,12 +645,12 @@ export function applyTemplate(
  */
 export function mergeTemplateConfig(
   existingConfig: MultiTabDashboardConfig,
-  templateConfig: MultiTabDashboardConfig
+  templateConfig: MultiTabDashboardConfig,
 ): MultiTabDashboardConfig {
   return {
     ...existingConfig,
-    tabs: existingConfig.tabs.map(existingTab => {
-      const templateTab = templateConfig.tabs.find(t => t.id === existingTab.id);
+    tabs: existingConfig.tabs.map((existingTab) => {
+      const templateTab = templateConfig.tabs.find((t) => t.id === existingTab.id);
       if (!templateTab) return existingTab;
 
       const maxY = existingTab.layout.reduce((max, item) => Math.max(max, item.y + item.h), 0);
@@ -641,7 +660,7 @@ export function mergeTemplateConfig(
         widgets: [...existingTab.widgets, ...templateTab.widgets],
         layout: [
           ...existingTab.layout,
-          ...templateTab.layout.map(item => ({
+          ...templateTab.layout.map((item) => ({
             ...item,
             y: item.y + maxY,
           })),
@@ -664,7 +683,7 @@ export async function fetchTemplates(params?: {
   offset?: number;
 }): Promise<{ templates: TemplateListItem[]; total: number; hasMore: boolean }> {
   const searchParams = new URLSearchParams();
-  
+
   if (params?.category && params.category !== 'all') {
     searchParams.set('category', params.category);
   }
@@ -683,7 +702,7 @@ export async function fetchTemplates(params?: {
 
   const token = tokenManager.getAccessToken();
   const response = await fetch(`/api/templates?${searchParams.toString()}`, {
-    headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
   if (!response.ok) {
     throw new Error('Failed to fetch templates');
@@ -697,7 +716,7 @@ export async function fetchTemplates(params?: {
 export async function fetchTemplate(id: string): Promise<DashboardTemplate> {
   const token = tokenManager.getAccessToken();
   const response = await fetch(`/api/templates/${id}`, {
-    headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
   if (!response.ok) {
     throw new Error('Failed to fetch template');
@@ -719,23 +738,23 @@ export async function publishTemplate(
     fieldRequirements: TemplateFieldRequirement[];
     sourceProjectId?: string;
     sourceProjectName?: string;
-  }
+  },
 ): Promise<{ id: string }> {
   const token = typeof window !== 'undefined' ? localStorage.getItem('data_canvas_token') : null;
   const response = await fetch('/api/templates', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: JSON.stringify(data),
   });
-  
+
   if (!response.ok) {
     const error = await response.json();
     throw new Error(error.error || 'Failed to publish template');
   }
-  
+
   const result = await response.json();
   return { id: result.template.id };
 }
@@ -747,9 +766,9 @@ export async function deleteTemplate(id: string, _userId: string): Promise<void>
   const token = typeof window !== 'undefined' ? localStorage.getItem('data_canvas_token') : null;
   const response = await fetch(`/api/templates/${id}`, {
     method: 'DELETE',
-    headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
-  
+
   if (!response.ok) {
     const error = await response.json();
     throw new Error(error.error || 'Failed to delete template');

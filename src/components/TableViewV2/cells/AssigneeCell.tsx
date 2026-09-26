@@ -1,19 +1,19 @@
 /**
  * 成员分配单元格渲染器
- * 
+ *
  * 适用于: assignee 类型
  * 使用 Popover 展示成员列表
  */
 
-import { useState, useMemo, useEffect, useCallback } from 'react';
-import type { RenderCellProps } from 'react-data-grid';
-import type { DataRow, FieldDefinition, ProjectMember } from '@/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { ChevronDown, Check } from 'lucide-react';
-import { useAppStore } from '@/lib/store';
 import { optimisticUpdateManager } from '@/lib/optimisticUpdateManager';
+import { useAppStore } from '@/lib/store';
+import type { DataRow, FieldDefinition, ProjectMember } from '@/types';
+import { Check, ChevronDown } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { RenderCellProps } from 'react-data-grid';
 
 interface AssigneeCellProps extends RenderCellProps<DataRow> {
   field: FieldDefinition;
@@ -32,7 +32,7 @@ interface AssigneeOption {
 function getInitials(name: string): string {
   return name
     .split(' ')
-    .map(part => part[0])
+    .map((part) => part[0])
     .join('')
     .toUpperCase()
     .slice(0, 2);
@@ -50,29 +50,29 @@ function getAvatarColor(name: string): string {
     'bg-red-500',
     'bg-yellow-500',
   ];
-  
+
   let hash = 0;
   for (let i = 0; i < name.length; i++) {
     hash = name.charCodeAt(i) + ((hash << 5) - hash);
   }
-  
+
   return colors[Math.abs(hash) % colors.length];
 }
 
 export function AssigneeCell({ row, column, field, onCellUpdate }: AssigneeCellProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [searchValue, setSearchValue] = useState('');
-  const currentProject = useAppStore(state => state.currentProject);
+  const currentProject = useAppStore((state) => state.currentProject);
   const value = row[column.key];
-  
+
   // 检查锁定状态 - 被他人锁定时禁止编辑
   // 订阅 cellLocks 数组确保锁定状态变化时重新渲染
-  const cellLocks = useAppStore(state => state.cellLocks);
-  const canEditCell = useAppStore(state => state.canEditCell);
-  const isCellLocked = useAppStore(state => state.isCellLocked);
+  const cellLocks = useAppStore((state) => state.cellLocks);
+  const canEditCell = useAppStore((state) => state.canEditCell);
+  const isCellLocked = useAppStore((state) => state.isCellLocked);
   const rowId = row.id;
   const fieldId = field.id;
-  
+
   // 使用 useMemo 依赖 cellLocks 确保锁定状态更新时重新计算
   const { isLocked, canEdit, isDisabled } = useMemo(() => {
     const locked = isCellLocked(rowId, fieldId);
@@ -84,7 +84,7 @@ export function AssigneeCell({ row, column, field, onCellUpdate }: AssigneeCellP
       isDisabled: !edit,
     };
   }, [cellLocks, rowId, fieldId, isCellLocked, canEditCell]);
-  
+
   // 构建成员选项列表
   const assigneeOptions = useMemo<AssigneeOption[]>(() => {
     if (!currentProject?.members) return [];
@@ -96,21 +96,21 @@ export function AssigneeCell({ row, column, field, onCellUpdate }: AssigneeCellP
           name: member.userName || member.userId,
           email: member.userEmail,
           avatar: member.avatar,
-          role: member.role
+          role: member.role,
         });
       }
     }
     return Array.from(unique.values());
   }, [currentProject?.members]);
-  
+
   // 解析当前值（简化：只存储 name 字符串）
   let displayName = '';
   let avatar = '';
-  
+
   if (typeof value === 'string' && value) {
     displayName = value;
     // 从选项中查找头像
-    const option = assigneeOptions.find(opt => opt.name === value);
+    const option = assigneeOptions.find((opt) => opt.name === value);
     if (option) {
       avatar = option.avatar || '';
     }
@@ -120,60 +120,62 @@ export function AssigneeCell({ row, column, field, onCellUpdate }: AssigneeCellP
     displayName = String(obj.name || obj.userName || '');
     avatar = String(obj.avatar || obj.userAvatar || '');
   }
-  
+
   // 筛选选项
   const filteredOptions = useMemo(() => {
     if (!searchValue) return assigneeOptions;
-    return assigneeOptions.filter(option => {
+    return assigneeOptions.filter((option) => {
       const base = `${option.name || ''} ${option.email || ''}`.toLowerCase();
       return base.includes(searchValue.toLowerCase());
     });
   }, [assigneeOptions, searchValue]);
-  
+
   // 选择成员（简化：只存储 name 字符串）
-  const handleSelect = useCallback((name: string | null) => {
-    const newValue = name || '';
-    
-    // 记录乐观更新
-    optimisticUpdateManager.recordUpdate(row.id, field.id, newValue);
-    
-    if (onCellUpdate) {
-      onCellUpdate(row.id, field.id, newValue);
-    }
-    setIsOpen(false);
-    setSearchValue('');
-  }, [row.id, field.id, onCellUpdate]);
-  
+  const handleSelect = useCallback(
+    (name: string | null) => {
+      const newValue = name || '';
+
+      // 记录乐观更新
+      optimisticUpdateManager.recordUpdate(row.id, field.id, newValue);
+
+      if (onCellUpdate) {
+        onCellUpdate(row.id, field.id, newValue);
+      }
+      setIsOpen(false);
+      setSearchValue('');
+    },
+    [row.id, field.id, onCellUpdate],
+  );
+
   // 关闭时重置搜索
   useEffect(() => {
     if (!isOpen) {
       setSearchValue('');
     }
   }, [isOpen]);
-  
+
   // 锁定时阻止打开 Popover
-  const handleOpenChange = useCallback((open: boolean) => {
-    if (isDisabled && open) return;
-    setIsOpen(open);
-  }, [isDisabled]);
-  
+  const handleOpenChange = useCallback(
+    (open: boolean) => {
+      if (isDisabled && open) return;
+      setIsOpen(open);
+    },
+    [isDisabled],
+  );
+
   const initials = displayName ? getInitials(displayName) : '';
   const bgColor = displayName ? getAvatarColor(displayName) : 'bg-gray-300';
-  
+
   return (
     <Popover open={isOpen} onOpenChange={handleOpenChange}>
-      <div 
-        className="flex items-center justify-between h-full w-full px-2"
-      >
+      <div className="flex items-center justify-between h-full w-full px-2">
         {/* 内容区域 - 点击只选中单元格 */}
         <div className="flex-1 min-w-0 overflow-hidden">
           {displayName ? (
             <div className="flex items-center gap-2">
               <Avatar className="h-6 w-6 shrink-0">
                 {avatar && <AvatarImage src={avatar} alt={displayName} />}
-                <AvatarFallback className={`${bgColor} text-white text-xs`}>
-                  {initials}
-                </AvatarFallback>
+                <AvatarFallback className={`${bgColor} text-white text-xs`}>{initials}</AvatarFallback>
               </Avatar>
               <span className="truncate text-sm">{displayName}</span>
             </div>
@@ -210,7 +212,7 @@ export function AssigneeCell({ row, column, field, onCellUpdate }: AssigneeCellP
               onClick={(e) => e.stopPropagation()}
             />
           </div>
-          
+
           {/* 选项列表 */}
           <div className="max-h-60 overflow-y-auto">
             {/* 未分配选项 */}
@@ -230,13 +232,13 @@ export function AssigneeCell({ row, column, field, onCellUpdate }: AssigneeCellP
               </div>
               {!displayName && <Check className="w-4 h-4 text-primary" />}
             </button>
-            
+
             {filteredOptions.length === 0 ? (
               <div className="px-3 py-6 text-center text-sm text-gray-500">
                 {assigneeOptions.length === 0 ? '项目暂无成员' : '没有匹配的成员'}
               </div>
             ) : (
-              filteredOptions.map(option => {
+              filteredOptions.map((option) => {
                 const isActive = option.name === displayName;
                 const optInitials = getInitials(option.name);
                 const optBgColor = getAvatarColor(option.name);
@@ -254,16 +256,12 @@ export function AssigneeCell({ row, column, field, onCellUpdate }: AssigneeCellP
                       {option.avatar ? (
                         <AvatarImage src={option.avatar} alt={option.name} />
                       ) : (
-                        <AvatarFallback className={`${optBgColor} text-white text-xs`}>
-                          {optInitials}
-                        </AvatarFallback>
+                        <AvatarFallback className={`${optBgColor} text-white text-xs`}>{optInitials}</AvatarFallback>
                       )}
                     </Avatar>
                     <div className="flex-1 min-w-0 text-left">
                       <p className="text-sm font-medium truncate">{option.name}</p>
-                      {option.email && (
-                        <p className="text-xs text-gray-500 truncate">{option.email}</p>
-                      )}
+                      {option.email && <p className="text-xs text-gray-500 truncate">{option.email}</p>}
                     </div>
                     {isActive && <Check className="w-4 h-4 text-primary shrink-0" />}
                   </button>

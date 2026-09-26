@@ -6,13 +6,13 @@
  */
 'use client';
 
-import { useState } from 'react';
-import type { RenderCellProps } from 'react-data-grid';
-import { Play, Loader2, Check, X, AlertCircle } from 'lucide-react';
-import type { DataRow, FieldDefinition, ButtonCellStatus } from '@/types';
-import { useAppStore } from '@/lib/store';
 import { workflowApi } from '@/lib/api';
 import { notify } from '@/lib/notify';
+import { useAppStore } from '@/lib/store';
+import type { ButtonCellStatus, DataRow, FieldDefinition } from '@/types';
+import { AlertCircle, Check, Loader2, Play, X } from 'lucide-react';
+import { useState } from 'react';
+import type { RenderCellProps } from 'react-data-grid';
 
 interface ButtonCellProps extends RenderCellProps<DataRow> {
   field: FieldDefinition;
@@ -89,18 +89,28 @@ export function ButtonCell({ row, column, field }: ButtonCellProps) {
   }
 
   const icon =
-    status === 'running' ? <Loader2 className="w-3 h-3 animate-spin" /> :
-    status === 'queued' ? <Loader2 className="w-3 h-3" /> :
-    status === 'success' ? <Check className="w-3 h-3" /> :
-    status === 'failed' ? <X className="w-3 h-3" /> :
-    <Play className="w-3 h-3" />;
+    status === 'running' ? (
+      <Loader2 className="w-3 h-3 animate-spin" />
+    ) : status === 'queued' ? (
+      <Loader2 className="w-3 h-3" />
+    ) : status === 'success' ? (
+      <Check className="w-3 h-3" />
+    ) : status === 'failed' ? (
+      <X className="w-3 h-3" />
+    ) : (
+      <Play className="w-3 h-3" />
+    );
 
   const text =
-    status === 'queued' ? '排队中' :
-    status === 'running' ? '执行中' :
-    status === 'success' ? '完成' :
-    status === 'failed' ? '失败' :
-    label;
+    status === 'queued'
+      ? '排队中'
+      : status === 'running'
+        ? '执行中'
+        : status === 'success'
+          ? '完成'
+          : status === 'failed'
+            ? '失败'
+            : label;
 
   return (
     <div className="flex items-center h-full px-2 gap-1">
@@ -109,7 +119,15 @@ export function ButtonCell({ row, column, field }: ButtonCellProps) {
         disabled={!clickable}
         onClick={handleRun}
         className={`inline-flex items-center gap-1 px-2 h-6 rounded border text-xs transition-colors disabled:opacity-100 ${viewerDisabled ? 'opacity-40 cursor-not-allowed' : ''} ${STATUS_STYLE[status]}`}
-        title={viewerDisabled ? '只读角色无法执行操作' : status === 'failed' ? '点击重试' : status === 'success' ? '点击重新运行' : text}
+        title={
+          viewerDisabled
+            ? '只读角色无法执行操作'
+            : status === 'failed'
+              ? '点击重试'
+              : status === 'success'
+                ? '点击重新运行'
+                : text
+        }
       >
         {icon}
         {text}

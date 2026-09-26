@@ -2,8 +2,8 @@
  * 数据导出工具函数
  */
 
-import ExcelJS from 'exceljs';
 import type { DataRow, FieldDefinition, ProjectMember } from '@/types';
+import ExcelJS from 'exceljs';
 
 // 生成时间戳文件名
 const generateFileName = (projectName: string, extension: string): string => {
@@ -29,7 +29,7 @@ const downloadFile = (blob: Blob, fileName: string) => {
 const buildMemberMap = (members?: ProjectMember[]): Map<string, string> => {
   const map = new Map<string, string>();
   if (members) {
-    members.forEach(m => {
+    members.forEach((m) => {
       if (m.userId && m.userName) {
         map.set(m.userId, m.userName);
       }
@@ -39,11 +39,7 @@ const buildMemberMap = (members?: ProjectMember[]): Map<string, string> => {
 };
 
 // 格式化单元格值（处理特殊类型）
-const formatCellValue = (
-  value: unknown,
-  field: FieldDefinition,
-  memberMap: Map<string, string>
-): unknown => {
+const formatCellValue = (value: unknown, field: FieldDefinition, memberMap: Map<string, string>): unknown => {
   if (value === null || value === undefined) {
     return '';
   }
@@ -73,16 +69,16 @@ export async function exportToExcel(
   data: DataRow[],
   fields: FieldDefinition[],
   projectName: string,
-  members?: ProjectMember[]
+  members?: ProjectMember[],
 ): Promise<void> {
   const memberMap = buildMemberMap(members);
 
   // 构建表头（使用字段 key 或 name）
-  const headers = fields.map(f => f.key || f.name);
-  
+  const headers = fields.map((f) => f.key || f.name);
+
   // 构建数据行
-  const rows = data.map(row => {
-    return fields.map(field => {
+  const rows = data.map((row) => {
+    return fields.map((field) => {
       return formatCellValue(row[field.id], field, memberMap);
     });
   });
@@ -93,25 +89,25 @@ export async function exportToExcel(
 
   // 添加表头
   worksheet.addRow(headers);
-  
+
   // 设置表头样式
   const headerRow = worksheet.getRow(1);
   headerRow.font = { bold: true };
   headerRow.fill = {
     type: 'pattern',
     pattern: 'solid',
-    fgColor: { argb: 'FFE0E0E0' }
+    fgColor: { argb: 'FFE0E0E0' },
   };
 
   // 添加数据行
-  rows.forEach(row => {
+  rows.forEach((row) => {
     worksheet.addRow(row);
   });
 
   // 设置列宽（自适应）
   worksheet.columns.forEach((column, colIndex) => {
     let maxWidth = headers[colIndex]?.length || 10;
-    rows.forEach(row => {
+    rows.forEach((row) => {
       const cellValue = String(row[colIndex] || '');
       // 中文字符占 2 个宽度
       const cellWidth = cellValue.split('').reduce((acc, char) => {
@@ -124,8 +120,8 @@ export async function exportToExcel(
 
   // 导出文件
   const buffer = await workbook.xlsx.writeBuffer();
-  const blob = new Blob([buffer], { 
-    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' 
+  const blob = new Blob([buffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   });
   const fileName = generateFileName(projectName, 'xlsx');
   downloadFile(blob, fileName);
@@ -138,7 +134,7 @@ export async function exportData(
   data: DataRow[],
   fields: FieldDefinition[],
   projectName: string,
-  members?: ProjectMember[]
+  members?: ProjectMember[],
 ): Promise<void> {
   await exportToExcel(data, fields, projectName, members);
 }

@@ -1,3 +1,6 @@
+import { createHash } from 'crypto';
+import { checkProjectAccess, verifyToken } from '@/lib/auth';
+import { prisma } from '@/lib/prisma';
 /**
  * OpenAPI Platform — 核心 Route Wrapper
  *
@@ -12,13 +15,10 @@
  *   5. error-envelope — 统一 Failure 响应 + 日志
  *   6. rate-limit headers — X-RateLimit-* 注入到成功响应
  */
-import { NextRequest, NextResponse } from 'next/server';
-import { z } from 'zod';
-import { prisma } from '@/lib/prisma';
-import { verifyToken, checkProjectAccess } from '@/lib/auth';
+import { type NextRequest, NextResponse } from 'next/server';
+import type { z } from 'zod';
 import { OpenApiError, handleAndReturnErrorResponse } from './errors';
-import { consumeRateLimit, type RateLimitResult } from './middleware/rateLimit';
-import { createHash } from 'crypto';
+import { type RateLimitResult, consumeRateLimit } from './middleware/rateLimit';
 
 // ============== 类型 ==============
 
@@ -27,8 +27,8 @@ export type RequiredRole = 'viewer' | 'editor' | 'owner';
 
 export interface RouteContext {
   userId?: string;
-  apiKeyId?: string;        // 仅 apiKey 模式
-  maxImportRows?: number;   // 仅 apiKey 模式（来自 ApiKey.maxImportRows）
+  apiKeyId?: string; // 仅 apiKey 模式
+  maxImportRows?: number; // 仅 apiKey 模式（来自 ApiKey.maxImportRows）
   query: unknown;
   body: unknown;
   params: Record<string, string>;
@@ -40,7 +40,7 @@ export interface RouteSpec<
   R extends z.ZodTypeAny = z.ZodTypeAny,
 > {
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-  path: string;           // e.g. /v1/projects/{id}
+  path: string; // e.g. /v1/projects/{id}
   summary: string;
   auth: AuthMode;
   /** 如果端点需要访问特定项目，wrapper 会从 params.id 读取 projectId 并检查权限 */
@@ -132,11 +132,7 @@ const ROLE_HIERARCHY: Record<string, number> = {
   admin: 4,
 };
 
-async function assertProjectRole(
-  userId: string,
-  projectId: string,
-  requiredRole: RequiredRole,
-): Promise<void> {
+async function assertProjectRole(userId: string, projectId: string, requiredRole: RequiredRole): Promise<void> {
   const { hasAccess, role } = await checkProjectAccess(userId, projectId);
   if (!hasAccess) {
     throw new OpenApiError({ code: 'PROJECT_NOT_FOUND' });
@@ -150,10 +146,7 @@ async function assertProjectRole(
 
 // ============== Rate-Limit 响应头注入 ==============
 
-function injectRateLimitHeaders(
-  response: NextResponse,
-  rl: RateLimitResult,
-): NextResponse {
+function injectRateLimitHeaders(response: NextResponse, rl: RateLimitResult): NextResponse {
   response.headers.set('X-RateLimit-Limit', '5000');
   response.headers.set('X-RateLimit-Remaining', String(rl.remaining));
   response.headers.set('X-RateLimit-Reset', String(rl.resetEpochSeconds));

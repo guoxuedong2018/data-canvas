@@ -64,7 +64,7 @@ export class UserManager {
   // 通过邮箱查找用户
   static findUserByEmail(email: string): RegisteredUser | null {
     const users = this.getAllUsers();
-    return users.find(u => u.email.toLowerCase() === email.toLowerCase()) || null;
+    return users.find((u) => u.email.toLowerCase() === email.toLowerCase()) || null;
   }
 
   // 注册新用户
@@ -143,7 +143,7 @@ export class UserManager {
   // 删除用户（仅用于测试/开发）
   static deleteUser(userId: string): boolean {
     const users = this.getAllUsers();
-    const filteredUsers = users.filter(u => u.id !== userId);
+    const filteredUsers = users.filter((u) => u.id !== userId);
     if (filteredUsers.length < users.length) {
       this.saveAllUsers(filteredUsers);
       return true;
@@ -160,7 +160,7 @@ export class UserManager {
   static initTestAccounts(): void {
     const users = this.getAllUsers();
     for (const testUser of TEST_ACCOUNTS) {
-      const exists = users.find(u => u.email === testUser.email);
+      const exists = users.find((u) => u.email === testUser.email);
       if (!exists) {
         users.push(testUser);
       }
@@ -194,7 +194,7 @@ export class UserManager {
 
   // 获取测试账号列表（用于显示）
   static getTestAccounts(): { email: string; password: string; name: string }[] {
-    return TEST_ACCOUNTS.map(u => ({
+    return TEST_ACCOUNTS.map((u) => ({
       email: u.email,
       password: u.password,
       name: u.name,

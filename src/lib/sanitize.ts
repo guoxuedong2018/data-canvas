@@ -1,7 +1,7 @@
 /**
  * XSS 消毒工具
  * 使用 DOMPurify 清理 HTML 内容，防止 XSS 攻击
- * 
+ *
  * 使用场景：
  * 1. 任何使用 dangerouslySetInnerHTML 的地方
  * 2. Markdown 渲染输出
@@ -16,33 +16,72 @@ import DOMPurify from 'dompurify';
 const DEFAULT_CONFIG = {
   ALLOWED_TAGS: [
     // 文本格式
-    'p', 'br', 'span', 'div',
-    'strong', 'b', 'em', 'i', 'u', 's', 'strike',
-    'sub', 'sup', 'mark',
+    'p',
+    'br',
+    'span',
+    'div',
+    'strong',
+    'b',
+    'em',
+    'i',
+    'u',
+    's',
+    'strike',
+    'sub',
+    'sup',
+    'mark',
     // 标题
-    'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+    'h1',
+    'h2',
+    'h3',
+    'h4',
+    'h5',
+    'h6',
     // 列表
-    'ul', 'ol', 'li',
+    'ul',
+    'ol',
+    'li',
     // 链接（href 被允许但会被清理）
     'a',
     // 代码
-    'code', 'pre', 'kbd',
+    'code',
+    'pre',
+    'kbd',
     // 引用
-    'blockquote', 'q', 'cite',
+    'blockquote',
+    'q',
+    'cite',
     // 表格
-    'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td',
+    'table',
+    'thead',
+    'tbody',
+    'tfoot',
+    'tr',
+    'th',
+    'td',
     // 其他
-    'hr', 'img', 'figure', 'figcaption',
+    'hr',
+    'img',
+    'figure',
+    'figcaption',
   ],
   ALLOWED_ATTR: [
     // 通用
-    'class', 'id', 'style',
+    'class',
+    'id',
+    'style',
     // 链接
-    'href', 'target', 'rel',
+    'href',
+    'target',
+    'rel',
     // 图片
-    'src', 'alt', 'width', 'height',
+    'src',
+    'alt',
+    'width',
+    'height',
     // 表格
-    'colspan', 'rowspan',
+    'colspan',
+    'rowspan',
   ],
   // 禁止危险协议
   ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|tel):|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
@@ -61,14 +100,18 @@ const MARKDOWN_CONFIG = {
   ALLOWED_TAGS: [
     ...DEFAULT_CONFIG.ALLOWED_TAGS,
     // Markdown 特有
-    'del', 'ins', 'abbr',
+    'del',
+    'ins',
+    'abbr',
     // 任务列表
     'input',
   ],
   ALLOWED_ATTR: [
     ...DEFAULT_CONFIG.ALLOWED_ATTR,
     // 任务列表
-    'type', 'checked', 'disabled',
+    'type',
+    'checked',
+    'disabled',
   ],
   ALLOW_DATA_ATTR: true,
 };
@@ -82,12 +125,12 @@ const MARKDOWN_CONFIG = {
  */
 export function sanitizeHtml(dirty: string | null | undefined): string {
   if (!dirty) return '';
-  
+
   // SSR 安全策略：不渲染，等客户端 hydration
   if (typeof window === 'undefined') {
     return '';
   }
-  
+
   return DOMPurify.sanitize(dirty, DEFAULT_CONFIG);
 }
 
@@ -98,7 +141,7 @@ export function sanitizeStrict(dirty: string | null | undefined): string {
   if (!dirty) return '';
   // SSR 安全策略：不渲染，等客户端 hydration
   if (typeof window === 'undefined') return '';
-  
+
   return DOMPurify.sanitize(dirty, STRICT_CONFIG);
 }
 
@@ -109,7 +152,7 @@ export function sanitizeMarkdown(dirty: string | null | undefined): string {
   if (!dirty) return '';
   // SSR 安全策略：不渲染，等客户端 hydration
   if (typeof window === 'undefined') return '';
-  
+
   return DOMPurify.sanitize(dirty, MARKDOWN_CONFIG);
 }
 
@@ -120,21 +163,18 @@ export function stripHtml(dirty: string | null | undefined): string {
   if (!dirty) return '';
   // SSR 安全策略：不渲染，等客户端 hydration
   if (typeof window === 'undefined') return '';
-  
+
   return DOMPurify.sanitize(dirty, { ALLOWED_TAGS: [] });
 }
 
 /**
  * 自定义配置消毒
  */
-export function sanitizeWithConfig(
-  dirty: string | null | undefined,
-  config: Record<string, unknown>
-): string {
+export function sanitizeWithConfig(dirty: string | null | undefined, config: Record<string, unknown>): string {
   if (!dirty) return '';
   // SSR 安全策略：不渲染，等客户端 hydration
   if (typeof window === 'undefined') return '';
-  
+
   return DOMPurify.sanitize(dirty, config);
 }
 
@@ -189,9 +229,9 @@ export function safeInnerHtmlMarkdown(html: string | null | undefined): {
  */
 export function sanitizeUrl(url: string | null | undefined): string {
   if (!url) return '';
-  
+
   const trimmed = url.trim().toLowerCase();
-  
+
   // 检查危险协议
   const dangerousProtocols = ['javascript:', 'data:', 'vbscript:'];
   for (const protocol of dangerousProtocols) {
@@ -199,16 +239,16 @@ export function sanitizeUrl(url: string | null | undefined): string {
       return '';
     }
   }
-  
+
   // 允许的协议
   const allowedProtocols = ['http:', 'https:', 'mailto:', 'tel:'];
-  const hasProtocol = allowedProtocols.some(p => trimmed.startsWith(p));
-  
+  const hasProtocol = allowedProtocols.some((p) => trimmed.startsWith(p));
+
   // 相对 URL 或锚点也是允许的
   if (!hasProtocol && !trimmed.startsWith('/') && !trimmed.startsWith('#')) {
     // 可能是没有协议的 URL，添加 https
     return `https://${url}`;
   }
-  
+
   return url;
 }

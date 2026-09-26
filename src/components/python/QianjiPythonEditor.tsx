@@ -6,19 +6,19 @@
 // 宿主（DraggableCodeEditor / FieldConfigPanel / WorkflowPanel）通过 QianjiEditorHandle ref 操控
 // 设计文档：docs/features/CODE_EDITOR_UPGRADE_DESIGN.md
 
-import { forwardRef, useImperativeHandle, useRef, useMemo, useEffect } from 'react';
-import CodeMirror, { type ReactCodeMirrorRef } from '@uiw/react-codemirror';
-import { EditorView } from '@codemirror/view';
-import { EditorState } from '@codemirror/state';
-import { placeholder as cmPlaceholder } from '@codemirror/view';
 import { closeCompletion } from '@codemirror/autocomplete';
-import { undo, redo } from '@codemirror/commands';
-import type { ViewUpdate } from '@codemirror/view';
+import { redo, undo } from '@codemirror/commands';
+import { EditorState } from '@codemirror/state';
 import type { Extension } from '@codemirror/state';
+import { EditorView } from '@codemirror/view';
+import { placeholder as cmPlaceholder } from '@codemirror/view';
+import type { ViewUpdate } from '@codemirror/view';
+import CodeMirror, { type ReactCodeMirrorRef } from '@uiw/react-codemirror';
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
 import { qianjiLightTheme } from './qianjiEditorTheme';
-import { qianjiDarkTheme, type QianjiTheme } from './qianjiEditorThemeDark';
-import { useQianjiPythonExtensions, type CompletionItem } from './useQianjiPythonExtensions';
+import { type QianjiTheme, qianjiDarkTheme } from './qianjiEditorThemeDark';
 import { qianjiSearchExtension } from './qianjiSearchPanel';
+import { type CompletionItem, useQianjiPythonExtensions } from './useQianjiPythonExtensions';
 
 // ---------------------------------------------------------------------------
 // 布局守护：CM 6 默认 .cm-editor min-height:100%，固定高度容器内会被内容撑破，
@@ -124,37 +124,22 @@ export const QianjiPythonEditor = forwardRef<QianjiEditorHandle, QianjiPythonEdi
     const pythonExtensions = useQianjiPythonExtensions(completionItems);
 
     // 汉化搜索面板（fullscreen / workflow 模式注入，inline 不需要）
-    const searchExt = useMemo<Extension[]>(
-      () => (mode !== 'inline' ? [qianjiSearchExtension()] : []),
-      [mode],
-    );
+    const searchExt = useMemo<Extension[]>(() => (mode !== 'inline' ? [qianjiSearchExtension()] : []), [mode]);
 
     // Placeholder Extension（仅在有文案时注入）
     const placeholderExt = useMemo(() => {
       const text =
         placeholderText ??
-        (mode === 'inline'
-          ? '输入 Python 代码...'
-          : '输入 Python 代码...\n输入 input.get(" 查看可用变量');
+        (mode === 'inline' ? '输入 Python 代码...' : '输入 Python 代码...\n输入 input.get(" 查看可用变量');
       return cmPlaceholder(text);
     }, [placeholderText, mode]);
 
     // readOnly Extension
-    const readOnlyExt = useMemo(
-      () => EditorState.readOnly.of(readOnly),
-      [readOnly],
-    );
+    const readOnlyExt = useMemo(() => EditorState.readOnly.of(readOnly), [readOnly]);
 
     // 合并所有 Extensions（顺序：布局 → 语言+补全 → 只读 → placeholder → 搜索 → 宿主扩展）
     const mergedExtensions = useMemo<Extension[]>(
-      () => [
-        layoutFix,
-        ...pythonExtensions,
-        readOnlyExt,
-        placeholderExt,
-        ...searchExt,
-        ...(extraExtensions ?? []),
-      ],
+      () => [layoutFix, ...pythonExtensions, readOnlyExt, placeholderExt, ...searchExt, ...(extraExtensions ?? [])],
       [pythonExtensions, readOnlyExt, placeholderExt, searchExt, extraExtensions],
     );
 
@@ -180,57 +165,61 @@ export const QianjiPythonEditor = forwardRef<QianjiEditorHandle, QianjiPythonEdi
     // ---------------------------------------------------------------------------
     // 命令式 API（QianjiEditorHandle）
     // ---------------------------------------------------------------------------
-    useImperativeHandle(ref, () => ({
-      insertText(text: string, position: 'cursor' | 'end' = 'cursor') {
-        const view = cmRef.current?.view;
-        if (!view) return;
-        const { from, to } =
-          position === 'cursor'
-            ? view.state.selection.main
-            : { from: view.state.doc.length, to: view.state.doc.length };
-        view.dispatch({
-          changes: { from, to, insert: text },
-          selection: { anchor: from + text.length },
-        });
-        view.focus();
-      },
+    useImperativeHandle(
+      ref,
+      () => ({
+        insertText(text: string, position: 'cursor' | 'end' = 'cursor') {
+          const view = cmRef.current?.view;
+          if (!view) return;
+          const { from, to } =
+            position === 'cursor'
+              ? view.state.selection.main
+              : { from: view.state.doc.length, to: view.state.doc.length };
+          view.dispatch({
+            changes: { from, to, insert: text },
+            selection: { anchor: from + text.length },
+          });
+          view.focus();
+        },
 
-      setValue(text: string) {
-        const view = cmRef.current?.view;
-        if (!view) return;
-        view.dispatch({
-          changes: { from: 0, to: view.state.doc.length, insert: text },
-        });
-      },
+        setValue(text: string) {
+          const view = cmRef.current?.view;
+          if (!view) return;
+          view.dispatch({
+            changes: { from: 0, to: view.state.doc.length, insert: text },
+          });
+        },
 
-      focus() {
-        cmRef.current?.view?.focus();
-      },
+        focus() {
+          cmRef.current?.view?.focus();
+        },
 
-      getValue() {
-        return cmRef.current?.view?.state.doc.toString() ?? '';
-      },
+        getValue() {
+          return cmRef.current?.view?.state.doc.toString() ?? '';
+        },
 
-      getSelection() {
-        const view = cmRef.current?.view;
-        if (!view) return { from: 0, to: 0 };
-        const { from, to } = view.state.selection.main;
-        return { from, to };
-      },
+        getSelection() {
+          const view = cmRef.current?.view;
+          if (!view) return { from: 0, to: 0 };
+          const { from, to } = view.state.selection.main;
+          return { from, to };
+        },
 
-      getCursorPosition() {
-        const view = cmRef.current?.view;
-        if (!view) return { line: 1, column: 1 };
-        const head = view.state.selection.main.head;
-        const line = view.state.doc.lineAt(head);
-        return { line: line.number, column: head - line.from + 1 };
-      },
+        getCursorPosition() {
+          const view = cmRef.current?.view;
+          if (!view) return { line: 1, column: 1 };
+          const head = view.state.selection.main.head;
+          const line = view.state.doc.lineAt(head);
+          return { line: line.number, column: head - line.from + 1 };
+        },
 
-      getEditorView() {
-        return cmRef.current?.view ?? null;
-      },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }), []); // 空依赖数组：handle 方法内部通过 cmRef（stable ref）访问 view，不需要跟踪外部变量
+        getEditorView() {
+          return cmRef.current?.view ?? null;
+        },
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }),
+      [],
+    ); // 空依赖数组：handle 方法内部通过 cmRef（stable ref）访问 view，不需要跟踪外部变量
 
     // autoFocus：CodeMirror 挂载完成后自动聚焦
     useEffect(() => {
@@ -365,8 +354,7 @@ export const QianjiPythonEditor = forwardRef<QianjiEditorHandle, QianjiPythonEdi
         minHeight={minHeight ?? (mode === 'fullscreen' || mode === 'workflow' ? '200px' : '120px')}
         style={{
           fontSize: '13px',
-          fontFamily:
-            'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace',
+          fontFamily: 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace',
           lineHeight: '1.6',
           flex: mode !== 'inline' ? 1 : undefined,
         }}
