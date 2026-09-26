@@ -918,7 +918,7 @@ function MarkdownBlockRenderer({
 
       // 图片组件
       const CustomImg = ({ src, alt, title, ...props }: React.ImgHTMLAttributes<HTMLImageElement>) => {
-        const safeSrc = urlTransform(src);
+        const safeSrc = urlTransform(typeof src === 'string' ? src : undefined); // React 19 types allow a Blob src
         return (
           <span className="block my-4">
             <img
