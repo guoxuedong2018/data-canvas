@@ -48,7 +48,8 @@ export function lowered(baseline, measured) {
   const next = {};
   for (const [key, value] of Object.entries(measured)) {
     const before = baseline[key];
-    if (before === undefined && value > 0) throw new Error(`refusing to add ${key}=${value}: a baseline can only go down`);
+    if (before === undefined && value > 0)
+      throw new Error(`refusing to add ${key}=${value}: a baseline can only go down`);
     if (before !== undefined && value > before) throw new Error(`refusing to raise ${key} from ${before} to ${value}`);
     if (value > 0) next[key] = value;
   }

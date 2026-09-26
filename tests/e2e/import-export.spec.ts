@@ -28,7 +28,10 @@ test('导入 CSV 再导出 Excel，往返一致', async ({ page }, testInfo) => 
 
   await page.getByRole('button', { name: '导出数据', exact: true }).click();
   const download = page.waitForEvent('download');
-  await page.getByRole('dialog').getByRole('button', { name: /导出 Excel/ }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: /导出 Excel/ })
+    .click();
   const file = testInfo.outputPath('export.xlsx');
   await (await download).saveAs(file);
 

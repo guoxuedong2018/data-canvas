@@ -1,5 +1,15 @@
-import { expect, type Page, test } from '@playwright/test';
-import { addWidget, cell, choose, editCell, flowProject, openAnalysis, openEditor, openProject, signIn } from './fixtures';
+import { type Page, expect, test } from '@playwright/test';
+import {
+  addWidget,
+  cell,
+  choose,
+  editCell,
+  flowProject,
+  openAnalysis,
+  openEditor,
+  openProject,
+  signIn,
+} from './fixtures';
 
 // Known product defects, asserted as the correct behaviour and marked as expected to
 // fail. When a defect is fixed the test starts passing, Playwright reports an
@@ -41,7 +51,10 @@ test('A1 回归：300×60 项目里同一标签页连续编辑 5 次，页面始
   await signIn(page);
   await openProject(page, { id: 'seed-project-perf', name: 'phase2-baseline-300x60' });
   for (let round = 1; round <= 5; round++) {
-    await page.getByRole('gridcell', { name: /^R\d{3}-F02 / }).nth(round).click();
+    await page
+      .getByRole('gridcell', { name: /^R\d{3}-F02 / })
+      .nth(round)
+      .click();
     await page.keyboard.press('Enter');
     const editor = page.locator('textarea:focus');
     await expect(editor).toBeVisible({ timeout: 10_000 });
@@ -60,7 +73,10 @@ test.describe('defects 项目（按顺序运行）', () => {
   test.describe.configure({ mode: 'default' });
 
   test('B2：改完图表字段立即点“完成”，改动也会保留', async ({ page }) => {
-    test.fail(true, 'found 2026-09-24 by 01: WidgetConfigPanel loses a change when 完成 is clicked within its 300 ms autosave debounce');
+    test.fail(
+      true,
+      'found 2026-09-24 by 01: WidgetConfigPanel loses a change when 完成 is clicked within its 300 ms autosave debounce',
+    );
     await openAnalysis(page, 'defects');
     await addWidget(page, 'KPI 卡片');
     await choose(page, '选择字段', '金额');
@@ -72,7 +88,10 @@ test.describe('defects 项目（按顺序运行）', () => {
   // refreshes the rows and the cancelled text comes back in the first cell. It is
   // never saved, so the page now disagrees with the server and with other users.
   test('B3：按 Esc 取消的输入，不会在保存别的单元格后重新出现', async ({ page }) => {
-    test.fail(true, 'found 2026-09-26 by 01: TextEditor records every keystroke as an optimistic update and keeps it when the edit is cancelled; the next rows update within 5 s overlays the cancelled text (mergeExternalData)');
+    test.fail(
+      true,
+      'found 2026-09-26 by 01: TextEditor records every keystroke as an optimistic update and keeps it when the edit is cancelled; the next rows update within 5 s overlays the cancelled text (mergeExternalData)',
+    );
     await cancelThenSaveAnother(page, 'x');
   });
 

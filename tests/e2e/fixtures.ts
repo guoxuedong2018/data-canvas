@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import { type Locator, type Page, expect } from '@playwright/test';
 
 // The seed writes these; keeping one copy here stops the flows from drifting apart.
 export const ACCOUNTS = {
@@ -87,7 +87,10 @@ export async function addWidget(page: Page, kind: string) {
 export async function choose(page: Page, placeholder: string, option: string) {
   await page.getByRole('combobox').filter({ hasText: placeholder }).first().click();
   // Some option lists read like "状态 (select)": the field name followed by its type.
-  await page.getByRole('option', { name: new RegExp(`^${option}`) }).first().click();
+  await page
+    .getByRole('option', { name: new RegExp(`^${option}`) })
+    .first()
+    .click();
   await expect(page.getByRole('combobox').filter({ hasText: option }).first()).toBeVisible();
 }
 

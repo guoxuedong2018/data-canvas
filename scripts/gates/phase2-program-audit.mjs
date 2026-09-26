@@ -15,14 +15,17 @@
 // in flight, and on 01's delivery commit). The default mode additionally requires every
 // active child to be delivered, which is what the program's P1 means.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
-const option = (name, fallback) => { const i = args.indexOf(name); return i >= 0 && args[i + 1] ? args[i + 1] : fallback; };
+const option = (name, fallback) => {
+  const i = args.indexOf(name);
+  return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
+};
 
 const PROGRAM_KEY = 'DATA_CANVAS_PHASE2_FRONTEND_REFACTOR';
 const featuresDir = resolve(ROOT, option('--features-dir', 'docs/features'));
@@ -54,9 +57,15 @@ const children = exported.features
   .filter((f) => f.parentKey === PROGRAM_KEY && !superseded.has(f.key))
   .map((f) => ({ key: f.key, exportedStatus: f.status }));
 
-const git = (...argv) => execFileSync('git', argv, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+const git = (...argv) =>
+  execFileSync('git', argv, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 const isAncestor = (commit) => {
-  try { git('merge-base', '--is-ancestor', commit, 'HEAD'); return true; } catch { return false; }
+  try {
+    git('merge-base', '--is-ancestor', commit, 'HEAD');
+    return true;
+  } catch {
+    return false;
+  }
 };
 
 // --- delivered children: evidence bound to the delivery commit ----------------
@@ -64,14 +73,29 @@ const rows = [];
 for (const child of children) {
   const local = manifests.get(child.key)?.manifest;
   const status = local?.status ?? child.exportedStatus;
-  const row = { key: child.key, status, package: local ? 'yes' : 'no', deliveryCommit: local?.deliveryCommit?.slice(0, 7) ?? '', evidence: '' };
+  const row = {
+    key: child.key,
+    status,
+    package: local ? 'yes' : 'no',
+    deliveryCommit: local?.deliveryCommit?.slice(0, 7) ?? '',
+    evidence: '',
+  };
   if (status === 'delivered') {
     if (!local) {
-      fail(child.key, 'delivered-without-package', 'delivered in the cloud export but there is no local FRS package to check its evidence');
+      fail(
+        child.key,
+        'delivered-without-package',
+        'delivered in the cloud export but there is no local FRS package to check its evidence',
+      );
     } else {
       const commit = local.deliveryCommit;
       if (!commit) fail(child.key, 'no-delivery-commit', 'status is delivered but deliveryCommit is empty');
-      else if (!isAncestor(commit)) fail(child.key, 'delivery-commit-unreachable', `delivery commit ${commit.slice(0, 7)} is not an ancestor of HEAD (squash merge or lost history?)`);
+      else if (!isAncestor(commit))
+        fail(
+          child.key,
+          'delivery-commit-unreachable',
+          `delivery commit ${commit.slice(0, 7)} is not an ancestor of HEAD (squash merge or lost history?)`,
+        );
       if (!local.reviewApprovedAt) fail(child.key, 'no-human-review', 'delivered without a recorded human review');
       const latest = new Map();
       for (const ev of local.acceptanceEvidence || []) {
@@ -82,14 +106,27 @@ for (const child of children) {
       for (const criterion of local.acceptance || []) {
         const ev = latest.get(criterion.id);
         if (!ev) fail(child.key, 'missing-evidence', `criterion ${criterion.id} has no evidence`);
-        else if (ev.status !== 'passed') fail(child.key, 'evidence-not-passed', `criterion ${criterion.id}: latest evidence is ${ev.status}`);
-        else if (commit && ev.commit !== commit) fail(child.key, 'evidence-commit-mismatch', `criterion ${criterion.id}: evidence is bound to ${String(ev.commit).slice(0, 7)}, delivery commit is ${commit.slice(0, 7)}`);
+        else if (ev.status !== 'passed')
+          fail(child.key, 'evidence-not-passed', `criterion ${criterion.id}: latest evidence is ${ev.status}`);
+        else if (commit && ev.commit !== commit)
+          fail(
+            child.key,
+            'evidence-commit-mismatch',
+            `criterion ${criterion.id}: evidence is bound to ${String(ev.commit).slice(0, 7)}, delivery commit is ${commit.slice(0, 7)}`,
+          );
         else ok++;
       }
       for (const ref of local.verification || []) {
         if (typeof ref === 'string' || !ref.required) continue;
-        const has = (local.acceptanceEvidence || []).some((ev) => ev.verificationId === ref.id && ev.status === 'passed' && ev.commit === commit);
-        if (!has) fail(child.key, 'verification-not-evidenced', `required verification ${ref.id} has no passing evidence at the delivery commit`);
+        const has = (local.acceptanceEvidence || []).some(
+          (ev) => ev.verificationId === ref.id && ev.status === 'passed' && ev.commit === commit,
+        );
+        if (!has)
+          fail(
+            child.key,
+            'verification-not-evidenced',
+            `required verification ${ref.id} has no passing evidence at the delivery commit`,
+          );
       }
       row.evidence = `${ok}/${(local.acceptance || []).length}`;
     }
@@ -103,22 +140,38 @@ const isZero = (v) => v === 0 || v === '0';
 const isEmpty = (v) => v === undefined || v === null || v === '';
 for (const metric of program.outcomeMetrics || []) {
   const where = `${PROGRAM_KEY}:${metric.key}`;
-  if (isEmpty(metric.baseline)) fail(where, 'missing-baseline', 'the metric has no baseline; write 待测 and status unknown if it has not been measured');
-  if (isZero(metric.baseline) && !metric.dataSource) fail(where, 'zero-baseline-without-source', 'a baseline of 0 needs the data source that measured it');
-  if (metric.baseline === '待测' && !['unknown', 'not_started'].includes(metric.status)) fail(where, 'unmeasured-baseline-with-status', `baseline is 待测 but status is ${metric.status}`);
-  if (isZero(metric.currentValue) && !metric.recordedAt) fail(where, 'zero-fill', 'currentValue is 0 without recordedAt: 0 is not a stand-in for "not measured"');
-  if (measuredStatuses.has(metric.status) && isEmpty(metric.currentValue)) fail(where, 'status-without-value', `status ${metric.status} needs a currentValue`);
+  if (isEmpty(metric.baseline))
+    fail(
+      where,
+      'missing-baseline',
+      'the metric has no baseline; write 待测 and status unknown if it has not been measured',
+    );
+  if (isZero(metric.baseline) && !metric.dataSource)
+    fail(where, 'zero-baseline-without-source', 'a baseline of 0 needs the data source that measured it');
+  if (metric.baseline === '待测' && !['unknown', 'not_started'].includes(metric.status))
+    fail(where, 'unmeasured-baseline-with-status', `baseline is 待测 but status is ${metric.status}`);
+  if (isZero(metric.currentValue) && !metric.recordedAt)
+    fail(where, 'zero-fill', 'currentValue is 0 without recordedAt: 0 is not a stand-in for "not measured"');
+  if (measuredStatuses.has(metric.status) && isEmpty(metric.currentValue))
+    fail(where, 'status-without-value', `status ${metric.status} needs a currentValue`);
 }
 
 // --- program completion (default mode only) -----------------------------------
 const undelivered = rows.filter((r) => r.status !== 'delivered');
 if (!progressOnly) {
-  for (const r of undelivered) fail(r.key, 'child-not-delivered', `status is ${r.status}; the program's P1 needs every active child delivered`);
+  for (const r of undelivered)
+    fail(r.key, 'child-not-delivered', `status is ${r.status}; the program's P1 needs every active child delivered`);
 }
 
 // --- report --------------------------------------------------------------------
 if (asJson) {
-  console.log(JSON.stringify({ ok: problems.length === 0, mode: progressOnly ? 'progress' : 'complete', children: rows, problems }, null, 2));
+  console.log(
+    JSON.stringify(
+      { ok: problems.length === 0, mode: progressOnly ? 'progress' : 'complete', children: rows, problems },
+      null,
+      2,
+    ),
+  );
 } else {
   console.log(`[program-audit] ${PROGRAM_KEY} — mode: ${progressOnly ? 'progress' : 'complete'}`);
   console.log('');
@@ -126,7 +179,9 @@ if (asJson) {
   console.log('| --- | --- | --- | --- | --- |');
   for (const r of rows) console.log(`| ${r.key} | ${r.status} | ${r.package} | ${r.deliveryCommit} | ${r.evidence} |`);
   console.log('');
-  console.log(`${rows.length - undelivered.length}/${rows.length} children delivered; ${(program.outcomeMetrics || []).length} outcome metrics checked`);
+  console.log(
+    `${rows.length - undelivered.length}/${rows.length} children delivered; ${(program.outcomeMetrics || []).length} outcome metrics checked`,
+  );
   if (problems.length) {
     console.log('');
     for (const p of problems) console.log(`FAIL [${p.rule}] ${p.where}: ${p.message}`);

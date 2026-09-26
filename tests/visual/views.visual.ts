@@ -1,5 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-import { activate, DEMO_PROJECT, openProject, signIn } from '../e2e/fixtures';
+import { type Page, expect, test } from '@playwright/test';
+import { DEMO_PROJECT, activate, openProject, signIn } from '../e2e/fixtures';
 
 // Visual baselines (DC_P2_01_QUALITY_GATES, T5): the login page and the three views of
 // the seeded demo project, which no flow edits. Fonts render differently per OS, so
@@ -8,7 +8,10 @@ import { activate, DEMO_PROJECT, openProject, signIn } from '../e2e/fixtures';
 // user's confirmation.
 
 const stable = async (page: Page) => {
-  await page.addStyleTag({ content: '*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; }' });
+  await page.addStyleTag({
+    content:
+      '*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; }',
+  });
   await page.evaluate(() => document.fonts.ready);
 };
 

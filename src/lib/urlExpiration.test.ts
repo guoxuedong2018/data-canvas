@@ -12,7 +12,8 @@ describe('parseUrlExpiration', () => {
 
   it('adds the relative S3 lifetime to X-Amz-Date', () => {
     const { expireTime, provider } = parseUrlExpiration(
-      'https://b.s3.com/a.png?X-Amz-Date=20231225T120000Z&X-Amz-Expires=3600');
+      'https://b.s3.com/a.png?X-Amz-Date=20231225T120000Z&X-Amz-Expires=3600',
+    );
     expect(provider).toBe('aws-s3');
     expect(iso(expireTime)).toBe('2023-12-25T13:00:00.000Z');
   });

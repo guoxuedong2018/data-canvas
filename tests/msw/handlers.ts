@@ -1,7 +1,7 @@
-import { http, HttpResponse } from 'msw';
-import { z } from 'zod';
 import { successResponse } from '@/lib/openapi/schemas/common';
 import { ProjectListItemSchema, ProjectSchema } from '@/lib/openapi/schemas/project';
+import { http, HttpResponse } from 'msw';
+import { z } from 'zod';
 
 // MSW handlers for API v1. The response bodies are validated against the very Zod
 // contracts the routes publish, so a drifting contract breaks the tests instead of
@@ -54,7 +54,7 @@ export const projectFixture = {
 
 export const handlers = [
   http.get('*/api/v1/projects', () =>
-    contractJson(ProjectListResponse, { success: true, data: { projects: [projectListFixture] } })),
-  http.get('*/api/v1/projects/:id', () =>
-    contractJson(ProjectResponse, { success: true, data: projectFixture })),
+    contractJson(ProjectListResponse, { success: true, data: { projects: [projectListFixture] } }),
+  ),
+  http.get('*/api/v1/projects/:id', () => contractJson(ProjectResponse, { success: true, data: projectFixture })),
 ];

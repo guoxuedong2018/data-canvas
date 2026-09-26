@@ -28,8 +28,7 @@ const DEV_DATABASE = config.devDatabase;
 export const APP_PORT = Number(process.env.GATES_APP_PORT || config.appPort);
 export const WS_PORT = Number(process.env.GATES_WS_PORT || config.wsPort);
 export const DATABASE_URL =
-  process.env.GATES_DATABASE_URL ||
-  `postgresql://${process.env.USER}@localhost:5432/${config.database}?schema=public`;
+  process.env.GATES_DATABASE_URL || `postgresql://${process.env.USER}@localhost:5432/${config.database}?schema=public`;
 export const BASE_URL = `http://127.0.0.1:${APP_PORT}`;
 
 // A fixed secret keeps tokens comparable across a run; it never leaves this machine
@@ -65,9 +64,15 @@ function run(cmd, args, opts = {}) {
 export function portOpen(port) {
   return new Promise((done) => {
     const socket = net.connect({ host: '127.0.0.1', port });
-    socket.on('connect', () => { socket.destroy(); done(true); });
+    socket.on('connect', () => {
+      socket.destroy();
+      done(true);
+    });
     socket.on('error', () => done(false));
-    socket.setTimeout(500, () => { socket.destroy(); done(false); });
+    socket.setTimeout(500, () => {
+      socket.destroy();
+      done(false);
+    });
   });
 }
 
@@ -77,7 +82,9 @@ async function waitFor(url, timeoutMs = 60000) {
     try {
       const res = await fetch(url, { signal: AbortSignal.timeout(2000) });
       if (res.status < 500) return true;
-    } catch { /* not up yet */ }
+    } catch {
+      /* not up yet */
+    }
     await new Promise((r) => setTimeout(r, 300));
   }
   return false;
@@ -91,8 +98,9 @@ export function assertPreconditions() {
   probeUrl.search = '';
   const probe = spawnSync('psql', [probeUrl.toString(), '-Atc', 'select 1'], { encoding: 'utf8' });
   if (probe.status !== 0) {
-    fail(`cannot reach database ${name}: ${(probe.stderr || '').trim()}\n` +
-         `         create it with: createdb ${name}`);
+    fail(
+      `cannot reach database ${name}: ${(probe.stderr || '').trim()}\n` + `         create it with: createdb ${name}`,
+    );
   }
   return name;
 }
@@ -115,23 +123,44 @@ async function prepare() {
 
 async function up() {
   for (const port of [APP_PORT, WS_PORT]) {
-    if (await portOpen(port)) fail(`port ${port} is already in use; stop that process or set GATES_APP_PORT / GATES_WS_PORT`);
+    if (await portOpen(port))
+      fail(`port ${port} is already in use; stop that process or set GATES_APP_PORT / GATES_WS_PORT`);
   }
   await prepare();
-  const app = spawn('./node_modules/.bin/next', ['start', '-H', '127.0.0.1', '-p', String(APP_PORT)],
-    { cwd: ROOT, env: childEnv, stdio: 'inherit' });
-  const ws = spawn('./node_modules/.bin/tsx', ['server/websocket-server.ts'],
-    { cwd: ROOT, env: childEnv, stdio: 'inherit' });
-  const stop = () => { app.kill('SIGTERM'); ws.kill('SIGTERM'); };
-  process.on('SIGINT', () => { stop(); process.exit(130); });
-  process.on('SIGTERM', () => { stop(); process.exit(143); });
-  if (!(await waitFor(BASE_URL))) { stop(); fail(`the app did not answer on ${BASE_URL}`); }
+  const app = spawn('./node_modules/.bin/next', ['start', '-H', '127.0.0.1', '-p', String(APP_PORT)], {
+    cwd: ROOT,
+    env: childEnv,
+    stdio: 'inherit',
+  });
+  const ws = spawn('./node_modules/.bin/tsx', ['server/websocket-server.ts'], {
+    cwd: ROOT,
+    env: childEnv,
+    stdio: 'inherit',
+  });
+  const stop = () => {
+    app.kill('SIGTERM');
+    ws.kill('SIGTERM');
+  };
+  process.on('SIGINT', () => {
+    stop();
+    process.exit(130);
+  });
+  process.on('SIGTERM', () => {
+    stop();
+    process.exit(143);
+  });
+  if (!(await waitFor(BASE_URL))) {
+    stop();
+    fail(`the app did not answer on ${BASE_URL}`);
+  }
   say(`app on ${BASE_URL}, websocket on ${WS_PORT}`);
 }
 
 const command = process.argv[2] || 'check';
-if (command === 'check') { assertPreconditions(); say('preconditions ok'); }
-else if (command === 'build') build();
+if (command === 'check') {
+  assertPreconditions();
+  say('preconditions ok');
+} else if (command === 'build') build();
 else if (command === 'prepare') await prepare();
 else if (command === 'up') await up();
 else fail(`unknown command "${command}"; use check, prepare, build or up`);

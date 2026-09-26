@@ -16,15 +16,28 @@ const runs = Number(process.argv[2] || 5);
 const results = [];
 for (let run = 1; run <= runs; run++) {
   const started = Date.now();
-  const res = spawnSync('./node_modules/.bin/playwright', ['test', '--project=smoke', '--retries=0', '--reporter=line'],
-    { cwd: ROOT, encoding: 'utf8', env: process.env, maxBuffer: 64 * 1024 * 1024 });
+  const res = spawnSync(
+    './node_modules/.bin/playwright',
+    ['test', '--project=smoke', '--retries=0', '--reporter=line'],
+    { cwd: ROOT, encoding: 'utf8', env: process.env, maxBuffer: 64 * 1024 * 1024 },
+  );
   const out = `${res.stdout}\n${res.stderr}`;
   const summary = (out.match(/\d+ (passed|failed|flaky)[^\n]*/g) || []).join(', ');
   results.push({ run, status: res.status, seconds: Math.round((Date.now() - started) / 1000), summary });
-  console.log(`[e2e-repeat] run ${run}/${runs}: ${res.status === 0 ? 'PASS' : 'FAIL'} in ${results.at(-1).seconds}s — ${summary}`);
+  console.log(
+    `[e2e-repeat] run ${run}/${runs}: ${res.status === 0 ? 'PASS' : 'FAIL'} in ${results.at(-1).seconds}s — ${summary}`,
+  );
   if (res.status !== 0) {
-    console.log(out.split('\n').filter((l) => !l.startsWith('[WebServer]')).slice(-60).join('\n'));
-    console.log(`[e2e-repeat] stopped at run ${run}; rerun a single test with: ./node_modules/.bin/playwright test --project=smoke -g "<title>"`);
+    console.log(
+      out
+        .split('\n')
+        .filter((l) => !l.startsWith('[WebServer]'))
+        .slice(-60)
+        .join('\n'),
+    );
+    console.log(
+      `[e2e-repeat] stopped at run ${run}; rerun a single test with: ./node_modules/.bin/playwright test --project=smoke -g "<title>"`,
+    );
     process.exit(1);
   }
 }

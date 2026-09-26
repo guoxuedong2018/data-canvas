@@ -52,7 +52,14 @@ const TAIL_LINES = 25;
 const args = process.argv.slice(2);
 const listOption = (name) => {
   const i = args.indexOf(name);
-  return i >= 0 && args[i + 1] ? new Set(args[i + 1].split(',').map((s) => s.trim()).filter(Boolean)) : null;
+  return i >= 0 && args[i + 1]
+    ? new Set(
+        args[i + 1]
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+      )
+    : null;
 };
 const CI = args.includes('--ci');
 const only = listOption('--only');
@@ -71,9 +78,15 @@ const registered = new Map(
 const portOpen = (port) =>
   new Promise((done) => {
     const socket = net.connect({ host: '127.0.0.1', port });
-    socket.on('connect', () => { socket.destroy(); done(true); });
+    socket.on('connect', () => {
+      socket.destroy();
+      done(true);
+    });
     socket.on('error', () => done(false));
-    socket.setTimeout(500, () => { socket.destroy(); done(false); });
+    socket.setTimeout(500, () => {
+      socket.destroy();
+      done(false);
+    });
   });
 
 const seconds = (ms) => `${(ms / 1000).toFixed(1)}s`;
@@ -82,12 +95,21 @@ function runCommand(command, logFile, timeoutMs) {
   const [cmd, ...cmdArgs] = command.split(/\s+/);
   return new Promise((done) => {
     const started = Date.now();
-    const child = spawn(cmd, cmdArgs, { cwd: ROOT, env: { ...process.env, FORCE_COLOR: '0' }, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(cmd, cmdArgs, {
+      cwd: ROOT,
+      env: { ...process.env, FORCE_COLOR: '0' },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
     let output = '';
-    const collect = (chunk) => { output += chunk; };
+    const collect = (chunk) => {
+      output += chunk;
+    };
     child.stdout.on('data', collect);
     child.stderr.on('data', collect);
-    const timer = setTimeout(() => { output += `\n[gates] timed out after ${seconds(timeoutMs)}\n`; child.kill('SIGTERM'); }, timeoutMs);
+    const timer = setTimeout(() => {
+      output += `\n[gates] timed out after ${seconds(timeoutMs)}\n`;
+      child.kill('SIGTERM');
+    }, timeoutMs);
     child.on('close', (code) => {
       clearTimeout(timer);
       writeFileSync(logFile, output);
@@ -106,17 +128,25 @@ function runCommand(command, logFile, timeoutMs) {
 async function startServices(reuseBuild) {
   for (const port of [APP_PORT, WS_PORT]) {
     if (await portOpen(port)) {
-      return { error: `port ${port} is already in use; stop that process (lsof -tiTCP:${port} -sTCP:LISTEN | xargs kill) so the gates can seed and start their own services` };
+      return {
+        error: `port ${port} is already in use; stop that process (lsof -tiTCP:${port} -sTCP:LISTEN | xargs kill) so the gates can seed and start their own services`,
+      };
     }
   }
   const logFile = join(LOGS, 'services.log');
   const serveArgs = [join(HERE, 'serve.mjs'), 'up', ...(reuseBuild ? ['--reuse-build'] : [])];
   const child = spawn('node', serveArgs, { cwd: ROOT, env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
   let output = '';
-  child.stdout.on('data', (c) => { output += c; });
-  child.stderr.on('data', (c) => { output += c; });
+  child.stdout.on('data', (c) => {
+    output += c;
+  });
+  child.stderr.on('data', (c) => {
+    output += c;
+  });
   let exited = null;
-  child.on('close', (code) => { exited = code; });
+  child.on('close', (code) => {
+    exited = code;
+  });
   const deadline = Date.now() + 300_000;
   while (Date.now() < deadline && exited === null) {
     if (/\[gates\] app on /.test(output)) break;
@@ -150,7 +180,13 @@ try {
     const verification = registered.get(id);
     const rerun = verification ? verification.command : null;
     if (!verification) {
-      results.push({ id, status: 'MISSING', ms: 0, rerun, detail: [`${id} is not registered in .doveloop/verifications.json`] });
+      results.push({
+        id,
+        status: 'MISSING',
+        ms: 0,
+        rerun,
+        detail: [`${id} is not registered in .doveloop/verifications.json`],
+      });
       console.log(`[gates] ${id}: not registered`);
       continue;
     }
@@ -178,7 +214,11 @@ try {
     const passed = code === 0;
     if (id === 'production-build') builtThisRun = passed;
     console.log(`${passed ? 'PASS' : 'FAIL'} ${seconds(ms)}`);
-    const tail = output.split('\n').map((l) => l.trimEnd()).filter(Boolean).slice(-TAIL_LINES);
+    const tail = output
+      .split('\n')
+      .map((l) => l.trimEnd())
+      .filter(Boolean)
+      .slice(-TAIL_LINES);
     results.push({ id, status: passed ? 'PASS' : 'FAIL', ms, rerun, log: logFile, detail: passed ? [] : tail });
   }
 } finally {
@@ -204,14 +244,21 @@ for (const r of failed) {
   if (r.rerun) console.log(`  rerun alone: ${r.rerun}`);
 }
 
-writeFileSync(join(ROOT, '.gates', 'summary.json'), `${JSON.stringify({ totalMs, results: results.map(({ detail, ...r }) => ({ ...r, log: relLog(r.log) })) }, null, 2)}\n`);
+writeFileSync(
+  join(ROOT, '.gates', 'summary.json'),
+  `${JSON.stringify({ totalMs, results: results.map(({ detail, ...r }) => ({ ...r, log: relLog(r.log) })) }, null, 2)}\n`,
+);
 
 if (CI) {
   for (const r of failed) {
-    const message = `${r.detail.slice(-3).join(' / ')}${r.rerun ? ` — rerun: ${r.rerun}` : ''}`.replace(/[\r\n%]/g, ' ');
+    const message = `${r.detail.slice(-3).join(' / ')}${r.rerun ? ` — rerun: ${r.rerun}` : ''}`.replace(
+      /[\r\n%]/g,
+      ' ',
+    );
     console.log(`::error title=gate ${r.id}::${message}`);
   }
-  if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Gates\n\n${table.join('\n')}\n`);
+  if (process.env.GITHUB_STEP_SUMMARY)
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## Gates\n\n${table.join('\n')}\n`);
 }
 
 process.exit(failed.length ? 1 : 0);

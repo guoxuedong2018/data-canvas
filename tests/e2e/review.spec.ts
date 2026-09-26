@@ -1,8 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
 import { flowProject, openProject, signIn } from './fixtures';
 
-const cardBox = async (page: Page, title: string) =>
-  page.getByText(title, { exact: true }).first().boundingBox();
+const cardBox = async (page: Page, title: string) => page.getByText(title, { exact: true }).first().boundingBox();
 
 /** The card's position once react-grid-layout has finished snapping it to the grid. */
 async function settledBox(page: Page, title: string) {

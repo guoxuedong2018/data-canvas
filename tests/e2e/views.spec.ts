@@ -14,7 +14,9 @@ test('创建项目并切换构建、审阅、分析三个视图', async ({ page 
   // Each view is recognised by a control that only it renders.
   // A new project has no rows yet, so Review shows its empty state instead of the canvas.
   await page.getByRole('button', { name: '审阅', exact: true }).click();
-  await expect(page.getByRole('button', { name: '分享', exact: true }).or(page.getByText('No data available'))).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: '分享', exact: true }).or(page.getByText('No data available')),
+  ).toBeVisible();
 
   // Keyboard activation: at 1440x900 the support button covers part of the 分析 tab and
   // swallows pointer clicks. That defect is pinned separately in known-defects.spec.ts.

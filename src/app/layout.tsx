@@ -1,8 +1,8 @@
-import type { Metadata } from "next";
-import "./globals.css";
-import ClientBody from "./ClientBody";
-import { NotificationContainer } from "@/components/ui/notification";
-import { GlobalLoadingOverlay } from "@/components/ui/GlobalLoadingOverlay";
+import type { Metadata } from 'next';
+import './globals.css';
+import { GlobalLoadingOverlay } from '@/components/ui/GlobalLoadingOverlay';
+import { NotificationContainer } from '@/components/ui/notification';
+import ClientBody from './ClientBody';
 
 // 使用系统字体，避免依赖 Google Fonts（国内网络不稳定）
 // 原 Google Fonts: Geist, Geist_Mono
@@ -22,8 +22,8 @@ const FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="192" height=
 const FAVICON_DATA_URI = `data:image/svg+xml,${encodeURIComponent(FAVICON_SVG)}`;
 
 export const metadata: Metadata = {
-  title: "DataCanvas - AI驱动敏捷数据生产与分析平台",
-  description: "面向数据团队，提供轻松交付、人机协作数据自动化生产交付平台。",
+  title: 'DataCanvas - AI驱动敏捷数据生产与分析平台',
+  description: '面向数据团队，提供轻松交付、人机协作数据自动化生产交付平台。',
   icons: {
     icon: FAVICON_DATA_URI,
     shortcut: FAVICON_DATA_URI,

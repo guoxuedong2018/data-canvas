@@ -18,16 +18,30 @@ function fixture(child: Record<string, unknown>, metrics: Record<string, unknown
   };
   write('p', { key: PROGRAM, status: 'draft', outcomeMetrics: metrics });
   write('c', { key: 'CHILD', parentKey: PROGRAM, ...child });
-  writeFileSync(join(root, 'export.json'), JSON.stringify({
-    superseded: {},
-    features: [{ key: 'CHILD', parentKey: PROGRAM, status: String(child.status) }],
-  }));
+  writeFileSync(
+    join(root, 'export.json'),
+    JSON.stringify({
+      superseded: {},
+      features: [{ key: 'CHILD', parentKey: PROGRAM, status: String(child.status) }],
+    }),
+  );
   return root;
 }
 
 function audit(root: string, ...extra: string[]) {
-  const res = spawnSync('node', ['scripts/gates/phase2-program-audit.mjs', '--json',
-    '--features-dir', join(root, 'features'), '--export', join(root, 'export.json'), ...extra], { encoding: 'utf8' });
+  const res = spawnSync(
+    'node',
+    [
+      'scripts/gates/phase2-program-audit.mjs',
+      '--json',
+      '--features-dir',
+      join(root, 'features'),
+      '--export',
+      join(root, 'export.json'),
+      ...extra,
+    ],
+    { encoding: 'utf8' },
+  );
   return { code: res.status, report: JSON.parse(res.stdout) as { problems: { rule: string }[] } };
 }
 
@@ -37,7 +51,16 @@ const delivered = (commit: string, evidenceCommit = commit) => ({
   reviewApprovedAt: '2026-09-24T00:00:00.000Z',
   acceptance: [{ id: 'F1', kind: 'functional', statement: 's' }],
   verification: [{ id: 'check', required: true, criteria: ['F1'] }],
-  acceptanceEvidence: [{ criterionId: 'F1', status: 'passed', method: 'verification', verificationId: 'check', commit: evidenceCommit, recordedAt: '2026-09-24T00:00:00.000Z' }],
+  acceptanceEvidence: [
+    {
+      criterionId: 'F1',
+      status: 'passed',
+      method: 'verification',
+      verificationId: 'check',
+      commit: evidenceCommit,
+      recordedAt: '2026-09-24T00:00:00.000Z',
+    },
+  ],
 });
 
 describe('phase2-program-audit', () => {

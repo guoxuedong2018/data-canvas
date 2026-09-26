@@ -1,6 +1,6 @@
-import { defineConfig, devices } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { defineConfig, devices } from '@playwright/test';
 
 // Playwright loads this config as CommonJS, so it cannot import serve.mjs, and a JSON
 // import would land behind an interop wrapper. Reading the file keeps both sides on
