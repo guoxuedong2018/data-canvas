@@ -5,6 +5,7 @@ name: ci
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
   push:
     branches: [main]
   workflow_dispatch:
@@ -20,6 +21,13 @@ concurrency:
 
 permissions:
   contents: read
+
+# Recording mode (record_baselines on a manual run, or the record-baselines label on a
+# pull request) skips the gates and re-records the Linux visual baselines and the CI
+# performance baseline instead; they come back as an artifact to review and commit.
+# The label exists because manual runs are only offered once this file is on main.
+env:
+  RECORD_BASELINES: ${{ inputs.record_baselines || contains(github.event.pull_request.labels.*.name, 'record-baselines') }}
 
 jobs:
   gates:
@@ -64,11 +72,11 @@ jobs:
           sudo apt-get install -y --no-install-recommends fonts-noto-cjk
 
       - name: Gates
-        if: ${{ !inputs.record_baselines }}
+        if: ${{ env.RECORD_BASELINES != 'true' }}
         run: npm run gates -- --ci
 
       - name: DoveLoop scope review
-        if: ${{ !cancelled() && github.event_name != 'workflow_dispatch' }}
+        if: ${{ !cancelled() && github.event_name != 'workflow_dispatch' && env.RECORD_BASELINES != 'true' }}
         env:
           DOVELOOP_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           DOVELOOP_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -77,13 +85,13 @@ jobs:
         run: npx --yes @doveloop/cli@0.4.1 review --ci --enforce
 
       - name: Record baselines
-        if: ${{ inputs.record_baselines }}
+        if: ${{ env.RECORD_BASELINES == 'true' }}
         run: |
           ./node_modules/.bin/playwright test --project=visual --update-snapshots=all
           node scripts/gates/perf-baseline.mjs --record --runs 5
 
       - name: Upload recorded baselines
-        if: ${{ always() && inputs.record_baselines }}
+        if: ${{ always() && env.RECORD_BASELINES == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: linux-baselines

@@ -79,6 +79,6 @@ npm run test:e2e:repeat
 3. DoveLoop 范围审查（`review --ci --enforce`）：检查这次改动是否落在所交付 FRS 的 scope 里。交付哪个 FRS 由 PR 描述或提交说明里的 `Delivers: <KEY>` 一行指定，也可以用仓库变量 `DOVELOOP_FEATURES`；三者都没有时这一步失败。
 4. 失败时上传 Playwright 报告、trace 与 `.gates/` 日志，保留 14 天。
 
-**录制 Linux 基线**：在 Actions 页面手动运行 ci，勾选 `record_baselines`。它重录 Linux 的视觉基线与 CI 的性能基线，作为附件 `linux-baselines` 上传，下载审阅后提交。
+**录制 Linux 基线**：给 pull request 加上标签 `record-baselines`，或者在 Actions 页面手动运行 ci 并勾选 `record_baselines`（手动运行要等 ci.yml 进入 main 后才可用）。录制模式不跑门禁，而是重录 Linux 的视觉基线与 CI 的性能基线（5 次运行），作为附件 `linux-baselines` 上传，下载审阅后提交，再去掉标签。
 
 把 ci 设为 main 的必过检查属于仓库设置，在 GitHub 上操作。
