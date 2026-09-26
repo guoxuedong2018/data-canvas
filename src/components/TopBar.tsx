@@ -7,6 +7,7 @@ import { KeyboardShortcutsHelp } from '@/components/KeyboardShortcutsHelp';
 import { ProjectStatusControl } from '@/components/ProjectStatusControl';
 import { UserMenu } from '@/components/UserMenu';
 import { Button } from '@/components/ui/button';
+import { preloadView } from '@/components/views/LazyViews';
 import { useAppStore } from '@/lib/store';
 import type { ViewMode } from '@/types';
 import { ChevronRight, Circle, FileText, Headphones, MessageCircle } from 'lucide-react';
@@ -45,6 +46,8 @@ export function TopBar() {
             <button
               key={mode.id}
               onClick={() => setViewMode(mode.id)}
+              onMouseEnter={() => preloadView(mode.id)}
+              onFocus={() => preloadView(mode.id)}
               className={`px-3 py-1.5 text-sm font-medium transition-colors ${
                 viewMode === mode.id ? 'text-gray-900 border-b-2 border-gray-900' : 'text-gray-500 hover:text-gray-700'
               }`}

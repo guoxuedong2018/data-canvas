@@ -8,9 +8,16 @@ import { deduplicateFieldNames } from '@/lib/utils';
 import type { DataRow, FieldDefinition, FieldType } from '@/types';
 import { FileSpreadsheet, Loader2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import * as XLSX from 'xlsx';
+import type * as XLSXTypes from 'xlsx';
 import { selectEffectiveColumns } from './columnUtils';
 import type { ParsedImportData, SheetSummary } from './types';
+
+// xlsx is about 860 KB; it loads the first time a spreadsheet file is read.
+let xlsxModule: typeof XLSXTypes | null = null;
+async function loadXlsx(): Promise<typeof XLSXTypes> {
+  xlsxModule ??= await import('xlsx');
+  return xlsxModule;
+}
 
 interface ParsedCellValue {
   value: string;
@@ -239,7 +246,7 @@ export function LocalFileSource({
   selectedSheetId,
 }: LocalFileSourceProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const workbookRef = useRef<XLSX.WorkBook | null>(null);
+  const workbookRef = useRef<XLSXTypes.WorkBook | null>(null);
   const fileNameRef = useRef('');
   // 文件选择代号：每次 handleFileSelect +1；FileReader 回调若发现自己已不是当前代号则直接丢弃。
   // 防止用户连续切换文件时，慢的旧 reader 在新 reader 之后才完成，覆盖新文件解析结果（Round 5 Item 2）
@@ -249,7 +256,8 @@ export function LocalFileSource({
   const loadSheet = useCallback(
     (sheetName: string) => {
       const workbook = workbookRef.current;
-      if (!workbook) return;
+      const XLSX = xlsxModule; // loaded before any workbook exists
+      if (!workbook || !XLSX) return;
 
       const worksheet = workbook.Sheets[sheetName];
       if (!worksheet) {
@@ -430,11 +438,13 @@ export function LocalFileSource({
       reader.readAsText(file, 'UTF-8');
     } else {
       const reader = new FileReader();
-      reader.onload = (e) => {
+      reader.onload = async (e) => {
         if (isStale()) return;
         try {
           const arrayBuffer = e.target?.result as ArrayBuffer;
           const data = new Uint8Array(arrayBuffer);
+          const XLSX = await loadXlsx();
+          if (isStale()) return;
           const workbook = XLSX.read(data, {
             type: 'array',
             cellStyles: false,

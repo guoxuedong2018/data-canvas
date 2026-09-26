@@ -39,7 +39,7 @@ npm run gates
 | bundle-budget | 首屏单个 chunk ≤ 800 KB、First Load JS ≤ 820 KB gzip、重型库不在首屏、按需 chunk 不超过记录的上限；超限时列出最大的模块 | `node scripts/gates/bundle-budget.mjs` |
 | visual-regression | 登录页与三个视图的截图与基线一致 | `npm run test:visual` |
 | perf-baseline | 首屏可交互、打开编辑器、输入回显的 p95，节流口径下的首屏 | `node scripts/gates/perf-baseline.mjs` |
-| e2e-smoke | 7 条核心链路与已知缺陷的预期失败用例 | `npm run test:e2e` |
+| e2e-smoke | 7 条核心链路、按需加载过程（限速下的占位与布局位移）与已知缺陷的预期失败用例 | `npm run test:e2e` |
 | program-audit-progress | 各子需求的 FRS 与证据一致，指标没有用 0 冒充 | `node scripts/gates/phase2-program-audit.mjs --progress` |
 
 在 `npm run gates` 里，生产构建用门禁环境只做一次（客户端包内联了 WebSocket 端口），视觉回归、性能、冒烟共用一套服务。视觉回归与性能在冒烟之前运行，因为冒烟会新建项目、改动侧边栏。单跑浏览器门禁时，Playwright 与性能脚本发现 3100 端口没有服务，会自己执行 `node scripts/gates/serve.mjs up`（迁移、种子、构建、启动）；已有服务时直接复用，这时数据可能已被上一次冒烟改过。

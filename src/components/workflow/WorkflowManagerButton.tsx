@@ -13,9 +13,12 @@
  * 变量到字段的映射在「按钮字段配置」里完成。
  */
 
-import { AiChatPanel } from '@/components/python/AiChatPanel';
-import { type QianjiEditorHandle, QianjiPythonEditor } from '@/components/python/QianjiPythonEditor';
+import type { QianjiEditorHandle } from '@/components/python/QianjiPythonEditor';
 import { SnippetPicker } from '@/components/python/SnippetPicker';
+import {
+  LazyAiChatPanel as AiChatPanel,
+  LazyQianjiPythonEditor as QianjiPythonEditor,
+} from '@/components/python/lazyEditors';
 import { useQianjiEditorTheme } from '@/components/python/useQianjiEditorTheme';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
