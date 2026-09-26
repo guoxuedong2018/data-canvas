@@ -1,3 +1,4 @@
+import prisma from '@/lib/prisma';
 /**
  * 工作流 worker 启动入口（由 instrumentation.ts 在 Node.js runtime 调用）。
  *
@@ -7,9 +8,8 @@
  *   内存后端额外把中断的 running 重置为 pending；BullMQ 的 running 交给其 stalled 机制恢复。
  * - 注册 SIGTERM/SIGINT 优雅停机：drain worker + 关闭连接。
  */
-import { getWorkflowQueue, type WorkflowQueue } from '@/lib/queue';
+import { type WorkflowQueue, getWorkflowQueue } from '@/lib/queue';
 import { processWorkflowJob } from './jobProcessor';
-import prisma from '@/lib/prisma';
 
 let started = false;
 
@@ -47,7 +47,9 @@ async function reconcileJobs(queue: WorkflowQueue): Promise<void> {
         });
       }
       for (const j of interrupted) await queue.enqueue({ workflowJobId: j.id }, { jobId: j.id });
-      console.log(`[workflow-worker] 内存后端恢复 ${interrupted.length} 个中断 job（${runningIds.length} 个 running→pending）`);
+      console.log(
+        `[workflow-worker] 内存后端恢复 ${interrupted.length} 个中断 job（${runningIds.length} 个 running→pending）`,
+      );
       return;
     }
 

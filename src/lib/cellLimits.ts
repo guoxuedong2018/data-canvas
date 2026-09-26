@@ -1,6 +1,6 @@
 /**
  * 单元格内容长度限制
- * 
+ *
  * 与 Excel 保持一致：32,767 字符
  * https://support.microsoft.com/en-us/office/excel-specifications-and-limits
  */
@@ -47,11 +47,11 @@ export function truncateToLimit(value: string | null | undefined): {
   if (!value) {
     return { value: '', truncated: false, originalLength: 0, truncatedLength: 0 };
   }
-  
+
   if (value.length <= MAX_CELL_LENGTH) {
     return { value, truncated: false, originalLength: value.length, truncatedLength: 0 };
   }
-  
+
   const truncatedValue = value.slice(0, MAX_CELL_LENGTH);
   return {
     value: truncatedValue,

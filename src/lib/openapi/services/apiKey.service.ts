@@ -44,9 +44,7 @@ export async function createApiKey(opts: {
   const keyHash = hashApiKey(plaintext);
   const keyPrefix = getKeyPrefix(plaintext);
 
-  const expiresAt = opts.expiresInDays
-    ? new Date(Date.now() + opts.expiresInDays * 24 * 60 * 60 * 1000)
-    : null;
+  const expiresAt = opts.expiresInDays ? new Date(Date.now() + opts.expiresInDays * 24 * 60 * 60 * 1000) : null;
 
   const apiKey = await prisma.apiKey.create({
     data: {

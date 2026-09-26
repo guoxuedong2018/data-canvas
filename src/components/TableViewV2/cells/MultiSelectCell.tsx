@@ -1,24 +1,24 @@
 /**
  * 多选单元格渲染器
- * 
+ *
  * 适用于: multi-select 类型
  * 使用 Popover 展示选项列表
- * 
+ *
  * 使用 optimisticUpdateManager 统一管理乐观更新，
  * 解决快速连续操作时的状态回滚问题
  */
 
-import { useState, useMemo, useEffect, useCallback } from 'react';
-import type { RenderCellProps } from 'react-data-grid';
-import type { DataRow, FieldDefinition } from '@/types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { ChevronDown, Check, X } from 'lucide-react';
+import { getOptionColor, parseMultiSelectValue } from '@/components/ui/select-core';
 import { optimisticUpdateManager } from '@/lib/optimisticUpdateManager';
 import { useAppStore } from '@/lib/store';
-import { getOptionColor, parseMultiSelectValue } from '@/components/ui/select-core';
+import type { DataRow, FieldDefinition } from '@/types';
+import { Check, ChevronDown, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { RenderCellProps } from 'react-data-grid';
 
 interface MultiSelectCellProps extends RenderCellProps<DataRow> {
   field: FieldDefinition;
@@ -32,13 +32,13 @@ export function MultiSelectCell({ row, column, field, onCellUpdate }: MultiSelec
   const options = field.config?.options || [];
   const rowId = row.id;
   const fieldId = field.id;
-  
+
   // 检查锁定状态 - 被他人锁定时禁止编辑
   // 订阅 cellLocks 数组确保锁定状态变化时重新渲染
-  const cellLocks = useAppStore(state => state.cellLocks);
-  const canEditCell = useAppStore(state => state.canEditCell);
-  const isCellLocked = useAppStore(state => state.isCellLocked);
-  
+  const cellLocks = useAppStore((state) => state.cellLocks);
+  const canEditCell = useAppStore((state) => state.canEditCell);
+  const isCellLocked = useAppStore((state) => state.isCellLocked);
+
   // 使用 useMemo 依赖 cellLocks 确保锁定状态更新时重新计算
   const { isLocked, canEdit, isDisabled } = useMemo(() => {
     const locked = isCellLocked(rowId, fieldId);
@@ -50,7 +50,7 @@ export function MultiSelectCell({ row, column, field, onCellUpdate }: MultiSelec
       isDisabled: !edit,
     };
   }, [cellLocks, rowId, fieldId, isCellLocked, canEditCell]);
-  
+
   // 获取有效值：优先使用 pending 值，否则使用外部值
   const effectiveValue = useMemo(() => {
     const pendingValue = optimisticUpdateManager.getPendingValue(rowId, fieldId);
@@ -59,42 +59,41 @@ export function MultiSelectCell({ row, column, field, onCellUpdate }: MultiSelec
     }
     return [...new Set(parseMultiSelectValue(value))];
   }, [value, rowId, fieldId]);
-  
+
   // 本地状态用于即时 UI 反馈
   const [currentValues, setCurrentValues] = useState<string[]>(effectiveValue);
-  
+
   // 同步 effectiveValue 到本地状态
   useEffect(() => {
     setCurrentValues(effectiveValue);
   }, [effectiveValue]);
-  
+
   // 筛选选项
   const filteredOptions = useMemo(() => {
     if (!searchValue) return options;
-    return options.filter((opt: string) => 
-      opt.toLowerCase().includes(searchValue.toLowerCase())
-    );
+    return options.filter((opt: string) => opt.toLowerCase().includes(searchValue.toLowerCase()));
   }, [options, searchValue]);
-  
+
   // 切换选择
-  const handleToggle = useCallback((option: string) => {
-    const isSelected = currentValues.includes(option);
-    const newValues = isSelected
-      ? currentValues.filter(v => v !== option)
-      : [...currentValues, option];
-    
-    // 先更新本地状态
-    setCurrentValues(newValues);
-    
-    // 记录乐观更新
-    optimisticUpdateManager.recordUpdate(rowId, fieldId, newValues);
-    
-    // 通知外部更新（在 setState 外部调用，避免渲染期间触发）
-    if (onCellUpdate) {
-      onCellUpdate(rowId, fieldId, newValues);
-    }
-  }, [currentValues, rowId, fieldId, onCellUpdate]);
-  
+  const handleToggle = useCallback(
+    (option: string) => {
+      const isSelected = currentValues.includes(option);
+      const newValues = isSelected ? currentValues.filter((v) => v !== option) : [...currentValues, option];
+
+      // 先更新本地状态
+      setCurrentValues(newValues);
+
+      // 记录乐观更新
+      optimisticUpdateManager.recordUpdate(rowId, fieldId, newValues);
+
+      // 通知外部更新（在 setState 外部调用，避免渲染期间触发）
+      if (onCellUpdate) {
+        onCellUpdate(rowId, fieldId, newValues);
+      }
+    },
+    [currentValues, rowId, fieldId, onCellUpdate],
+  );
+
   // 清除全部
   const handleClearAll = useCallback(() => {
     setCurrentValues([]);
@@ -105,30 +104,31 @@ export function MultiSelectCell({ row, column, field, onCellUpdate }: MultiSelec
     setIsOpen(false);
     setSearchValue('');
   }, [rowId, fieldId, onCellUpdate]);
-  
+
   // 关闭时重置搜索
   useEffect(() => {
     if (!isOpen) {
       setSearchValue('');
     }
   }, [isOpen]);
-  
+
   // 限制显示数量
   const MAX_DISPLAY = 3;
   const displayTags = currentValues.slice(0, MAX_DISPLAY);
   const remainingCount = currentValues.length - MAX_DISPLAY;
-  
+
   // 锁定时阻止打开 Popover
-  const handleOpenChange = useCallback((open: boolean) => {
-    if (isDisabled && open) return;
-    setIsOpen(open);
-  }, [isDisabled]);
-  
+  const handleOpenChange = useCallback(
+    (open: boolean) => {
+      if (isDisabled && open) return;
+      setIsOpen(open);
+    },
+    [isDisabled],
+  );
+
   return (
     <Popover open={isOpen} onOpenChange={handleOpenChange}>
-      <div 
-        className="flex items-center justify-between h-full w-full px-2"
-      >
+      <div className="flex items-center justify-between h-full w-full px-2">
         {/* 内容区域 - 点击只选中单元格 */}
         <div className="flex-1 overflow-hidden">
           {currentValues.length > 0 ? (
@@ -148,10 +148,7 @@ export function MultiSelectCell({ row, column, field, onCellUpdate }: MultiSelec
                 );
               })}
               {remainingCount > 0 && (
-                <Badge
-                  variant="outline"
-                  className="text-gray-500 text-xs shrink-0"
-                >
+                <Badge variant="outline" className="text-gray-500 text-xs shrink-0">
                   +{remainingCount}
                 </Badge>
               )}
@@ -189,7 +186,7 @@ export function MultiSelectCell({ row, column, field, onCellUpdate }: MultiSelec
               onClick={(e) => e.stopPropagation()}
             />
           </div>
-          
+
           {/* 选项列表 */}
           <div className="max-h-48 overflow-y-auto">
             {filteredOptions.length === 0 ? (
@@ -218,15 +215,14 @@ export function MultiSelectCell({ row, column, field, onCellUpdate }: MultiSelec
                       handleToggle(option);
                     }}
                   >
-                    <div className={`mr-2 flex h-4 w-4 items-center justify-center rounded-sm border ${
-                      isChecked ? 'bg-primary border-primary' : 'border-gray-300'
-                    }`}>
+                    <div
+                      className={`mr-2 flex h-4 w-4 items-center justify-center rounded-sm border ${
+                        isChecked ? 'bg-primary border-primary' : 'border-gray-300'
+                      }`}
+                    >
                       {isChecked && <Check className="h-3 w-3 text-white" />}
                     </div>
-                    <Badge 
-                      variant="secondary"
-                      className={`${color.bg} ${color.text} border-0 font-medium text-xs`}
-                    >
+                    <Badge variant="secondary" className={`${color.bg} ${color.text} border-0 font-medium text-xs`}>
                       {option}
                     </Badge>
                   </div>
@@ -234,7 +230,7 @@ export function MultiSelectCell({ row, column, field, onCellUpdate }: MultiSelec
               })
             )}
           </div>
-          
+
           {/* 清除按钮 */}
           {currentValues.length > 0 && (
             <div className="border-t mt-1 pt-1 px-1">

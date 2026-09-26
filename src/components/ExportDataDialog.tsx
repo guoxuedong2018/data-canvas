@@ -1,7 +1,5 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
-import { Download, FileSpreadsheet, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -12,10 +10,12 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import { useAppStore } from '@/lib/store';
 import { exportData } from '@/lib/exportUtils';
-import { notify } from '@/lib/notify';
 import { filterRows } from '@/lib/filterRules';
+import { notify } from '@/lib/notify';
+import { useAppStore } from '@/lib/store';
+import { Download, FileSpreadsheet, Loader2 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 
 interface ExportDataDialogProps {
   disabled?: boolean;
@@ -31,7 +31,7 @@ export function ExportDataDialog({ disabled }: ExportDataDialogProps) {
   // 计算过滤后的数据
   const filteredData = useMemo(() => {
     if (!currentProject) return [];
-    
+
     const projectFilters = filterState[currentProject.id] || [];
     if (projectFilters.length === 0) return currentProject.data;
 
@@ -46,16 +46,16 @@ export function ExportDataDialog({ disabled }: ExportDataDialogProps) {
     if (!currentProject) return;
 
     setIsExporting(true);
-    
+
     try {
       // 使用 setTimeout 让 UI 有时间更新
-      await new Promise(resolve => setTimeout(resolve, 100));
-      
+      await new Promise((resolve) => setTimeout(resolve, 100));
+
       exportData(
         filteredData,
         currentProject.fields,
         currentProject.name,
-        currentProject.members // 传递成员列表用于 Assignee 名称转换
+        currentProject.members, // 传递成员列表用于 Assignee 名称转换
       );
 
       notify.success(`已导出 ${filteredRows} 行数据为 Excel 格式`);
@@ -79,9 +79,7 @@ export function ExportDataDialog({ disabled }: ExportDataDialogProps) {
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>导出数据</DialogTitle>
-          <DialogDescription>
-            将当前数据导出为 Excel 文件下载到本地
-          </DialogDescription>
+          <DialogDescription>将当前数据导出为 Excel 文件下载到本地</DialogDescription>
         </DialogHeader>
 
         <div className="py-4 space-y-4">

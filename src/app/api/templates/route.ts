@@ -4,9 +4,9 @@
  * POST - 发布新模板
  */
 
-import { NextRequest, NextResponse } from 'next/server';
-import prisma from '@/lib/prisma';
 import { getAuthenticatedUserId } from '@/lib/auth';
+import prisma from '@/lib/prisma';
+import { type NextRequest, NextResponse } from 'next/server';
 
 // 获取模板列表（需要认证）
 export async function GET(request: NextRequest) {
@@ -21,20 +21,20 @@ export async function GET(request: NextRequest) {
     const category = searchParams.get('category');
     const search = searchParams.get('search');
     const authorId = searchParams.get('authorId');
-    const limit = parseInt(searchParams.get('limit') || '50');
-    const offset = parseInt(searchParams.get('offset') || '0');
+    const limit = Number.parseInt(searchParams.get('limit') || '50');
+    const offset = Number.parseInt(searchParams.get('offset') || '0');
 
     // 构建查询条件
     const where: Record<string, unknown> = {};
-    
+
     if (category && category !== 'all') {
       where.category = category;
     }
-    
+
     if (authorId) {
       where.authorId = authorId;
     }
-    
+
     if (search) {
       where.OR = [
         { name: { contains: search, mode: 'insensitive' } },
@@ -46,10 +46,7 @@ export async function GET(request: NextRequest) {
     const [templates, total] = await Promise.all([
       prisma.dashboardTemplate.findMany({
         where,
-        orderBy: [
-          { useCount: 'desc' },
-          { createdAt: 'desc' },
-        ],
+        orderBy: [{ useCount: 'desc' }, { createdAt: 'desc' }],
         take: limit,
         skip: offset,
         select: {
@@ -76,10 +73,7 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error('Failed to fetch templates:', error);
-    return NextResponse.json(
-      { error: 'Failed to fetch templates' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to fetch templates' }, { status: 500 });
   }
 }
 
@@ -104,10 +98,7 @@ export async function POST(request: NextRequest) {
 
     // 验证必需字段
     if (!name || !config) {
-      return NextResponse.json(
-        { error: 'Missing required fields: name, config' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'Missing required fields: name, config' }, { status: 400 });
     }
 
     // 获取用户信息
@@ -138,9 +129,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ template }, { status: 201 });
   } catch (error) {
     console.error('Failed to create template:', error);
-    return NextResponse.json(
-      { error: 'Failed to create template' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to create template' }, { status: 500 });
   }
 }

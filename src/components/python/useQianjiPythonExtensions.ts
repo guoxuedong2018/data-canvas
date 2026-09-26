@@ -1,19 +1,14 @@
 // 千机 Python 编辑器 —— 专用 CodeMirror Extensions
 // 设计文档：docs/features/CODE_EDITOR_UPGRADE_DESIGN.md §关键实现
 
-import { useMemo, useRef } from 'react';
-import { python, globalCompletion, localCompletionSource } from '@codemirror/lang-python';
-import {
-  autocompletion,
-  acceptCompletion,
-  completionStatus,
-  closeCompletion,
-} from '@codemirror/autocomplete';
-import { EditorState, Prec } from '@codemirror/state';
-import { indentUnit } from '@codemirror/language';
-import { keymap } from '@codemirror/view';
+import { acceptCompletion, autocompletion, closeCompletion, completionStatus } from '@codemirror/autocomplete';
 import type { CompletionContext, CompletionResult, CompletionSource } from '@codemirror/autocomplete';
+import { globalCompletion, localCompletionSource, python } from '@codemirror/lang-python';
+import { indentUnit } from '@codemirror/language';
+import { EditorState, Prec } from '@codemirror/state';
 import type { Extension } from '@codemirror/state';
+import { keymap } from '@codemirror/view';
+import { useMemo, useRef } from 'react';
 import { createInputGetValidator } from './qianjiInputGetValidator';
 import { qianjiPythonLint } from './qianjiPythonLint';
 
@@ -46,27 +41,30 @@ function createQianjiInputCompletion(items: CompletionItem[]) {
     const from = before.from + quoteIdx + 1; // +1 跳过引号本身
 
     const filtered = items.filter(
-      v => v.label && (!prefix || v.label.toLowerCase().startsWith(prefix.toLowerCase())),
+      (v) => v.label && (!prefix || v.label.toLowerCase().startsWith(prefix.toLowerCase())),
     );
 
     // 无候选时返回引导项：让用户清楚知道"为什么没补全"
     if (filtered.length === 0) {
-      const hasIncompleteItems = items.length === 0
-        ? false
-        : items.every(v => !v.label); // 全是空 name 的占位
-      const hint = items.length === 0
-        ? '— 请先在变量映射区添加输入变量 —'
-        : hasIncompleteItems
-          ? '— 输入变量未填写名称 —'
-          : '— 无匹配的输入变量 —';
+      const hasIncompleteItems = items.length === 0 ? false : items.every((v) => !v.label); // 全是空 name 的占位
+      const hint =
+        items.length === 0
+          ? '— 请先在变量映射区添加输入变量 —'
+          : hasIncompleteItems
+            ? '— 输入变量未填写名称 —'
+            : '— 无匹配的输入变量 —';
       return {
         from,
-        options: [{
-          label: hint,
-          type: 'text',
-          // apply 为 noop：不修改文档（点击/回车都不会替换字符）
-          apply: () => { /* noop */ },
-        }],
+        options: [
+          {
+            label: hint,
+            type: 'text',
+            // apply 为 noop：不修改文档（点击/回车都不会替换字符）
+            apply: () => {
+              /* noop */
+            },
+          },
+        ],
         // filter:false 强制显示提示项，不被 prefix 过滤掉
         filter: false,
       };
@@ -74,7 +72,7 @@ function createQianjiInputCompletion(items: CompletionItem[]) {
 
     return {
       from,
-      options: filtered.map(v => ({
+      options: filtered.map((v) => ({
         label: v.label,
         type: v.type ?? 'variable',
         detail: v.detail ?? '输入变量',
@@ -93,10 +91,10 @@ function withPythonSection(source: CompletionSource): CompletionSource {
     const r = source(context);
     const apply = (res: CompletionResult): CompletionResult => ({
       ...res,
-      options: res.options.map(o => ({ ...o, section: SECTION_PYTHON })),
+      options: res.options.map((o) => ({ ...o, section: SECTION_PYTHON })),
     });
     if (r && 'then' in r) {
-      return (r as Promise<CompletionResult | null>).then(res => (res ? apply(res) : null));
+      return (r as Promise<CompletionResult | null>).then((res) => (res ? apply(res) : null));
     }
     return r ? apply(r as CompletionResult) : null;
   };
@@ -122,9 +120,7 @@ function useStableCompletionItems(items: CompletionItem[] | undefined): Completi
 // 组合所有千机 Python 编辑器 Extensions（供 QianjiPythonEditor 消费）
 // Phase 1 直接用 useMemo 稳定 extensions prop，不引入 Compartment
 // ---------------------------------------------------------------------------
-export function useQianjiPythonExtensions(
-  completionItems: CompletionItem[] | undefined,
-): Extension[] {
+export function useQianjiPythonExtensions(completionItems: CompletionItem[] | undefined): Extension[] {
   const stableItems = useStableCompletionItems(completionItems);
 
   return useMemo<Extension[]>(

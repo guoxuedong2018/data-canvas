@@ -1,15 +1,15 @@
 /**
  * URL 单元格渲染器
- * 
+ *
  * 适用于: url 类型
  * 支持两种格式:
  * 1. 纯字符串 URL
  * 2. JSON 对象 { text: string, url: string }（显示文本与链接不同时）
  */
 
-import type { RenderCellProps } from 'react-data-grid';
 import type { DataRow, FieldDefinition } from '@/types';
 import { ExternalLink } from 'lucide-react';
+import type { RenderCellProps } from 'react-data-grid';
 import { CellTooltip } from './CellTooltip';
 
 interface UrlCellProps extends RenderCellProps<DataRow> {
@@ -42,7 +42,7 @@ function parseLinkValue(value: string): { text: string; url: string } {
 
 export function UrlCell({ row, column }: UrlCellProps) {
   const value = row[column.key];
-  
+
   if (value == null || value === '') {
     return (
       <div className="flex items-center h-full px-2">
@@ -50,18 +50,16 @@ export function UrlCell({ row, column }: UrlCellProps) {
       </div>
     );
   }
-  
+
   const rawValue = String(value);
   const { text, url } = parseLinkValue(rawValue);
-  
+
   // 显示文本：如果有自定义文本则显示，否则显示 URL
   const displayText = text || url;
-  
+
   // 悬浮提示：显示完整的文本和 URL
-  const tooltipContent = text && text !== url 
-    ? `${text}\n${url}` 
-    : url;
-  
+  const tooltipContent = text && text !== url ? `${text}\n${url}` : url;
+
   // 验证是否是有效 URL
   let isValidUrl = false;
   try {
@@ -70,13 +68,11 @@ export function UrlCell({ row, column }: UrlCellProps) {
   } catch {
     isValidUrl = false;
   }
-  
+
   return (
     <CellTooltip content={tooltipContent}>
       <div className="flex items-center h-full px-2 gap-1 overflow-hidden">
-        <span className="truncate text-blue-600 text-sm">
-          {displayText}
-        </span>
+        <span className="truncate text-blue-600 text-sm">{displayText}</span>
         {isValidUrl && (
           <a
             href={url}

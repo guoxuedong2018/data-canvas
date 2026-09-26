@@ -1,8 +1,8 @@
-"use client";
+'use client';
 
-import { useEffect } from "react";
-import { useAppStore } from "@/lib/store";
-import { OfflineIndicator } from "@/components/OfflineIndicator";
+import { OfflineIndicator } from '@/components/OfflineIndicator';
+import { useAppStore } from '@/lib/store';
+import { useEffect } from 'react';
 
 export default function ClientBody({
   children,
@@ -14,8 +14,8 @@ export default function ClientBody({
 
   useEffect(() => {
     // This runs only on the client after hydration
-    document.body.className = "antialiased";
-    
+    document.body.className = 'antialiased';
+
     // Restore user session from localStorage
     restoreSession();
   }, [restoreSession]);
@@ -34,7 +34,7 @@ export default function ClientBody({
     };
 
     window.addEventListener('beforeunload', handleBeforeUnload);
-    
+
     return () => {
       window.removeEventListener('beforeunload', handleBeforeUnload);
     };
@@ -50,12 +50,12 @@ export default function ClientBody({
         // 检查是否在可滚动元素内
         const target = e.target as HTMLElement;
         const scrollableParent = findScrollableParent(target, 'horizontal');
-        
+
         if (scrollableParent) {
           const { scrollLeft, scrollWidth, clientWidth } = scrollableParent;
           const atLeftEdge = scrollLeft <= 0;
           const atRightEdge = scrollLeft + clientWidth >= scrollWidth - 1;
-          
+
           // 如果在边缘且尝试继续滑动，阻止默认行为（浏览器前进/后退）
           if ((atLeftEdge && e.deltaX < 0) || (atRightEdge && e.deltaX > 0)) {
             e.preventDefault();
@@ -68,12 +68,15 @@ export default function ClientBody({
     };
 
     // 查找最近的可滚动父元素
-    const findScrollableParent = (element: HTMLElement | null, direction: 'horizontal' | 'vertical'): HTMLElement | null => {
+    const findScrollableParent = (
+      element: HTMLElement | null,
+      direction: 'horizontal' | 'vertical',
+    ): HTMLElement | null => {
       while (element && element !== document.body) {
         const style = window.getComputedStyle(element);
         const overflowX = style.overflowX;
         const overflowY = style.overflowY;
-        
+
         if (direction === 'horizontal') {
           if ((overflowX === 'auto' || overflowX === 'scroll') && element.scrollWidth > element.clientWidth) {
             return element;

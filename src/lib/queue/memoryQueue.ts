@@ -7,14 +7,8 @@
  * 限制：进程重启会丢失未完成的内存 job —— 但 WorkflowJob 行仍在 DB（status=pending/running），
  * 由 instrumentation 启动时的 recoverInterruptedJobs 重新入队（见执行层）。
  */
-import { WORKER_CONCURRENCY, JOB_BACKOFF_MS } from './config';
-import type {
-  WorkflowQueue,
-  QueueJobData,
-  JobProcessor,
-  EnqueueOptions,
-  JobContext,
-} from './types';
+import { JOB_BACKOFF_MS, WORKER_CONCURRENCY } from './config';
+import type { EnqueueOptions, JobContext, JobProcessor, QueueJobData, WorkflowQueue } from './types';
 
 interface MemJob {
   data: QueueJobData;
@@ -56,13 +50,16 @@ export function createMemoryQueue(maxAttempts: number): WorkflowQueue {
 
     // 还有延迟 job 未到点：安排一次唤醒
     if (active < WORKER_CONCURRENCY) {
-      const next = ready.reduce((m, j) => Math.min(m, j.runAt), Infinity);
-      if (next !== Infinity) {
+      const next = ready.reduce((m, j) => Math.min(m, j.runAt), Number.POSITIVE_INFINITY);
+      if (next !== Number.POSITIVE_INFINITY) {
         if (wakeTimer) clearTimeout(wakeTimer);
-        wakeTimer = setTimeout(() => {
-          wakeTimer = null;
-          schedulePump();
-        }, Math.max(0, next - now));
+        wakeTimer = setTimeout(
+          () => {
+            wakeTimer = null;
+            schedulePump();
+          },
+          Math.max(0, next - now),
+        );
       }
     }
   }
@@ -76,10 +73,7 @@ export function createMemoryQueue(maxAttempts: number): WorkflowQueue {
     } catch {
       // 处理器已在最后一次尝试时落库终态；这里只负责重排
       if (attemptsMade < maxAttempts) {
-        const backoff = Math.min(
-          JOB_BACKOFF_MS * Math.pow(2, attemptsMade - 1),
-          5 * 60_000,
-        );
+        const backoff = Math.min(JOB_BACKOFF_MS * Math.pow(2, attemptsMade - 1), 5 * 60_000);
         ready.push({ data: job.data, attemptsMade, runAt: Date.now() + backoff });
         schedulePump();
       }

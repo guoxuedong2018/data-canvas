@@ -8,13 +8,13 @@
  * 产出 ButtonFieldConfig，由 FieldConfigPanel 存入 field.config.buttonConfig。
  */
 
-import { useEffect, useState } from 'react';
-import { Loader2, RefreshCw } from 'lucide-react';
-import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { workflowApi } from '@/lib/api';
 import type { ButtonFieldConfig, Workflow } from '@/types';
+import { Loader2, RefreshCw } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 interface Props {
   projectId: string;
@@ -44,10 +44,18 @@ export function ButtonFieldConfigEditor({ projectId, fields, value, onChange }: 
     let alive = true;
     workflowApi
       .getAll(projectId)
-      .then((list) => { if (alive) setWorkflows(list); })
-      .catch(() => { if (alive) setWorkflows([]); })
-      .finally(() => { if (alive) setLoading(false); });
-    return () => { alive = false; };
+      .then((list) => {
+        if (alive) setWorkflows(list);
+      })
+      .catch(() => {
+        if (alive) setWorkflows([]);
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
   }, [projectId]);
 
   const selected = workflows.find((w) => w.id === value?.workflowId) || null;
@@ -109,13 +117,13 @@ export function ButtonFieldConfigEditor({ projectId, fields, value, onChange }: 
         <select className={selectCls} value={value?.workflowId || ''} onChange={(e) => selectWorkflow(e.target.value)}>
           <option value="">— 选择工作流 —</option>
           {workflows.map((w) => (
-            <option key={w.id} value={w.id}>{w.name}</option>
+            <option key={w.id} value={w.id}>
+              {w.name}
+            </option>
           ))}
         </select>
         {workflows.length === 0 && (
-          <p className="text-xs text-gray-400">
-            还没有工作流。在表格工具栏的「工作流」中新建后回来选择。
-          </p>
+          <p className="text-xs text-gray-400">还没有工作流。在表格工具栏的「工作流」中新建后回来选择。</p>
         )}
       </div>
 
@@ -138,10 +146,20 @@ export function ButtonFieldConfigEditor({ projectId, fields, value, onChange }: 
             )}
             {(selected.config?.inputVariables ?? []).map((v) => (
               <div key={v.name} className="flex items-center gap-2">
-                <span className="text-xs font-mono text-gray-600 w-24 shrink-0 truncate" title={v.name}>{v.name}</span>
-                <select className={selectCls} value={fieldIdFor('input', v.name)} onChange={(e) => setMappingField('input', v.name, e.target.value)}>
+                <span className="text-xs font-mono text-gray-600 w-24 shrink-0 truncate" title={v.name}>
+                  {v.name}
+                </span>
+                <select
+                  className={selectCls}
+                  value={fieldIdFor('input', v.name)}
+                  onChange={(e) => setMappingField('input', v.name, e.target.value)}
+                >
                   <option value="">— 选择字段 —</option>
-                  {fields.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                  {fields.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name}
+                    </option>
+                  ))}
                 </select>
               </div>
             ))}
@@ -154,10 +172,20 @@ export function ButtonFieldConfigEditor({ projectId, fields, value, onChange }: 
             )}
             {(selected.config?.outputVariables ?? []).map((v) => (
               <div key={v.name} className="flex items-center gap-2">
-                <span className="text-xs font-mono text-gray-600 w-24 shrink-0 truncate" title={v.name}>{v.name}</span>
-                <select className={selectCls} value={fieldIdFor('output', v.name)} onChange={(e) => setMappingField('output', v.name, e.target.value)}>
+                <span className="text-xs font-mono text-gray-600 w-24 shrink-0 truncate" title={v.name}>
+                  {v.name}
+                </span>
+                <select
+                  className={selectCls}
+                  value={fieldIdFor('output', v.name)}
+                  onChange={(e) => setMappingField('output', v.name, e.target.value)}
+                >
                   <option value="">— 选择字段 —</option>
-                  {fields.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                  {fields.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name}
+                    </option>
+                  ))}
                 </select>
               </div>
             ))}

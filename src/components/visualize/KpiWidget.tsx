@@ -4,11 +4,11 @@
 
 'use client';
 
-import { useMemo } from 'react';
-import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
+import { applyFilters, computeAggregation, formatNumber } from '@/lib/aggregation';
 import { useAppStore } from '@/lib/store';
-import { computeAggregation, formatNumber, applyFilters } from '@/lib/aggregation';
 import type { Widget, WidgetFilter } from '@/types/visualize';
+import { Minus, TrendingDown, TrendingUp } from 'lucide-react';
+import { useMemo } from 'react';
 
 interface KpiWidgetProps {
   widget: Widget;
@@ -24,7 +24,7 @@ export function KpiWidget({ widget, onDrillDown, externalFilters }: KpiWidgetPro
   const data = useMemo(() => {
     if (!widget.config.fieldId) return null;
     // 合并外部筛选条件
-    const configWithFilters = externalFilters?.length 
+    const configWithFilters = externalFilters?.length
       ? { ...widget.config, filters: [...(widget.config.filters || []), ...externalFilters] }
       : widget.config;
     return computeAggregation(rows, fields, configWithFilters);
@@ -52,16 +52,12 @@ export function KpiWidget({ widget, onDrillDown, externalFilters }: KpiWidgetPro
   const displayValue = formatNumber(data.total, { prefix, suffix });
 
   return (
-    <div 
+    <div
       className="h-full flex flex-col justify-center px-4 cursor-pointer hover:bg-gray-50 transition-colors"
       onClick={handleClick}
     >
-      <div className="text-3xl font-bold text-gray-900 dark:text-gray-100">
-        {displayValue}
-      </div>
-      <div className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-        {widget.title || field.name}
-      </div>
+      <div className="text-3xl font-bold text-gray-900 dark:text-gray-100">{displayValue}</div>
+      <div className="mt-1 text-sm text-gray-500 dark:text-gray-400">{widget.title || field.name}</div>
     </div>
   );
 }

@@ -1,17 +1,17 @@
 /**
  * 离线状态指示器
- * 
+ *
  * 显示网络状态和待同步编辑数量
  */
 
 'use client';
 
-import { useEffect, useState, useRef } from 'react';
-import { usePathname } from 'next/navigation';
-import { offlineQueue, type FailedEdit } from '@/lib/offlineQueue';
 import { collaborationManager } from '@/lib/collaborationManager';
+import { type FailedEdit, offlineQueue } from '@/lib/offlineQueue';
 import { useAppStore } from '@/lib/store';
-import { Download, Trash2, AlertTriangle, X } from 'lucide-react';
+import { AlertTriangle, Download, Trash2, X } from 'lucide-react';
+import { usePathname } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
 
 export function OfflineIndicator() {
   const pathname = usePathname();
@@ -31,7 +31,7 @@ export function OfflineIndicator() {
     // 监听网络状态
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
-    
+
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
     setIsOnline(navigator.onLine);
@@ -44,7 +44,7 @@ export function OfflineIndicator() {
         setIsSyncing(false);
       }
     });
-    
+
     // 监听失败记录
     const unsubFailed = offlineQueue.subscribeToFailed((failed) => {
       setFailedCount(failed.length);
@@ -55,21 +55,21 @@ export function OfflineIndicator() {
     const unsubConnection = collaborationManager.onConnectionStateChange((state) => {
       const prevState = connectionState;
       setConnectionState(state);
-      
+
       // 记录断连状态
       if (state === 'disconnected') {
         wasDisconnectedRef.current = true;
       }
-      
+
       // WebSocket 重连成功时
       if (state === 'connected' && wasDisconnectedRef.current) {
         wasDisconnectedRef.current = false;
-        
+
         // 1. 触发离线队列同步
         if (navigator.onLine) {
           offlineQueue.sync();
         }
-        
+
         // 2. 重新加载项目数据，获取其他用户的修改
         // 但如果刚刚切换项目（isLoading=true），则跳过，避免重复加载
         if (currentProjectId && !useAppStore.getState().isLoading) {
@@ -101,12 +101,12 @@ export function OfflineIndicator() {
       offlineQueue.sync();
     }
   };
-  
+
   // 导出失败记录
   const handleExportFailed = () => {
     offlineQueue.downloadFailedAsCSV();
   };
-  
+
   // 清除失败记录
   const handleClearFailed = () => {
     offlineQueue.clearFailed();
@@ -145,10 +145,7 @@ export function OfflineIndicator() {
         <div className="absolute bottom-full right-0 mb-2 w-80 bg-white rounded-lg shadow-xl border border-gray-200 overflow-hidden">
           <div className="flex items-center justify-between px-3 py-2 bg-red-50 border-b border-red-100">
             <span className="text-sm font-medium text-red-700">同步失败记录 ({failedCount})</span>
-            <button 
-              onClick={() => setShowFailedPanel(false)}
-              className="p-1 hover:bg-red-100 rounded"
-            >
+            <button onClick={() => setShowFailedPanel(false)} className="p-1 hover:bg-red-100 rounded">
               <X className="w-4 h-4 text-red-600" />
             </button>
           </div>
@@ -183,7 +180,7 @@ export function OfflineIndicator() {
           </div>
         </div>
       )}
-      
+
       {/* 离线状态 */}
       {!isOnline && (
         <div className="flex items-center gap-2 bg-orange-500 text-white px-3 py-2 rounded-lg shadow-lg mb-2">
@@ -204,22 +201,26 @@ export function OfflineIndicator() {
 
       {/* 待同步编辑 */}
       {pendingCount > 0 && (
-        <div 
+        <div
           className="flex items-center gap-2 bg-blue-500 text-white px-3 py-2 rounded-lg shadow-lg cursor-pointer hover:bg-blue-600 transition-colors"
           onClick={handleRetrySync}
           title="点击重试同步"
         >
           <svg className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} fill="none" viewBox="0 0 24 24">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+            <path
+              className="opacity-75"
+              fill="currentColor"
+              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+            />
           </svg>
           <span className="text-sm font-medium">{pendingCount} 个编辑待同步</span>
         </div>
       )}
-      
+
       {/* 同步失败提示 */}
       {failedCount > 0 && (
-        <div 
+        <div
           className="flex items-center gap-2 bg-red-500 text-white px-3 py-2 rounded-lg shadow-lg cursor-pointer hover:bg-red-600 transition-colors mt-2"
           onClick={() => setShowFailedPanel(!showFailedPanel)}
           title="点击查看失败详情"

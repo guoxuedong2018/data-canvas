@@ -26,10 +26,14 @@ function cleanOldLogsInDir(dir: string, cutoff: number): void {
       if (fileDate < cutoff) {
         try {
           fs.unlinkSync(path.join(dir, file));
-        } catch { /* 删除失败时静默忽略 */ }
+        } catch {
+          /* 删除失败时静默忽略 */
+        }
       }
     }
-  } catch { /* 目录不存在或读取失败时静默忽略 */ }
+  } catch {
+    /* 目录不存在或读取失败时静默忽略 */
+  }
 }
 
 /**
@@ -39,7 +43,9 @@ function cleanOldLogs(dir: string, maxDays: number): void {
   try {
     const cutoff = Date.now() - maxDays * 24 * 60 * 60 * 1000;
     cleanOldLogsInDir(dir, cutoff);
-  } catch { /* 清理失败时静默忽略，不影响服务运行 */ }
+  } catch {
+    /* 清理失败时静默忽略，不影响服务运行 */
+  }
 }
 
 /**
@@ -56,7 +62,7 @@ export function patchStdioToFile(dir: string, maxDays?: number): void {
   patched = true;
 
   // 保留天数：优先使用参数，其次读取环境变量，最后默认 30 天
-  const retainDays = maxDays ?? parseInt(process.env.LOG_MAX_DAYS || '30', 10);
+  const retainDays = maxDays ?? Number.parseInt(process.env.LOG_MAX_DAYS || '30', 10);
 
   fs.mkdirSync(dir, { recursive: true });
 
@@ -82,8 +88,16 @@ export function patchStdioToFile(dir: string, maxDays?: number): void {
 
     // 更新软链接 console.log -> console.log.YYYY-MM-DD
     const symlinkPath = path.join(dir, 'console.log');
-    try { fs.unlinkSync(symlinkPath); } catch { /* 首次创建时不存在，忽略 */ }
-    try { fs.symlinkSync(`console.log.${today}`, symlinkPath); } catch { /* Windows 等场景忽略 */ }
+    try {
+      fs.unlinkSync(symlinkPath);
+    } catch {
+      /* 首次创建时不存在，忽略 */
+    }
+    try {
+      fs.symlinkSync(`console.log.${today}`, symlinkPath);
+    } catch {
+      /* Windows 等场景忽略 */
+    }
 
     // 每次跨天时触发一次清理（只清理 console.log.* 归档文件）
     cleanOldLogs(dir, retainDays);
@@ -100,7 +114,9 @@ export function patchStdioToFile(dir: string, maxDays?: number): void {
         const text = typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');
         const clean = stripAnsi(text);
         if (clean.trim()) getStream().write(clean);
-      } catch { /* 文件写入失败时静默忽略，不影响服务运行 */ }
+      } catch {
+        /* 文件写入失败时静默忽略，不影响服务运行 */
+      }
       return result;
     }) as typeof process.stdout.write;
   }

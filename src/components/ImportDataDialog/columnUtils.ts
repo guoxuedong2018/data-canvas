@@ -18,7 +18,7 @@ function isNonEmptyCellValue(v: unknown): boolean {
 
 export function selectEffectiveColumns(
   headerRow: unknown[],
-  dataRows: unknown[][]
+  dataRows: unknown[][],
 ): { colIndex: number; name: string }[] {
   let maxCols = headerRow.length;
   for (const r of dataRows) if (r.length > maxCols) maxCols = r.length;
@@ -31,7 +31,7 @@ export function selectEffectiveColumns(
       result.push({ colIndex: c, name: headerStr });
       continue;
     }
-    const hasData = dataRows.some(row => isNonEmptyCellValue(row[c]));
+    const hasData = dataRows.some((row) => isNonEmptyCellValue(row[c]));
     if (hasData) result.push({ colIndex: c, name: `列${c + 1}` });
   }
   return result;

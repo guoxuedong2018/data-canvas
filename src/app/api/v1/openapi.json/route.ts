@@ -1,12 +1,12 @@
+import { handleAndReturnErrorResponse } from '@/lib/openapi/errors';
+import { generateSpec } from '@/lib/openapi/registry';
 /**
  * GET /api/v1/openapi.json — OpenAPI Spec（公开可访问）
  *
  * 显式 import 所有 schema 文件以确保端点注册到 registry。
  * 禁止依赖 Next.js 自动加载路由模块的副作用。
  */
-import { NextRequest, NextResponse } from 'next/server';
-import { generateSpec } from '@/lib/openapi/registry';
-import { handleAndReturnErrorResponse } from '@/lib/openapi/errors';
+import { type NextRequest, NextResponse } from 'next/server';
 
 // 显式 import 所有 schema 以注册端点
 import '@/lib/openapi/schemas/apiKey';

@@ -1,26 +1,20 @@
 /**
  * FilterConditionList - 筛选条件列表组件
- * 
+ *
  * 可复用的筛选条件编辑器，用于：
  * - FilterPopover (Build 模式数据筛选)
  * - WidgetConfigPanel (图表配置面板数据筛选)
  */
 
-import { Trash2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { MultiSelect } from '@/components/ui/multi-select';
-import { getFilterInputType } from '@/lib/filterRules';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toLabel } from '@/lib/aggregation';
+import { getFilterInputType } from '@/lib/filterRules';
 import { generateUUID } from '@/lib/utils';
-import type { FieldDefinition, DataRow, ProjectMember } from '@/types';
-import type { WidgetFilter, FilterOperator } from '@/types/visualize';
+import type { DataRow, FieldDefinition, ProjectMember } from '@/types';
+import type { FilterOperator, WidgetFilter } from '@/types/visualize';
+import { Trash2 } from 'lucide-react';
 
 // 空值常量
 const ASSIGNEE_EMPTY_VALUE = '';
@@ -44,10 +38,7 @@ function formatMemberLabel(member?: ProjectMember) {
 // 构建 assignee 字段选项
 // 注意: AssigneeCell 存储的是用户名(name)，不是 userId
 // 所以选项的 value 和 key 都应该基于用户名
-function buildAssigneeOptions(
-  members: ProjectMember[],
-  uniqueValues: string[],
-) {
+function buildAssigneeOptions(members: ProjectMember[], uniqueValues: string[]) {
   const optionMap = new Map<string, { value: string; label: string }>();
   optionMap.set(ASSIGNEE_EMPTY_VALUE, {
     value: ASSIGNEE_EMPTY_VALUE,
@@ -55,7 +46,7 @@ function buildAssigneeOptions(
   });
 
   // 从成员列表添加选项，使用 userName 作为 key 和 value
-  members.forEach(member => {
+  members.forEach((member) => {
     const name = member.userName || member.userEmail || member.userId;
     if (name && !optionMap.has(name)) {
       optionMap.set(name, {
@@ -66,7 +57,7 @@ function buildAssigneeOptions(
   });
 
   // 从实际数据中添加可能缺失的选项（兼容旧数据）
-  uniqueValues.forEach(value => {
+  uniqueValues.forEach((value) => {
     const normalized = value ?? ASSIGNEE_EMPTY_VALUE;
     if (normalized && !optionMap.has(normalized)) {
       optionMap.set(normalized, {
@@ -86,24 +77,27 @@ function extractCellValues(cellValue: unknown, field?: FieldDefinition): string[
       return [ASSIGNEE_EMPTY_VALUE];
     }
     if (Array.isArray(cellValue)) {
-      return cellValue.map(v => String(v)).filter(Boolean);
+      return cellValue.map((v) => String(v)).filter(Boolean);
     }
     return [String(cellValue)];
   }
 
   if (cellValue === null || cellValue === undefined) return [];
   if (Array.isArray(cellValue)) {
-    return cellValue.map(v => String(v).trim()).filter(v => v !== '');
+    return cellValue.map((v) => String(v).trim()).filter((v) => v !== '');
   }
   if (typeof cellValue === 'string') {
     try {
       const parsed = JSON.parse(cellValue);
       if (Array.isArray(parsed)) {
-        return parsed.map(v => String(v).trim()).filter(v => v !== '');
+        return parsed.map((v) => String(v).trim()).filter((v) => v !== '');
       }
     } catch {
       if (field?.type === 'multi-select' && cellValue.includes(',')) {
-        return cellValue.split(',').map(v => v.trim()).filter(v => v !== '');
+        return cellValue
+          .split(',')
+          .map((v) => v.trim())
+          .filter((v) => v !== '');
       }
     }
   }
@@ -129,7 +123,7 @@ export function FilterConditionList({
   // 更新筛选条件
   const updateFilter = (index: number, updates: Partial<WidgetFilter>) => {
     const newFilters = [...filters];
-    
+
     // 当操作符变化时，处理值类型转换
     if (updates.operator) {
       const isMulti = updates.operator === 'contains' || updates.operator === 'not_contains';
@@ -138,64 +132,52 @@ export function FilterConditionList({
         newFilters[index] = { ...newFilters[index], value: isMulti ? [] : '' };
       }
     }
-    
+
     newFilters[index] = { ...newFilters[index], ...updates };
     onFiltersChange(newFilters);
   };
 
   // Select 控件值转换（处理空值）
-  const toSelectControlValue = (value: string) =>
-    value === ASSIGNEE_EMPTY_VALUE ? SELECT_EMPTY_SENTINEL : value;
-  const fromSelectControlValue = (value: string) =>
-    value === SELECT_EMPTY_SENTINEL ? ASSIGNEE_EMPTY_VALUE : value;
+  const toSelectControlValue = (value: string) => (value === ASSIGNEE_EMPTY_VALUE ? SELECT_EMPTY_SENTINEL : value);
+  const fromSelectControlValue = (value: string) => (value === SELECT_EMPTY_SENTINEL ? ASSIGNEE_EMPTY_VALUE : value);
 
   // 空状态
   if (filters.length === 0 && showEmptyState) {
-    return (
-      <div className="text-center py-4 text-xs text-gray-400 border border-dashed rounded-md">
-        暂无筛选条件
-      </div>
-    );
+    return <div className="text-center py-4 text-xs text-gray-400 border border-dashed rounded-md">暂无筛选条件</div>;
   }
 
   return (
     <div className="space-y-3">
       {filters.map((filter, index) => {
-        const field = fields.find(f => f.id === filter.fieldId);
+        const field = fields.find((f) => f.id === filter.fieldId);
         const uniqueValues = Array.from(
-          new Set(rows.flatMap(row => extractCellValues(row[filter.fieldId], field))),
+          new Set(rows.flatMap((row) => extractCellValues(row[filter.fieldId], field))),
         ).sort();
         const inputType = field ? getFilterInputType(field, rows) : 'text';
-        
+
         // 判断字段和操作符类型
         const isMultiSelect =
-          inputType === 'select' &&
-          (filter.operator === 'contains' || filter.operator === 'not_contains');
+          inputType === 'select' && (filter.operator === 'contains' || filter.operator === 'not_contains');
         const isAssigneeField = field?.type === 'assignee';
         const isMultiSelectField = field?.type === 'multi-select';
-        const isArrayCountOperator = 
-          filter.operator === 'array_count_eq' || 
-          filter.operator === 'array_count_gt' || 
+        const isArrayCountOperator =
+          filter.operator === 'array_count_eq' ||
+          filter.operator === 'array_count_gt' ||
           filter.operator === 'array_count_lt' ||
           filter.operator === 'array_count_gte' ||
           filter.operator === 'array_count_lte';
-        const isNoValueOperator = 
-          filter.operator === 'is_empty' || 
-          filter.operator === 'is_not_empty';
-        
+        const isNoValueOperator = filter.operator === 'is_empty' || filter.operator === 'is_not_empty';
+
         // 构建选项列表
         const selectOptions = isAssigneeField
           ? buildAssigneeOptions(members, uniqueValues).slice(0, 100)
-          : uniqueValues.slice(0, 100).map(value => ({
+          : uniqueValues.slice(0, 100).map((value) => ({
               label: String(value),
               value: String(value),
             }));
 
         return (
-          <div
-            key={filter.id || index}
-            className="bg-gray-50 dark:bg-gray-800 p-3 rounded-md space-y-2 relative group"
-          >
+          <div key={filter.id || index} className="bg-gray-50 dark:bg-gray-800 p-3 rounded-md space-y-2 relative group">
             {/* 删除按钮 */}
             <button
               onClick={() => removeFilter(index)}
@@ -231,15 +213,12 @@ export function FilterConditionList({
 
             {/* 字段和操作符选择 */}
             <div className="grid grid-cols-2 gap-2">
-              <Select
-                value={filter.fieldId}
-                onValueChange={val => updateFilter(index, { fieldId: val, value: '' })}
-              >
+              <Select value={filter.fieldId} onValueChange={(val) => updateFilter(index, { fieldId: val, value: '' })}>
                 <SelectTrigger className="h-8 text-xs">
                   <SelectValue placeholder="字段" />
                 </SelectTrigger>
                 <SelectContent>
-                  {fields.map(f => (
+                  {fields.map((f) => (
                     <SelectItem key={f.id} value={f.id}>
                       {f.name}
                     </SelectItem>
@@ -249,7 +228,7 @@ export function FilterConditionList({
 
               <Select
                 value={filter.operator}
-                onValueChange={val => updateFilter(index, { operator: val as FilterOperator })}
+                onValueChange={(val) => updateFilter(index, { operator: val as FilterOperator })}
               >
                 <SelectTrigger className="h-8 text-xs">
                   <SelectValue placeholder="操作符" />
@@ -289,31 +268,27 @@ export function FilterConditionList({
                     className="h-8 text-xs"
                     placeholder="输入选项个数"
                     value={String(filter.value ?? '')}
-                    onChange={event => updateFilter(index, { value: Number(event.target.value) || 0 })}
+                    onChange={(event) => updateFilter(index, { value: Number(event.target.value) || 0 })}
                   />
                 ) : isMultiSelect ? (
                   <MultiSelect
                     options={selectOptions}
                     selected={Array.isArray(filter.value) ? filter.value : []}
-                    onChange={val => updateFilter(index, { value: val })}
+                    onChange={(val) => updateFilter(index, { value: val })}
                     placeholder="选择多个值"
                   />
                 ) : inputType === 'select' ? (
                   <Select
                     value={toSelectControlValue(
-                      filter.value === undefined || filter.value === null
-                        ? ASSIGNEE_EMPTY_VALUE
-                        : String(filter.value),
+                      filter.value === undefined || filter.value === null ? ASSIGNEE_EMPTY_VALUE : String(filter.value),
                     )}
-                    onValueChange={val =>
-                      updateFilter(index, { value: fromSelectControlValue(val) })
-                    }
+                    onValueChange={(val) => updateFilter(index, { value: fromSelectControlValue(val) })}
                   >
                     <SelectTrigger className="h-8 text-xs">
                       <SelectValue placeholder="选择值" />
                     </SelectTrigger>
                     <SelectContent>
-                      {selectOptions.map(option => (
+                      {selectOptions.map((option) => (
                         <SelectItem
                           key={`${option.value || 'unassigned'}-${option.label}`}
                           value={toSelectControlValue(option.value)}
@@ -329,14 +304,14 @@ export function FilterConditionList({
                     className="h-8 text-xs"
                     placeholder="输入数值"
                     value={String(filter.value ?? '')}
-                    onChange={event => updateFilter(index, { value: event.target.value })}
+                    onChange={(event) => updateFilter(index, { value: event.target.value })}
                   />
                 ) : (
                   <Input
                     className="h-8 text-xs"
                     placeholder="输入文本"
                     value={String(filter.value ?? '')}
-                    onChange={event => updateFilter(index, { value: event.target.value })}
+                    onChange={(event) => updateFilter(index, { value: event.target.value })}
                   />
                 )}
               </div>

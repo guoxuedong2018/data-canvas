@@ -9,10 +9,10 @@
  * 本地驱动返回的 url 形如 /api/files/<key>，由 /api/files 路由提供访问。
  */
 
-import { NextRequest, NextResponse } from 'next/server';
 import { checkEditPermission, getAuthenticatedUserId } from '@/lib/auth';
-import { getStorage } from '@/lib/storage';
 import { getLogger } from '@/lib/log/app-logger';
+import { getStorage } from '@/lib/storage';
+import { type NextRequest, NextResponse } from 'next/server';
 
 // 上传大小上限 200MB
 const MAX_UPLOAD_SIZE = 200 * 1024 * 1024;
@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
     getLogger().error('[Upload] 上传失败:', error);
     return NextResponse.json(
       { success: false, error: error instanceof Error ? error.message : '上传失败' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

@@ -1,14 +1,18 @@
+import { OpenApiError } from '@/lib/openapi/errors';
+import { AddMembersBodySchema } from '@/lib/openapi/schemas/project';
+import {
+  checkIdempotency,
+  recordIdempotency,
+  releaseIdempotencyReservation,
+} from '@/lib/openapi/services/idempotency.service';
+import { addProjectMembers } from '@/lib/openapi/services/member.service';
+import { withOpenApiRoute } from '@/lib/openapi/withOpenApiRoute';
 /**
  * POST /api/v1/projects/:id/members — 追加项目成员（单次 ≤ 50 人）
  */
 import { NextResponse } from 'next/server';
-import { withOpenApiRoute } from '@/lib/openapi/withOpenApiRoute';
-import { AddMembersBodySchema } from '@/lib/openapi/schemas/project';
-import { addProjectMembers } from '@/lib/openapi/services/member.service';
-import { checkIdempotency, recordIdempotency, releaseIdempotencyReservation } from '@/lib/openapi/services/idempotency.service';
-import { OpenApiError } from '@/lib/openapi/errors';
-import { z } from 'zod';
 import type { NextRequest } from 'next/server';
+import { z } from 'zod';
 
 export const POST = async (req: NextRequest, rc: { params: Promise<Record<string, string>> }) => {
   return withOpenApiRoute({
@@ -66,9 +70,15 @@ export const POST = async (req: NextRequest, rc: { params: Promise<Record<string
               responseBody,
             });
           } catch (recordErr) {
-            console.error('[openapi] recordIdempotency failed after business succeeded; keeping reservation in_progress to prevent double-write', {
-              apiKeyId, idempotencyKey, endpoint: `POST /v1/projects/${params.id}/members`, error: recordErr,
-            });
+            console.error(
+              '[openapi] recordIdempotency failed after business succeeded; keeping reservation in_progress to prevent double-write',
+              {
+                apiKeyId,
+                idempotencyKey,
+                endpoint: `POST /v1/projects/${params.id}/members`,
+                error: recordErr,
+              },
+            );
           }
         }
 

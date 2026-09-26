@@ -12,10 +12,10 @@
  */
 import { randomUUID } from 'node:crypto';
 import prisma from '@/lib/prisma';
-import { Prisma } from '@prisma/client';
-import { projectEventBus, broadcastViaWS, createCellBatchUpdatePayload } from '@/lib/serverEvents';
 import { getWorkflowQueue } from '@/lib/queue';
+import { broadcastViaWS, createCellBatchUpdatePayload, projectEventBus } from '@/lib/serverEvents';
 import type { ButtonFieldConfig, WorkflowConfig } from '@/types';
+import type { Prisma } from '@prisma/client';
 
 export interface EnqueueJobInfo {
   rowId: string;
@@ -24,9 +24,9 @@ export interface EnqueueJobInfo {
 
 export interface EnqueueResult {
   enqueued: EnqueueJobInfo[]; // 成功入队 (rowId, jobId)
-  skipped: string[];          // 已有 active job 跳过的 rowIds（业务上正常重复）
-  invalid: string[];          // 校验不通过的 rowIds（不属于项目等，永久错误）
-  conflict: string[];         // pre-check 与 create 间撞 P2002 的 rowIds（可重试）
+  skipped: string[]; // 已有 active job 跳过的 rowIds（业务上正常重复）
+  invalid: string[]; // 校验不通过的 rowIds（不属于项目等，永久错误）
+  conflict: string[]; // pre-check 与 create 间撞 P2002 的 rowIds（可重试）
   batchId?: string;
 }
 
@@ -41,7 +41,10 @@ export interface EnqueueParams {
 }
 
 export class EnqueueValidationError extends Error {
-  constructor(public readonly status: number, message: string) {
+  constructor(
+    public readonly status: number,
+    message: string,
+  ) {
     super(message);
     this.name = 'EnqueueValidationError';
   }
@@ -190,15 +193,13 @@ export async function enqueueWorkflowJobs(params: EnqueueParams): Promise<Enqueu
   if (enqueued.length > 0) {
     const queue = await getWorkflowQueue();
     try {
-      await Promise.all(
-        enqueued.map((e) => queue.enqueue({ workflowJobId: e.jobId }, { jobId: e.jobId })),
-      );
+      await Promise.all(enqueued.map((e) => queue.enqueue({ workflowJobId: e.jobId }, { jobId: e.jobId })));
     } catch (enqueueError) {
       // 事务已提交（DB 有 pending job），但队列未收到。
       // 不抛错：bootstrap.ts 的 reconcileJobs() 会在下次启动时自动补入。
       console.error(
         `[enqueueWorkflowJobs] 队列 enqueue 失败（${enqueued.length} 个 job），` +
-        `DB 状态为 pending，将在 worker 重启时由 reconcileJobs 自动恢复。`,
+          `DB 状态为 pending，将在 worker 重启时由 reconcileJobs 自动恢复。`,
         enqueueError,
       );
     }

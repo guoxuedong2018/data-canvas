@@ -5,9 +5,9 @@
  * PATCH - 增加使用次数
  */
 
-import { NextRequest, NextResponse } from 'next/server';
-import prisma from '@/lib/prisma';
 import { getAuthenticatedUserId } from '@/lib/auth';
+import prisma from '@/lib/prisma';
+import { type NextRequest, NextResponse } from 'next/server';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -29,10 +29,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     return NextResponse.json({ template });
   } catch (error) {
     console.error('Failed to fetch template:', error);
-    return NextResponse.json(
-      { error: 'Failed to fetch template' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to fetch template' }, { status: 500 });
   }
 }
 
@@ -57,10 +54,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
     }
 
     if (template.authorId !== userId) {
-      return NextResponse.json(
-        { error: 'Only the author can delete this template' },
-        { status: 403 }
-      );
+      return NextResponse.json({ error: 'Only the author can delete this template' }, { status: 403 });
     }
 
     await prisma.dashboardTemplate.delete({
@@ -70,10 +64,7 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('Failed to delete template:', error);
-    return NextResponse.json(
-      { error: 'Failed to delete template' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to delete template' }, { status: 500 });
   }
 }
 
@@ -95,9 +86,6 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
   } catch (error) {
     console.error('Failed to update template:', error);
-    return NextResponse.json(
-      { error: 'Failed to update template' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Failed to update template' }, { status: 500 });
   }
 }

@@ -7,38 +7,35 @@
 
 'use client';
 
-import { useState, useRef, useCallback, useMemo, useEffect } from 'react';
-import { 
-  Settings, 
-  X, 
-  ArrowLeftRight, 
-  ArrowUpDown, 
-  Move,
-  Trash2,
-  Plus,
-  LayoutGrid,
-  Rows,
+import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
+import type {
+  CanvasContainer,
+  ChildContainerLayout,
+  ContainerFieldLayout,
+  ContainerScrollDirection,
+  DataRow,
+  FieldDefinition,
+} from '@/types';
+import {
+  ArrowLeftRight,
+  ArrowUpDown,
   ArrowUpRight,
   Check,
+  LayoutGrid,
+  Move,
+  Plus,
+  Rows,
+  Settings,
+  Trash2,
+  X,
 } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Switch } from '@/components/ui/switch';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Input } from '@/components/ui/input';
-import { Checkbox } from '@/components/ui/checkbox';
-import GridLayout, { Layout } from 'react-grid-layout';
-import type { CanvasContainer, ContainerScrollDirection, FieldDefinition, DataRow, ContainerFieldLayout, ChildContainerLayout } from '@/types';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import GridLayout, { type Layout } from 'react-grid-layout';
 
 import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
@@ -101,29 +98,29 @@ export function CanvasContainerComponent({
   const contentRef = useRef<HTMLDivElement>(null);
   const childContainerRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const isSyncingScroll = useRef(false);
-  
+
   // 监听容器宽度变化，实现自适应
   useEffect(() => {
     if (!containerRef.current) return;
-    
+
     const observer = new ResizeObserver((entries) => {
       for (const entry of entries) {
         // 减去 padding (默认 p-2 = 8px * 2)
         setContainerWidth(entry.contentRect.width);
       }
     });
-    
+
     observer.observe(containerRef.current);
     return () => observer.disconnect();
   }, []);
-  
+
   // 最大嵌套层级（1 = 只允许一层子容器）
   const MAX_NEST_LEVEL = 1;
 
   // 获取容器内的字段
   const containerFields = useMemo(() => {
     return container.fieldIds
-      .map(id => fields.find(f => f.id === id))
+      .map((id) => fields.find((f) => f.id === id))
       .filter((f): f is FieldDefinition => f !== undefined);
   }, [container.fieldIds, fields]);
 
@@ -131,28 +128,31 @@ export function CanvasContainerComponent({
   const childContainers = useMemo(() => {
     if (!container.childContainerIds || container.childContainerIds.length === 0) return [];
     return container.childContainerIds
-      .map(id => allContainers.find(c => c.id === id))
+      .map((id) => allContainers.find((c) => c.id === id))
       .filter((c): c is CanvasContainer => c !== undefined);
   }, [container.childContainerIds, allContainers]);
 
   // 同步滚动处理：当父容器开启 syncChildScroll 时，子容器滚动联动
-  const handleSyncScroll = useCallback((scrollTop: number, sourceId?: string) => {
-    if (!container.syncChildScroll || isSyncingScroll.current) return;
-    
-    isSyncingScroll.current = true;
-    
-    // 同步所有子容器的滚动位置
-    childContainerRefs.current.forEach((ref, id) => {
-      if (id !== sourceId && ref) {
-        ref.scrollTop = scrollTop;
-      }
-    });
-    
-    // 防止无限循环
-    requestAnimationFrame(() => {
-      isSyncingScroll.current = false;
-    });
-  }, [container.syncChildScroll]);
+  const handleSyncScroll = useCallback(
+    (scrollTop: number, sourceId?: string) => {
+      if (!container.syncChildScroll || isSyncingScroll.current) return;
+
+      isSyncingScroll.current = true;
+
+      // 同步所有子容器的滚动位置
+      childContainerRefs.current.forEach((ref, id) => {
+        if (id !== sourceId && ref) {
+          ref.scrollTop = scrollTop;
+        }
+      });
+
+      // 防止无限循环
+      requestAnimationFrame(() => {
+        isSyncingScroll.current = false;
+      });
+    },
+    [container.syncChildScroll],
+  );
 
   // 注册子容器滚动元素
   const registerChildContainerRef = useCallback((id: string, el: HTMLDivElement | null) => {
@@ -166,10 +166,10 @@ export function CanvasContainerComponent({
   // 计算内部字段布局（包含字段和子容器）
   const innerLayout = useMemo((): Layout[] => {
     const layouts: Layout[] = [];
-    
+
     // 字段布局
     containerFields.forEach((field, index) => {
-      const savedLayout = container.fieldLayouts?.find(l => l.fieldId === field.id);
+      const savedLayout = container.fieldLayouts?.find((l) => l.fieldId === field.id);
       if (savedLayout) {
         layouts.push({
           i: field.id,
@@ -189,10 +189,10 @@ export function CanvasContainerComponent({
         }
       }
     });
-    
+
     // 子容器布局
     childContainers.forEach((child, index) => {
-      const savedLayout = container.childContainerLayouts?.find(l => l.containerId === child.id);
+      const savedLayout = container.childContainerLayouts?.find((l) => l.containerId === child.id);
       if (savedLayout) {
         layouts.push({
           i: `child-${child.id}`,
@@ -205,9 +205,10 @@ export function CanvasContainerComponent({
         });
       } else {
         // 默认：子容器放在字段下方
-        const fieldMaxY = containerFields.length > 0 
-          ? Math.max(...layouts.filter(l => !l.i.startsWith('child-')).map(l => l.y + l.h))
-          : 0;
+        const fieldMaxY =
+          containerFields.length > 0
+            ? Math.max(...layouts.filter((l) => !l.i.startsWith('child-')).map((l) => l.y + l.h))
+            : 0;
         layouts.push({
           i: `child-${child.id}`,
           x: index * 6,
@@ -219,38 +220,47 @@ export function CanvasContainerComponent({
         });
       }
     });
-    
+
     return layouts;
-  }, [containerFields, childContainers, container.fieldLayouts, container.childContainerLayouts, container.innerLayout]);
+  }, [
+    containerFields,
+    childContainers,
+    container.fieldLayouts,
+    container.childContainerLayouts,
+    container.innerLayout,
+  ]);
 
   // 处理内部布局变化（区分字段和子容器）
-  const handleInnerLayoutChange = useCallback((newLayout: Layout[]) => {
-    const fieldLayouts: ContainerFieldLayout[] = [];
-    const childContainerLayouts: ChildContainerLayout[] = [];
-    
-    newLayout.forEach(item => {
-      if (item.i.startsWith('child-')) {
-        const containerId = item.i.replace('child-', '');
-        childContainerLayouts.push({
-          containerId,
-          x: item.x,
-          y: item.y,
-          w: item.w,
-          h: item.h,
-        });
-      } else {
-        fieldLayouts.push({
-          fieldId: item.i,
-          x: item.x,
-          y: item.y,
-          w: item.w,
-          h: item.h,
-        });
-      }
-    });
-    
-    onUpdate({ ...container, fieldLayouts, childContainerLayouts });
-  }, [container, onUpdate]);
+  const handleInnerLayoutChange = useCallback(
+    (newLayout: Layout[]) => {
+      const fieldLayouts: ContainerFieldLayout[] = [];
+      const childContainerLayouts: ChildContainerLayout[] = [];
+
+      newLayout.forEach((item) => {
+        if (item.i.startsWith('child-')) {
+          const containerId = item.i.replace('child-', '');
+          childContainerLayouts.push({
+            containerId,
+            x: item.x,
+            y: item.y,
+            w: item.w,
+            h: item.h,
+          });
+        } else {
+          fieldLayouts.push({
+            fieldId: item.i,
+            x: item.x,
+            y: item.y,
+            w: item.w,
+            h: item.h,
+          });
+        }
+      });
+
+      onUpdate({ ...container, fieldLayouts, childContainerLayouts });
+    },
+    [container, onUpdate],
+  );
 
   // 处理拖放
   const handleDragOver = useCallback((e: React.DragEvent) => {
@@ -271,22 +281,28 @@ export function CanvasContainerComponent({
     }
   }, []);
 
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragOver(false);
-    const fieldId = e.dataTransfer.getData('fieldId');
-    if (fieldId && onFieldDrop) {
-      onFieldDrop(container.id, fieldId);
-    }
-  }, [container.id, onFieldDrop]);
+  const handleDrop = useCallback(
+    (e: React.DragEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setIsDragOver(false);
+      const fieldId = e.dataTransfer.getData('fieldId');
+      if (fieldId && onFieldDrop) {
+        onFieldDrop(container.id, fieldId);
+      }
+    },
+    [container.id, onFieldDrop],
+  );
 
   // 删除容器
-  const handleDelete = useCallback((e: React.MouseEvent) => {
-    e.stopPropagation();
-    e.preventDefault();
-    onDelete(container.id);
-  }, [container.id, onDelete]);
+  const handleDelete = useCallback(
+    (e: React.MouseEvent) => {
+      e.stopPropagation();
+      e.preventDefault();
+      onDelete(container.id);
+    },
+    [container.id, onDelete],
+  );
 
   // 滚动方向样式
   const getScrollStyle = () => {
@@ -311,7 +327,7 @@ export function CanvasContainerComponent({
   const arrangeHorizontally = useCallback(() => {
     const itemCount = containerFields.length + childContainers.length;
     if (itemCount === 0) return;
-    
+
     const fieldLayouts: ContainerFieldLayout[] = containerFields.map((field, index) => ({
       fieldId: field.id,
       x: index * 6,
@@ -319,7 +335,7 @@ export function CanvasContainerComponent({
       w: 6,
       h: 3,
     }));
-    
+
     const childContainerLayouts: ChildContainerLayout[] = childContainers.map((child, index) => ({
       containerId: child.id,
       x: (containerFields.length + index) * 6,
@@ -327,7 +343,7 @@ export function CanvasContainerComponent({
       w: 6,
       h: 4,
     }));
-    
+
     onUpdate({ ...container, fieldLayouts, childContainerLayouts, innerLayout: 'row', scrollDirection: 'horizontal' });
   }, [container, containerFields, childContainers, onUpdate]);
 
@@ -335,10 +351,10 @@ export function CanvasContainerComponent({
   const arrangeVertically = useCallback(() => {
     const itemCount = containerFields.length + childContainers.length;
     if (itemCount === 0) return;
-    
+
     // 纵向排列时使用固定24列，字段占满宽度
     const fullWidth = 24;
-    
+
     let currentY = 0;
     const fieldLayouts: ContainerFieldLayout[] = containerFields.map((field) => {
       const layout = {
@@ -351,7 +367,7 @@ export function CanvasContainerComponent({
       currentY += 3;
       return layout;
     });
-    
+
     const childContainerLayouts: ChildContainerLayout[] = childContainers.map((child) => {
       const layout = {
         containerId: child.id,
@@ -363,20 +379,20 @@ export function CanvasContainerComponent({
       currentY += 4;
       return layout;
     });
-    
+
     onUpdate({ ...container, fieldLayouts, childContainerLayouts, innerLayout: 'column', scrollDirection: 'vertical' });
   }, [container, containerFields, childContainers, onUpdate]);
 
   // 计算内部网格的高度
   const innerGridHeight = useMemo(() => {
     if (innerLayout.length === 0) return 80;
-    const maxY = Math.max(...innerLayout.map(item => item.y + item.h));
+    const maxY = Math.max(...innerLayout.map((item) => item.y + item.h));
     return Math.max(80, maxY * 60 + 20);
   }, [innerLayout]);
 
   // 每列宽度（像素）
   const GRID_UNIT_WIDTH = 40;
-  
+
   // 内部网格列数
   // 对于横向/双向滚动容器：动态扩展列数
   // 对于纵向滚动容器：固定24列，让字段自适应宽度
@@ -384,13 +400,13 @@ export function CanvasContainerComponent({
     if (container.scrollDirection === 'horizontal' || container.scrollDirection === 'both') {
       // 横向滚动：根据内容动态扩展列数
       if (innerLayout.length === 0) return 24;
-      const maxX = Math.max(...innerLayout.map(item => item.x + item.w));
+      const maxX = Math.max(...innerLayout.map((item) => item.x + item.w));
       return Math.max(24, maxX + 12);
     }
     // 纵向滚动/无滚动：固定24列
     return 24;
   }, [container.scrollDirection, innerLayout]);
-  
+
   // 根据列数计算内部网格宽度
   const innerGridWidth = useMemo(() => {
     if (container.scrollDirection === 'vertical' || container.scrollDirection === 'none') {
@@ -418,18 +434,14 @@ export function CanvasContainerComponent({
       onDrop={handleDrop}
     >
       {/* 容器头部 */}
-      <div 
+      <div
         className="flex items-center justify-between px-3 py-1.5 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/50 rounded-t-lg flex-shrink-0 relative z-20"
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* 拖拽手柄已移至 CanvasView 外层，这里只保留标题 */}
         <div className="flex items-center gap-2 pl-12">
-          <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-            {container.name || '布局容器'}
-          </span>
-          <span className="text-xs text-gray-400">
-            ({containerFields.length} 个字段)
-          </span>
+          <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{container.name || '布局容器'}</span>
+          <span className="text-xs text-gray-400">({containerFields.length} 个字段)</span>
           <div className="flex items-center gap-1 text-gray-400">
             {(container.scrollDirection === 'horizontal' || container.scrollDirection === 'both') && (
               <ArrowLeftRight className="w-3 h-3" />
@@ -439,21 +451,28 @@ export function CanvasContainerComponent({
             )}
           </div>
         </div>
-        
+
         {/* 容器操作按钮 */}
-        <div 
-          className="flex items-center gap-1 relative z-30" 
+        <div
+          className="flex items-center gap-1 relative z-30"
           onMouseDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
         >
           {/* 添加按钮 - 只在有可添加字段或可添加子容器时显示 */}
           {(availableFields.length > 0 || (nestLevel < MAX_NEST_LEVEL && onAddChildContainer)) && (
-            <Popover open={showAddPopover} onOpenChange={(open) => {
-              setShowAddPopover(open);
-              if (!open) setSelectedFieldIds(new Set());
-            }}>
+            <Popover
+              open={showAddPopover}
+              onOpenChange={(open) => {
+                setShowAddPopover(open);
+                if (!open) setSelectedFieldIds(new Set());
+              }}
+            >
               <PopoverTrigger asChild>
-                <Button variant="ghost" size="sm" className="h-6 px-2 text-xs gap-1 text-blue-600 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-900/30">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 px-2 text-xs gap-1 text-blue-600 hover:text-blue-700 hover:bg-blue-50 dark:hover:bg-blue-900/30"
+                >
                   <Plus className="w-3 h-3" />
                   添加
                 </Button>
@@ -465,7 +484,7 @@ export function CanvasContainerComponent({
                     <>
                       <div className="text-xs font-medium text-gray-500 px-1">选择字段</div>
                       <div className="max-h-40 overflow-y-auto space-y-0.5">
-                        {availableFields.map(field => (
+                        {availableFields.map((field) => (
                           <label
                             key={field.id}
                             className="flex items-center gap-2 px-2 py-1.5 text-sm rounded hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
@@ -496,7 +515,7 @@ export function CanvasContainerComponent({
                             onAddFields(container.id, Array.from(selectedFieldIds));
                           } else if (onFieldDrop) {
                             // 兼容旧的单个添加方式
-                            selectedFieldIds.forEach(id => onFieldDrop(container.id, id));
+                            selectedFieldIds.forEach((id) => onFieldDrop(container.id, id));
                           }
                           setSelectedFieldIds(new Set());
                           setShowAddPopover(false);
@@ -509,7 +528,7 @@ export function CanvasContainerComponent({
                   ) : (
                     <div className="text-xs text-gray-400 text-center py-2">暂无可添加字段</div>
                   )}
-                  
+
                   {/* 添加子容器入口 */}
                   {nestLevel < MAX_NEST_LEVEL && onAddChildContainer && (
                     <>
@@ -532,7 +551,7 @@ export function CanvasContainerComponent({
               </PopoverContent>
             </Popover>
           )}
-          
+
           <Popover open={showSettings} onOpenChange={setShowSettings}>
             <PopoverTrigger asChild>
               <Button variant="ghost" size="sm" className="h-6 w-6 p-0">
@@ -542,7 +561,7 @@ export function CanvasContainerComponent({
             <PopoverContent className="w-64" align="end" onPointerDownOutside={(e) => e.stopPropagation()}>
               <div className="space-y-3">
                 <div className="text-sm font-medium">容器设置</div>
-                
+
                 <div>
                   <label className="text-xs text-gray-500 mb-1 block">名称</label>
                   <Input
@@ -591,9 +610,11 @@ export function CanvasContainerComponent({
                   <Input
                     type="number"
                     value={container.style?.gap ?? 8}
-                    onChange={(e) => updateContainer({ 
-                      style: { ...container.style, gap: parseInt(e.target.value) || 8 } 
-                    })}
+                    onChange={(e) =>
+                      updateContainer({
+                        style: { ...container.style, gap: Number.parseInt(e.target.value) || 8 },
+                      })
+                    }
                     className="h-8 text-sm"
                     min={0}
                     max={48}
@@ -603,21 +624,11 @@ export function CanvasContainerComponent({
                 <div>
                   <label className="text-xs text-gray-500 mb-1 block">快捷排列</label>
                   <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="flex-1 h-8 text-xs"
-                      onClick={arrangeHorizontally}
-                    >
+                    <Button variant="outline" size="sm" className="flex-1 h-8 text-xs" onClick={arrangeHorizontally}>
                       <LayoutGrid className="w-3 h-3 mr-1" />
                       横向
                     </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="flex-1 h-8 text-xs"
-                      onClick={arrangeVertically}
-                    >
+                    <Button variant="outline" size="sm" className="flex-1 h-8 text-xs" onClick={arrangeVertically}>
                       <Rows className="w-3 h-3 mr-1" />
                       纵向
                     </Button>
@@ -640,10 +651,10 @@ export function CanvasContainerComponent({
               </div>
             </PopoverContent>
           </Popover>
-          
-          <Button 
-            variant="ghost" 
-            size="sm" 
+
+          <Button
+            variant="ghost"
+            size="sm"
             className="h-6 w-6 p-0 text-red-500 hover:text-red-600 hover:bg-red-50"
             onClick={handleDelete}
           >
@@ -653,7 +664,7 @@ export function CanvasContainerComponent({
       </div>
 
       {/* 容器内容区域 - 支持滚动 */}
-      <div 
+      <div
         className={`flex-1 ${getScrollStyle()} p-4`}
         style={{ minHeight: 60 }}
         ref={(el) => {
@@ -678,11 +689,7 @@ export function CanvasContainerComponent({
               {availableFields.length > 0 ? (
                 <Popover>
                   <PopoverTrigger asChild>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-8 text-xs gap-1.5 px-3"
-                    >
+                    <Button variant="outline" size="sm" className="h-8 text-xs gap-1.5 px-3">
                       <Plus className="w-3.5 h-3.5" />
                       添加字段
                     </Button>
@@ -691,7 +698,7 @@ export function CanvasContainerComponent({
                     <div className="p-2 space-y-2">
                       <div className="text-xs font-medium text-gray-500 px-1">选择字段</div>
                       <div className="max-h-40 overflow-y-auto space-y-0.5">
-                        {availableFields.map(field => (
+                        {availableFields.map((field) => (
                           <label
                             key={field.id}
                             className="flex items-center gap-2 px-2 py-1.5 text-sm rounded hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
@@ -720,7 +727,7 @@ export function CanvasContainerComponent({
                           if (onAddFields && selectedFieldIds.size > 0) {
                             onAddFields(container.id, Array.from(selectedFieldIds));
                           } else if (onFieldDrop) {
-                            selectedFieldIds.forEach(id => onFieldDrop(container.id, id));
+                            selectedFieldIds.forEach((id) => onFieldDrop(container.id, id));
                           }
                           setSelectedFieldIds(new Set());
                         }}
@@ -734,12 +741,12 @@ export function CanvasContainerComponent({
               ) : (
                 <span className="text-xs text-gray-400">暂无可添加字段</span>
               )}
-              
+
               {/* 分隔符 */}
               {availableFields.length > 0 && nestLevel < MAX_NEST_LEVEL && onAddChildContainer && (
                 <span className="text-gray-300 dark:text-gray-600">|</span>
               )}
-              
+
               {/* 添加子容器按钮 */}
               {nestLevel < MAX_NEST_LEVEL && onAddChildContainer && (
                 <Button
@@ -753,11 +760,9 @@ export function CanvasContainerComponent({
                 </Button>
               )}
             </div>
-            
+
             {/* 右键提示 */}
-            <p className="text-[11px] text-gray-400/80 mt-4">
-              💡 也可右键字段卡片快速移入
-            </p>
+            <p className="text-[11px] text-gray-400/80 mt-4">💡 也可右键字段卡片快速移入</p>
           </div>
         ) : (
           <div style={{ minHeight: innerGridHeight, width: innerGridWidth }}>
@@ -779,8 +784,8 @@ export function CanvasContainerComponent({
             >
               {/* 渲染字段卡片 */}
               {containerFields.map((field) => (
-                <div 
-                  key={field.id} 
+                <div
+                  key={field.id}
                   className="relative group/field rounded-lg"
                   onContextMenu={(e) => {
                     // 如果有子容器，显示右键菜单
@@ -792,7 +797,9 @@ export function CanvasContainerComponent({
                   }}
                 >
                   {/* 内部拖拽手柄 */}
-                  <div className={`${dragHandleClass} absolute top-0 left-0 right-0 h-5 bg-gradient-to-b from-gray-50/90 to-transparent opacity-0 group-hover/field:opacity-100 transition-opacity cursor-move rounded-t-lg z-10 flex items-center justify-center`}>
+                  <div
+                    className={`${dragHandleClass} absolute top-0 left-0 right-0 h-5 bg-gradient-to-b from-gray-50/90 to-transparent opacity-0 group-hover/field:opacity-100 transition-opacity cursor-move rounded-t-lg z-10 flex items-center justify-center`}
+                  >
                     <div className="w-5 h-0.5 bg-gray-300 rounded-full" />
                   </div>
                   {/* 移出容器按钮 */}
@@ -808,24 +815,36 @@ export function CanvasContainerComponent({
                     <ArrowUpRight className="w-2.5 h-2.5" />
                   </button>
                   {/* 字段内容 */}
-                  <div className="h-full overflow-auto">
-                    {renderFieldCard(field, true)}
-                  </div>
+                  <div className="h-full overflow-auto">{renderFieldCard(field, true)}</div>
                 </div>
               ))}
               {/* 渲染子容器 */}
               {childContainers.map((childContainer) => (
-                <div
-                  key={`child-${childContainer.id}`}
-                  className="relative group/child-container"
-                >
+                <div key={`child-${childContainer.id}`} className="relative group/child-container">
                   {/* 子容器拖拽手柄 - 与父容器样式一致 */}
                   <div
                     className={`${dragHandleClass} absolute left-2 top-2 flex items-center justify-center gap-1 bg-gray-100 dark:bg-gray-700 rounded cursor-move z-30 hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors`}
                     style={{ width: 48, height: 24, userSelect: 'none' }}
                     title="拖拽子容器"
                   >
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-gray-400"><circle cx="9" cy="5" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="19" r="1"/></svg>
+                    <svg
+                      width="12"
+                      height="12"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="text-gray-400"
+                    >
+                      <circle cx="9" cy="5" r="1" />
+                      <circle cx="9" cy="12" r="1" />
+                      <circle cx="9" cy="19" r="1" />
+                      <circle cx="15" cy="5" r="1" />
+                      <circle cx="15" cy="12" r="1" />
+                      <circle cx="15" cy="19" r="1" />
+                    </svg>
                     <span className="text-[11px] text-gray-500 dark:text-gray-400">拖拽</span>
                   </div>
                   {/* 移除子容器按钮 */}
@@ -860,8 +879,14 @@ export function CanvasContainerComponent({
                     onContainerDrop={onContainerDrop}
                     onRemoveChildContainer={onRemoveChildContainer}
                     onFieldContextMenu={onFieldContextMenu}
-                    onSyncScroll={container.syncChildScroll ? (scrollTop, sourceId) => handleSyncScroll(scrollTop, sourceId) : undefined}
-                    registerScrollRef={container.syncChildScroll ? (el) => registerChildContainerRef(childContainer.id, el) : undefined}
+                    onSyncScroll={
+                      container.syncChildScroll
+                        ? (scrollTop, sourceId) => handleSyncScroll(scrollTop, sourceId)
+                        : undefined
+                    }
+                    registerScrollRef={
+                      container.syncChildScroll ? (el) => registerChildContainerRef(childContainer.id, el) : undefined
+                    }
                   />
                 </div>
               ))}

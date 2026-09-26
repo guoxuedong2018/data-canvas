@@ -1,5 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUserId } from '@/lib/auth';
+import { type NextRequest, NextResponse } from 'next/server';
 
 // 未配置 PYTHON_EXECUTOR_URL（或执行器不可达）时回退到内置 mock。
 const PYTHON_EXECUTOR_CONFIGURED = Boolean(process.env.PYTHON_EXECUTOR_URL);

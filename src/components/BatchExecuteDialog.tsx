@@ -1,19 +1,13 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { useAppStore } from '@/lib/store';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { tokenManager } from '@/lib/api';
 import { notify } from '@/lib/notify';
-import { Play, Loader2, CheckCircle, XCircle, AlertCircle, Sparkles, Code, Lock } from 'lucide-react';
-import type { FieldDefinition, AIModelConfig, PythonCodeConfig } from '@/types';
+import { useAppStore } from '@/lib/store';
+import type { AIModelConfig, FieldDefinition, PythonCodeConfig } from '@/types';
+import { AlertCircle, CheckCircle, Code, Loader2, Lock, Play, Sparkles, XCircle } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 
 interface BatchExecuteDialogProps {
   open: boolean;
@@ -46,11 +40,11 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
   const markCellComplete = useAppStore((state) => state.markCellComplete);
   const clearExecutionState = useAppStore((state) => state.clearExecutionState);
   const rows = currentProject?.data || [];
-  
+
   const [mode, setMode] = useState<'test' | 'batch'>('test');
   const [isExecuting, setIsExecuting] = useState(false);
   const [results, setResults] = useState<ExecuteResult[]>([]);
-  
+
   // 锁定检查相关
   const isCellLocked = useAppStore((state) => state.isCellLocked);
   const isOwner = useAppStore((state) => state.isOwner);
@@ -58,22 +52,22 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
   const [lockConflictMode, setLockConflictMode] = useState<'skip' | 'all' | null>(null);
   const [summary, setSummary] = useState<ExecuteSummary | null>(null);
   const [testRowIndex, setTestRowIndex] = useState(0);
-  
+
   // 执行中阻止页面离开（刷新、关闭、后退）
   useEffect(() => {
     if (!isExecuting) return;
-    
+
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       // 现代浏览器会忽略自定义消息，显示默认提示
       e.returnValue = '批量执行正在进行中，离开页面将中断执行。确定要离开吗？';
       return e.returnValue;
     };
-    
+
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, [isExecuting]);
-  
+
   // 重置状态（仅重置对话框内部状态，不影响后台执行状态）
   useEffect(() => {
     if (open) {
@@ -89,12 +83,12 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
     }
     // 注意：对话框关闭时不清除 executingCells/pendingCells，因为后台任务可能还在执行
   }, [open]);
-  
+
   // 获取工具类型和配置（从 field.config 中获取）
   const toolType = field?.config?.tool || 'user-input';
   const aiConfig = field?.config?.aiConfig as AIModelConfig | undefined;
   const pythonConfig = field?.config?.pythonConfig as PythonCodeConfig | undefined;
-  
+
   // 检查配置是否有效
   const isConfigValid = useCallback(() => {
     if (toolType === 'ai-model') {
@@ -109,9 +103,9 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
   // 进度状态
   const [progress, setProgress] = useState<{ processed: number; total: number; percent: number } | null>(null);
   const [currentRowIndex, setCurrentRowIndex] = useState<number | null>(null);
-  
+
   // 执行 AI 批量处理（支持 SSE 流式输出）
-  const executeAI = async (rowIds: string[], useStream: boolean = true) => {
+  const executeAI = async (rowIds: string[], useStream = true) => {
     if (!currentProject || !field || !aiConfig) return;
 
     // 流式模式
@@ -121,7 +115,7 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           projectId: currentProject.id,
@@ -155,7 +149,7 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
           if (line.startsWith('data: ')) {
             try {
               const event = JSON.parse(line.slice(6));
-              
+
               switch (event.type) {
                 case 'start':
                   // pending 状态已在 handleExecute 中设置
@@ -174,14 +168,16 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
                     markCellComplete(event.data.rowId, field.id);
                     // 实时更新前端数据
                     if (event.data.output !== undefined) {
-                      applyCellChanges([{
-                        rowId: event.data.rowId,
-                        fieldId: field.id,
-                        value: event.data.output,
-                      }]);
+                      applyCellChanges([
+                        {
+                          rowId: event.data.rowId,
+                          fieldId: field.id,
+                          value: event.data.output,
+                        },
+                      ]);
                     }
                     // 更新进度（列头圆环 + 对话框进度条）
-                    const processed = event.data.processed || ((event.data.completed || 0) + (event.data.failed || 0));
+                    const processed = event.data.processed || (event.data.completed || 0) + (event.data.failed || 0);
                     const total = event.data.total || rows.length;
                     setFieldExecutionProgress(field.id, processed, total);
                     setProgress({
@@ -196,7 +192,7 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
                   if (field && event.data.rowId) {
                     markCellComplete(event.data.rowId, field.id);
                     // 更新进度
-                    const processed = event.data.processed || ((event.data.completed || 0) + (event.data.failed || 0));
+                    const processed = event.data.processed || (event.data.completed || 0) + (event.data.failed || 0);
                     const total = event.data.total || rows.length;
                     setFieldExecutionProgress(field.id, processed, total);
                     setProgress({
@@ -239,7 +235,7 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify({
         projectId: currentProject.id,
@@ -250,19 +246,19 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
         stream: false,
       }),
     });
-    
+
     if (!response.ok) {
       const error = await response.json();
       throw new Error(error.error || '执行失败');
     }
-    
+
     return response.json();
   };
-  
+
   // 执行 Python 代码（支持 SSE 流式输出）
-  const executePython = async (rowIds: string[], useStream: boolean = true) => {
+  const executePython = async (rowIds: string[], useStream = true) => {
     if (!currentProject || !field || !pythonConfig) return;
-    
+
     // 流式模式
     if (useStream && rowIds.length > 1) {
       const token = tokenManager.getAccessToken();
@@ -270,7 +266,7 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           projectId: currentProject.id,
@@ -304,7 +300,7 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
           if (line.startsWith('data: ')) {
             try {
               const event = JSON.parse(line.slice(6));
-              
+
               switch (event.type) {
                 case 'start':
                   break;
@@ -321,14 +317,16 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
                     markCellComplete(event.data.rowId, field.id);
                     // 实时更新前端数据
                     if (event.data.output !== undefined) {
-                      applyCellChanges([{
-                        rowId: event.data.rowId,
-                        fieldId: field.id,
-                        value: event.data.output,
-                      }]);
+                      applyCellChanges([
+                        {
+                          rowId: event.data.rowId,
+                          fieldId: field.id,
+                          value: event.data.output,
+                        },
+                      ]);
                     }
                     // 更新进度（列头圆环 + 对话框进度条）
-                    const processed = event.data.processed || ((event.data.completed || 0) + (event.data.failed || 0));
+                    const processed = event.data.processed || (event.data.completed || 0) + (event.data.failed || 0);
                     const total = event.data.total || rows.length;
                     setFieldExecutionProgress(field.id, processed, total);
                     setProgress({
@@ -342,7 +340,7 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
                   if (field && event.data.rowId) {
                     markCellComplete(event.data.rowId, field.id);
                     // 更新进度
-                    const processed = event.data.processed || ((event.data.completed || 0) + (event.data.failed || 0));
+                    const processed = event.data.processed || (event.data.completed || 0) + (event.data.failed || 0);
                     const total = event.data.total || rows.length;
                     setFieldExecutionProgress(field.id, processed, total);
                     setProgress({
@@ -385,14 +383,14 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
 
       return finalResult;
     }
-    
+
     // 非流式模式（单行测试）
     const token = tokenManager.getAccessToken();
     const response = await fetch('/api/execute/python', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify({
         projectId: currentProject.id,
@@ -403,12 +401,12 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
         stream: false,
       }),
     });
-    
+
     if (!response.ok) {
       const error = await response.json();
       throw new Error(error.error || '执行失败');
     }
-    
+
     const data = await response.json();
     return {
       results: data.results || [],
@@ -419,7 +417,7 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
       },
     };
   };
-  
+
   // 处理执行
   const handleExecute = async () => {
     if (!currentProject || !field) return;
@@ -427,32 +425,30 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
       notify.warning('请先完成字段配置');
       return;
     }
-    
+
     // 确定要处理的行
-    let targetRowIds = mode === 'test' 
-      ? [rows[testRowIndex]?.id].filter(Boolean)
-      : rows.map(r => r.id);
-    
+    let targetRowIds = mode === 'test' ? [rows[testRowIndex]?.id].filter(Boolean) : rows.map((r) => r.id);
+
     if (targetRowIds.length === 0) {
       notify.warning('没有可处理的数据行');
       return;
     }
-    
+
     // 批量模式下检查锁定冲突
     if (mode === 'batch') {
-      const locked = targetRowIds.filter(rowId => isCellLocked(rowId, field.id));
-      
+      const locked = targetRowIds.filter((rowId) => isCellLocked(rowId, field.id));
+
       if (locked.length > 0) {
         // 如果有锁定且未选择处理方式，显示选择界面
         if (!lockConflictMode) {
           setLockedRowIds(locked);
           return; // 等待用户选择
         }
-        
+
         // 根据用户选择处理
         if (lockConflictMode === 'skip') {
           // 跳过锁定的行
-          targetRowIds = targetRowIds.filter(rowId => !locked.includes(rowId));
+          targetRowIds = targetRowIds.filter((rowId) => !locked.includes(rowId));
           if (targetRowIds.length === 0) {
             notify.warning('所有行均已被锁定，无法执行');
             setLockConflictMode(null);
@@ -462,7 +458,7 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
         }
         // lockConflictMode === 'all' 时，保持原有 targetRowIds（仅 Owner 可选）
       }
-      
+
       // 重置锁定冲突状态
       setLockConflictMode(null);
       setLockedRowIds([]);
@@ -472,43 +468,43 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
     if (mode === 'batch') {
       // 先设置所有目标单元格为 pending 状态
       const pending: Record<string, boolean> = {};
-      targetRowIds.forEach(rid => {
+      targetRowIds.forEach((rid) => {
         pending[`${rid}-${field.id}`] = true;
       });
       setPendingCells(pending);
-      
+
       // 设置字段执行进度
       setFieldExecutionProgress(field.id, 0, targetRowIds.length);
-      
+
       // 关闭弹窗
       onOpenChange(false);
-      
+
       // 后台执行
       executeInBackground(targetRowIds, field);
       return;
     }
-    
+
     // 测试模式：保持弹窗打开
     setIsExecuting(true);
     setResults([]);
     setSummary(null);
     setProgress(null);
     setCurrentRowIndex(null);
-    
+
     try {
       let result;
-      
+
       if (toolType === 'ai-model') {
         result = await executeAI(targetRowIds, false);
       } else if (toolType === 'python') {
         result = await executePython(targetRowIds, false);
       }
-      
+
       if (result) {
         setResults(result.results || []);
         setSummary(result.summary || null);
       }
-        
+
       if (result?.results?.[0]?.success) {
         notify.success('测试执行成功');
       }
@@ -519,24 +515,24 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
       setIsExecuting(false);
     }
   };
-  
+
   // 后台执行批量任务
   const executeInBackground = async (targetRowIds: string[], targetField: FieldDefinition) => {
     try {
       let result;
-      
+
       if (toolType === 'ai-model') {
         result = await executeAI(targetRowIds, true);
       } else if (toolType === 'python') {
         result = await executePython(targetRowIds, true);
       }
-      
+
       // 刷新项目数据
       await reloadCurrentProject();
-      
+
       const successCount = result?.summary?.success || 0;
       const failedCount = result?.summary?.failed || 0;
-      
+
       if (successCount > 0) {
         notify.success(`成功处理 ${successCount} 条数据${failedCount > 0 ? `，${failedCount} 条失败` : ''}`);
       } else if (failedCount > 0) {
@@ -550,7 +546,7 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
       clearExecutionState();
     }
   };
-  
+
   // 如果不是 AI 或 Python 工具类型，不显示对话框
   if (toolType === 'user-input') {
     return null;
@@ -569,7 +565,7 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
             批量执行 - {field?.name}
           </DialogTitle>
         </DialogHeader>
-        
+
         <div className="flex-1 overflow-auto space-y-4">
           {/* 工具类型信息 */}
           <div className="p-3 bg-muted rounded-md text-sm">
@@ -591,7 +587,7 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
               </div>
             )}
           </div>
-          
+
           {/* 执行模式选择 */}
           <div className="space-y-2">
             <label className="text-sm font-medium">执行模式</label>
@@ -620,7 +616,7 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
               </p>
             )}
           </div>
-          
+
           {/* 测试模式：选择行 */}
           {mode === 'test' && rows.length > 1 && (
             <div className="space-y-2">
@@ -651,19 +647,19 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
                 </span>
               </div>
               <div className="w-full h-2 bg-muted rounded-full overflow-hidden">
-                <div 
+                <div
                   className="h-full bg-purple-500 transition-all duration-300"
                   style={{ width: `${progress.percent}%` }}
                 />
               </div>
             </div>
           )}
-          
+
           {/* 执行结果 */}
           {(results.length > 0 || summary) && (
             <div className="space-y-2">
               <label className="text-sm font-medium">执行结果</label>
-              
+
               {/* 统计摘要 */}
               {summary && (
                 <div className="flex gap-4 p-2 bg-muted rounded-md text-sm">
@@ -672,14 +668,11 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
                   <span className="text-red-600">失败: {summary.failed}</span>
                 </div>
               )}
-              
+
               {/* 结果列表 */}
               <div className="max-h-60 overflow-auto border rounded-md">
                 {results.map((result, idx) => (
-                  <div
-                    key={result.rowId}
-                    className="flex items-start gap-2 p-2 border-b last:border-b-0 text-sm"
-                  >
+                  <div key={result.rowId} className="flex items-start gap-2 p-2 border-b last:border-b-0 text-sm">
                     {result.success ? (
                       <CheckCircle className="w-4 h-4 text-green-500 mt-0.5 shrink-0" />
                     ) : (
@@ -689,18 +682,12 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
                       <div className="text-muted-foreground">第 {idx + 1} 行</div>
                       {result.output && (
                         <div className="mt-1 p-2 bg-muted rounded text-xs whitespace-pre-wrap break-words">
-                          {result.output.length > 200 
-                            ? result.output.slice(0, 200) + '...' 
-                            : result.output}
+                          {result.output.length > 200 ? result.output.slice(0, 200) + '...' : result.output}
                         </div>
                       )}
-                      {result.error && (
-                        <div className="mt-1 text-red-500 text-xs">{result.error}</div>
-                      )}
+                      {result.error && <div className="mt-1 text-red-500 text-xs">{result.error}</div>}
                       {result.duration && (
-                        <div className="text-xs text-muted-foreground mt-1">
-                          耗时: {result.duration}ms
-                        </div>
+                        <div className="text-xs text-muted-foreground mt-1">耗时: {result.duration}ms</div>
                       )}
                     </div>
                   </div>
@@ -708,7 +695,7 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
               </div>
             </div>
           )}
-          
+
           {/* 锁定冲突提示 */}
           {lockedRowIds.length > 0 && mode === 'batch' && (
             <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg space-y-3">
@@ -721,7 +708,7 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
                   </div>
                 </div>
               </div>
-              
+
               <div className="space-y-2 ml-7">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -735,7 +722,7 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
                     跳过锁定单元格，执行其余 <strong>{rows.length - lockedRowIds.length}</strong> 行
                   </span>
                 </label>
-                
+
                 {isOwner() && (
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
@@ -751,14 +738,10 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
                     </span>
                   </label>
                 )}
-                
-                {!isOwner() && (
-                  <div className="text-xs text-gray-500 mt-1">
-                    只有 Owner 可以强制执行锁定的单元格
-                  </div>
-                )}
+
+                {!isOwner() && <div className="text-xs text-gray-500 mt-1">只有 Owner 可以强制执行锁定的单元格</div>}
               </div>
-              
+
               <div className="flex justify-end gap-2 mt-2">
                 <Button
                   variant="outline"
@@ -770,17 +753,13 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
                 >
                   取消
                 </Button>
-                <Button
-                  size="sm"
-                  disabled={!lockConflictMode}
-                  onClick={handleExecute}
-                >
+                <Button size="sm" disabled={!lockConflictMode} onClick={handleExecute}>
                   确认执行
                 </Button>
               </div>
             </div>
           )}
-          
+
           {/* 配置警告 */}
           {!isConfigValid() && (
             <div className="flex items-center gap-2 p-3 bg-yellow-50 text-yellow-800 rounded-md text-sm">
@@ -792,15 +771,12 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
             </div>
           )}
         </div>
-        
+
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             关闭
           </Button>
-          <Button
-            onClick={handleExecute}
-            disabled={isExecuting || !isConfigValid()}
-          >
+          <Button onClick={handleExecute} disabled={isExecuting || !isConfigValid()}>
             {isExecuting ? (
               <>
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
