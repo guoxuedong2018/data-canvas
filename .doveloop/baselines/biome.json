@@ -1,0 +1,397 @@
+{
+  "biomeVersion": "1.9.4",
+  "paths": [
+    "src",
+    "server",
+    "scripts",
+    "tests"
+  ],
+  "total": 620,
+  "rules": {
+    "lint/style/noUnusedTemplateLiteral": 24,
+    "lint/suspicious/noAssignInExpressions": 23,
+    "lint/complexity/noForEach": 108,
+    "lint/style/useTemplate": 51,
+    "format": 6,
+    "lint/suspicious/noExplicitAny": 120,
+    "parse": 4,
+    "lint/style/useNodejsImportProtocol": 19,
+    "lint/style/useSingleVarDeclarator": 2,
+    "lint/style/noParameterAssign": 4,
+    "lint/style/noNonNullAssertion": 58,
+    "lint/style/useImportType": 3,
+    "lint/style/useNumberNamespace": 2,
+    "organizeImports": 2,
+    "lint/correctness/useExhaustiveDependencies": 48,
+    "lint/suspicious/noArrayIndexKey": 41,
+    "lint/suspicious/noGlobalIsNan": 22,
+    "lint/suspicious/noImplicitAnyLet": 6,
+    "lint/style/noUselessElse": 12,
+    "lint/suspicious/noShadowRestrictedNames": 1,
+    "lint/style/useSelfClosingElements": 5,
+    "lint/complexity/noUselessFragments": 1,
+    "lint/complexity/noUselessSwitchCase": 7,
+    "lint/complexity/useOptionalChain": 5,
+    "lint/security/noDangerouslySetInnerHtml": 3,
+    "lint/complexity/noStaticOnlyClass": 1,
+    "lint/complexity/noThisInStatic": 10,
+    "lint/complexity/useLiteralKeys": 4,
+    "lint/a11y/useMediaCaption": 4,
+    "lint/performance/noDelete": 1,
+    "lint/a11y/useSemanticElements": 1,
+    "lint/a11y/useIframeTitle": 1,
+    "lint/style/useExponentiationOperator": 7,
+    "lint/suspicious/noGlobalIsFinite": 1,
+    "lint/correctness/noSwitchDeclarations": 9,
+    "lint/suspicious/noControlCharactersInRegex": 4
+  },
+  "files": {
+    "lint/style/noUnusedTemplateLiteral": {
+      "scripts/gates/base-hygiene.mjs": 1,
+      "scripts/start.js": 1,
+      "server/custom-server.ts": 1,
+      "server/websocket-server.ts": 2,
+      "src/lib/workflowJobEnqueue.ts": 1,
+      "src/components/InviteUserDialog.tsx": 5,
+      "src/lib/urlExpiration.ts": 1,
+      "src/lib/store.ts": 1,
+      "src/lib/ai/buildPrompt.ts": 4,
+      "src/lib/emailService.ts": 2,
+      "src/lib/dashboardTemplate.ts": 1,
+      "src/lib/collaborationManager.ts": 4
+    },
+    "lint/suspicious/noAssignInExpressions": {
+      "scripts/gates/arch-boundaries.mjs": 1,
+      "scripts/authz-probes.ts": 1,
+      "src/app/error.tsx": 2,
+      "src/app/global-error.tsx": 1,
+      "src/components/FieldConfigPanel.tsx": 9,
+      "src/components/python/qianjiInputGetValidator.ts": 1,
+      "src/components/python/AiChatPanel.tsx": 1,
+      "src/components/workflow/parseWorkflowInterface.ts": 5,
+      "src/components/widgets/MarkdownWidget.tsx": 1,
+      "src/lib/serverEvents.ts": 1
+    },
+    "lint/complexity/noForEach": {
+      "scripts/debug-ws.ts": 1,
+      "scripts/authz-probes.ts": 1,
+      "scripts/start.js": 2,
+      "server/websocket-server.ts": 5,
+      "src/app/api/shares/[token]/route.ts": 1,
+      "src/app/api/projects/[id]/route.ts": 1,
+      "src/app/api/projects/route.ts": 1,
+      "src/components/BatchExecuteDialog.tsx": 1,
+      "src/app/share/[token]/page.tsx": 2,
+      "src/components/CanvasContainer.tsx": 3,
+      "src/components/FilterConditionList.tsx": 2,
+      "src/components/ImportDataDialog/LocalFileSource.tsx": 3,
+      "src/components/ImportDataDialog.tsx": 2,
+      "src/components/KeyboardShortcutsHelp.tsx": 1,
+      "src/components/LockRegionPanel.tsx": 1,
+      "src/components/LayoutGeneratorSheet.tsx": 5,
+      "src/components/CanvasView.tsx": 20,
+      "src/components/TableViewV2/index.tsx": 7,
+      "src/components/visualize/AggregationStackedChart.tsx": 1,
+      "src/lib/store.ts": 5,
+      "src/lib/aggregation.ts": 1,
+      "src/hooks/useFileUpload.ts": 4,
+      "src/lib/config.ts": 1,
+      "src/lib/exportUtils.ts": 3,
+      "src/lib/layout/generator.ts": 1,
+      "src/lib/layout/strategies/three-column.ts": 3,
+      "src/lib/dashboardTemplate.ts": 10,
+      "src/lib/layout/strategies/three-column-vertical.ts": 3,
+      "src/lib/offlineQueue.ts": 2,
+      "src/lib/collaborationManager.ts": 11,
+      "src/lib/layout/utils.ts": 4
+    },
+    "lint/style/useTemplate": {
+      "scripts/debug-ws.ts": 4,
+      "scripts/gates/phase2-program-audit.mjs": 1,
+      "src/app/api/ai/code-assist/route.ts": 1,
+      "server/websocket-server.ts": 2,
+      "src/app/api/execute/ai/route.ts": 1,
+      "src/app/api/execute/python/route.ts": 1,
+      "src/components/BatchExecuteDialog.tsx": 1,
+      "src/lib/workflowJobEnqueue.ts": 1,
+      "src/components/InviteUserDialog.tsx": 1,
+      "src/components/FieldConfigPanel.tsx": 2,
+      "src/components/LockRegionPanel.tsx": 8,
+      "src/components/TableViewV2/editors/TextEditor.tsx": 2,
+      "src/components/TableViewV2/index.tsx": 2,
+      "src/components/visualize/AggregationStackedChart.tsx": 1,
+      "src/components/visualize/BarWidget.tsx": 1,
+      "src/components/visualize/LineWidget.tsx": 1,
+      "src/components/visualize/PieWidget.tsx": 1,
+      "src/components/widgets/AudioWidget.tsx": 3,
+      "src/components/widgets/JsonWidget.tsx": 1,
+      "src/components/widgets/ImageGalleryWidget.tsx": 9,
+      "src/hooks/useFileUpload.ts": 1,
+      "src/lib/emailService.ts": 1,
+      "src/components/widgets/MarkdownWidget.tsx": 1,
+      "src/lib/imageUtils.ts": 3,
+      "src/lib/offlineQueue.ts": 1
+    },
+    "format": {
+      "scripts/fix-current-view.ts": 1,
+      "scripts/debug-ws.ts": 1,
+      "scripts/start.js": 1,
+      "server/custom-server.ts": 1,
+      "scripts/authz-probes.ts": 1,
+      "server/websocket-server.ts": 1
+    },
+    "lint/suspicious/noExplicitAny": {
+      "scripts/authz-probes.ts": 9,
+      "server/custom-server.ts": 4,
+      "src/app/api/projects/[id]/cells/batch/route.ts": 3,
+      "src/app/api/projects/[id]/route.ts": 19,
+      "src/app/api/projects/route.ts": 10,
+      "src/lib/useDebounce.ts": 2,
+      "src/components/VisualizeView.tsx": 2,
+      "src/components/CanvasView.tsx": 12,
+      "src/components/visualize/AggregationStackedChart.tsx": 3,
+      "src/components/visualize/BarWidget.tsx": 2,
+      "src/components/visualize/ContainerWidget.tsx": 2,
+      "src/components/visualize/DashboardCanvas.tsx": 1,
+      "src/components/visualize/DrillDownDrawer.tsx": 3,
+      "src/components/visualize/KpiWidget.tsx": 1,
+      "src/components/visualize/LineWidget.tsx": 3,
+      "src/components/visualize/AggregationTableWidget.tsx": 1,
+      "src/components/visualize/PieWidget.tsx": 2,
+      "src/components/visualize/TableWidget.tsx": 1,
+      "src/components/visualize/WidgetRenderer.tsx": 1,
+      "src/components/visualize/ComparisonTableWidget.tsx": 1,
+      "src/components/widgets/markdown/MarkdownWithMarks.tsx": 1,
+      "src/components/widgets/MarkdownWidget.tsx": 1,
+      "src/lib/api.ts": 31,
+      "src/lib/serverEvents.ts": 2,
+      "src/lib/projectCache.ts": 2,
+      "src/lib/projectEvents.ts": 1
+    },
+    "parse": {
+      "scripts/start.js": 4
+    },
+    "lint/style/useNodejsImportProtocol": {
+      "scripts/start.js": 3,
+      "server/custom-server.ts": 2,
+      "server/websocket-server.ts": 2,
+      "src/app/api/files/[...key]/route.ts": 1,
+      "src/app/api/projects/[id]/duplicate/route.ts": 1,
+      "src/app/api/v1/projects/[id]/data/import/route.ts": 1,
+      "src/lib/config.ts": 2,
+      "src/lib/log/console-logger.ts": 2,
+      "src/lib/openapi/services/apiKey.service.ts": 1,
+      "src/lib/storage/localDiskDriver.ts": 2,
+      "src/lib/openapi/services/idempotency.service.ts": 1,
+      "src/lib/openapi/withOpenApiRoute.ts": 1
+    },
+    "lint/style/useSingleVarDeclarator": {
+      "scripts/start.js": 1,
+      "src/components/widgets/MarkdownWidget.tsx": 1
+    },
+    "lint/style/noParameterAssign": {
+      "src/app/ClientBody.tsx": 1,
+      "src/components/ImportDataDialog/LocalFileSource.tsx": 1,
+      "src/components/widgets/JsonWidget.tsx": 2
+    },
+    "lint/style/noNonNullAssertion": {
+      "server/custom-server.ts": 4,
+      "server/websocket-server.ts": 3,
+      "src/app/api/projects/[id]/locks/batch/route.ts": 2,
+      "src/app/api/v1/auth/keys/[keyId]/route.ts": 1,
+      "src/app/api/projects/[id]/route.ts": 2,
+      "src/app/api/projects/route.ts": 1,
+      "src/app/api/v1/projects/[id]/members/route.ts": 1,
+      "src/app/api/v1/projects/[id]/status/route.ts": 1,
+      "src/app/api/v1/auth/keys/route.ts": 2,
+      "src/app/api/v1/projects/route.ts": 1,
+      "src/components/ImportDataDialog/LocalFileSource.tsx": 1,
+      "src/components/LockRegionPanel.tsx": 1,
+      "src/components/TableViewV2/columns.tsx": 1,
+      "src/components/python/qianjiCodeSnippets.ts": 1,
+      "src/components/CanvasView.tsx": 1,
+      "src/components/python/DraggableCodeEditor.tsx": 3,
+      "src/components/TableViewV2/index.tsx": 4,
+      "src/components/visualize/BarWidget.tsx": 1,
+      "src/components/visualize/DrillDownDrawer.tsx": 1,
+      "src/components/visualize/LineWidget.tsx": 1,
+      "src/components/visualize/PieWidget.tsx": 1,
+      "src/components/visualize/TableWidget.tsx": 1,
+      "src/lib/store.ts": 10,
+      "src/lib/aggregationRules.ts": 1,
+      "src/lib/log/console-logger.ts": 1,
+      "src/lib/layout/utils.ts": 1,
+      "src/lib/openapi/services/visualize.service.ts": 2,
+      "src/lib/serverEvents.ts": 1,
+      "src/lib/optimisticUpdateManager.ts": 1,
+      "src/lib/openapi/withOpenApiRoute.ts": 1,
+      "src/lib/openapi/services/dataImport.service.ts": 5
+    },
+    "lint/style/useImportType": {
+      "server/custom-server.ts": 2,
+      "server/websocket-server.ts": 1
+    },
+    "lint/style/useNumberNamespace": {
+      "server/custom-server.ts": 1,
+      "server/websocket-server.ts": 1
+    },
+    "organizeImports": {
+      "server/custom-server.ts": 1,
+      "server/websocket-server.ts": 1
+    },
+    "lint/correctness/useExhaustiveDependencies": {
+      "src/app/[projectId]/page.tsx": 4,
+      "src/app/invite/[token]/page.tsx": 2,
+      "src/app/page.tsx": 3,
+      "src/app/share/[token]/page.tsx": 1,
+      "src/components/FieldConfigPanel.tsx": 1,
+      "src/components/ShareLinkButton.tsx": 3,
+      "src/components/TableViewV2/cells/AssigneeCell.tsx": 1,
+      "src/components/TableViewV2/cells/AttachmentCell.tsx": 1,
+      "src/components/TableViewV2/cells/CellTooltip.tsx": 1,
+      "src/components/TableViewV2/cells/MultiSelectCell.tsx": 1,
+      "src/components/TableViewV2/cells/SelectCell.tsx": 1,
+      "src/components/TableViewV2/hooks/withCollaboration.tsx": 1,
+      "src/components/VisualizeView.tsx": 4,
+      "src/components/CanvasView.tsx": 3,
+      "src/components/shared/ImagePreviewModal.tsx": 1,
+      "src/components/python/AiChatPanel.tsx": 1,
+      "src/components/python/DraggableCodeEditor.tsx": 2,
+      "src/components/visualize/DashboardCanvas.tsx": 1,
+      "src/components/visualize/AggregationTableWidget.tsx": 2,
+      "src/components/widgets/ImageWidget.tsx": 1,
+      "src/components/widgets/useReviewLock.tsx": 3,
+      "src/components/visualize/WidgetConfigPanel.tsx": 4,
+      "src/hooks/useFileUpload.ts": 2,
+      "src/components/widgets/MarkdownWidget.tsx": 2,
+      "src/lib/hooks/useUrlParams.ts": 2
+    },
+    "lint/suspicious/noArrayIndexKey": {
+      "src/app/admin/page.tsx": 1,
+      "src/components/ImportDataDialog.tsx": 1,
+      "src/components/KeyboardShortcutsHelp.tsx": 2,
+      "src/components/LandingPage.tsx": 2,
+      "src/components/FieldConfigPanel.tsx": 3,
+      "src/components/TableViewV2/cells/AttachmentCell.tsx": 1,
+      "src/components/LayoutGeneratorSheet.tsx": 2,
+      "src/components/python/AiChatPanel.tsx": 3,
+      "src/components/python/DraggableCodeEditor.tsx": 1,
+      "src/components/visualize/AggregationStackedChart.tsx": 1,
+      "src/components/visualize/BarWidget.tsx": 1,
+      "src/components/visualize/AggregationTableWidget.tsx": 9,
+      "src/components/visualize/PieWidget.tsx": 1,
+      "src/components/visualize/TableWidget.tsx": 1,
+      "src/components/widgets/AttachmentWidget.tsx": 1,
+      "src/components/widgets/markdown/MarkdownWithMarks.tsx": 1,
+      "src/components/widgets/ImageGalleryWidget.tsx": 2,
+      "src/components/workflow/WorkflowManagerButton.tsx": 1,
+      "src/components/visualize/WidgetConfigPanel.tsx": 5,
+      "src/components/widgets/MarkdownWidget.tsx": 2
+    },
+    "lint/suspicious/noGlobalIsNan": {
+      "src/app/api/projects/[id]/sync-check/route.ts": 1,
+      "src/app/api/v1/projects/[id]/data/route.ts": 2,
+      "src/components/TableViewV2/cells/NumberCell.tsx": 1,
+      "src/components/TableViewV2/editors/NumberEditor.tsx": 2,
+      "src/components/visualize/AggregationTableWidget.tsx": 2,
+      "src/components/visualize/ComparisonTableWidget.tsx": 4,
+      "src/components/widgets/AudioWidget.tsx": 1,
+      "src/components/widgets/NumberWidget.tsx": 2,
+      "src/components/visualize/WidgetConfigPanel.tsx": 5,
+      "src/lib/aggregationRules.ts": 1,
+      "src/lib/aggregation.ts": 1
+    },
+    "lint/suspicious/noImplicitAnyLet": {
+      "src/app/api/projects/[id]/workflows/[wfId]/batch-execute-row/route.ts": 1,
+      "src/app/api/projects/[id]/workflows/[wfId]/execute-row/route.ts": 1,
+      "src/components/BatchExecuteDialog.tsx": 2,
+      "src/components/CanvasView.tsx": 1,
+      "src/components/widgets/MarkdownWidget.tsx": 1
+    },
+    "lint/style/noUselessElse": {
+      "src/app/api/projects/route.ts": 1,
+      "src/app/share/[token]/page.tsx": 1,
+      "src/components/CanvasView.tsx": 4,
+      "src/components/ui/select-core.tsx": 2,
+      "src/components/visualize/AggregationTableWidget.tsx": 1,
+      "src/components/visualize/ComparisonTableWidget.tsx": 1,
+      "src/components/widgets/markdown/MarkdownWithMarks.tsx": 1,
+      "src/components/widgets/useReviewLock.tsx": 1
+    },
+    "lint/suspicious/noShadowRestrictedNames": {
+      "src/app/error.tsx": 1
+    },
+    "lint/style/useSelfClosingElements": {
+      "src/app/invite/[token]/page.tsx": 1,
+      "src/app/share/[token]/page.tsx": 1,
+      "src/components/ShareLinkButton.tsx": 1,
+      "src/components/visualize/AggregationTableWidget.tsx": 1,
+      "src/components/visualize/ComparisonTableWidget.tsx": 1
+    },
+    "lint/complexity/noUselessFragments": {
+      "src/components/CellContextMenu.tsx": 1
+    },
+    "lint/complexity/noUselessSwitchCase": {
+      "src/components/CanvasContainer.tsx": 1,
+      "src/components/CanvasView.tsx": 4,
+      "src/components/widgets/MarkdownWidget.tsx": 1,
+      "src/lib/storage/index.ts": 1
+    },
+    "lint/complexity/useOptionalChain": {
+      "src/components/FieldConfigPanel.tsx": 1,
+      "src/components/visualize/BarWidget.tsx": 1,
+      "src/components/visualize/LineWidget.tsx": 1,
+      "src/components/widgets/MarkdownWidget.tsx": 1,
+      "src/lib/openapi/services/dataImport.service.ts": 1
+    },
+    "lint/security/noDangerouslySetInnerHtml": {
+      "src/components/FieldConfigPanel.tsx": 1,
+      "src/components/widgets/JsonWidget.tsx": 1,
+      "src/components/widgets/MarkdownWidget.tsx": 1
+    },
+    "lint/complexity/noStaticOnlyClass": {
+      "src/lib/userManager.ts": 1
+    },
+    "lint/complexity/noThisInStatic": {
+      "src/lib/userManager.ts": 10
+    },
+    "lint/complexity/useLiteralKeys": {
+      "src/components/LayoutGeneratorSheet.tsx": 2,
+      "src/lib/api.ts": 2
+    },
+    "lint/a11y/useMediaCaption": {
+      "src/components/file-preview/AudioPreview.tsx": 1,
+      "src/components/file-preview/VideoPreview.tsx": 1,
+      "src/components/visualize/DrillDownDrawer.tsx": 1,
+      "src/components/widgets/VideoWidget.tsx": 1
+    },
+    "lint/performance/noDelete": {
+      "src/components/python/DraggableCodeEditor.tsx": 1
+    },
+    "lint/a11y/useSemanticElements": {
+      "src/components/ui/multi-select.tsx": 1
+    },
+    "lint/a11y/useIframeTitle": {
+      "src/components/visualize/DrillDownDrawer.tsx": 1
+    },
+    "lint/style/useExponentiationOperator": {
+      "src/components/visualize/AggregationTableWidget.tsx": 1,
+      "src/components/visualize/ComparisonTableWidget.tsx": 1,
+      "src/lib/fileTypes.ts": 1,
+      "src/lib/collaborationManager.ts": 2,
+      "src/lib/projectEvents.ts": 1,
+      "src/lib/queue/memoryQueue.ts": 1
+    },
+    "lint/suspicious/noGlobalIsFinite": {
+      "src/components/widgets/AudioWidget.tsx": 1
+    },
+    "lint/correctness/noSwitchDeclarations": {
+      "src/lib/aggregationRules.ts": 5,
+      "src/lib/aggregation.ts": 4
+    },
+    "lint/suspicious/noControlCharactersInRegex": {
+      "src/lib/log/console-logger.ts": 4
+    }
+  },
+  "updatedAt": "2026-09-26T13:57:09.285Z"
+}

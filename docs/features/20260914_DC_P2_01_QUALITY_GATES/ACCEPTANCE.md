@@ -69,9 +69,9 @@
 | e2e-smoke | `./node_modules/.bin/playwright test --project=smoke` | F1、F2、F3 | 已登记，2026-09-24 |
 | visual-regression | `./node_modules/.bin/playwright test --project=visual` | F2、T5 | 已登记，2026-09-24；darwin 基线 4 张已录，linux 基线由 CI 生成 |
 | perf-baseline | `node scripts/gates/perf-baseline.mjs` | T5 | 已登记，2026-09-24；按需加载前的基线已录（本机） |
-| biome-ratchet | `node scripts/gates/biome-ratchet.mjs` | T1 | 交付前登记 |
-| size-ratchet | `node scripts/gates/size-ratchet.mjs` | T2 | 交付前登记 |
-| arch-boundaries | `node scripts/gates/arch-boundaries.mjs` | T3 | 交付前登记 |
+| biome-ratchet | `node scripts/gates/biome-ratchet.mjs` | T1 | 已登记，2026-09-26；格式化后基线 620 个错误、36 条规则 |
+| size-ratchet | `node scripts/gates/size-ratchet.mjs` | T2 | 已登记，2026-09-26；基线 20 个文件 |
+| arch-boundaries | `node scripts/gates/arch-boundaries.mjs` | T3 | 已登记，2026-09-26；基线 14 处（10 个文件依赖 collaborationManager、4 处 setInterval） |
 | bundle-budget | `node scripts/gates/bundle-budget.mjs` | T4 | 已登记，2026-09-24；按需加载前 4 项中 3 项超限，按需加载的上限在第 8 步后录入 |
 | base-hygiene | `node scripts/gates/base-hygiene.mjs` | T8 | 已登记，2026-09-23 |
 | program-audit-progress | `node scripts/gates/phase2-program-audit.mjs --progress` | T9 | 已登记，2026-09-24；5 条夹具用例证明各失败规则会触发 |
@@ -127,6 +127,10 @@
   - 这次暴露 B3 的是一处用例隔离错误：B2 与小项目 A1 用例共用 defects 项目并行运行，B2 新建图表触发项目重载，恰好落在 A1 取消编辑之后。共用 defects 项目的用例现在编在一组里按顺序运行。小项目 A1 改为在未被编辑过的单元格上检查页面是否响应，是否重现取消的内容由 B3 负责。
   - **PR #5 引入的回归，已修复待合并**：加入项目前要先换取项目令牌，等待期间锁请求被直接丢弃。用户在这段时间打开编辑器，5 秒后锁请求超时，编辑器被当作“他人正在编辑”而关闭，输入丢失。把令牌响应延迟 1.5 秒可以稳定复现。修复在独立分支 `fix/realtime-lock-during-join`（从 main 拉出，只改 collaborationManager 与 CHANGELOG），不进 01 的范围。
   - **O1，未查明的偶发失败**：编辑链路约每 20 次完整运行失败 1 次（合并后约 40 次中 2 次），单独连跑 30 次全部通过，加了时间线记录后 15 次也未复现。trace 显示编辑器在打开后约 50 毫秒内、按 Enter 之前关闭，没有保存。已排除：锁请求被丢弃（修复后仍出现）、join 晚到、SSE 连接、`recordOptimisticUpdate`、加载状态切换。只在并行负载下出现，怀疑是项目刚加载完时某次行数据替换让表格关闭了编辑器。F1 的“连续 5 次干净”仍能达到。不用重试掩盖，保留为开放项，02 重写数据加载时一并确认。
+- **格式化与棘轮基线（2026-09-26）。**
+  - 一次性格式化按设计单独成 PR（#7，叠在锁修复 #6 之上）：`biome.json` 对齐（单引号、120 列、扩大 include、遵守 .gitignore），机械提交由 `biome check --write src` 运行两次产生。Biome 1.9 对两处链式调用要第二遍才稳定，第三遍不再变化；在父提交上重跑同样两条命令得到完全相同的树。296 个文件，+16037 / −15936 行，除格式外只有安全修复（import 排序、`Number.parseInt`、`Number.NEGATIVE_INFINITY`、去掉可推断的类型注解），没有 `isNaN` 改写，副作用 import 顺序未变。
+  - phase2 分支合并了格式化分支，3 个与本分支改动冲突的文件保留本分支版本，再对本分支自有的文件（tests、门禁脚本、种子、配置、同目录的单元测试）与这 3 个文件跑同一条命令。两个机械提交都写入 `.git-blame-ignore-revs`。格式化后门禁：类型检查、单元测试、构建、视觉回归（4/4 像素一致）、冒烟（17/17）全部通过。
+  - 棘轮基线在格式化之后用 `--init` 录入：Biome 620 个错误、36 条规则（格式化前 1251 个，差值全是格式错误）；行数棘轮 20 个文件；分层边界 14 处，比调研时少 2 处 `new EventSource`，它们随 PR #5 移进了 `src/lib/projectEvents.ts`。
 - **留给后续需求的事。** 客户端同时带 xlsx 与 exceljs 两个表格库，合计约 1.8 MB，01 只把它们改成按需加载，是否合并为一个库留给 02 评估。`server/**` 的 Biome 错误只计数不修复，由 03 清理。
 - **00 的设计审计会在 01 开工后变红，这是预期的。** `phase2-design-audit` 里有一条“基线 commit 之后产品代码没有变化”，它看守的是 00 自己的约束（产品代码零改动）。01 第一步就改了 `src/app/layout.tsx` 与四个配置文件，这条检查随之报错，说明 00 的工程基线已经是历史值。`phase2-design-audit` 不在 01 的验证清单里，00 的证据绑定在 c331b82，那里它是 80/80；新的性能与包体基线由 01 的 perf-baseline 与 bundle-budget 重新采集。
 - **验证计划的刷新。** 01 的合同把验证 ID 从 22 个增加到 24 个（新增 base-hygiene 与 program-audit-progress），并改了 unit-tests 等的映射。00 的 `verification-plan.md`、`frs-export.json` 与 `.doveloop/verifications.proposal.json` 仍是 2026-09-20 的快照，与新合同不一致；它们是 00 交付时的快照，不在交付后原地改写，由 01 在自己的交付提交里一次性刷新，设计审计的交叉检查因此继续成立。这三个文件已加入 01 的 scope。
