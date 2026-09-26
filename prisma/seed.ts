@@ -50,7 +50,8 @@ const DEMO_FIELDS = [
   { key: 'name', name: '名称', type: 'text', componentType: 'input' },
   { key: 'amount', name: '金额', type: 'number', componentType: 'input' },
   { key: 'status', name: '状态', type: 'select', componentType: 'select', config: { options: ['待审', '已审'] } },
-  { key: 'note', name: '说明', type: 'markdown', componentType: 'markdown' },
+  // markdown-editor is what the app gives a new Markdown field (AddFieldDialog, FieldConfigPanel)
+  { key: 'note', name: '说明', type: 'markdown', componentType: 'markdown-editor' },
   { key: 'image', name: '图片', type: 'image', componentType: 'image' },
 ] as const;
 

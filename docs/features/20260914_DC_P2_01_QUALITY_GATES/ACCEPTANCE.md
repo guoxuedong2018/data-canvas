@@ -68,11 +68,11 @@
 | unit-tests | `./node_modules/.bin/vitest run` | T7 | 已登记，2026-09-23 |
 | e2e-smoke | `./node_modules/.bin/playwright test --project=smoke` | F1、F2、F3 | 已登记，2026-09-24 |
 | visual-regression | `./node_modules/.bin/playwright test --project=visual` | F2、T5 | 已登记，2026-09-24；darwin 基线 4 张已录，linux 基线由 CI 生成 |
-| perf-baseline | `node scripts/gates/perf-baseline.mjs` | T5 | 已登记，2026-09-24；按需加载前的基线已录（本机） |
+| perf-baseline | `node scripts/gates/perf-baseline.mjs` | T5 | 已登记，2026-09-24；2026-09-26 按需加载后重录本机基线，四项全部通过 |
 | biome-ratchet | `node scripts/gates/biome-ratchet.mjs` | T1 | 已登记，2026-09-26；格式化后基线 620 个错误、36 条规则 |
 | size-ratchet | `node scripts/gates/size-ratchet.mjs` | T2 | 已登记，2026-09-26；基线 20 个文件 |
 | arch-boundaries | `node scripts/gates/arch-boundaries.mjs` | T3 | 已登记，2026-09-26；基线 14 处（10 个文件依赖 collaborationManager、4 处 setInterval） |
-| bundle-budget | `node scripts/gates/bundle-budget.mjs` | T4 | 已登记，2026-09-24；按需加载前 4 项中 3 项超限，按需加载的上限在第 8 步后录入 |
+| bundle-budget | `node scripts/gates/bundle-budget.mjs` | T4 | 已登记，2026-09-24；2026-09-26 按需加载后 4 项全部通过，按需 chunk 上限 909.6 KB |
 | base-hygiene | `node scripts/gates/base-hygiene.mjs` | T8 | 已登记，2026-09-23 |
 | program-audit-progress | `node scripts/gates/phase2-program-audit.mjs --progress` | T9 | 已登记，2026-09-24；5 条夹具用例证明各失败规则会触发 |
 
@@ -136,6 +136,14 @@
   - @types/react 19 下只有 1 个类型错误：`<img>` 的 `src` 类型加入了 Blob，而 Markdown 的 URL 清洗函数只收字符串。改为只把字符串交给它；Markdown 只会产生字符串，行为不变。
   - 类型错误清零后删除了 `ignoreBuildErrors`，生产构建从此校验类型。
   - 升级后：类型检查、单元测试、构建、视觉回归（4/4，基线未改）、冒烟（17/17）全部通过；性能三项 p95 为 382.6 / 32.6 / 16 ms，都在基线的 1.25 倍以内。首屏可交互中位数比 React 18 时慢约 10%（333 → 369 ms）。ADR-5 指出 App Router 本来就用 Next 自带的 React 19 渲染，所以更可能的原因是 PR #5 在页面加载时新增的两次项目令牌请求。按需加载之后重录基线时一并确认。
+- **按需加载与占位（2026-09-26）。**
+  - 切分点：审阅与分析两个视图用 `next/dynamic` 加载，带同尺寸骨架，鼠标悬停或键盘聚焦视图标签时预取（`src/components/views/`）；xlsx 在第一次读取表格文件时加载，exceljs 在导出 Excel 时加载；Python 编辑器（CodeMirror）与 AI 面板（react-markdown、highlight.js、pinyin-pro）在第一次打开时加载，占位填满原容器（`src/components/python/lazyEditors.tsx`）；Markdown 渲染管线从 MarkdownWidget 拆出，第一次渲染 Markdown 块时加载，加载前用块的源文本占位。MarkdownWidget 从 2021 行降到 1244 行，拆出的 `MarkdownBlockRenderer.tsx`（553 行）与 `markdownMarks.ts`（270 行，标记定位，只依赖类型）都在 600 行以内，行数基线已下调。
+  - 与设计的差异：分享页只处理了 Markdown 栈（随 MarkdownWidget 的拆分一起生效），react-grid-layout 仍是静态引入。它是分享页的主体内容，约 15 KB gzip，按需加载只会让同样的字节排在占位之后。
+  - 结果：`/[projectId]` 的 First Load JS 从 1364.5 KB 降到 316.7 KB gzip（-77%，目标 820 KB）；首屏最大 chunk 从 3043.6 KB 降到 293.6 KB（Next 与 React 运行时）；7 个切分点的重型库都不在首屏。其他路由在 126 到 321 KB 之间。按需 chunk 上限录为 909.6 KB（exceljs）。
+  - T4 的反向验证：临时把 xlsx 改回静态引入，包体预算非零退出，“重型库在首屏”一项列出 xlsx 402.2 KB；而首屏 chunk（651.6 KB）与 First Load（461.1 KB）都仍在限额内。这说明改用第 3 项检查是对的，原来的两项和“dynamic import 数量”都发现不了这种回退。
+  - 性能（按需加载后重录，3 次中位数）：首屏可交互 p95 167 ms（之前 362 ms，00 为 358 ms），打开编辑器 34.2 ms，输入回显 16.1 ms，节流首屏 1660 ms（之前 3234 ms，低于 2000 ms 的绝对阈值）。打开编辑器 3 次之间离散度 37%，按规则在本机档案下只报告不拦截。完整门禁 12 项全部通过，耗时 2 分 05 秒。
+  - F3 的用例是 `tests/e2e/loading.spec.ts`：在 4 倍 CPU 与 Fast 4G 下，并把之后请求的 chunk 统一延迟 800 毫秒，逐个打开审阅、分析、Python 编辑器、AI 面板。每个都先出现占位（宽度等于容器内容宽度，截图附在报告里），再出现内容；审阅视图里的 Markdown 字段渲染出加粗；导入 xlsx 能看到预览。布局位移按 Lighthouse 与 web-vitals 的 3 位小数精度判定为 0.000。实测的 0.00016 来自 CodeMirror 挂载后重新测量行高、移动自己的行号，0.000003 来自审阅画布重新测量宽度。两者都是内容内部的调整，改动前同样存在，只是当时发生在点击后 500 毫秒内，按定义不计入。占位尺寸不对时，分数通常在 0.01 以上。
+  - 种子：演示项目的 Markdown 字段组件类型从 `markdown` 改为 `markdown-editor`，与应用新建 Markdown 字段时的默认值一致，否则没有任何种子项目会走到 Markdown 渲染器。该卡片在视口之外，视觉基线未变（4/4 通过）。
 - **留给后续需求的事。** 客户端同时带 xlsx 与 exceljs 两个表格库，合计约 1.8 MB，01 只把它们改成按需加载，是否合并为一个库留给 02 评估。`server/**` 的 Biome 错误只计数不修复，由 03 清理。
 - **00 的设计审计会在 01 开工后变红，这是预期的。** `phase2-design-audit` 里有一条“基线 commit 之后产品代码没有变化”，它看守的是 00 自己的约束（产品代码零改动）。01 第一步就改了 `src/app/layout.tsx` 与四个配置文件，这条检查随之报错，说明 00 的工程基线已经是历史值。`phase2-design-audit` 不在 01 的验证清单里，00 的证据绑定在 c331b82，那里它是 80/80；新的性能与包体基线由 01 的 perf-baseline 与 bundle-budget 重新采集。
 - **验证计划的刷新。** 01 的合同把验证 ID 从 22 个增加到 24 个（新增 base-hygiene 与 program-audit-progress），并改了 unit-tests 等的映射。00 的 `verification-plan.md`、`frs-export.json` 与 `.doveloop/verifications.proposal.json` 仍是 2026-09-20 的快照，与新合同不一致；它们是 00 交付时的快照，不在交付后原地改写，由 01 在自己的交付提交里一次性刷新，设计审计的交叉检查因此继续成立。这三个文件已加入 01 的 scope。

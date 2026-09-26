@@ -96,7 +96,7 @@ Biome 现在的配置与代码风格不符，所以先改配置再修复。在 s
 | 导出时再加载 exceljs | `src/lib/exportUtils.ts` | exceljs |
 | 打开编辑器时再加载 | `src/components/FieldConfigPanel.tsx`、`src/components/workflow/WorkflowManagerButton.tsx` | CodeMirror、Python 语法与 lint、AI 面板和它带的 pinyin-pro |
 | Markdown 渲染器懒加载 | `src/components/widgets/MarkdownWidget.tsx` 拆出渲染器 | unified、remark、rehype、katex、highlight。拆出去的部分让这个巨型文件变短 |
-| 分享页同样处理 | `src/app/share/[token]/page.tsx` | 布局库与 Markdown 栈 |
+| 分享页同样处理 | `src/app/share/[token]/page.tsx` | Markdown 栈（随 MarkdownWidget 拆分生效）。布局库是分享页的主体内容（约 15 KB gzip），保持静态引入 |
 
 - 占位是与最终布局同尺寸的骨架：表格骨架带表头与行，画布骨架带卡片网格，看板骨架带图表卡片。尺寸固定，内容到达时不发生位移。验收用 Playwright 在限速下截取加载过程，检查没有白屏，布局位移分数为 0。
 - 视图切换时预取：鼠标移到视图切换按钮上就开始加载对应的 chunk。
