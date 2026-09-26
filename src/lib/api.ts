@@ -132,7 +132,8 @@ async function request<T>(
     } catch {
       errorMsg = `${errorMsg} (${response.status})`;
     }
-    throw new Error(errorMsg);
+    // 附带 status，供调用方区分"无权限"与临时故障（如实时通道的重连逻辑）
+    throw Object.assign(new Error(errorMsg), { status: response.status });
   }
 
   return response.json()
@@ -318,6 +319,14 @@ export const projectApi = {
     request<{ success: boolean }>(`/projects/${projectId}/enforced-layout`, {
       method: 'DELETE',
     }, { userId }),
+}
+
+// Realtime API - 项目实时通道令牌（SSE 的 ?token= 与 WebSocket join 的 projectToken）
+export const realtimeApi = {
+  getToken: (projectId: string) =>
+    request<{ token: string; expiresIn: number }>(`/projects/${projectId}/realtime-token`, {
+      method: 'POST',
+    }),
 }
 
 // View API - 轻量级视图配置更新

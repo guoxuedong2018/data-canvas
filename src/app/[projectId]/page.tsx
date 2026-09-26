@@ -11,6 +11,7 @@ import { EmptyProjectsGuide } from '@/components/EmptyProjectsGuide';
 import { PageLoading } from '@/components/ui/LoadingSpinner';
 import { useAppStore } from '@/lib/store';
 import { collaborationManager } from '@/lib/collaborationManager';
+import { openProjectEventStream } from '@/lib/projectEvents';
 import { useUrlParams } from '@/lib/hooks/useUrlParams';
 
 export default function ProjectPage() {
@@ -19,7 +20,7 @@ export default function ProjectPage() {
   const projectIdFromUrl = params.projectId as string;
   
   const { viewMode, currentProject, projects, currentProjectId, switchProject, restoreSession, currentUser, reloadCurrentProject, loadHistory, applyCellChanges, applyRowDelete, applyRowAdd, restoreFilters, loadProjects, applyViewConfigChange, applyFieldsReorder, loadCellLocks, applyCellLockAdd, applyCellLockRemove, isLoading, hasLoadedProject } = useAppStore();
-  const sseRef = useRef<EventSource | null>(null)
+  const sseRef = useRef<(() => void) | null>(null)
   const [isMounted, setIsMounted] = useState(false)
   const [isProjectLoaded, setIsProjectLoaded] = useState(false)
   const [isSessionRestored, setIsSessionRestored] = useState(false)
@@ -168,12 +169,9 @@ export default function ProjectPage() {
   useEffect(() => {
     if (!isMounted || !currentUser || !currentProjectId) return
     try {
-      const url = `/api/projects/${currentProjectId}/events?userId=${encodeURIComponent(currentUser.id)}`
-      const es = new EventSource(url)
-      sseRef.current = es
-      es.onmessage = (e) => {
+      // EventSource 无法发送自定义 header：先换取短期项目令牌，再通过 ?token= 建立连接
+      sseRef.current = openProjectEventStream(currentProjectId, (data) => {
         try {
-          const data = JSON.parse(e.data)
           const type = data?.type
           if (!type) return
           
@@ -242,11 +240,10 @@ export default function ProjectPage() {
             loadHistory?.()
           }
         } catch {}
-      }
-      es.onerror = () => {}
+      })
     } catch {}
     return () => {
-      if (sseRef.current) { try { sseRef.current.close() } catch {} ; sseRef.current = null }
+      if (sseRef.current) { try { sseRef.current() } catch {} ; sseRef.current = null }
     }
   }, [isMounted, viewMode, currentUser, currentProjectId, reloadCurrentProject, loadHistory, applyCellChanges])
 

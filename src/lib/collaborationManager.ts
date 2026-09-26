@@ -1,4 +1,5 @@
 import type { ActiveUser } from '@/types';
+import { realtimeApi } from './api';
 
 /**
  * 单元格锁定结果
@@ -123,6 +124,8 @@ const LOCAL_CHANNEL_KEY = 'data-canvas-collab';
 const MESSAGE_TIMEOUT = 5000; // 消息确认超时时间
 const TOKEN_REFRESH_INTERVAL = 60 * 60 * 1000; // 1小时 - Token 有效期24小时，每小时刷新一次确保活跃
 const DEBUG = process.env.NODE_ENV === 'development'; // 开发环境打印调试日志
+// 依赖项目房间的消息：服务端在 join 成功前会直接丢弃它们
+const ROOM_MESSAGE_TYPES = ['cell-focus', 'cell-blur', 'cell-update', 'row-update', 'project-update', 'cell-lock-request', 'cell-lock-release', 'cell-typing'];
 
 type MessageHandler = (type: string, payload: Record<string, unknown>) => void;
 
@@ -155,7 +158,12 @@ export class CollaborationManager {
   private messageIdCounter = 0;
   private connectionState: 'disconnected' | 'connecting' | 'connected' = 'disconnected';
   private connectionStateListeners: Array<(state: string) => void> = [];
-  private pendingQueue: Array<{ type: string; payload: Record<string, unknown> }> = []; // 等待发送的消息队列
+  private pendingQueue: Array<{ type: string; payload: Record<string, unknown>; projectId: string | null }> = []; // 等待发送的消息队列（记下入队时所属的项目）
+  private joinedProjectId: string | null = null; // 已在当前连接上发出 join 的项目
+  private joinSeq = 0; // 每次 join 递增，用于丢弃过期的令牌请求结果
+  private joinRetried = false; // 令牌被拒后只重试一次
+  private joinRetryTimer: NodeJS.Timeout | null = null; // 项目令牌获取失败后的退避重试
+  private joinFetchFailures = 0;
   
   // 单元格锁定相关
   private pendingLockCallbacks: Map<string, (result: CellLockResult) => void> = new Map();
@@ -221,11 +229,9 @@ export class CollaborationManager {
 
         // 如果有用户信息，发送加入消息
         if (this.currentUserId && this.currentProjectId) {
-          this.sendJoin();
-          // 延迟发送队列消息，确保 join 先被处理
-          setTimeout(() => {
-            this.flushPendingQueue();
-          }, 100);
+          // join 需要先换取项目令牌；队列消息在 join 发出后由 sendJoin 发送，确保 join 先被处理
+          this.joinRetried = false;
+          void this.sendJoin();
         } else {
           // 没有项目信息时直接发送队列
           this.flushPendingQueue();
@@ -248,6 +254,7 @@ export class CollaborationManager {
         // 打印断开原因
         console.log(`[WS] ❌ Disconnected, code: ${event.code}, reason: ${event.reason || 'none'}, wasClean: ${event.wasClean}`);
         this.isConnecting = false;
+        this.joinedProjectId = null;
         this.setConnectionState('disconnected');
         this.stopHeartbeat();
         
@@ -281,24 +288,29 @@ export class CollaborationManager {
 
   // 发送消息（基础方法）
   private send(type: string, payload: Record<string, unknown>): void {
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+    // join 尚未发出时（正在换取项目令牌），房间消息按"连接未就绪"处理
+    const awaitingJoin = ROOM_MESSAGE_TYPES.includes(type) && this.joinedProjectId !== this.currentProjectId;
+    if (this.ws && this.ws.readyState === WebSocket.OPEN && !awaitingJoin) {
       this.ws.send(JSON.stringify({ type, payload }));
       if (DEBUG) console.log(`[WS] 📤 ${type}`, payload);
     } else {
       // WebSocket 未就绪时，关键消息加入队列避免丢失
-      const queueableTypes = ['join', 'cell-focus', 'cell-blur', 'cell-update', 'row-update', 'project-update'];
+      // join 不入队：它携带的项目令牌有效期很短，连接建立后 onopen 会重新 join
+      const queueableTypes = ['cell-focus', 'cell-blur', 'cell-update', 'row-update', 'project-update'];
       if (queueableTypes.includes(type)) {
-        this.pendingQueue.push({ type, payload });
+        this.pendingQueue.push({ type, payload, projectId: this.currentProjectId });
         if (DEBUG) console.log(`[WS] ⏳ 消息入队 (${type})，队列长度: ${this.pendingQueue.length}`);
       }
     }
   }
 
-  // 发送队列中的待发消息
+  // 发送队列中的待发消息：只发属于刚加入项目的消息
+  // 服务端把房间消息广播到连接当前所在的项目，旧项目的消息发出去会泄露给另一个项目的成员；
+  // 它们只是实时通知（数据已经通过 HTTP 保存），直接丢弃
   private flushPendingQueue(): void {
     if (this.pendingQueue.length === 0) return;
-    if (DEBUG) console.log(`[WS] 📤 发送队列中的 ${this.pendingQueue.length} 条消息`);
-    const queue = [...this.pendingQueue];
+    const queue = this.pendingQueue.filter((m) => m.projectId !== null && m.projectId === this.joinedProjectId);
+    if (DEBUG) console.log(`[WS] 📤 发送队列中的 ${queue.length} 条消息，丢弃其他项目的 ${this.pendingQueue.length - queue.length} 条`);
     this.pendingQueue = [];
     queue.forEach(({ type, payload }) => {
       this.send(type, payload);
@@ -342,14 +354,54 @@ export class CollaborationManager {
   }
 
   // 发送加入消息
-  private sendJoin(): void {
-    if (!this.currentUserId || !this.currentProjectId) return;
+  // 服务端无法查库，join 必须携带项目令牌（由 /api/projects/[id]/realtime-token 校验成员关系后签发）
+  private async sendJoin(): Promise<void> {
+    const userId = this.currentUserId;
+    const projectId = this.currentProjectId;
+    if (!userId || !projectId) return;
+    // 连接未就绪时不处理：onopen 会重新 join
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+
+    this.clearJoinRetry();
+    const seq = ++this.joinSeq;
+    let projectToken: string;
+    try {
+      projectToken = (await realtimeApi.getToken(projectId)).token;
+      this.joinFetchFailures = 0;
+    } catch (error) {
+      console.warn(`[WS] ⚠️ 无法获取项目令牌，未加入项目 ${projectId}:`, (error as Error)?.message);
+      // 无权限（401/403）不重试；应用服务暂时不可用（如发布中）时退避重试
+      const status = (error as { status?: number })?.status;
+      if (status !== 401 && status !== 403 && seq === this.joinSeq) {
+        const delay = Math.min(2000 * Math.pow(2, this.joinFetchFailures++), 30000);
+        this.joinRetryTimer = setTimeout(() => {
+          this.joinRetryTimer = null;
+          void this.sendJoin();
+        }, delay);
+      }
+      return;
+    }
+
+    // 等待令牌期间可能已切换项目、退出登录、断线，或已有更新的 join
+    if (seq !== this.joinSeq || this.currentUserId !== userId || this.currentProjectId !== projectId) return;
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+
     this.send('join', {
-      userId: this.currentUserId,
+      userId,
       userName: this.currentUserName || 'Unknown',
       userAvatar: this.currentUserAvatar,
-      projectId: this.currentProjectId,
+      projectId,
+      projectToken,
     });
+    this.joinedProjectId = projectId;
+    this.flushPendingQueue();
+  }
+
+  private clearJoinRetry(): void {
+    if (this.joinRetryTimer) {
+      clearTimeout(this.joinRetryTimer);
+      this.joinRetryTimer = null;
+    }
   }
 
   // 设置连接状态
@@ -404,6 +456,20 @@ export class CollaborationManager {
 
       case 'message-ack': {
         // 消息确认已在上面处理
+        break;
+      }
+
+      case 'join-error': {
+        // 服务端拒绝 join（项目令牌缺失/无效）
+        const { projectId, code, message } = payload as { projectId?: string; code?: string; message?: string };
+        console.warn(`[WS] ❌ join 被拒绝: ${code} - ${message}`);
+        if (projectId !== this.currentProjectId) break;
+        this.joinedProjectId = null;
+        // 令牌可能在发送前过期（如设备休眠），换新令牌重试一次
+        if (code === 'PROJECT_TOKEN_INVALID' && !this.joinRetried) {
+          this.joinRetried = true;
+          void this.sendJoin();
+        }
         break;
       }
 
@@ -602,7 +668,9 @@ export class CollaborationManager {
     if (this.ws && this.ws.readyState === WebSocket.OPEN && projectId) {
       if (projectChanged || !hadProject) {
         if (DEBUG) console.log(`[WS] 📤 立即发送 join (连接已就绪)`);
-        this.sendJoin();
+        this.joinedProjectId = null;
+        this.joinRetried = false;
+        void this.sendJoin();
       }
     }
 
@@ -640,7 +708,7 @@ export class CollaborationManager {
       // 如果用户列表为空，可能之前 join 失败了，重新发送
       if (this.cachedUsers.length === 0 && this.ws?.readyState === WebSocket.OPEN) {
         if (DEBUG) console.log(`[WS] ⚠️ 同项目但无用户列表，重新发送 join`);
-        this.sendJoin();
+        void this.sendJoin();
       } else {
         if (DEBUG) console.log(`[WS] ℹ️ 已在该项目，跳过`);
       }
@@ -654,15 +722,15 @@ export class CollaborationManager {
 
     this.currentProjectId = projectId;
     this.cachedUsers = [];
+    this.joinedProjectId = null;
+    this.joinRetried = false;
 
     // 加入新项目
     if (this.ws?.readyState === WebSocket.OPEN) {
-      this.sendJoin();
+      void this.sendJoin();
     } else {
-      // WebSocket 还未连接，消息会入队
-      // 但需要确保连接后能发送，所以这里触发重连
-      if (DEBUG) console.log(`[WS] ⏳ WebSocket 未就绪，join 消息入队，尝试重连`);
-      this.sendJoin(); // 入队
+      // WebSocket 还未连接：连接建立后 onopen 会为当前项目发送 join，这里只需触发重连
+      if (DEBUG) console.log(`[WS] ⏳ WebSocket 未就绪，连接后再 join，尝试重连`);
       // 如果没在连接中，触发连接
       if (!this.isConnecting && (!this.ws || this.ws.readyState === WebSocket.CLOSED)) {
         this.connect();
@@ -682,6 +750,9 @@ export class CollaborationManager {
     this.currentUserAvatar = undefined;
     this.currentProjectId = null;
     this.cachedUsers = [];
+    this.joinedProjectId = null;
+    this.pendingQueue = []; // 退出登录后不能由下一个登录的用户发出
+    this.clearJoinRetry();
 
     this.stopHeartbeat();
     this.stopTokenRefresh();
