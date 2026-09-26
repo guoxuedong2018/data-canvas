@@ -10,7 +10,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { getAuthenticatedUserId } from '@/lib/auth';
+import { checkEditPermission, getAuthenticatedUserId } from '@/lib/auth';
 import { getStorage } from '@/lib/storage';
 import { getLogger } from '@/lib/log/app-logger';
 
@@ -27,6 +27,11 @@ export async function POST(request: NextRequest) {
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
     const projectId = formData.get('projectId') as string | null;
+
+    // projectId 会成为存储 key 的前缀：只有对该项目有编辑权限的成员才能往它名下写文件
+    if (projectId && !(await checkEditPermission(userId, projectId))) {
+      return NextResponse.json({ success: false, error: 'Access denied' }, { status: 403 });
+    }
 
     if (!file) {
       return NextResponse.json({ success: false, error: '未提供文件' }, { status: 400 });
