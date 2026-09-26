@@ -17,7 +17,7 @@
 // When check 1 or 2 fails, the largest modules of the offending chunks are listed from
 // the source maps that only the gate build emits (see next.config.js).
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { createContext, runInContext } from 'node:vm';
 import { gzipSync } from 'node:zlib';
@@ -34,7 +34,10 @@ const ON_DEMAND_ONLY = [
   { group: 'xlsx', re: /^xlsx$/ },
   { group: 'code editor (@codemirror, @lezer, @uiw)', re: /^@(codemirror|lezer|uiw)\// },
   { group: 'pinyin-pro', re: /^pinyin-pro$/ },
-  { group: 'Markdown stack (katex, highlight.js, unified, remark, rehype, micromark, mdast, hast)', re: /^(katex|highlight\.js|unified|react-markdown)$|^(remark|rehype|micromark|mdast|hast)(-|$)/ },
+  {
+    group: 'Markdown stack (katex, highlight.js, unified, remark, rehype, micromark, mdast, hast)',
+    re: /^(katex|highlight\.js|unified|react-markdown)$|^(remark|rehype|micromark|mdast|hast)(-|$)/,
+  },
   { group: 'react-grid-layout', re: /^react-grid-layout$/ },
   { group: 'recharts', re: /^recharts$/ },
 ];
@@ -42,7 +45,11 @@ const NEXT = join(ROOT, '.next');
 const kb = (bytes) => `${(bytes / KB).toFixed(1)} KB`;
 
 if (!flag('--reuse-build') || !existsSync(join(NEXT, 'BUILD_ID'))) {
-  const res = spawnSync('node', [join(ROOT, 'scripts/gates/serve.mjs'), 'build'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8' });
+  const res = spawnSync('node', [join(ROOT, 'scripts/gates/serve.mjs'), 'build'], {
+    cwd: ROOT,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    encoding: 'utf8',
+  });
   if (res.status !== 0) {
     console.error(`${res.stdout}\n${res.stderr}`.trim().split('\n').slice(-20).join('\n'));
     console.error('[bundle-budget] the build failed');
@@ -60,7 +67,13 @@ function chunk(file) {
     // Sizes leave out the source-map comment, which only the gate build adds.
     const code = mapName ? text.replace(MAP_COMMENT, '') : text;
     const buf = Buffer.from(code, 'utf8');
-    chunkCache.set(file, { file, code, mapFile: mapName ? join(dirname(file), mapName) : null, raw: buf.length, gzip: gzipSync(buf, { level: 9 }).length });
+    chunkCache.set(file, {
+      file,
+      code,
+      mapFile: mapName ? join(dirname(file), mapName) : null,
+      raw: buf.length,
+      gzip: gzipSync(buf, { level: 9 }).length,
+    });
   }
   return chunkCache.get(file);
 }
@@ -104,7 +117,9 @@ const onDemand = readdirSync(join(NEXT, 'static/chunks'))
 const largestOnDemand = onDemand[0] ?? null;
 
 // ---- module attribution from source maps -----------------------------------------
-const B64 = Object.fromEntries([...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'].map((c, i) => [c, i]));
+const B64 = Object.fromEntries(
+  [...'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'].map((c, i) => [c, i]),
+);
 function decodeVlq(segment) {
   const out = [];
   let value = 0;
@@ -128,7 +143,9 @@ function attribute(c) {
   const map = JSON.parse(readFileSync(join(NEXT, c.mapFile), 'utf8'));
   if (!map.mappings) return null;
   const sizes = new Map();
-  const add = (name, n) => { if (n > 0) sizes.set(name, (sizes.get(name) || 0) + n); };
+  const add = (name, n) => {
+    if (n > 0) sizes.set(name, (sizes.get(name) || 0) + n);
+  };
   const codeLines = c.code.split('\n');
   const mapLines = map.mappings.split(';');
   let source = 0;
@@ -149,7 +166,8 @@ function attribute(c) {
 }
 
 const moduleName = (source) => source.replace(/^turbopack:\/\/\/\[project\]\//, '').replace(/^webpack:\/\/[^/]*\//, '');
-const packageOf = (name) => name.match(/node_modules\/((?:@[^/]+\/)?[^/]+)/)?.[1] ?? name.split('/').slice(0, 2).join('/');
+const packageOf = (name) =>
+  name.match(/node_modules\/((?:@[^/]+\/)?[^/]+)/)?.[1] ?? name.split('/').slice(0, 2).join('/');
 
 function explain(chunks) {
   const lines = [];
@@ -166,7 +184,11 @@ function explain(chunks) {
       byPackage.set(pkg, (byPackage.get(pkg) || 0) + n);
     }
     const top = (m, n) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n);
-    lines.push(`    packages: ${top(byPackage, 8).map(([p, n]) => `${p} ${kb(n)}`).join(', ')}`);
+    lines.push(
+      `    packages: ${top(byPackage, 8)
+        .map(([p, n]) => `${p} ${kb(n)}`)
+        .join(', ')}`,
+    );
     for (const [source, n] of top(sizes, 10)) lines.push(`    ${kb(n).padStart(9)}  ${moduleName(source)}`);
   }
   return lines;
@@ -200,14 +222,34 @@ const heavyUpFront = upFrontPackages ? heavyGroups(upFrontPackages) : null;
 // ---- checks ------------------------------------------------------------------------
 const baseline = readBaseline('bundle');
 const checks = [
-  { name: `${ROUTE} largest up-front chunk (raw)`, measured: kb(largestUpFront.raw), limit: `≤ ${kb(CHUNK_LIMIT)}`, ok: largestUpFront.raw <= CHUNK_LIMIT, note: largestUpFront.file },
-  { name: `${ROUTE} First Load JS (gzip)`, measured: kb(firstLoadGzip), limit: `≤ ${kb(FIRST_LOAD_LIMIT)}`, ok: firstLoadGzip <= FIRST_LOAD_LIMIT, note: `${routeFiles.length} files; 00: 1367.9 KB` },
+  {
+    name: `${ROUTE} largest up-front chunk (raw)`,
+    measured: kb(largestUpFront.raw),
+    limit: `≤ ${kb(CHUNK_LIMIT)}`,
+    ok: largestUpFront.raw <= CHUNK_LIMIT,
+    note: largestUpFront.file,
+  },
+  {
+    name: `${ROUTE} First Load JS (gzip)`,
+    measured: kb(firstLoadGzip),
+    limit: `≤ ${kb(FIRST_LOAD_LIMIT)}`,
+    ok: firstLoadGzip <= FIRST_LOAD_LIMIT,
+    note: `${routeFiles.length} files; 00: 1367.9 KB`,
+  },
   {
     name: `heavy libraries in ${ROUTE} first load`,
-    measured: heavyUpFront === null ? 'no source maps' : heavyUpFront.length ? kb(heavyUpFront.reduce((n, [, b]) => n + b, 0)) : 'none',
+    measured:
+      heavyUpFront === null
+        ? 'no source maps'
+        : heavyUpFront.length
+          ? kb(heavyUpFront.reduce((n, [, b]) => n + b, 0))
+          : 'none',
     limit: 'none',
     ok: heavyUpFront !== null && heavyUpFront.length === 0,
-    note: heavyUpFront === null ? 'the gate build emits them: node scripts/gates/serve.mjs build' : `${heavyUpFront.length} of ${ON_DEMAND_ONLY.length} split points`,
+    note:
+      heavyUpFront === null
+        ? 'the gate build emits them: node scripts/gates/serve.mjs build'
+        : `${heavyUpFront.length} of ${ON_DEMAND_ONLY.length} split points`,
   },
 ];
 const ceiling = baseline?.onDemandChunkMaxRawBytes;
@@ -221,17 +263,32 @@ checks.push({
 
 if (flag('--init') || flag('--update')) {
   const measured = largestOnDemand?.raw ?? 0;
-  if (flag('--init') && baseline) { console.error('[bundle-budget] a baseline already exists; use --update to lower it'); process.exit(2); }
-  if (flag('--update') && !baseline) { console.error('[bundle-budget] no baseline yet; record it with --init'); process.exit(2); }
-  if (flag('--update') && measured > ceiling) { console.error(`[bundle-budget] refusing to raise the on-demand ceiling from ${kb(ceiling)} to ${kb(measured)}`); process.exit(2); }
-  writeBaseline('bundle', { onDemandChunkMaxRawBytes: measured, largestOnDemandChunk: largestOnDemand ? { raw: largestOnDemand.raw, gzip: largestOnDemand.gzip } : null });
+  if (flag('--init') && baseline) {
+    console.error('[bundle-budget] a baseline already exists; use --update to lower it');
+    process.exit(2);
+  }
+  if (flag('--update') && !baseline) {
+    console.error('[bundle-budget] no baseline yet; record it with --init');
+    process.exit(2);
+  }
+  if (flag('--update') && measured > ceiling) {
+    console.error(`[bundle-budget] refusing to raise the on-demand ceiling from ${kb(ceiling)} to ${kb(measured)}`);
+    process.exit(2);
+  }
+  writeBaseline('bundle', {
+    onDemandChunkMaxRawBytes: measured,
+    largestOnDemandChunk: largestOnDemand ? { raw: largestOnDemand.raw, gzip: largestOnDemand.gzip } : null,
+  });
   console.log(`[bundle-budget] on-demand chunk ceiling set to ${kb(measured)}`);
   checks[3] = { ...checks[3], limit: `≤ ${kb(measured)}`, ok: true };
 }
 
 console.log('| check | measured | limit | result | detail |');
 console.log('| --- | --- | --- | --- | --- |');
-for (const c of checks) console.log(`| ${c.name} | ${c.measured} | ${c.limit} | ${c.ok ? 'PASS' : 'FAIL'} | ${c.note.length > 120 ? `${c.note.slice(0, 117)}...` : c.note} |`);
+for (const c of checks)
+  console.log(
+    `| ${c.name} | ${c.measured} | ${c.limit} | ${c.ok ? 'PASS' : 'FAIL'} | ${c.note.length > 120 ? `${c.note.slice(0, 117)}...` : c.note} |`,
+  );
 
 const failed = checks.filter((c) => !c.ok);
 const explained = new Set();
@@ -243,15 +300,20 @@ if (!checks[0].ok) {
 }
 if (!checks[1].ok) {
   const biggest = [...routeFiles].sort((a, b) => b.gzip - a.gzip).slice(0, 3);
-  console.log(`\nFAIL ${checks[1].name}: the biggest up-front chunks are ${biggest.map((c) => `${c.file} (${kb(c.gzip)} gzip)`).join(', ')}`);
+  console.log(
+    `\nFAIL ${checks[1].name}: the biggest up-front chunks are ${biggest.map((c) => `${c.file} (${kb(c.gzip)} gzip)`).join(', ')}`,
+  );
   for (const line of explain(biggest.filter((c) => !explained.has(c.file)))) console.log(line);
 }
 if (!checks[2].ok && heavyUpFront) {
-  console.log(`\nFAIL ${checks[2].name}: load these with next/dynamic or import() at the point of use (DESIGN section 8):`);
+  console.log(
+    `\nFAIL ${checks[2].name}: load these with next/dynamic or import() at the point of use (DESIGN section 8):`,
+  );
   for (const [group, n] of heavyUpFront) console.log(`  ${kb(n).padStart(9)}  ${group}`);
 }
 if (!checks[3].ok) {
-  if (ceiling === undefined) console.log(`\nFAIL ${checks[3].name}: no baseline yet; record it with --init once the lazy loading is in place`);
+  if (ceiling === undefined)
+    console.log(`\nFAIL ${checks[3].name}: no baseline yet; record it with --init once the lazy loading is in place`);
   else {
     console.log(`\nFAIL ${checks[3].name}: over the recorded ceiling; its largest modules:`);
     for (const line of explain([largestOnDemand])) console.log(line);

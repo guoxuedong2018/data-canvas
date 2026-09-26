@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { annotationMatchesPrefix, extractPrefixFromModelField, getAllCategories, getCategoryDisplayName } from './utils';
+import {
+  annotationMatchesPrefix,
+  extractPrefixFromModelField,
+  getAllCategories,
+  getCategoryDisplayName,
+} from './utils';
 
 describe('extractPrefixFromModelField', () => {
   it('takes the part before the first underscore when it is long enough', () => {

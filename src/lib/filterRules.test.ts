@@ -1,6 +1,6 @@
+import type { WidgetFilter } from '@/types/visualize';
 import { describe, expect, it } from 'vitest';
 import { applyFilters, evaluateFilter, filterRows } from './filterRules';
-import type { WidgetFilter } from '@/types/visualize';
 
 const f = (filter: Partial<WidgetFilter>) => filter as WidgetFilter;
 

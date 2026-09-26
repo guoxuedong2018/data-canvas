@@ -37,7 +37,11 @@ function databaseName(url: string): string {
  * network: the seeded avatar used to point at api.dicebear.com.
  */
 function avatarFor(name: string): string {
-  const initials = name.split(' ').map((part) => part[0]).join('').slice(0, 2);
+  const initials = name
+    .split(' ')
+    .map((part) => part[0])
+    .join('')
+    .slice(0, 2);
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'><rect width='64' height='64' fill='#0891b2'/><text x='32' y='40' font-size='24' text-anchor='middle' fill='#fff' font-family='sans-serif'>${initials}</text></svg>`;
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
@@ -119,7 +123,9 @@ async function main() {
   if (!url) throw new Error('DATABASE_URL is required.');
   const name = databaseName(url);
   if (name === DEV_DATABASE) {
-    throw new Error(`Refusing to seed the development database "${DEV_DATABASE}". Point DATABASE_URL at data_canvas_e2e.`);
+    throw new Error(
+      `Refusing to seed the development database "${DEV_DATABASE}". Point DATABASE_URL at data_canvas_e2e.`,
+    );
   }
 
   const prisma = new PrismaClient();
@@ -138,7 +144,8 @@ async function main() {
             password: await bcrypt.hash(account.password, 10),
             avatar: avatarFor(account.name),
           },
-        })),
+        }),
+      ),
     );
     const [ownerA, editorB, viewerC] = users;
 
@@ -186,10 +193,13 @@ async function main() {
           const tag = `R${String(r).padStart(3, '0')}-${field.name}`;
           const word = () => WORDS[Math.floor(random() * WORDS.length)];
           const value =
-            field.type === 'number' ? String(Math.round(random() * 100000) / 100) :
-            field.type === 'url' ? `https://example.com/${tag.toLowerCase()}` :
-            field.type === 'markdown' ? `**${tag}** ${word()}` :
-            `${tag} ${word()}${word()}`;
+            field.type === 'number'
+              ? String(Math.round(random() * 100000) / 100)
+              : field.type === 'url'
+                ? `https://example.com/${tag.toLowerCase()}`
+                : field.type === 'markdown'
+                  ? `**${tag}** ${word()}`
+                  : `${tag} ${word()}${word()}`;
           return { rowId: row.id, fieldId: field.id, value };
         }),
       });

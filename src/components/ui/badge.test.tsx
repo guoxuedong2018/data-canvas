@@ -16,7 +16,11 @@ describe('Badge', () => {
   });
 
   it('keeps caller classes and passes DOM props through', () => {
-    render(<Badge className="custom" title="tooltip">标签</Badge>);
+    render(
+      <Badge className="custom" title="tooltip">
+        标签
+      </Badge>,
+    );
     const badge = screen.getByText('标签');
     expect(badge.className).toContain('custom');
     expect(badge).toHaveAttribute('title', 'tooltip');

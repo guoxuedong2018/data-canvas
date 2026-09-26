@@ -14,7 +14,12 @@ test('两个浏览器上下文编辑同一单元格，看到锁与实时更新',
     await openProject(a, project);
     await openProject(b, project);
 
-    const target = (await cell(a, '样例 丙').count()) ? '样例 丙' : await a.getByRole('gridcell', { name: /^协作-/ }).first().innerText();
+    const target = (await cell(a, '样例 丙').count())
+      ? '样例 丙'
+      : await a
+          .getByRole('gridcell', { name: /^协作-/ })
+          .first()
+          .innerText();
     const editor = await openEditor(a, target);
 
     // B sees who holds the cell before anything is written.
@@ -25,7 +30,9 @@ test('两个浏览器上下文编辑同一单元格，看到锁与实时更新',
     await editor.press('Enter');
 
     // ...and the committed value arrives without a reload.
-    await expect(cell(b, next).or(b.getByRole('gridcell', { name: new RegExp(next) }))).toBeVisible({ timeout: 10_000 });
+    await expect(cell(b, next).or(b.getByRole('gridcell', { name: new RegExp(next) }))).toBeVisible({
+      timeout: 10_000,
+    });
   } finally {
     await contextA.close();
     await contextB.close();
