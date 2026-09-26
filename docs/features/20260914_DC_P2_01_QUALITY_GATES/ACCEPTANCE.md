@@ -131,6 +131,11 @@
   - 一次性格式化按设计单独成 PR（#7，叠在锁修复 #6 之上）：`biome.json` 对齐（单引号、120 列、扩大 include、遵守 .gitignore），机械提交由 `biome check --write src` 运行两次产生。Biome 1.9 对两处链式调用要第二遍才稳定，第三遍不再变化；在父提交上重跑同样两条命令得到完全相同的树。296 个文件，+16037 / −15936 行，除格式外只有安全修复（import 排序、`Number.parseInt`、`Number.NEGATIVE_INFINITY`、去掉可推断的类型注解），没有 `isNaN` 改写，副作用 import 顺序未变。
   - phase2 分支合并了格式化分支，3 个与本分支改动冲突的文件保留本分支版本，再对本分支自有的文件（tests、门禁脚本、种子、配置、同目录的单元测试）与这 3 个文件跑同一条命令。两个机械提交都写入 `.git-blame-ignore-revs`。格式化后门禁：类型检查、单元测试、构建、视觉回归（4/4 像素一致）、冒烟（17/17）全部通过。
   - 棘轮基线在格式化之后用 `--init` 录入：Biome 620 个错误、36 条规则（格式化前 1251 个，差值全是格式错误）；行数棘轮 20 个文件；分层边界 14 处，比调研时少 2 处 `new EventSource`，它们随 PR #5 移进了 `src/lib/projectEvents.ts`。
+- **React 19（2026-09-26）。**
+  - 升级到 react 19.3.0、react-dom 19.3.0、@types/react 19.3.0、@types/react-dom 19.3.0。改 package.json 的四个范围后 `npm install --prefer-dedupe`，在已提交的 lockfile 上叠加，不重建。npm 会重新解析所有以 React 为 peer 的包，所以另有 7 个版本变化：scheduler 0.23.2 → 0.28.0（react-dom 19 需要），@floating-ui/core、dom、react-dom、utils 小版本上升（1.7 → 1.8），react-draggable 4.5.0 → 4.7.2，@radix-ui/react-primitive 去重到 2.1.3；另外去掉 34 份嵌套的 Radix 重复副本。直接 `npm install react@^19` 会多出 14 个 Radix 与 react-remove-scroll 的升级，所以没有用那种方式。
+  - @types/react 19 下只有 1 个类型错误：`<img>` 的 `src` 类型加入了 Blob，而 Markdown 的 URL 清洗函数只收字符串。改为只把字符串交给它；Markdown 只会产生字符串，行为不变。
+  - 类型错误清零后删除了 `ignoreBuildErrors`，生产构建从此校验类型。
+  - 升级后：类型检查、单元测试、构建、视觉回归（4/4，基线未改）、冒烟（17/17）全部通过；性能三项 p95 为 382.6 / 32.6 / 16 ms，都在基线的 1.25 倍以内。首屏可交互中位数比 React 18 时慢约 10%（333 → 369 ms）。ADR-5 指出 App Router 本来就用 Next 自带的 React 19 渲染，所以更可能的原因是 PR #5 在页面加载时新增的两次项目令牌请求。按需加载之后重录基线时一并确认。
 - **留给后续需求的事。** 客户端同时带 xlsx 与 exceljs 两个表格库，合计约 1.8 MB，01 只把它们改成按需加载，是否合并为一个库留给 02 评估。`server/**` 的 Biome 错误只计数不修复，由 03 清理。
 - **00 的设计审计会在 01 开工后变红，这是预期的。** `phase2-design-audit` 里有一条“基线 commit 之后产品代码没有变化”，它看守的是 00 自己的约束（产品代码零改动）。01 第一步就改了 `src/app/layout.tsx` 与四个配置文件，这条检查随之报错，说明 00 的工程基线已经是历史值。`phase2-design-audit` 不在 01 的验证清单里，00 的证据绑定在 c331b82，那里它是 80/80；新的性能与包体基线由 01 的 perf-baseline 与 bundle-budget 重新采集。
 - **验证计划的刷新。** 01 的合同把验证 ID 从 22 个增加到 24 个（新增 base-hygiene 与 program-audit-progress），并改了 unit-tests 等的映射。00 的 `verification-plan.md`、`frs-export.json` 与 `.doveloop/verifications.proposal.json` 仍是 2026-09-20 的快照，与新合同不一致；它们是 00 交付时的快照，不在交付后原地改写，由 01 在自己的交付提交里一次性刷新，设计审计的交叉检查因此继续成立。这三个文件已加入 01 的 scope。
