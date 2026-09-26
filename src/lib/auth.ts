@@ -151,6 +151,67 @@ export function verifyToken(token: string): TokenPayload | null {
   }
 }
 
+// ============== 项目实时通道令牌 ==============
+// SSE（EventSource 无法携带 Authorization header）与 WebSocket join 使用的短期项目级令牌，
+// 由 /api/projects/[id]/realtime-token 在校验登录态与项目成员关系后签发。
+// audience 与登录令牌不同：它不能被 verifyToken 当作 access token 接受，登录令牌也不能冒充它。
+// 注意：server/websocket-server.ts 中有一份对应的校验逻辑，修改时必须保持一致。
+const REALTIME_TOKEN_CONFIG = {
+  audience: 'data-canvas-realtime',
+  expirySeconds: 120,                    // 只用于建立连接，出现在 URL 中，有效期必须短
+};
+
+export interface RealtimeTokenPayload {
+  userId: string;
+  projectId: string;
+  role: string;                          // 签发时用户在该项目中的角色
+  type: 'realtime';
+}
+
+/**
+ * 生成项目实时通道令牌。调用方必须先确认 userId 对 projectId 有访问权限。
+ */
+export function generateRealtimeToken(
+  userId: string,
+  projectId: string,
+  role: string
+): { token: string; expiresIn: number } {
+  const payload: RealtimeTokenPayload = { userId, projectId, role, type: 'realtime' };
+  const token = jwt.sign(payload, getJwtSecret(), {
+    algorithm: JWT_CONFIG.algorithm,
+    expiresIn: REALTIME_TOKEN_CONFIG.expirySeconds,
+    issuer: JWT_CONFIG.issuer,
+    audience: REALTIME_TOKEN_CONFIG.audience,
+  });
+  return { token, expiresIn: REALTIME_TOKEN_CONFIG.expirySeconds };
+}
+
+/**
+ * 验证项目实时通道令牌，并要求它就是为 projectId 签发的
+ */
+export function verifyRealtimeToken(token: string, projectId: string): RealtimeTokenPayload | null {
+  try {
+    const decoded = jwt.verify(token, getJwtSecret(), {
+      algorithms: [JWT_CONFIG.algorithm],
+      issuer: JWT_CONFIG.issuer,
+      audience: REALTIME_TOKEN_CONFIG.audience,
+    }) as Partial<RealtimeTokenPayload>;
+
+    if (decoded.type !== 'realtime' || !decoded.userId || decoded.projectId !== projectId) {
+      return null;
+    }
+
+    return {
+      userId: decoded.userId,
+      projectId: decoded.projectId,
+      role: decoded.role || '',
+      type: 'realtime',
+    };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * 吊销 Token（加入黑名单）
  */
