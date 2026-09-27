@@ -56,7 +56,7 @@
 | T3 | 在一个组件里新增对 collaborationManager 的依赖；新增一处 `new EventSource`；新增一处 `setInterval` | 三种情况都非零退出并给出文件与行号；基线里的 16 处旧违规不报错；从基线里删掉一条已修复的违规后通过 | Pending | arch-boundaries |
 | T4 | 构建后运行包体预算；临时把 xlsx 改回静态引入后再运行 | 第一次通过并打印四项实测值；第二次因首屏 chunk 或 First Load JS 超限而非零退出，并列出超限 chunk 里最大的模块 | Pending | bundle-budget |
 | T5 | 运行视觉回归与性能项目；改动一个视图的样式后再跑视觉回归 | 4 张截图在 darwin 与 linux 各有基线并通过；样式改动被检出并输出差异图；性能项目输出三项指标的 p95、节流口径下的首屏可交互、与 00 的对照和偏差说明；相对阈值与 2000 ms 的绝对阈值生效 | Pending | visual-regression、perf-baseline |
-| T6 | 开一个 PR；向 main 推送一次；让一条用例失败一次 | 两种触发都运行 CI，跑完全部门禁与 DoveLoop 范围审查；失败的那次上传了 Playwright 报告；`.gitignore` 不再忽略 /.github；`deploy-sae.yml` 已删除 | Pending | 人工验收：CI 运行记录的链接 |
+| T6 | 开一个 PR；向 main 推送一次；让一条用例失败一次 | 两种触发都运行 CI，跑完全部门禁（DoveLoop 范围审查改为交付前在本机运行，见下文）；失败的那次上传了 Playwright 报告；`.gitignore` 不再忽略 /.github；`deploy-sae.yml` 已删除 | Pending | 人工验收：CI 运行记录的链接 |
 | T7 | 运行 `vitest run` | 通过；用例覆盖不少于 8 个纯逻辑模块与 3 个组件；MSW 对 API v1 的处理器由 Zod 契约生成，响应不符合契约时用例失败 | Pending | unit-tests |
 | T8 | 运行底座检查；在构建产物里搜索 `bippy`；在任意子目录新建一个 package.json 并查看 git 状态 | 检查通过；搜索无结果；新文件出现在未跟踪列表里；README 列出的依赖已不在 package.json 里；`npm run lint` 运行的是 Biome | Pending | base-hygiene |
 | T9 | 在 01 的交付 commit 上分别运行 progress 模式与默认模式；把某个指标的实测值改成 0 后再运行 | progress 模式通过并打印进度表；默认模式非零退出并列出未交付的子需求；出现 0 填充时两种模式都非零退出 | Pending | program-audit-progress |
@@ -148,7 +148,7 @@
   - 第一次运行在 `npm ci` 失败：CI 的 npm 11.19.0 比本机严格，见上文 vite 一条。
   - 用 `record-baselines` 标签录制：Linux 视觉基线 4 张，审阅后提交（内容与 darwin 一致，中文字体正常）；CI 性能档案 `ci-linux-x64-2c-node24`（5 次中位数）p95 为 582.7 / 39.8 / 15.4 ms，节流首屏 2320.8 ms。三项的离散度为 31%、28%、107%，按规则只报告。
   - 正式门禁运行：12 项中 11 项通过，总耗时约 5 分钟。性能门禁因节流首屏 2373 ms 超过 2000 ms 失败。用户决定 CI 上的绝对阈值只报告，只在基准机上拦截（见 DESIGN 第 7 节），已写进 perf.json。
-  - DoveLoop 范围审查在 CI 上跑不起来：`@doveloop/cli@0.4.1` 没有发布到 npm（registry.npmjs.org 与 npmmirror 都返回 404），本机的 CLI 是单独安装的。T6 里的“DoveLoop 范围审查”在 CI 上如何取得 CLI，待用户决定。
+  - DoveLoop 范围审查在 CI 上跑不起来：`@doveloop/cli@0.4.1` 没有发布到 npm（registry.npmjs.org 与 npmmirror 都返回 404），本机的 CLI 是单独安装的。用户决定先从 CI 去掉这一步，交付前在本机运行；T6 的合同表述随之修改，等 CLI 有了公开的安装方式再加回 CI。
 - **留给后续需求的事。** 客户端同时带 xlsx 与 exceljs 两个表格库，合计约 1.8 MB，01 只把它们改成按需加载，是否合并为一个库留给 02 评估。`server/**` 的 Biome 错误只计数不修复，由 03 清理。
 - **00 的设计审计会在 01 开工后变红，这是预期的。** `phase2-design-audit` 里有一条“基线 commit 之后产品代码没有变化”，它看守的是 00 自己的约束（产品代码零改动）。01 第一步就改了 `src/app/layout.tsx` 与四个配置文件，这条检查随之报错，说明 00 的工程基线已经是历史值。`phase2-design-audit` 不在 01 的验证清单里，00 的证据绑定在 c331b82，那里它是 80/80；新的性能与包体基线由 01 的 perf-baseline 与 bundle-budget 重新采集。
 - **验证计划的刷新。** 01 的合同把验证 ID 从 22 个增加到 24 个（新增 base-hygiene 与 program-audit-progress），并改了 unit-tests 等的映射。00 的 `verification-plan.md`、`frs-export.json` 与 `.doveloop/verifications.proposal.json` 仍是 2026-09-20 的快照，与新合同不一致；它们是 00 交付时的快照，不在交付后原地改写，由 01 在自己的交付提交里一次性刷新，设计审计的交叉检查因此继续成立。这三个文件已加入 01 的 scope。
