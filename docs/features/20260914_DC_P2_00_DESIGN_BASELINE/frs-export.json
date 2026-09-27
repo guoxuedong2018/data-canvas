@@ -6,8 +6,8 @@
     "projectId": "d07beff2-8c0d-4b3b-bf92-108f128924b3",
     "tool": "doveloop_get_context_pack",
     "readAt": "2026-09-15T07:18:12Z",
-    "note": "逐个读取云端 context pack 后导出结构字段；验收原文以云端为准，本文件只保存 ID、类型、依赖、验证映射与 scope.include。2026-09-19 范围变更后，DC_P2_00_DESIGN_BASELINE 与总需求两条记录按 doveloop_ensure_feature 返回的合同刷新，并补充 createdAt；01 至 07 经 doveloop_get_project_state 核对 scope 与验收条数未变，保留 2026-09-15 的读取结果。 2026-09-24 DC_P2_00_DESIGN_BASELINE 在云端转为 delivered（交付 commit c331b82），只更新了这一条的 status。",
-    "refreshedAt": "2026-09-20T15:20:45Z"
+    "note": "逐个读取云端 context pack 后导出结构字段；验收原文以云端为准，本文件只保存 ID、类型、依赖、验证映射与 scope.include。2026-09-19 范围变更后，DC_P2_00_DESIGN_BASELINE 与总需求两条记录按 doveloop_ensure_feature 返回的合同刷新，并补充 createdAt；01 至 07 经 doveloop_get_project_state 核对 scope 与验收条数未变，保留 2026-09-15 的读取结果。 2026-09-24 DC_P2_00_DESIGN_BASELINE 在云端转为 delivered（交付 commit c331b82），只更新了这一条的 status。 2026-09-27 在 01 交付前按云端合同刷新 01 与 02 两条：01 为 2026-09-27 同步 T4 至 T6 表述后的合同（13 条验收、12 个验证），02 为 2026-09-24 批准的合同（11 条验收、9 个验证，新增 api-contract）。",
+    "refreshedAt": "2026-09-27T14:44:48Z"
   },
   "superseded": [
     {
@@ -167,14 +167,14 @@
       "key": "DC_P2_01_QUALITY_GATES",
       "title": "底座与门禁：测试安全网、CI、棘轮、React 19 与代码切分",
       "level": "standard",
-      "status": "draft",
+      "status": "executing",
       "parentKey": "DATA_CANVAS_PHASE2_FRONTEND_REFACTOR",
       "dependsOn": [
         "DC_P2_00_DESIGN_BASELINE"
       ],
       "milestone": "M0 · 设计与门禁",
       "priority": "critical",
-      "updatedAt": "2026-09-14T15:56:27.378Z",
+      "updatedAt": "2026-09-27T14:33:35.127Z",
       "acceptance": [
         {
           "id": "F1",
@@ -209,6 +209,22 @@
           "kind": "technical"
         },
         {
+          "id": "T6",
+          "kind": "technical"
+        },
+        {
+          "id": "T7",
+          "kind": "technical"
+        },
+        {
+          "id": "T8",
+          "kind": "technical"
+        },
+        {
+          "id": "T9",
+          "kind": "technical"
+        },
+        {
           "id": "E1",
           "kind": "experience"
         }
@@ -231,7 +247,9 @@
         {
           "id": "unit-tests",
           "required": true,
-          "criteria": []
+          "criteria": [
+            "T7"
+          ]
         },
         {
           "id": "e2e-smoke",
@@ -272,6 +290,13 @@
           ]
         },
         {
+          "id": "arch-boundaries",
+          "required": true,
+          "criteria": [
+            "T3"
+          ]
+        },
+        {
           "id": "bundle-budget",
           "required": true,
           "criteria": [
@@ -279,49 +304,60 @@
           ]
         },
         {
-          "id": "arch-boundaries",
+          "id": "base-hygiene",
           "required": true,
           "criteria": [
-            "T3"
+            "T8"
+          ]
+        },
+        {
+          "id": "program-audit-progress",
+          "required": true,
+          "criteria": [
+            "T9"
           ]
         }
       ],
       "scopeInclude": [
+        "docs/features/20260914_DC_P2_01_QUALITY_GATES/**",
+        "docs/features/20260914_DC_P2_00_DESIGN_BASELINE/verification-plan.md",
+        "docs/features/20260914_DC_P2_00_DESIGN_BASELINE/frs-export.json",
+        ".doveloop/verifications.proposal.json",
         "package.json",
         "package-lock.json",
-        "vitest.config.ts",
+        "tsconfig.json",
+        "next.config.js",
+        "biome.json",
+        "eslint.config.mjs",
+        "vitest.config.mts",
         "playwright.config.ts",
         "tests/**",
         "scripts/gates/**",
-        "next.config.js",
-        "biome.json",
+        "prisma/seed.ts",
+        "src/**",
         ".doveloop/verifications.json",
         ".doveloop/baselines/**",
         ".github/workflows/ci.yml",
+        ".github/workflows/deploy-sae.yml",
         ".gitignore",
-        "prisma/seed.ts",
-        "src/app/[projectId]/page.tsx",
-        "src/app/page.tsx",
-        "src/app/share/[token]/page.tsx",
-        "src/components/ImportDataDialog/LocalFileSource.tsx",
-        "src/components/python/index.ts",
-        "src/components/widgets/index.ts",
-        "src/components/visualize/index.ts",
-        "src/components/VisualizeView.tsx"
+        ".git-blame-ignore-revs",
+        "README.md",
+        "docs/TESTING.md",
+        "docs/CHANGELOG.md"
       ]
     },
     {
       "key": "DC_P2_02_DATA_LAYER",
       "title": "数据层与领域内核：状态拆分、查询层、共享契约、字段类型内核",
       "level": "standard",
-      "status": "draft",
+      "status": "ready",
       "parentKey": "DATA_CANVAS_PHASE2_FRONTEND_REFACTOR",
       "dependsOn": [
         "DC_P2_01_QUALITY_GATES"
       ],
       "milestone": "M1 · 数据与实时骨架",
       "priority": "critical",
-      "updatedAt": "2026-09-14T15:57:24.733Z",
+      "updatedAt": "2026-09-24T01:40:15.033Z",
       "acceptance": [
         {
           "id": "F1",
@@ -336,6 +372,14 @@
           "kind": "functional"
         },
         {
+          "id": "F4",
+          "kind": "functional"
+        },
+        {
+          "id": "F5",
+          "kind": "functional"
+        },
+        {
           "id": "T1",
           "kind": "technical"
         },
@@ -345,6 +389,14 @@
         },
         {
           "id": "T3",
+          "kind": "technical"
+        },
+        {
+          "id": "T4",
+          "kind": "technical"
+        },
+        {
+          "id": "T5",
           "kind": "technical"
         },
         {
@@ -365,7 +417,7 @@
           "required": true,
           "criteria": [
             "F2",
-            "T2",
+            "F3",
             "T3"
           ]
         },
@@ -374,7 +426,7 @@
           "required": true,
           "criteria": [
             "F1",
-            "F3"
+            "F4"
           ]
         },
         {
@@ -385,18 +437,21 @@
           ]
         },
         {
+          "id": "api-contract",
+          "required": true,
+          "criteria": [
+            "F4",
+            "F5",
+            "T4",
+            "T5"
+          ]
+        },
+        {
           "id": "arch-boundaries",
           "required": true,
           "criteria": [
             "T1",
             "T2"
-          ]
-        },
-        {
-          "id": "perf-baseline",
-          "required": true,
-          "criteria": [
-            "E1"
           ]
         },
         {
@@ -409,20 +464,51 @@
         {
           "id": "biome-ratchet",
           "required": true,
-          "criteria": []
+          "criteria": [
+            "T1"
+          ]
+        },
+        {
+          "id": "perf-baseline",
+          "required": true,
+          "criteria": [
+            "E1"
+          ]
         }
       ],
       "scopeInclude": [
-        "src/lib/store.ts",
-        "src/lib/store/**",
+        "docs/features/20260914_DC_P2_02_DATA_LAYER/**",
+        "src/lib/operations/**",
+        "src/lib/contracts/**",
         "src/lib/queries/**",
+        "src/lib/state/**",
         "src/entities/**",
+        "src/lib/store.ts",
         "src/lib/api.ts",
         "src/lib/optimisticUpdateManager.ts",
         "src/lib/useDebounce.ts",
+        "src/lib/serverEvents.ts",
+        "src/lib/projectCache.ts",
+        "src/lib/exportUtils.ts",
         "src/lib/openapi/schemas/**",
+        "src/lib/openapi/services/**",
+        "src/app/api/projects/**",
+        "src/app/api/v1/projects/**",
+        "src/app/api/invite/**",
+        "src/app/ClientBody.tsx",
+        "src/app/page.tsx",
+        "src/app/[projectId]/**",
+        "src/app/share/**",
+        "src/app/admin/**",
+        "src/app/invite/**",
         "src/components/**",
-        "src/app/**",
+        "src/hooks/**",
+        "src/types/**",
+        "tests/**",
+        "scripts/gates/**",
+        ".doveloop/verifications.json",
+        ".doveloop/baselines/**",
+        "docs/CHANGELOG.md",
         "package.json",
         "package-lock.json"
       ]

@@ -4,7 +4,9 @@
 
 ## 1. 范围
 
-覆盖总需求与 8 个有效子需求引用的全部 22 个验证 ID。已取代的 DC_P2_05_AGENT_WORKSPACE_UI 与 DC_P2_07_ANALYSIS_AGENT 不计入。本地已有的 ui-static-check 不被任何有效需求引用，由 01 在注册 biome-ratchet 时决定保留或移除。
+覆盖总需求与 8 个有效子需求引用的全部 25 个验证 ID。已取代的 DC_P2_05_AGENT_WORKSPACE_UI 与 DC_P2_07_ANALYSIS_AGENT 不计入。本地已有的 ui-static-check 不被任何有效需求引用；01 注册 biome-ratchet 时决定保留它：00 的设计审计要求它仍在 verifications.json 里，它也不在 `npm run gates` 中，门禁由 biome-ratchet 承担。
+
+2026-09-27 在 01 交付前刷新：01 的合同改为 13 条验收、12 个验证（新增 base-hygiene 与 program-audit-progress，unit-tests 映射到 T7，T6 与 E1 为人工项）；02 按 2026-09-24 批准的合同刷新，新增 api-contract；01 的验证全部已登记，phase2-program-audit 按 01 的设计在交付前登记。
 
 ## 2. 注册规则
 
@@ -21,15 +23,18 @@
 | spike-codeploy-check | `node spikes/dsh-codeploy/check.mjs` | 00 | 00 交付前 | 已登记 | 00 F6 |
 | typecheck | `./node_modules/.bin/tsc --noEmit` | 01 | 已注册，沿用 | 已登记 | 01 F2，02 T1，03 （无映射），04 （无映射），06 （无映射） |
 | production-build | `npm run build` | 01 | 已注册，沿用 | 已登记 | 01 F2 |
-| unit-tests | `./node_modules/.bin/vitest run` | 01 | 01 交付前 | 待注册 | 01 （无映射），02 F2、T2、T3，03 T3，04 （无映射），05 T2，06 F1、F3、T3，07 （无映射） |
-| e2e-smoke | `./node_modules/.bin/playwright test --project=smoke` | 01 | 01 交付前 | 待注册 | 01 F1、F2、F3，02 F1、F3，03 F4，05 F4 |
-| visual-regression | `./node_modules/.bin/playwright test --project=visual` | 01 | 01 交付前 | 待注册 | 01 F2、T5，02 F1，05 E1 |
-| perf-baseline | `node scripts/gates/perf-baseline.mjs` | 01 | 01 交付前 | 待注册 | 01 T5，02 E1，05 E1 |
-| biome-ratchet | `node scripts/gates/biome-ratchet.mjs` | 01 | 01 交付前 | 待注册 | 01 T1，02 （无映射） |
-| size-ratchet | `node scripts/gates/size-ratchet.mjs` | 01 | 01 交付前 | 待注册 | 01 T2，02 T1 |
-| bundle-budget | `node scripts/gates/bundle-budget.mjs` | 01 | 01 交付前 | 待注册 | 01 T4，05 T1，06 T2 |
-| arch-boundaries | `node scripts/gates/arch-boundaries.mjs` | 01 | 01 交付前 | 待注册 | 01 T3，02 T1、T2，03 T1，04 T1，05 T1 |
-| phase2-program-audit | `node scripts/gates/phase2-program-audit.mjs` | 01 | 01 交付前 | 待注册 | 总需求 P1、P3 |
+| unit-tests | `./node_modules/.bin/vitest run` | 01 | 01 交付前 | 已登记 | 01 T7，02 F2、F3、T3，03 T3，04 （无映射），05 T2，06 F1、F3、T3，07 （无映射） |
+| e2e-smoke | `./node_modules/.bin/playwright test --project=smoke` | 01 | 01 交付前 | 已登记 | 01 F1、F2、F3，02 F1、F4，03 F4，05 F4 |
+| visual-regression | `./node_modules/.bin/playwright test --project=visual` | 01 | 01 交付前 | 已登记 | 01 F2、T5，02 F1，05 E1 |
+| perf-baseline | `node scripts/gates/perf-baseline.mjs` | 01 | 01 交付前 | 已登记 | 01 T5，02 E1，05 E1 |
+| biome-ratchet | `node scripts/gates/biome-ratchet.mjs` | 01 | 01 交付前 | 已登记 | 01 T1，02 T1 |
+| size-ratchet | `node scripts/gates/size-ratchet.mjs` | 01 | 01 交付前 | 已登记 | 01 T2，02 T1 |
+| bundle-budget | `node scripts/gates/bundle-budget.mjs` | 01 | 01 交付前 | 已登记 | 01 T4，05 T1，06 T2 |
+| arch-boundaries | `node scripts/gates/arch-boundaries.mjs` | 01 | 01 交付前 | 已登记 | 01 T3，02 T1、T2，03 T1，04 T1，05 T1 |
+| base-hygiene | `node scripts/gates/base-hygiene.mjs` | 01 | 01 交付前 | 已登记 | 01 T8 |
+| phase2-program-audit | `node scripts/gates/phase2-program-audit.mjs` | 01 | 01 交付前 | 已登记 | 总需求 P1、P3 |
+| program-audit-progress | `node scripts/gates/phase2-program-audit.mjs --progress` | 01 | 01 交付前 | 已登记 | 01 T9 |
+| api-contract | `./node_modules/.bin/playwright test --project=api` | 02 | 02 交付前 | 待注册 | 02 F4、F5、T4、T5 |
 | realtime-contract | `./node_modules/.bin/vitest run --config src/lib/realtime/vitest.contract.config.ts` | 03 | 03 交付前 | 待注册 | 03 F1、F2、F3、T2 |
 | agent-tool-contract | `./node_modules/.bin/vitest run --config agent/dsh-datacanvas/vitest.contract.config.ts` | 04 | 04 交付前 | 待注册 | 04 F1、F2、T1，07 T1 |
 | agent-e2e | `node agent/dsh-datacanvas/e2e/run.mjs` | 04 | 04 交付前 | 待注册 | 04 F3、F4、F5、F6、E1，06 E2，07 E1 |
@@ -75,6 +80,7 @@
 | 总需求 | P4 | experience | 锁、历史与署名对两类 actor 一视同仁需要人在协作场景中确认；可部分复用 03 与 05 的自动化结果。 | manual，method=inspection | 审阅 realtime-contract 与 review-e2e 的结果并记录人工结论 |
 | 00 | F2 | functional | 人工基线的实测值只能来自用户的计时试验或运营记录；审计只检查口径文件是否齐全。 | manual，method=measurement | human-work.json 中各任务的实测记录与计算结果 |
 | 01 | E1 | experience | 一条命令跑完全部门禁的耗时与输出可读性需要人在本机确认。 | manual，method=measurement | 记录门禁总耗时与一次失败输出的定位示例 |
+| 01 | T6 | technical | CI 运行在 GitHub 上：PR 与 main 两种触发、一次失败上传报告，需要人核对运行记录；范围审查改为交付前在本机运行。 | manual，method=inspection | CI 运行链接（PR 运行、main 推送运行、上传报告的失败运行）与本机 doveloop review 的输出 |
 | 06 | E1 | experience | 派生数据集的来源、生成时间、刷新入口与过期提示属于界面体验。 | manual，method=inspection | 截图与操作记录 |
 | 07 | F4 | functional | FRS 原文规定为人工验收：真实项目试运行的每百行人工分钟数与人工修正率。 | manual，method=measurement | 试运行记录、human-work.json 口径下的计算结果 |
 
