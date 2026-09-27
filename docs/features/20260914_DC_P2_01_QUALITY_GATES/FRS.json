@@ -93,12 +93,12 @@
     },
     {
       "id": "T4",
-      "statement": "包体预算生效：/[projectId] 首屏加载的单个 chunk 不超过 800 KB（raw），First Load JS（gzip）较 00 基线 1368 KB 下降不少于 40%；至少 4 处 dynamic import；按需加载的 chunk 以首次实测值为上限写入 .doveloop/baselines/bundle.json，只降不升；超出任何一项非零退出。",
+      "statement": "包体预算生效：/[projectId] 首屏加载的单个 chunk 不超过 800 KB（raw），First Load JS（gzip）较 00 基线 1368 KB 下降不少于 40%；DESIGN 第 8 节各切分点的重型库（exceljs、xlsx、CodeMirror、pinyin-pro、Markdown 栈、react-grid-layout、recharts）都不在 /[projectId] 首屏（替代原先的“至少 4 处 dynamic import”：实测已有 54 处却无一拆出重型库，这一项永远通过）；按需加载的 chunk 以首次实测值为上限写入 .doveloop/baselines/bundle.json，只降不升；超出任何一项非零退出。",
       "kind": "technical"
     },
     {
       "id": "T5",
-      "statement": "视觉回归基线覆盖登录页与三视图，本地与 CI 各一套；性能项目按 00 的口径重采首屏可交互、进入编辑与输入反馈的 p95，输出 JSON 并与 00 的结果对照，偏差有解释；增加节流口径（4 倍 CPU 降速、Fast 4G）并首次实测；阈值按 ADR-12：同机同口径不超过基线的 1.25 倍，节流条件下首屏可交互不超过 2000 ms。",
+      "statement": "视觉回归基线覆盖登录页与三视图，本地与 CI 各一套；性能项目按 00 的口径重采首屏可交互、进入编辑与输入反馈的 p95，输出 JSON 并与 00 的结果对照，偏差有解释；增加节流口径（4 倍 CPU 降速、Fast 4G）并首次实测；阈值按 ADR-12：同机同口径不超过基线的 1.25 倍，节流条件下首屏可交互不超过 2000 ms（基准机上拦截；CI 档案上只报告，2026-09-27 用户决定）。",
       "kind": "technical"
     },
     {
@@ -219,5 +219,5 @@
   "acceptanceEvidence": [],
   "outcomeMetrics": [],
   "createdAt": "2026-09-14T15:56:27.378Z",
-  "updatedAt": "2026-09-23T16:14:19.922Z"
+  "updatedAt": "2026-09-27T14:33:35.127Z"
 }
