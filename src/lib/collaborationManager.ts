@@ -296,7 +296,8 @@ export class CollaborationManager {
     } else {
       // WebSocket 未就绪时，关键消息加入队列避免丢失
       // join 不入队：它携带的项目令牌有效期很短，连接建立后 onopen 会重新 join
-      const queueableTypes = ['cell-focus', 'cell-blur', 'cell-update', 'row-update', 'project-update'];
+      // 锁请求与释放也要入队：丢掉的锁请求 5 秒后超时，会被编辑器当作"他人正在编辑"而关闭，输入的内容随之丢失
+      const queueableTypes = ['cell-focus', 'cell-blur', 'cell-update', 'row-update', 'project-update', 'cell-lock-request', 'cell-lock-release'];
       if (queueableTypes.includes(type)) {
         this.pendingQueue.push({ type, payload, projectId: this.currentProjectId });
         if (DEBUG) console.log(`[WS] ⏳ 消息入队 (${type})，队列长度: ${this.pendingQueue.length}`);
