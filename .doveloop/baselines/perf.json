@@ -122,7 +122,130 @@
           1659.7
         ]
       }
+    },
+    "ci-linux-x64-2c-node24": {
+      "recordedAt": "2026-09-27T03:46:53.649Z",
+      "commit": "3e0fc9d89b9812336dec516ba6f3081980270d92",
+      "protocol": {
+        "samples": 12,
+        "warmups": 2,
+        "runs": 5,
+        "viewport": "1440x900",
+        "dataset": "00 300x60, seed 20260915",
+        "percentile": "nearest-rank",
+        "throttle": {
+          "cpuRate": 4,
+          "latencyMs": 165,
+          "downloadBps": 1125000,
+          "uploadBps": 187500
+        }
+      },
+      "p95": {
+        "buildFirstInteractive": 582.7,
+        "cellEditOpen": 39.8,
+        "cellTypingFeedback": 15.4,
+        "throttledBuildFirstInteractive": 2320.8
+      },
+      "dispersion": {
+        "buildFirstInteractive": 0.306,
+        "cellEditOpen": 0.284,
+        "cellTypingFeedback": 1.071,
+        "throttledBuildFirstInteractive": 0.244
+      },
+      "relative": {
+        "buildFirstInteractive": "report",
+        "cellEditOpen": "report",
+        "cellTypingFeedback": "report"
+      },
+      "p95Runs": {
+        "buildFirstInteractive": [
+          720.3,
+          582.7,
+          541.9,
+          585.4,
+          575.1
+        ],
+        "cellEditOpen": [
+          39.7,
+          50.6,
+          40.1,
+          39.3,
+          39.8
+        ],
+        "cellTypingFeedback": [
+          15.2,
+          15.4,
+          15.7,
+          31.3,
+          14.8
+        ],
+        "throttledBuildFirstInteractive": [
+          2847.4,
+          2346.7,
+          2320.8,
+          2281.2,
+          2280.8
+        ]
+      },
+      "samples": {
+        "buildFirstInteractive": [
+          483.7,
+          488.7,
+          489.6,
+          495.3,
+          496.1,
+          501.5,
+          507.5,
+          542.7,
+          544,
+          546.4,
+          548.7,
+          575.1
+        ],
+        "cellEditOpen": [
+          23.9,
+          25.1,
+          26.6,
+          26.9,
+          29.2,
+          30.7,
+          31.5,
+          33.2,
+          34,
+          34.9,
+          35,
+          39.8
+        ],
+        "cellTypingFeedback": [
+          13,
+          13.5,
+          13.7,
+          13.7,
+          13.8,
+          13.9,
+          14.2,
+          14.3,
+          14.5,
+          14.5,
+          14.6,
+          14.8
+        ],
+        "throttledBuildFirstInteractive": [
+          2198,
+          2199.8,
+          2204.9,
+          2222.7,
+          2223.1,
+          2225,
+          2228.1,
+          2230.1,
+          2231,
+          2249.9,
+          2259.7,
+          2280.8
+        ]
+      }
     }
   },
-  "updatedAt": "2026-09-26T14:29:59.378Z"
+  "updatedAt": "2026-09-27T03:46:53.658Z"
 }
