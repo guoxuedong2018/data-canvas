@@ -43,23 +43,23 @@
 
 | ID | 场景 | 期待结果 | 实际结果 | 证据 |
 | --- | --- | --- | --- | --- |
-| F1 | 本地运行 `node scripts/gates/e2e-repeat.mjs 5`（5 次顺序的整套运行）；CI 连续运行 5 次 | 7 条链路全部通过，没有一次失败或重试；已知缺陷 B1、B2 各有一条预期失败的用例，A1 作为回归用例，都不计入 7 条 | 本地通过，2026-09-24：5/5 次干净，每次 15 条用例约 31 秒；CI 待 T6 | e2e-smoke；5 次 CI 运行的链接 |
-| F2 | 升级 react、react-dom 与类型包到 19，删除 `ignoreBuildErrors`；用全新的 `npm ci` 安装 | `npm ci` 不带 legacy-peer-deps 或 force；tsc 0 错误；`next build` 通过且执行了类型校验；升级之前建立的冒烟用例与视觉基线全部通过，没有更新任何基线 | Pending | typecheck、production-build、e2e-smoke、visual-regression |
-| F3 | 在限速下依次打开 Build、Review、Visualize，打开导入、导出、Python 编辑器，渲染一个 Markdown 字段 | 功能与改动前一致；每个加载过程都有与最终布局同尺寸的占位，没有白屏，布局位移分数为 0 | Pending | e2e-smoke 里的加载过程用例与截图 |
+| F1 | 本地运行 `node scripts/gates/e2e-repeat.mjs 5`（5 次顺序的整套运行）；CI 连续运行 5 次 | 7 条链路全部通过，没有一次失败或重试；已知缺陷 B1、B2 各有一条预期失败的用例，A1 作为回归用例，都不计入 7 条 | 通过。本地 `e2e-repeat.mjs 5` 多轮 5/5 干净（2026-09-26 起 17 条用例）；CI 上 e2e-smoke 连续 5 次通过：[36292525391](https://github.com/guoxuedong2018/data-canvas/actions/runs/36292525391)（该次性能门禁失败）、[36325814290](https://github.com/guoxuedong2018/data-canvas/actions/runs/36325814290)、[36326364363](https://github.com/guoxuedong2018/data-canvas/actions/runs/36326364363) 的第 1 至 3 次运行。O1 偶发失败见下文，未计入 | e2e-smoke；5 次 CI 运行的链接 |
+| F2 | 升级 react、react-dom 与类型包到 19，删除 `ignoreBuildErrors`；用全新的 `npm ci` 安装 | `npm ci` 不带 legacy-peer-deps 或 force；tsc 0 错误；`next build` 通过且执行了类型校验；升级之前建立的冒烟用例与视觉基线全部通过，没有更新任何基线 | 通过，2026-09-26：React 19.3.0，tsc 0 错误，`ignoreBuildErrors` 已删，构建校验类型；E2E 与视觉基线未改通过；CI 的 `npm ci` 不带 legacy-peer-deps 或 force | typecheck、production-build、e2e-smoke、visual-regression |
+| F3 | 在限速下依次打开 Build、Review、Visualize，打开导入、导出、Python 编辑器，渲染一个 Markdown 字段 | 功能与改动前一致；每个加载过程都有与最终布局同尺寸的占位，没有白屏，布局位移分数为 0 | 通过，2026-09-26：`tests/e2e/loading.spec.ts` 在限速下逐个打开审阅、分析、Python 编辑器、AI 面板，占位先出现且填满容器，Markdown 渲染与 xlsx 导入正常，布局位移 0.000（3 位小数） | e2e-smoke 里的加载过程用例与截图 |
 
 ## Technical Acceptance
 
 | ID | 场景 | 期待结果 | 实际结果 | 证据 |
 | --- | --- | --- | --- | --- |
-| T1 | 在机械修复提交的父提交上重跑 `biome check --write`；故意引入一个格式错误与一个 lint 错误后运行棘轮；用 `--update` 尝试上调基线 | 重放得到的树与该提交一致；棘轮非零退出并指出规则、文件与行号；上调被拒绝；`biome.json` 的检查范围含 src、server、scripts、tests | Pending | biome-ratchet；重放记录为检查证据 |
-| T2 | 给 `store.ts` 加一行后运行行数棘轮；新建一个 601 行的源文件后再运行 | 两次都非零退出，给出文件、基线行数与当前行数；六个文件的基线是格式化之后的行数 | Pending | size-ratchet |
-| T3 | 在一个组件里新增对 collaborationManager 的依赖；新增一处 `new EventSource`；新增一处 `setInterval` | 三种情况都非零退出并给出文件与行号；基线里的 16 处旧违规不报错；从基线里删掉一条已修复的违规后通过 | Pending | arch-boundaries |
-| T4 | 构建后运行包体预算；临时把 xlsx 改回静态引入后再运行 | 第一次通过并打印四项实测值；第二次因首屏 chunk 或 First Load JS 超限而非零退出，并列出超限 chunk 里最大的模块 | Pending | bundle-budget |
-| T5 | 运行视觉回归与性能项目；改动一个视图的样式后再跑视觉回归 | 4 张截图在 darwin 与 linux 各有基线并通过；样式改动被检出并输出差异图；性能项目输出三项指标的 p95、节流口径下的首屏可交互、与 00 的对照和偏差说明；相对阈值与 2000 ms 的绝对阈值生效 | Pending | visual-regression、perf-baseline |
-| T6 | 开一个 PR；向 main 推送一次；让一条用例失败一次 | 两种触发都运行 CI，跑完全部门禁（DoveLoop 范围审查改为交付前在本机运行，见下文）；失败的那次上传了 Playwright 报告；`.gitignore` 不再忽略 /.github；`deploy-sae.yml` 已删除 | Pending | 人工验收：CI 运行记录的链接 |
-| T7 | 运行 `vitest run` | 通过；用例覆盖不少于 8 个纯逻辑模块与 3 个组件；MSW 对 API v1 的处理器由 Zod 契约生成，响应不符合契约时用例失败 | Pending | unit-tests |
-| T8 | 运行底座检查；在构建产物里搜索 `bippy`；在任意子目录新建一个 package.json 并查看 git 状态 | 检查通过；搜索无结果；新文件出现在未跟踪列表里；README 列出的依赖已不在 package.json 里；`npm run lint` 运行的是 Biome | Pending | base-hygiene |
-| T9 | 在 01 的交付 commit 上分别运行 progress 模式与默认模式；把某个指标的实测值改成 0 后再运行 | progress 模式通过并打印进度表；默认模式非零退出并列出未交付的子需求；出现 0 填充时两种模式都非零退出 | Pending | program-audit-progress |
+| T1 | 在机械修复提交的父提交上重跑 `biome check --write`；故意引入一个格式错误与一个 lint 错误后运行棘轮；用 `--update` 尝试上调基线 | 重放得到的树与该提交一致；棘轮非零退出并指出规则、文件与行号；上调被拒绝；`biome.json` 的检查范围含 src、server、scripts、tests | 通过，2026-09-26：格式化提交在父提交上重放得到相同的树；Biome 基线 620 个错误、36 条规则，新增错误与上调基线都会被拒绝 | biome-ratchet；重放记录为检查证据 |
+| T2 | 给 `store.ts` 加一行后运行行数棘轮；新建一个 601 行的源文件后再运行 | 两次都非零退出，给出文件、基线行数与当前行数；六个文件的基线是格式化之后的行数 | 通过：20 个文件的行数基线；MarkdownWidget 从 2021 行降到 1244 行，拆出的文件都在 600 行以内 | size-ratchet |
+| T3 | 在一个组件里新增对 collaborationManager 的依赖；新增一处 `new EventSource`；新增一处 `setInterval` | 三种情况都非零退出并给出文件与行号；基线里的 16 处旧违规不报错；从基线里删掉一条已修复的违规后通过 | 通过：14 处现存违规逐条入基线，新增违规非零退出 | arch-boundaries |
+| T4 | 构建后运行包体预算；临时把 xlsx 改回静态引入后再运行 | 第一次通过并打印四项实测值；第二次因首屏 chunk 或 First Load JS 超限而非零退出，并列出超限 chunk 里最大的模块 | 通过，2026-09-26：首屏最大 chunk 293.6 KB，First Load 316.7 KB gzip（-77%），重型库都不在首屏，按需 chunk 上限 909.6 KB；把 xlsx 改回静态引入后非零退出并列出 xlsx | bundle-budget |
+| T5 | 运行视觉回归与性能项目；改动一个视图的样式后再跑视觉回归 | 4 张截图在 darwin 与 linux 各有基线并通过；样式改动被检出并输出差异图；性能项目输出三项指标的 p95、节流口径下的首屏可交互、与 00 的对照和偏差说明；相对阈值与 2000 ms 的绝对阈值生效 | 通过：darwin 与 linux 视觉基线各 4 张；性能本机档案 167 / 34.2 / 16.1 ms、节流 1660 ms，CI 档案已录；CI 上节流绝对阈值只报告（用户决定） | visual-regression、perf-baseline |
+| T6 | 开一个 PR；向 main 推送一次；让一条用例失败一次 | 两种触发都运行 CI，跑完全部门禁（DoveLoop 范围审查改为交付前在本机运行，见下文）；失败的那次上传了 Playwright 报告；`.gitignore` 不再忽略 /.github；`deploy-sae.yml` 已删除 | PR 触发已通过（见 F1 的运行链接），失败的运行上传了报告（[36292525391](https://github.com/guoxuedong2018/data-canvas/actions/runs/36292525391) 的 gate-reports）；main 推送的运行在 #8 合并后产生 | 人工验收：CI 运行记录的链接 |
+| T7 | 运行 `vitest run` | 通过；用例覆盖不少于 8 个纯逻辑模块与 3 个组件；MSW 对 API v1 的处理器由 Zod 契约生成，响应不符合契约时用例失败 | 通过：13 个测试文件、71 条用例，覆盖 8 个纯逻辑模块与 3 个组件，MSW 处理器由 Zod 契约生成 | unit-tests |
+| T8 | 运行底座检查；在构建产物里搜索 `bippy`；在任意子目录新建一个 package.json 并查看 git 状态 | 检查通过；搜索无结果；新文件出现在未跟踪列表里；README 列出的依赖已不在 package.json 里；`npm run lint` 运行的是 Biome | 通过：base-hygiene 8/8 | base-hygiene |
+| T9 | 在 01 的交付 commit 上分别运行 progress 模式与默认模式；把某个指标的实测值改成 0 后再运行 | progress 模式通过并打印进度表；默认模式非零退出并列出未交付的子需求；出现 0 填充时两种模式都非零退出 | 通过：progress 模式通过；5 条夹具用例证明各失败规则会触发 | program-audit-progress |
 
 | 验证 ID | 命令 | 映射 | 当前状态 |
 | --- | --- | --- | --- |
@@ -80,7 +80,7 @@
 
 | ID | 场景 | 期待结果 | 实际结果 | 证据 |
 | --- | --- | --- | --- | --- |
-| E1 | 在本机从干净状态运行一次 `npm run gates` 并计时；再让两个不同的门禁各失败一次 | 总时长不超过 10 分钟；汇总表逐项列出结果与耗时；每条失败都给出门禁名、规则、文件、行号与单跑命令 | Pending | 人工验收：计时与输出样例 |
+| E1 | 在本机从干净状态运行一次 `npm run gates` 并计时；再让两个不同的门禁各失败一次 | 总时长不超过 10 分钟；汇总表逐项列出结果与耗时；每条失败都给出门禁名、规则、文件、行号与单跑命令 | 通过：本机完整运行 2 分 05 秒；失败样例见“统一入口与 CI”一节（性能门禁与类型检查各一次） | 人工验收：计时与输出样例 |
 
 ## Review Notes
 
