@@ -348,10 +348,15 @@ if (reference && !flag('--record')) {
     else problems.push(line);
   }
 }
-if (result.throttledBuildFirstInteractive > THROTTLED_LIMIT_MS)
-  problems.push(
-    `throttledBuildFirstInteractive: p95 ${result.throttledBuildFirstInteractive} ms > ${THROTTLED_LIMIT_MS} ms`,
-  );
+if (result.throttledBuildFirstInteractive > THROTTLED_LIMIT_MS) {
+  const line = `throttledBuildFirstInteractive: p95 ${result.throttledBuildFirstInteractive} ms > ${THROTTLED_LIMIT_MS} ms`;
+  // A profile can record that the absolute limit only reports there (the CI runners, by the
+  // user's decision of 2026-09-27: 2 vCPUs shared by app, WebSocket server, database and
+  // browser measure contention rather than the target device). It blocks everywhere else.
+  if (reference?.absolute === 'report')
+    reports.push(`${line}; report only on this profile (${reference.absoluteReason})`);
+  else problems.push(line);
+}
 
 console.log(`[perf-baseline] profile ${PROFILE}${RUNS > 1 ? `, median of ${RUNS} runs` : ''}`);
 console.log('| metric | p50 | p95 | 00 baseline p95 | recorded p95 (this profile) |');
@@ -391,6 +396,8 @@ if (flag('--record')) {
     ),
     p95Runs,
     samples: Object.fromEntries(METRICS.map((k) => [k, rounds.at(-1).measured[k].samples])),
+    // A decision about the absolute limit survives re-recording.
+    ...(reference?.absolute ? { absolute: reference.absolute, absoluteReason: reference.absoluteReason } : {}),
   };
   writeBaseline('perf', {
     relativeLimit: RELATIVE_LIMIT,

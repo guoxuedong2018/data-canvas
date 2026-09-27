@@ -244,7 +244,9 @@
           2259.7,
           2280.8
         ]
-      }
+      },
+      "absolute": "report",
+      "absoluteReason": "user decision 2026-09-27: GitHub 2-vCPU runners run app, WebSocket server, database and browser together, so the throttled first-interactive measures contention; the 2000 ms limit blocks on the reference profile"
     }
   },
   "updatedAt": "2026-09-27T03:46:53.658Z"
