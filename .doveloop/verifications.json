@@ -131,6 +131,15 @@
         "T9"
       ],
       "timeoutMs": 120000
+    },
+    {
+      "id": "phase2-program-audit",
+      "command": "node scripts/gates/phase2-program-audit.mjs",
+      "criteria": [
+        "P1",
+        "P3"
+      ],
+      "timeoutMs": 120000
     }
   ]
 }

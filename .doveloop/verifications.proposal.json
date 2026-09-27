@@ -131,20 +131,22 @@
       "owner": "DC_P2_01_QUALITY_GATES",
       "register": {
         "when": "01 交付前",
-        "status": "proposed"
+        "status": "registered"
       },
-      "scriptPath": "vitest.config.ts",
+      "scriptPath": "vitest.config.mts",
       "preconditions": [],
       "mappings": [
         {
           "feature": "DC_P2_01_QUALITY_GATES",
-          "criteria": []
+          "criteria": [
+            "T7"
+          ]
         },
         {
           "feature": "DC_P2_02_DATA_LAYER",
           "criteria": [
             "F2",
-            "T2",
+            "F3",
             "T3"
           ]
         },
@@ -186,7 +188,7 @@
       "owner": "DC_P2_01_QUALITY_GATES",
       "register": {
         "when": "01 交付前",
-        "status": "proposed"
+        "status": "registered"
       },
       "scriptPath": "playwright.config.ts",
       "preconditions": [
@@ -205,7 +207,7 @@
           "feature": "DC_P2_02_DATA_LAYER",
           "criteria": [
             "F1",
-            "F3"
+            "F4"
           ]
         },
         {
@@ -230,7 +232,7 @@
       "owner": "DC_P2_01_QUALITY_GATES",
       "register": {
         "when": "01 交付前",
-        "status": "proposed"
+        "status": "registered"
       },
       "scriptPath": "playwright.config.ts",
       "preconditions": [
@@ -266,7 +268,7 @@
       "owner": "DC_P2_01_QUALITY_GATES",
       "register": {
         "when": "01 交付前",
-        "status": "proposed"
+        "status": "registered"
       },
       "scriptPath": "scripts/gates/perf-baseline.mjs",
       "preconditions": [
@@ -301,7 +303,7 @@
       "owner": "DC_P2_01_QUALITY_GATES",
       "register": {
         "when": "01 交付前",
-        "status": "proposed"
+        "status": "registered"
       },
       "scriptPath": "scripts/gates/biome-ratchet.mjs",
       "preconditions": [],
@@ -314,7 +316,9 @@
         },
         {
           "feature": "DC_P2_02_DATA_LAYER",
-          "criteria": []
+          "criteria": [
+            "T1"
+          ]
         }
       ],
       "note": "计数来自 Biome JSON 报告逐条统计，与 00 的采集方式一致；基线文件 .doveloop/baselines/biome.json 只降不升。"
@@ -326,7 +330,7 @@
       "owner": "DC_P2_01_QUALITY_GATES",
       "register": {
         "when": "01 交付前",
-        "status": "proposed"
+        "status": "registered"
       },
       "scriptPath": "scripts/gates/size-ratchet.mjs",
       "preconditions": [],
@@ -353,7 +357,7 @@
       "owner": "DC_P2_01_QUALITY_GATES",
       "register": {
         "when": "01 交付前",
-        "status": "proposed"
+        "status": "registered"
       },
       "scriptPath": "scripts/gates/bundle-budget.mjs",
       "preconditions": [
@@ -388,7 +392,7 @@
       "owner": "DC_P2_01_QUALITY_GATES",
       "register": {
         "when": "01 交付前",
-        "status": "proposed"
+        "status": "registered"
       },
       "scriptPath": "scripts/gates/arch-boundaries.mjs",
       "preconditions": [],
@@ -428,13 +432,34 @@
       "note": "dependency-cruiser 规则随 02、03、04、05 的交付逐步加严；规则文件放在 scripts/gates 下。"
     },
     {
+      "id": "base-hygiene",
+      "command": "node scripts/gates/base-hygiene.mjs",
+      "timeoutMs": 120000,
+      "owner": "DC_P2_01_QUALITY_GATES",
+      "register": {
+        "when": "01 交付前",
+        "status": "registered"
+      },
+      "scriptPath": "scripts/gates/base-hygiene.mjs",
+      "preconditions": [],
+      "mappings": [
+        {
+          "feature": "DC_P2_01_QUALITY_GATES",
+          "criteria": [
+            "T8"
+          ]
+        }
+      ],
+      "note": "守住 01 底座清理的结果：same.new 脚手架、失效的 lint 配置与 .gitignore 规则不回来。"
+    },
+    {
       "id": "phase2-program-audit",
       "command": "node scripts/gates/phase2-program-audit.mjs",
       "timeoutMs": 300000,
       "owner": "DC_P2_01_QUALITY_GATES",
       "register": {
         "when": "01 交付前",
-        "status": "proposed"
+        "status": "registered"
       },
       "scriptPath": "scripts/gates/phase2-program-audit.mjs",
       "preconditions": [],
@@ -448,6 +473,53 @@
         }
       ],
       "note": "01 实现聚合审计脚本，映射到总需求 P1、P3。"
+    },
+    {
+      "id": "program-audit-progress",
+      "command": "node scripts/gates/phase2-program-audit.mjs --progress",
+      "timeoutMs": 120000,
+      "owner": "DC_P2_01_QUALITY_GATES",
+      "register": {
+        "when": "01 交付前",
+        "status": "registered"
+      },
+      "scriptPath": "scripts/gates/phase2-program-audit.mjs",
+      "preconditions": [],
+      "mappings": [
+        {
+          "feature": "DC_P2_01_QUALITY_GATES",
+          "criteria": [
+            "T9"
+          ]
+        }
+      ],
+      "note": "聚合审计的 progress 模式：只查证据与交付 commit 一致、指标没有 0 填充，不要求全部子需求交付。"
+    },
+    {
+      "id": "api-contract",
+      "command": "./node_modules/.bin/playwright test --project=api",
+      "timeoutMs": 600000,
+      "owner": "DC_P2_02_DATA_LAYER",
+      "register": {
+        "when": "02 交付前",
+        "status": "proposed"
+      },
+      "scriptPath": "tests/api/contract.spec.ts",
+      "preconditions": [
+        "门禁服务（scripts/gates/serve.mjs）与隔离数据库"
+      ],
+      "mappings": [
+        {
+          "feature": "DC_P2_02_DATA_LAYER",
+          "criteria": [
+            "F4",
+            "F5",
+            "T4",
+            "T5"
+          ]
+        }
+      ],
+      "note": "Playwright 的 request 客户端直接打真实服务，不起浏览器。"
     },
     {
       "id": "realtime-contract",
@@ -722,6 +794,14 @@
       "reason": "一条命令跑完全部门禁的耗时与输出可读性需要人在本机确认。",
       "evidenceMethod": "measurement",
       "evidence": "记录门禁总耗时与一次失败输出的定位示例"
+    },
+    {
+      "feature": "DC_P2_01_QUALITY_GATES",
+      "criterion": "T6",
+      "kind": "technical",
+      "reason": "CI 运行在 GitHub 上：PR 与 main 两种触发、一次失败上传报告，需要人核对运行记录；范围审查改为交付前在本机运行。",
+      "evidenceMethod": "inspection",
+      "evidence": "CI 运行链接（PR 运行、main 推送运行、上传报告的失败运行）与本机 doveloop review 的输出"
     },
     {
       "feature": "DC_P2_06_VISUALIZE_ENGINE",
