@@ -103,7 +103,7 @@
     },
     {
       "id": "T6",
-      "statement": "CI：.github/workflows/ci.yml 在 pull request 与 main 的 push 上运行，起 Postgres 服务、执行迁移与种子数据、构建并启动 Next 与 WebSocket，跑完全部门禁与 DoveLoop 范围审查，失败时上传 Playwright 报告；/.github 不再被 .gitignore 忽略，已失效的 deploy-sae.yml 已删除。",
+      "statement": "CI：.github/workflows/ci.yml 在 pull request 与 main 的 push 上运行，起 Postgres 服务、执行迁移与种子数据、构建并启动 Next 与 WebSocket，跑完全部门禁，失败时上传 Playwright 报告；/.github 不再被 .gitignore 忽略，已失效的 deploy-sae.yml 已删除。DoveLoop 范围审查交付前在本机运行：它的 CLI 没有公开发布，CI 无法安装。",
       "kind": "technical"
     },
     {

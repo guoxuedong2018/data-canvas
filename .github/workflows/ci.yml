@@ -1,6 +1,8 @@
 # Gates for every pull request and every push to main (DC_P2_01_QUALITY_GATES, T6).
 # Everything runs through npm run gates, the same entry point as on a laptop; see
-# docs/TESTING.md. This workflow only builds and checks: it never deploys.
+# docs/TESTING.md. This workflow only builds and checks: it never deploys. The DoveLoop
+# scope review runs locally before delivery: its CLI is not published, so CI cannot
+# install it (user decision 2026-09-27).
 name: ci
 
 on:
@@ -75,15 +77,6 @@ jobs:
         if: ${{ env.RECORD_BASELINES != 'true' }}
         run: npm run gates -- --ci
 
-      - name: DoveLoop scope review
-        if: ${{ !cancelled() && github.event_name != 'workflow_dispatch' && env.RECORD_BASELINES != 'true' }}
-        env:
-          DOVELOOP_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          DOVELOOP_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          DOVELOOP_FEATURES: ${{ vars.DOVELOOP_FEATURES }}
-          DOVELOOP_PR_METADATA: ${{ github.event.pull_request.body }}
-        run: npx --yes @doveloop/cli@0.4.1 review --ci --enforce
-
       - name: Record baselines
         if: ${{ env.RECORD_BASELINES == 'true' }}
         run: |
@@ -109,6 +102,5 @@ jobs:
             playwright-report/
             test-results/
             .gates/
-            .doveloop/context/last_failure.json
           if-no-files-found: ignore
           retention-days: 14
