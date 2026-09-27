@@ -90,7 +90,7 @@
 - **合同相对 2026-09-14 草稿的变化。** goal 缩短为两句；验收从 9 条变为 13 条：T3 改为基线加棘轮，T4 分成首屏与按需加载两层，T5 加入节流口径与按平台的视觉基线，CI 从 T5 拆为 T6，新增 T7 单元测试底座、T8 底座清理、T9 聚合审计；scope 去掉了两个并不存在的 index.ts，加入本包目录、`src/**`、`tsconfig.json`、`eslint.config.mjs`、`.git-blame-ignore-revs`、`deploy-sae.yml`、`docs/TESTING.md`，取消了对 `store.ts` 与 `collaborationManager.ts` 的排除（只允许机械格式化）。
 - **调研中发现的安全问题。** 根布局从 unpkg 加载不锁版本的第三方脚本，运行在存放登录令牌的来源里。它从项目初始就在，01 的第 1 步就删除它。如果想更早处理，可以单独提一个只删这一行的小改动。
 - **实现中补充的事实（2026-09-23）。**
-  - npm 不会为只作为 peer 被安装的包解析 optionalDependencies，vite 8 带的 rolldown 因此拿不到本机二进制，vitest 直接启动失败。把 `rolldown` 显式写入 devDependencies 后，15 个平台绑定全部进入 lockfile，CI 的 linux-x64 也能 `npm ci`。
+  - npm 不会为只作为 peer 被安装的包解析 optionalDependencies。vite 是 vitest 的 peer，所以 vite 整棵子树里的平台二进制都没有进 lockfile：先是 rolldown 拿不到本机绑定，vitest 启动失败，当时把 `rolldown` 显式写入 devDependencies 绕过。2026-09-26 第一次 CI 运行又报 lightningcss 的 11 个平台包缺失：CI 的 npm 11.19.0 比本机的 11.5.1 严格，`npm ci` 直接拒绝。根因是同一个，所以改为把 vitest 的 peer `vite`（^8.3.0）显式写入 devDependencies，并去掉 `rolldown`。lockfile 只多了 11 个 lightningcss 平台包，没有任何版本变化，rolldown 的 15 个绑定仍在；用 npm 11.19.0 运行 `npm ci --dry-run` 通过。lockfile 的改动此后都用 CI 同版本的 npm 做。
   - vitest 5 要求 `@types/node` 22 以上，而仓库钉在 20；因为不允许用 legacy-peer-deps，把 `@types/node` 升到 ^24，与实际运行的 Node v24.6.0 对齐。类型检查仍为 0 错误。
   - 一次从零重建 lockfile 的尝试会把 180 个包抬版本（Next 16.0.10 → 16.3.6、recharts 3.5.0 → 3.10.1 等），并引入 3 个 recharts 类型错误，也会让 00 的基线失效。已恢复到已提交的 lockfile 再叠加测试依赖，现在相对已提交的依赖树零漂移。以后只在有明确理由时才重建 lockfile。
   - 第二处可访问性缺口：登录对话框的邮箱与密码输入框没有可访问名称（`<label>` 没有 `htmlFor`），端到端用例只能用占位符定位。同样不为测试加 `data-testid`，留给负责该组件的子需求。
