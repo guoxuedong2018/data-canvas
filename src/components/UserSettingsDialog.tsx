@@ -1,21 +1,16 @@
 'use client';
 
-import { useState } from 'react';
-import { Eye, EyeOff, Lock, KeyRound, User as UserIcon, CheckCircle, Key } from 'lucide-react';
 import { ApiKeysPanel } from '@/components/ApiKeysPanel';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { userApi } from '@/lib/api';
-import { useAppStore } from '@/lib/store';
 import { collaborationManager } from '@/lib/collaborationManager';
+import { useAppStore } from '@/lib/store';
+import { CheckCircle, Eye, EyeOff, Key, KeyRound, Lock, User as UserIcon } from 'lucide-react';
+import { useState } from 'react';
 
 interface UserSettingsDialogProps {
   open: boolean;
@@ -175,7 +170,7 @@ export function UserSettingsDialog({ open, onOpenChange }: UserSettingsDialogPro
                 <Input
                   id="nick-name"
                   value={nickName}
-                  onChange={e => {
+                  onChange={(e) => {
                     setNickName(e.target.value);
                     setNameError('');
                     setNameSuccess(false);
@@ -220,7 +215,7 @@ export function UserSettingsDialog({ open, onOpenChange }: UserSettingsDialogPro
                       id="old-password"
                       type={showOldPassword ? 'text' : 'password'}
                       value={oldPassword}
-                      onChange={e => setOldPassword(e.target.value)}
+                      onChange={(e) => setOldPassword(e.target.value)}
                       placeholder="输入当前密码"
                       autoComplete="current-password"
                     />
@@ -242,7 +237,7 @@ export function UserSettingsDialog({ open, onOpenChange }: UserSettingsDialogPro
                       id="new-password"
                       type={showNewPassword ? 'text' : 'password'}
                       value={newPassword}
-                      onChange={e => setNewPassword(e.target.value)}
+                      onChange={(e) => setNewPassword(e.target.value)}
                       placeholder="至少 8 位"
                       autoComplete="new-password"
                     />
@@ -263,7 +258,7 @@ export function UserSettingsDialog({ open, onOpenChange }: UserSettingsDialogPro
                     id="confirm-password"
                     type={showNewPassword ? 'text' : 'password'}
                     value={confirmPassword}
-                    onChange={e => setConfirmPassword(e.target.value)}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="再次输入新密码"
                     autoComplete="new-password"
                   />

@@ -1,17 +1,17 @@
 /**
  * 成员选择编辑器
- * 
+ *
  * 适用于: assignee 类型
  * 使用 Portal 渲染到 body，避免父容器 overflow 裁剪
  */
 
-import { useRef, useEffect, useState, useCallback } from 'react';
-import { createPortal } from 'react-dom';
-import type { RenderEditCellProps } from 'react-data-grid';
-import type { DataRow, FieldDefinition, User } from '@/types';
-import { useAppStore } from '@/lib/store';
-import { useEditorBase } from './useEditorBase';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { useAppStore } from '@/lib/store';
+import type { DataRow, FieldDefinition, User } from '@/types';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { RenderEditCellProps } from 'react-data-grid';
+import { createPortal } from 'react-dom';
+import { useEditorBase } from './useEditorBase';
 
 interface AssigneeEditorProps extends RenderEditCellProps<DataRow> {
   field: FieldDefinition;
@@ -21,7 +21,7 @@ interface AssigneeEditorProps extends RenderEditCellProps<DataRow> {
 function getInitials(name: string): string {
   return name
     .split(' ')
-    .map(part => part[0])
+    .map((part) => part[0])
     .join('')
     .toUpperCase()
     .slice(0, 2);
@@ -29,20 +29,13 @@ function getInitials(name: string): string {
 
 // 根据名字生成一致的颜色
 function getAvatarColor(name: string): string {
-  const colors = [
-    'bg-blue-500',
-    'bg-green-500',
-    'bg-purple-500',
-    'bg-orange-500',
-    'bg-pink-500',
-    'bg-cyan-500',
-  ];
-  
+  const colors = ['bg-blue-500', 'bg-green-500', 'bg-purple-500', 'bg-orange-500', 'bg-pink-500', 'bg-cyan-500'];
+
   let hash = 0;
   for (let i = 0; i < name.length; i++) {
     hash = name.charCodeAt(i) + ((hash << 5) - hash);
   }
-  
+
   return colors[Math.abs(hash) % colors.length];
 }
 
@@ -53,30 +46,33 @@ export function AssigneeEditor({ row, column, onRowChange, onClose }: AssigneeEd
   const [searchTerm, setSearchTerm] = useState('');
   const [position, setPosition] = useState<{ top: number; left: number; width: number } | null>(null);
   const fieldId = column.key as string;
-  
+
   // 使用统一的编辑器基类
   const { getLatestRow, recordOptimisticUpdate } = useEditorBase({
     rowId: row.id,
     fieldId,
     row,
   });
-  
+
   // 从 store 获取项目成员
-  const currentProject = useAppStore(state => state.currentProject);
+  const currentProject = useAppStore((state) => state.currentProject);
   const members = currentProject?.members || [];
-  
+
   // 过滤成员
-  const filteredMembers = members.filter(member => {
+  const filteredMembers = members.filter((member) => {
     const name = member.userName || member.userEmail || '';
     return name.toLowerCase().includes(searchTerm.toLowerCase());
   });
-  
+
   const rawValue = row[column.key];
   // 简化：直接使用 name 字符串，兼容旧对象格式
-  const currentAssigneeName = typeof rawValue === 'object' && rawValue !== null
-    ? String((rawValue as Record<string, unknown>).name || (rawValue as Record<string, unknown>).userName || '')
-    : rawValue != null ? String(rawValue) : '';
-  
+  const currentAssigneeName =
+    typeof rawValue === 'object' && rawValue !== null
+      ? String((rawValue as Record<string, unknown>).name || (rawValue as Record<string, unknown>).userName || '')
+      : rawValue != null
+        ? String(rawValue)
+        : '';
+
   // 获取单元格位置
   useEffect(() => {
     if (placeholderRef.current) {
@@ -91,36 +87,39 @@ export function AssigneeEditor({ row, column, onRowChange, onClose }: AssigneeEd
       }
     }
   }, []);
-  
+
   useEffect(() => {
     if (position) {
       containerRef.current?.focus();
     }
   }, [position]);
-  
-  const handleSelect = (member: typeof members[0]) => {
+
+  const handleSelect = (member: (typeof members)[0]) => {
     const name = member.userName || member.userEmail || '';
     recordOptimisticUpdate(name);
-    onRowChange({
-      ...getLatestRow(),
-      [column.key]: name,
-    }, true);
+    onRowChange(
+      {
+        ...getLatestRow(),
+        [column.key]: name,
+      },
+      true,
+    );
   };
-  
+
   const handleClear = () => {
     recordOptimisticUpdate('');
     onRowChange({ ...getLatestRow(), [column.key]: '' }, true);
   };
-  
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
     switch (e.key) {
       case 'ArrowDown':
         e.preventDefault();
-        setFocusedIndex(prev => Math.min(prev + 1, filteredMembers.length - 1));
+        setFocusedIndex((prev) => Math.min(prev + 1, filteredMembers.length - 1));
         break;
       case 'ArrowUp':
         e.preventDefault();
-        setFocusedIndex(prev => Math.max(prev - 1, 0));
+        setFocusedIndex((prev) => Math.max(prev - 1, 0));
         break;
       case 'Enter':
         e.preventDefault();
@@ -133,13 +132,13 @@ export function AssigneeEditor({ row, column, onRowChange, onClose }: AssigneeEd
         break;
     }
   };
-  
+
   const dropdownContent = position && (
     <div
       ref={containerRef}
       tabIndex={0}
       className="bg-white border border-gray-200 rounded-md shadow-xl min-w-[220px] max-h-[300px] overflow-hidden flex flex-col"
-      style={{ 
+      style={{
         position: 'fixed',
         top: position.top,
         left: position.left,
@@ -165,7 +164,7 @@ export function AssigneeEditor({ row, column, onRowChange, onClose }: AssigneeEd
           onClick={(e) => e.stopPropagation()}
         />
       </div>
-      
+
       {/* 清除选择 */}
       {rawValue != null && rawValue !== '' && (
         <button
@@ -176,7 +175,7 @@ export function AssigneeEditor({ row, column, onRowChange, onClose }: AssigneeEd
           清除分配
         </button>
       )}
-      
+
       {/* 成员列表 */}
       <div className="overflow-auto flex-1">
         {filteredMembers.map((member, index) => {
@@ -185,7 +184,7 @@ export function AssigneeEditor({ row, column, onRowChange, onClose }: AssigneeEd
           const bgColor = getAvatarColor(name);
           const isSelected = name === currentAssigneeName;
           const isFocused = index === focusedIndex;
-          
+
           return (
             <button
               key={member.userId}
@@ -198,14 +197,10 @@ export function AssigneeEditor({ row, column, onRowChange, onClose }: AssigneeEd
             >
               <Avatar className="h-6 w-6">
                 {member.avatar && <AvatarImage src={member.avatar} />}
-                <AvatarFallback className={`${bgColor} text-white text-xs`}>
-                  {initials}
-                </AvatarFallback>
+                <AvatarFallback className={`${bgColor} text-white text-xs`}>{initials}</AvatarFallback>
               </Avatar>
               <span className="text-sm truncate">{name}</span>
-              {isSelected && (
-                <span className="ml-auto text-blue-500">{'✓'}</span>
-              )}
+              {isSelected && <span className="ml-auto text-blue-500">{'✓'}</span>}
             </button>
           );
         })}
@@ -217,7 +212,7 @@ export function AssigneeEditor({ row, column, onRowChange, onClose }: AssigneeEd
       </div>
     </div>
   );
-  
+
   return (
     <>
       <div ref={placeholderRef} className="w-full h-full" />

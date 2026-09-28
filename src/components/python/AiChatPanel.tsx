@@ -1,14 +1,14 @@
 'use client';
 
-import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
-import { Sparkles, Play, Check, Code2, Square, Copy, RotateCcw, Eraser, Info } from 'lucide-react';
+import { Check, Code2, Copy, Eraser, Info, Play, RotateCcw, Sparkles, Square } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import rehypeHighlight from 'rehype-highlight';
+import remarkGfm from 'remark-gfm';
 import 'highlight.js/styles/github.css';
 import { useAiChat } from '@/hooks/useAiChat';
-import type { AiScene, AiOutputContract, AiContextPayload } from '@/lib/ai/types';
 import { toSafeIdentifier, uniqueIdentifier } from '@/lib/ai/identifier';
+import type { AiContextPayload, AiOutputContract, AiScene } from '@/lib/ai/types';
 
 // ============= 工具函数 =============
 
@@ -114,13 +114,17 @@ export function AiMessageContent({
             <div key={i} className="border border-gray-200 rounded-md overflow-hidden">
               <button
                 onMouseDown={(e) => e.stopPropagation()}
-                onClick={(e) => { e.stopPropagation(); setThinkExpanded(p => ({ ...p, [i]: !isOpen })); }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setThinkExpanded((p) => ({ ...p, [i]: !isOpen }));
+                }}
                 className="w-full flex items-center gap-1.5 px-2.5 py-1.5 bg-gray-50 hover:bg-gray-100 text-left transition-colors"
               >
-                {isOpen
-                  ? <span className="w-3 h-3 text-gray-400 flex-shrink-0 text-[10px] leading-none">▼</span>
-                  : <span className="w-3 h-3 text-gray-400 flex-shrink-0 text-[10px] leading-none">▶</span>
-                }
+                {isOpen ? (
+                  <span className="w-3 h-3 text-gray-400 flex-shrink-0 text-[10px] leading-none">▼</span>
+                ) : (
+                  <span className="w-3 h-3 text-gray-400 flex-shrink-0 text-[10px] leading-none">▶</span>
+                )}
                 <span className="text-[10px] text-gray-400 font-medium">
                   {!seg.closed && isStreaming ? '思考中...' : '思考过程'}
                   {!seg.closed && isStreaming && (
@@ -138,8 +142,12 @@ export function AiMessageContent({
                       ul: ({ children: c }) => <ul className="list-disc pl-3 my-0.5 space-y-0.5">{c}</ul>,
                       ol: ({ children: c }) => <ol className="list-decimal pl-3 my-0.5 space-y-0.5">{c}</ol>,
                       strong: ({ children: c }) => <strong className="font-semibold text-gray-600">{c}</strong>,
-                      code: ({ children: c }) => <code className="bg-gray-200 text-gray-700 px-0.5 rounded font-mono text-[9px]">{c}</code>,
-                      pre: ({ children: c }) => <pre className="bg-gray-200 rounded p-1.5 overflow-x-auto text-[9px] font-mono my-1">{c}</pre>,
+                      code: ({ children: c }) => (
+                        <code className="bg-gray-200 text-gray-700 px-0.5 rounded font-mono text-[9px]">{c}</code>
+                      ),
+                      pre: ({ children: c }) => (
+                        <pre className="bg-gray-200 rounded p-1.5 overflow-x-auto text-[9px] font-mono my-1">{c}</pre>
+                      ),
                     }}
                   >
                     {seg.content}
@@ -162,14 +170,23 @@ export function AiMessageContent({
                 const codeText = extractNodeText(children).trim();
                 return (
                   <div className="relative my-1.5 group">
-                    <pre className="bg-[#f6f8fa] border border-gray-200 rounded-md p-2.5 overflow-x-auto text-[10px] font-mono" {...preProps}>{children}</pre>
+                    <pre
+                      className="bg-[#f6f8fa] border border-gray-200 rounded-md p-2.5 overflow-x-auto text-[10px] font-mono"
+                      {...preProps}
+                    >
+                      {children}
+                    </pre>
                     {onInsertCode && codeText && (
                       <button
                         onMouseDown={(e) => e.stopPropagation()}
-                        onClick={(e) => { e.stopPropagation(); onInsertCode(codeText); }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onInsertCode(codeText);
+                        }}
                         className="absolute top-1.5 right-1.5 opacity-0 group-hover:opacity-100 transition-opacity text-[9px] bg-green-600 hover:bg-green-700 text-white px-1.5 py-0.5 rounded flex items-center gap-0.5"
                       >
-                        <Check className="w-2.5 h-2.5" />填入编辑器
+                        <Check className="w-2.5 h-2.5" />
+                        填入编辑器
                       </button>
                     )}
                   </div>
@@ -177,9 +194,15 @@ export function AiMessageContent({
               },
               code: ({ className, children, ...props }) => {
                 const isBlock = className?.startsWith('language-');
-                return isBlock
-                  ? <code className={className} {...props}>{children}</code>
-                  : <code className="bg-gray-100 text-purple-700 px-1 py-0.5 rounded text-[10px] font-mono" {...props}>{children}</code>;
+                return isBlock ? (
+                  <code className={className} {...props}>
+                    {children}
+                  </code>
+                ) : (
+                  <code className="bg-gray-100 text-purple-700 px-1 py-0.5 rounded text-[10px] font-mono" {...props}>
+                    {children}
+                  </code>
+                );
               },
               h1: ({ children }) => <p className="font-bold text-[12px] my-1">{children}</p>,
               h2: ({ children }) => <p className="font-semibold text-[11px] my-1">{children}</p>,
@@ -207,10 +230,13 @@ function CopyButton({ content }: { content: string }) {
   const [copied, setCopied] = useState(false);
   const handleCopy = (e: React.MouseEvent) => {
     e.stopPropagation();
-    navigator.clipboard?.writeText(content).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    }).catch(() => {});
+    navigator.clipboard
+      ?.writeText(content)
+      .then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      })
+      .catch(() => {});
   };
   return (
     <button
@@ -282,9 +308,9 @@ export function AiChatPanel({
     // 关联上下文开启时才向模型传代码和变量；关闭时两者均清空，供 0-1 写脚本使用
     const inputVarsWithType = c.includeCode
       ? c.inputVars
-          .filter(v => v.name)
-          .map(v => {
-            const f = c.mentionableFields.find(x => x.id === v.fieldId);
+          .filter((v) => v.name)
+          .map((v) => {
+            const f = c.mentionableFields.find((x) => x.id === v.fieldId);
             return {
               name: v.name,
               fieldId: v.fieldId,
@@ -304,7 +330,9 @@ export function AiChatPanel({
     };
   }, []);
 
-  const { messages, setMessages, input, setInput, isLoading, sendMessage, stopGeneration, retryLast } = useAiChat({ buildContext });
+  const { messages, setMessages, input, setInput, isLoading, sendMessage, stopGeneration, retryLast } = useAiChat({
+    buildContext,
+  });
 
   // 头部信息是否展开
   const [headerExpanded, setHeaderExpanded] = useState(false);
@@ -313,7 +341,7 @@ export function AiChatPanel({
   const [, setNowTick] = useState(0);
   useEffect(() => {
     if (!isLoading) return;
-    const t = setInterval(() => setNowTick(n => n + 1), 1000);
+    const t = setInterval(() => setNowTick((n) => n + 1), 1000);
     return () => clearInterval(t);
   }, [isLoading]);
 
@@ -331,11 +359,11 @@ export function AiChatPanel({
   const mentionResults = useMemo(() => {
     if (!mentionActive) return [];
     const q = mentionQuery.toLowerCase();
-    return mentionableFields.filter(f => f.name.toLowerCase().includes(q));
+    return mentionableFields.filter((f) => f.name.toLowerCase().includes(q));
   }, [mentionActive, mentionQuery, mentionableFields]);
 
   // 已映射字段名集合，用于 chip 渲染
-  const fieldNameSet = useMemo(() => new Set(mentionableFields.map(f => f.name)), [mentionableFields]);
+  const fieldNameSet = useMemo(() => new Set(mentionableFields.map((f) => f.name)), [mentionableFields]);
 
   // 消息追加时自动滚到底部
   useEffect(() => {
@@ -345,9 +373,7 @@ export function AiChatPanel({
   // mention 下拉键盘选中项滚入可视区
   useEffect(() => {
     if (!mentionActive || !mentionListRef.current) return;
-    const node = mentionListRef.current.querySelector<HTMLElement>(
-      `[data-mention-idx="${mentionSelectedIdx}"]`,
-    );
+    const node = mentionListRef.current.querySelector<HTMLElement>(`[data-mention-idx="${mentionSelectedIdx}"]`);
     node?.scrollIntoView({ block: 'nearest' });
   }, [mentionActive, mentionSelectedIdx]);
 
@@ -403,13 +429,13 @@ export function AiChatPanel({
     //      转为拼音安全标识符发给 AI，让 AI 知道这是字段引用，
     //      并据此提示用户补充 input.get() 声明
     const merged = [...inputVars];
-    const usedNames = new Set(merged.map(v => v.name));
+    const usedNames = new Set(merged.map((v) => v.name));
 
     const promptText = input.replace(/\{\{([^{}]+)\}\}/g, (_full, name: string) => {
-      const field = mentionableFields.find(f => f.name === name);
+      const field = mentionableFields.find((f) => f.name === name);
       if (!field) return name; // 未知字段：原样输出字段名（去掉花括号）
 
-      let binding = merged.find(v => v.fieldId === field.id);
+      let binding = merged.find((v) => v.fieldId === field.id);
       if (!binding && onInputVarsChange) {
         const base = toSafeIdentifier(field.name);
         const varName = uniqueIdentifier(base, usedNames);
@@ -418,7 +444,7 @@ export function AiChatPanel({
         merged.push(binding);
       }
       if (!binding) {
-        binding = merged.find(v => v.name === field.name);
+        binding = merged.find((v) => v.name === field.name);
       }
       return binding ? binding.name : toSafeIdentifier(field.name);
     });
@@ -438,15 +464,20 @@ export function AiChatPanel({
           <Sparkles className="w-3.5 h-3.5 text-purple-600 shrink-0" />
           <span className="text-xs font-semibold text-purple-700 shrink-0">AI 编程助手</span>
           <span className="text-[10px] text-gray-400 shrink-0">·</span>
-          <span className="text-[10px] text-gray-500 truncate flex-1" title={subjectName}>{subjectName}</span>
-          {inputVars.filter(v => v.name).length > 0 && (
+          <span className="text-[10px] text-gray-500 truncate flex-1" title={subjectName}>
+            {subjectName}
+          </span>
+          {inputVars.filter((v) => v.name).length > 0 && (
             <span className="text-[10px] text-purple-500 shrink-0 px-1.5 py-0.5 bg-purple-50 rounded-full border border-purple-200">
-              {inputVars.filter(v => v.name).length} 变量
+              {inputVars.filter((v) => v.name).length} 变量
             </span>
           )}
           <button
             onMouseDown={(e) => e.stopPropagation()}
-            onClick={(e) => { e.stopPropagation(); setHeaderExpanded(v => !v); }}
+            onClick={(e) => {
+              e.stopPropagation();
+              setHeaderExpanded((v) => !v);
+            }}
             className="text-gray-400 hover:text-purple-600 shrink-0"
             title={headerExpanded ? '收起详情' : '展开详情'}
           >
@@ -455,7 +486,10 @@ export function AiChatPanel({
           {messages.length > 0 && (
             <button
               onMouseDown={(e) => e.stopPropagation()}
-              onClick={(e) => { e.stopPropagation(); setMessages([]); }}
+              onClick={(e) => {
+                e.stopPropagation();
+                setMessages([]);
+              }}
               className="text-gray-400 hover:text-gray-600 shrink-0"
               title="清空对话"
             >
@@ -465,12 +499,31 @@ export function AiChatPanel({
         </div>
         {headerExpanded && (
           <div className="pl-3 pr-10 pb-2 text-[10px] text-gray-500 leading-relaxed space-y-0.5">
-            <div><span className="text-gray-400">场景：</span>{scene === 'workflow' ? '工作流脚本' : '字段计算'}</div>
-            {subjectDescription && <div><span className="text-gray-400">详情：</span>{subjectDescription}</div>}
-            {inputVars.filter(v => v.name).length > 0 && (
-              <div><span className="text-gray-400">变量：</span>{inputVars.filter(v => v.name).map(v => v.name).join('、')}</div>
+            <div>
+              <span className="text-gray-400">场景：</span>
+              {scene === 'workflow' ? '工作流脚本' : '字段计算'}
+            </div>
+            {subjectDescription && (
+              <div>
+                <span className="text-gray-400">详情：</span>
+                {subjectDescription}
+              </div>
             )}
-            <div className="text-gray-400 pt-1">输入 <code className="bg-purple-50 text-purple-600 px-1 rounded">#</code> 引用字段（插入为 <code className="bg-purple-50 text-purple-600 px-1 rounded">{'{{字段名}}'}</code>），<code className="bg-gray-100 px-1 rounded">Enter</code> 发送，<code className="bg-gray-100 px-1 rounded">Shift+Enter</code> 换行</div>
+            {inputVars.filter((v) => v.name).length > 0 && (
+              <div>
+                <span className="text-gray-400">变量：</span>
+                {inputVars
+                  .filter((v) => v.name)
+                  .map((v) => v.name)
+                  .join('、')}
+              </div>
+            )}
+            <div className="text-gray-400 pt-1">
+              输入 <code className="bg-purple-50 text-purple-600 px-1 rounded">#</code> 引用字段（插入为{' '}
+              <code className="bg-purple-50 text-purple-600 px-1 rounded">{'{{字段名}}'}</code>），
+              <code className="bg-gray-100 px-1 rounded">Enter</code> 发送，
+              <code className="bg-gray-100 px-1 rounded">Shift+Enter</code> 换行
+            </div>
           </div>
         )}
       </div>
@@ -481,7 +534,9 @@ export function AiChatPanel({
           <div className="text-[11px] text-gray-400 text-center mt-4 leading-relaxed">
             <div className="text-2xl mb-2">🤖</div>
             <div>描述你的处理逻辑，例如：</div>
-            <div className="mt-1 text-gray-500">"合并 {'{{A模型}}'} 和 {'{{B模型}}'} 两个下拉多选字段的标签值，去掉重复的"</div>
+            <div className="mt-1 text-gray-500">
+              "合并 {'{{A模型}}'} 和 {'{{B模型}}'} 两个下拉多选字段的标签值，去掉重复的"
+            </div>
           </div>
         )}
         {messages.map((msg, i) => {
@@ -503,12 +558,25 @@ export function AiChatPanel({
                   {msg.loading && msg.content === '' ? (
                     <div className="flex items-center gap-2 text-[11px] text-gray-500 py-1">
                       <div className="flex items-center gap-1">
-                        <div className="w-1.5 h-1.5 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                        <div className="w-1.5 h-1.5 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                        <div className="w-1.5 h-1.5 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                        <div
+                          className="w-1.5 h-1.5 bg-purple-400 rounded-full animate-bounce"
+                          style={{ animationDelay: '0ms' }}
+                        />
+                        <div
+                          className="w-1.5 h-1.5 bg-purple-400 rounded-full animate-bounce"
+                          style={{ animationDelay: '150ms' }}
+                        />
+                        <div
+                          className="w-1.5 h-1.5 bg-purple-400 rounded-full animate-bounce"
+                          style={{ animationDelay: '300ms' }}
+                        />
                       </div>
                       <span className="text-gray-400">
-                        {elapsed < 5 ? '连接中…' : elapsed < 30 ? `思考中… ${elapsedLabel}` : `深度思考中… ${elapsedLabel}（复杂问题可能耗时较长）`}
+                        {elapsed < 5
+                          ? '连接中…'
+                          : elapsed < 30
+                            ? `思考中… ${elapsedLabel}`
+                            : `深度思考中… ${elapsedLabel}（复杂问题可能耗时较长）`}
                       </span>
                     </div>
                   ) : (
@@ -523,18 +591,20 @@ export function AiChatPanel({
                             </span>
                           )}
                           {/* 复制 */}
-                          {!msg.errored && msg.content && (
-                            <CopyButton content={msg.content} />
-                          )}
+                          {!msg.errored && msg.content && <CopyButton content={msg.content} />}
                           {/* 重试 / 重新生成 — 仅最后一条 assistant */}
                           {isLastAssistant && msg.prompt && !isLoading && (msg.errored || msg.aborted) && (
                             <button
                               onMouseDown={(e) => e.stopPropagation()}
-                              onClick={(e) => { e.stopPropagation(); retryLast(); }}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                retryLast();
+                              }}
                               className="flex items-center gap-0.5 text-purple-500 hover:text-purple-700 font-medium transition-colors"
                               title="使用相同 prompt 重新生成"
                             >
-                              <RotateCcw className="w-2.5 h-2.5" />重试
+                              <RotateCcw className="w-2.5 h-2.5" />
+                              重试
                             </button>
                           )}
                         </div>
@@ -559,26 +629,24 @@ export function AiChatPanel({
               <span>↑↓ 选择 / Enter 确认</span>
             </div>
             <div className="max-h-[240px] overflow-y-auto" ref={mentionListRef}>
-            {mentionResults.map((field, idx) => (
-              <div
-                key={field.id}
-                data-mention-idx={idx}
-                className={`px-3 py-1.5 text-[11px] cursor-pointer flex items-center gap-2 ${
-                  idx === mentionSelectedIdx
-                    ? 'bg-purple-50 text-purple-700'
-                    : 'text-gray-700 hover:bg-gray-50'
-                }`}
-                // onMouseDown 阻止 blur，保持焦点在 textarea
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => selectMention(field)}
-              >
-                <span className="font-medium">{field.name}</span>
-                <span className="text-[10px] text-gray-400">{field.type}</span>
-                {inputVars.find(v => v.fieldId === field.id) && (
-                  <span className="ml-auto text-[10px] text-purple-500">已映射</span>
-                )}
-              </div>
-            ))}
+              {mentionResults.map((field, idx) => (
+                <div
+                  key={field.id}
+                  data-mention-idx={idx}
+                  className={`px-3 py-1.5 text-[11px] cursor-pointer flex items-center gap-2 ${
+                    idx === mentionSelectedIdx ? 'bg-purple-50 text-purple-700' : 'text-gray-700 hover:bg-gray-50'
+                  }`}
+                  // onMouseDown 阻止 blur，保持焦点在 textarea
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => selectMention(field)}
+                >
+                  <span className="font-medium">{field.name}</span>
+                  <span className="text-[10px] text-gray-400">{field.type}</span>
+                  {inputVars.find((v) => v.fieldId === field.id) && (
+                    <span className="ml-auto text-[10px] text-purple-500">已映射</span>
+                  )}
+                </div>
+              ))}
             </div>
           </div>
         )}
@@ -587,7 +655,10 @@ export function AiChatPanel({
         <div className="flex items-center gap-1 px-0.5 pb-1">
           <button
             onMouseDown={(e) => e.stopPropagation()}
-            onClick={(e) => { e.stopPropagation(); setIncludeCode(v => !v); }}
+            onClick={(e) => {
+              e.stopPropagation();
+              setIncludeCode((v) => !v);
+            }}
             className={`flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded-full transition-colors ${
               includeCode
                 ? 'bg-purple-50 text-purple-600 border border-purple-200 hover:bg-purple-100'
@@ -635,12 +706,12 @@ export function AiChatPanel({
                 if (mentionActive && mentionResults.length > 0) {
                   if (e.key === 'ArrowDown') {
                     e.preventDefault();
-                    setMentionSelectedIdx(prev => (prev + 1) % mentionResults.length);
+                    setMentionSelectedIdx((prev) => (prev + 1) % mentionResults.length);
                     return;
                   }
                   if (e.key === 'ArrowUp') {
                     e.preventDefault();
-                    setMentionSelectedIdx(prev => (prev - 1 + mentionResults.length) % mentionResults.length);
+                    setMentionSelectedIdx((prev) => (prev - 1 + mentionResults.length) % mentionResults.length);
                     return;
                   }
                   if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') {
@@ -673,12 +744,13 @@ export function AiChatPanel({
           </div>
           <button
             onMouseDown={(e) => e.stopPropagation()}
-            onClick={(e) => { e.stopPropagation(); isLoading ? stopGeneration() : handleSend(); }}
+            onClick={(e) => {
+              e.stopPropagation();
+              isLoading ? stopGeneration() : handleSend();
+            }}
             disabled={!isLoading && !input.trim()}
             className={`w-8 flex-shrink-0 flex items-center justify-center text-white rounded-md transition-colors ${
-              isLoading
-                ? 'bg-red-500 hover:bg-red-600'
-                : 'bg-purple-600 hover:bg-purple-700 disabled:bg-gray-300'
+              isLoading ? 'bg-red-500 hover:bg-red-600' : 'bg-purple-600 hover:bg-purple-700 disabled:bg-gray-300'
             }`}
           >
             {isLoading ? <Square className="w-3 h-3 fill-current" /> : <Play className="w-3.5 h-3.5" />}

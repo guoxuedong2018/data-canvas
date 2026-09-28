@@ -1,12 +1,12 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { detectFileCategory, type FileCategory } from '@/lib/fileTypes';
-import { ImagePreview } from './ImagePreview';
-import { VideoPreview } from './VideoPreview';
+import { type FileCategory, detectFileCategory } from '@/lib/fileTypes';
+import { useMemo, useState } from 'react';
 import { AudioPreview } from './AudioPreview';
-import { PDFPreview } from './PDFPreview';
 import { FileIconPreview } from './FileIconPreview';
+import { ImagePreview } from './ImagePreview';
+import { PDFPreview } from './PDFPreview';
+import { VideoPreview } from './VideoPreview';
 
 export interface FilePreviewProps {
   /** 文件 URL（远程或 blob） */
@@ -66,7 +66,9 @@ export function FilePreview({
     case 'video':
       return <VideoPreview url={url} className={className} showControls={showControls} onError={handleError} />;
     case 'audio':
-      return <AudioPreview url={url} name={name} className={className} showControls={showControls} onError={handleError} />;
+      return (
+        <AudioPreview url={url} name={name} className={className} showControls={showControls} onError={handleError} />
+      );
     case 'pdf':
       return <PDFPreview url={url} className={className} onError={handleError} />;
     default:

@@ -1,11 +1,11 @@
 'use client';
 
-import { useState } from 'react';
-import { Hash, Edit2, Check, X } from 'lucide-react';
-import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
+import { Check, Edit2, Hash, X } from 'lucide-react';
+import { useState } from 'react';
 
 interface NumberWidgetProps {
   fieldName: string;
@@ -17,7 +17,7 @@ interface NumberWidgetProps {
 // 验证是否为有效的数字输入（包括中间输入状态）
 const isValidNumberInput = (value: string): boolean => {
   if (value === '' || value === '-' || value === '.' || value === '-.') return true;
-  return /^-?\d*\.?\d*$/.test(value) && !isNaN(parseFloat(value));
+  return /^-?\d*\.?\d*$/.test(value) && !isNaN(Number.parseFloat(value));
 };
 
 export function NumberWidget({ fieldName, value, onChange, disabled = false }: NumberWidgetProps) {
@@ -38,7 +38,7 @@ export function NumberWidget({ fieldName, value, onChange, disabled = false }: N
       setHasError(true);
       return;
     }
-    const num = parseFloat(editValue);
+    const num = Number.parseFloat(editValue);
     if (!isNaN(num) || editValue === '') {
       onChange(editValue === '' ? '' : String(num));
     }
@@ -61,7 +61,7 @@ export function NumberWidget({ fieldName, value, onChange, disabled = false }: N
   };
 
   // 格式化数字显示
-  const displayValue = value ? parseFloat(value).toLocaleString() : '—';
+  const displayValue = value ? Number.parseFloat(value).toLocaleString() : '—';
 
   return (
     <Card className="h-full flex flex-col overflow-hidden">
@@ -72,13 +72,7 @@ export function NumberWidget({ fieldName, value, onChange, disabled = false }: N
             {fieldName}
           </CardTitle>
           {!isEditing ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleStartEdit}
-              className="h-6 w-6 p-0"
-              disabled={disabled}
-            >
+            <Button variant="ghost" size="sm" onClick={handleStartEdit} className="h-6 w-6 p-0" disabled={disabled}>
               <Edit2 className="w-3 h-3" />
             </Button>
           ) : (
@@ -117,20 +111,16 @@ export function NumberWidget({ fieldName, value, onChange, disabled = false }: N
               }}
               onKeyDown={handleKeyDown}
               className={cn(
-                "text-2xl font-semibold text-center",
-                hasError && "border-red-500 focus-visible:ring-red-500"
+                'text-2xl font-semibold text-center',
+                hasError && 'border-red-500 focus-visible:ring-red-500',
               )}
               autoFocus
             />
-            {hasError && (
-              <p className="text-xs text-red-500 text-center">请输入有效数字</p>
-            )}
+            {hasError && <p className="text-xs text-red-500 text-center">请输入有效数字</p>}
           </div>
         ) : (
           <div className="w-full text-center">
-            <span className="text-3xl font-bold text-gray-800">
-              {displayValue}
-            </span>
+            <span className="text-3xl font-bold text-gray-800">{displayValue}</span>
           </div>
         )}
       </CardContent>

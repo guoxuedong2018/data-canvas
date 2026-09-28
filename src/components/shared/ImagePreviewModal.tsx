@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
-import { X, RotateCw, RotateCcw, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, RotateCcw, RotateCw, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 interface ImagePreviewModalProps {
   images: string[];
@@ -16,12 +16,7 @@ interface ImagePreviewModalProps {
  * 图片预览模态框 - 支持放大、旋转、左右切换
  * 共享组件，供 ImageWidget 和 ImageGalleryWidget 使用
  */
-export function ImagePreviewModal({ 
-  images, 
-  currentIndex, 
-  onClose, 
-  onNavigate 
-}: ImagePreviewModalProps) {
+export function ImagePreviewModal({ images, currentIndex, onClose, onNavigate }: ImagePreviewModalProps) {
   const [rotation, setRotation] = useState(0);
 
   // 重置旋转当图片切换时
@@ -35,19 +30,16 @@ export function ImagePreviewModal({
       if (e.key === 'Escape') onClose();
       if (e.key === 'ArrowLeft') onNavigate((currentIndex - 1 + images.length) % images.length);
       if (e.key === 'ArrowRight') onNavigate((currentIndex + 1) % images.length);
-      if (e.key === 'r' || e.key === 'R') setRotation(r => r + 90);
+      if (e.key === 'r' || e.key === 'R') setRotation((r) => r + 90);
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [currentIndex, images.length, onClose, onNavigate]);
 
   return createPortal(
-    <div 
-      className="fixed inset-0 z-[9999] bg-black/90 flex items-center justify-center"
-      onClick={onClose}
-    >
+    <div className="fixed inset-0 z-[9999] bg-black/90 flex items-center justify-center" onClick={onClose}>
       {/* 图片容器 */}
-      <div 
+      <div
         className="relative flex items-center justify-center"
         style={{ width: '90vw', height: '90vh' }}
         onClick={(e) => e.stopPropagation()}
@@ -66,7 +58,10 @@ export function ImagePreviewModal({
           variant="secondary"
           size="icon"
           className="h-10 w-10 rounded-full bg-white/20 hover:bg-white/30 text-white"
-          onClick={(e) => { e.stopPropagation(); setRotation(r => r - 90); }}
+          onClick={(e) => {
+            e.stopPropagation();
+            setRotation((r) => r - 90);
+          }}
           title="逆时针旋转 (R)"
         >
           <RotateCcw className="h-5 w-5" />
@@ -75,7 +70,10 @@ export function ImagePreviewModal({
           variant="secondary"
           size="icon"
           className="h-10 w-10 rounded-full bg-white/20 hover:bg-white/30 text-white"
-          onClick={(e) => { e.stopPropagation(); setRotation(r => r + 90); }}
+          onClick={(e) => {
+            e.stopPropagation();
+            setRotation((r) => r + 90);
+          }}
           title="顺时针旋转 (R)"
         >
           <RotateCw className="h-5 w-5" />
@@ -98,7 +96,10 @@ export function ImagePreviewModal({
             variant="secondary"
             size="icon"
             className="absolute left-4 top-1/2 -translate-y-1/2 h-12 w-12 rounded-full bg-white/20 hover:bg-white/30 text-white"
-            onClick={(e) => { e.stopPropagation(); onNavigate((currentIndex - 1 + images.length) % images.length); }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onNavigate((currentIndex - 1 + images.length) % images.length);
+            }}
           >
             <ChevronLeft className="h-6 w-6" />
           </Button>
@@ -106,7 +107,10 @@ export function ImagePreviewModal({
             variant="secondary"
             size="icon"
             className="absolute right-4 top-1/2 -translate-y-1/2 h-12 w-12 rounded-full bg-white/20 hover:bg-white/30 text-white"
-            onClick={(e) => { e.stopPropagation(); onNavigate((currentIndex + 1) % images.length); }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onNavigate((currentIndex + 1) % images.length);
+            }}
           >
             <ChevronRight className="h-6 w-6" />
           </Button>
@@ -118,13 +122,9 @@ export function ImagePreviewModal({
         <span className="text-white text-sm font-medium">
           {currentIndex + 1} / {images.length}
         </span>
-        {rotation !== 0 && (
-          <span className="text-white/70 text-xs">
-            旋转 {rotation % 360}°
-          </span>
-        )}
+        {rotation !== 0 && <span className="text-white/70 text-xs">旋转 {rotation % 360}°</span>}
       </div>
     </div>,
-    document.body
+    document.body,
   );
 }

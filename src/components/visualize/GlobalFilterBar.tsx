@@ -7,18 +7,14 @@
 
 'use client';
 
-import { useState } from 'react';
-import { Filter, ChevronDown, Plus, X } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
 import { FilterConditionList, createNewFilter } from '@/components/FilterConditionList';
-import type { FieldDefinition, DataRow, ProjectMember } from '@/types';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import type { DataRow, FieldDefinition, ProjectMember } from '@/types';
 import type { WidgetFilter } from '@/types/visualize';
+import { ChevronDown, Filter, Plus, X } from 'lucide-react';
+import { useState } from 'react';
 
 interface GlobalFilterBarProps {
   filters: WidgetFilter[];
@@ -28,13 +24,7 @@ interface GlobalFilterBarProps {
   members?: ProjectMember[];
 }
 
-export function GlobalFilterBar({
-  filters,
-  onFiltersChange,
-  fields,
-  rows,
-  members,
-}: GlobalFilterBarProps) {
+export function GlobalFilterBar({ filters, onFiltersChange, fields, rows, members }: GlobalFilterBarProps) {
   const [open, setOpen] = useState(false);
 
   const hasFilters = filters.length > 0;
@@ -49,7 +39,7 @@ export function GlobalFilterBar({
   };
 
   const getFieldName = (fieldId: string) => {
-    return fields.find(f => f.id === fieldId)?.name || fieldId;
+    return fields.find((f) => f.id === fieldId)?.name || fieldId;
   };
 
   return (
@@ -83,12 +73,7 @@ export function GlobalFilterBar({
                   清空
                 </Button>
               )}
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-7 px-2 text-xs"
-                onClick={handleAddFilter}
-              >
+              <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={handleAddFilter}>
                 <Plus className="w-3 h-3 mr-1" />
                 添加条件
               </Button>
@@ -106,9 +91,7 @@ export function GlobalFilterBar({
                 showEmptyState={false}
               />
             ) : (
-              <p className="text-xs text-gray-500 text-center py-4">
-                暂无全局筛选条件，点击「添加条件」开始筛选
-              </p>
+              <p className="text-xs text-gray-500 text-center py-4">暂无全局筛选条件，点击「添加条件」开始筛选</p>
             )}
           </div>
         </PopoverContent>

@@ -3,21 +3,21 @@
 // 用法：注入到 QianjiPythonEditor mergedExtensions（fullscreen / workflow 模式）
 
 import {
-  search,
-  searchKeymap,
   SearchQuery,
-  setSearchQuery,
-  getSearchQuery,
+  closeSearchPanel,
   findNext,
   findPrevious,
-  replaceNext,
+  getSearchQuery,
   replaceAll,
+  replaceNext,
+  search,
+  searchKeymap,
   selectMatches,
-  closeSearchPanel,
+  setSearchQuery,
 } from '@codemirror/search';
-import { keymap, EditorView } from '@codemirror/view';
-import type { Panel } from '@codemirror/view';
 import type { Extension } from '@codemirror/state';
+import { EditorView, keymap } from '@codemirror/view';
+import type { Panel } from '@codemirror/view';
 
 // ─────────────────────────────────────────────────
 // 面板样式（baseTheme 注入，light/dark 自动切换）
@@ -30,8 +30,7 @@ const searchPanelTheme = EditorView.baseTheme({
     padding: '8px 10px 8px 10px',
     boxSizing: 'border-box',
     position: 'relative',
-    fontFamily:
-      'ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+    fontFamily: 'ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
     fontSize: '12px',
     lineHeight: '1',
   },
@@ -200,11 +199,7 @@ function btn(text: string, title: string, primary = false): HTMLButtonElement {
   return b;
 }
 
-function checkbox(
-  name: string,
-  label: string,
-  title: string,
-): { root: HTMLLabelElement; input: HTMLInputElement } {
+function checkbox(name: string, label: string, title: string): { root: HTMLLabelElement; input: HTMLInputElement } {
   const root = document.createElement('label');
   root.className = 'qs-label';
   root.title = title;
@@ -300,25 +295,49 @@ function buildSearchPanel(view: EditorView): Panel {
   // ─── 事件绑定 ───
   findInput.addEventListener('input', commit);
   findInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { e.preventDefault(); (e.shiftKey ? findPrevious : findNext)(view); }
-    if (e.key === 'Escape') { e.preventDefault(); closeSearchPanel(view); view.focus(); }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      (e.shiftKey ? findPrevious : findNext)(view);
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeSearchPanel(view);
+      view.focus();
+    }
   });
 
   replaceInput.addEventListener('input', commit);
   replaceInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { e.preventDefault(); closeSearchPanel(view); view.focus(); }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeSearchPanel(view);
+      view.focus();
+    }
   });
 
   caseCheck.addEventListener('change', commit);
   reCheck.addEventListener('change', commit);
   wordCheck.addEventListener('change', commit);
 
-  nextBtn.addEventListener('click', () => { findNext(view); });
-  prevBtn.addEventListener('click', () => { findPrevious(view); });
-  allBtn.addEventListener('click', () => { selectMatches(view); });
-  replaceBtn.addEventListener('click', () => { replaceNext(view); });
-  replaceAllBtn.addEventListener('click', () => { replaceAll(view); });
-  closeBtn.addEventListener('click', () => { closeSearchPanel(view); view.focus(); });
+  nextBtn.addEventListener('click', () => {
+    findNext(view);
+  });
+  prevBtn.addEventListener('click', () => {
+    findPrevious(view);
+  });
+  allBtn.addEventListener('click', () => {
+    selectMatches(view);
+  });
+  replaceBtn.addEventListener('click', () => {
+    replaceNext(view);
+  });
+  replaceAllBtn.addEventListener('click', () => {
+    replaceAll(view);
+  });
+  closeBtn.addEventListener('click', () => {
+    closeSearchPanel(view);
+    view.focus();
+  });
 
   return {
     dom: wrap,
@@ -326,10 +345,7 @@ function buildSearchPanel(view: EditorView): Panel {
     mount() {
       syncFromState();
       // 自动选中当前选区文本填入查找框
-      const sel = view.state.sliceDoc(
-        view.state.selection.main.from,
-        view.state.selection.main.to,
-      );
+      const sel = view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to);
       if (sel && !sel.includes('\n')) {
         findInput.value = sel;
         commit();
@@ -350,9 +366,5 @@ function buildSearchPanel(view: EditorView): Panel {
 // 导出：替换 basicSetup 中 searchKeymap:true 的功能
 // ─────────────────────────────────────────────────
 export function qianjiSearchExtension(): Extension {
-  return [
-    searchPanelTheme,
-    search({ createPanel: buildSearchPanel }),
-    keymap.of(searchKeymap),
-  ];
+  return [searchPanelTheme, search({ createPanel: buildSearchPanel }), keymap.of(searchKeymap)];
 }

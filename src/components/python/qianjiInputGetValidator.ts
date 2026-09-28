@@ -3,9 +3,9 @@
 // 无效引用标淡橙色下划线（hover 提示"未定义的输入变量"）。
 // 设计文档：docs/features/CODE_EDITOR_UPGRADE_DESIGN.md §Phase 2.3
 
-import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate } from '@codemirror/view';
 import { RangeSetBuilder } from '@codemirror/state';
 import type { Extension } from '@codemirror/state';
+import { Decoration, type DecorationSet, EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 import type { CompletionItem } from './useQianjiPythonExtensions';
 
 const INPUT_GET_RE = /input\.get\s*\(\s*(["'])([\w]+)\1/g;
@@ -39,7 +39,7 @@ function buildDecorations(view: EditorView, validNames: Set<string>): Decoration
  * @param items 已声明的输入变量（label = 变量名）
  */
 export function createInputGetValidator(items: CompletionItem[]): Extension {
-  const validNames = new Set(items.map(i => i.label).filter(Boolean));
+  const validNames = new Set(items.map((i) => i.label).filter(Boolean));
 
   return [
     ViewPlugin.fromClass(
@@ -54,7 +54,7 @@ export function createInputGetValidator(items: CompletionItem[]): Extension {
           }
         }
       },
-      { decorations: v => v.decorations },
+      { decorations: (v) => v.decorations },
     ),
     EditorView.baseTheme({
       '.cm-qianji-invalid-input-var': {

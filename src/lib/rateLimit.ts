@@ -3,15 +3,15 @@
  * 使用 rate-limiter-flexible 实现，防止暴力攻击和滥用
  */
 
-import { RateLimiterMemory, RateLimiterRes } from 'rate-limiter-flexible';
 import { NextResponse } from 'next/server';
+import { RateLimiterMemory, type RateLimiterRes } from 'rate-limiter-flexible';
 
 // ============== 速率限制配置 ==============
 
 // 登录接口：每分钟 5 次（防暴力破解）
 const loginLimiter = new RateLimiterMemory({
-  points: 5,      // 最大请求数
-  duration: 60,   // 时间窗口（秒）
+  points: 5, // 最大请求数
+  duration: 60, // 时间窗口（秒）
   blockDuration: 300, // 超限后封禁 5 分钟
 });
 
@@ -52,13 +52,13 @@ function getClientKey(request: Request): string {
     // 取第一个 IP（最原始的客户端）
     return forwarded.split(',')[0].trim();
   }
-  
+
   // 其次使用 X-Real-IP
   const realIp = request.headers.get('x-real-ip');
   if (realIp) {
     return realIp;
   }
-  
+
   // 最后使用任意可用标识（Next.js 无法直接获取 IP）
   // 在生产环境应配置反向代理传递真实 IP
   return 'unknown-client';
@@ -78,13 +78,10 @@ export interface RateLimitResult {
  * @param type - 限制类型
  * @returns 限制检查结果
  */
-export async function checkRateLimit(
-  request: Request,
-  type: RateLimitType
-): Promise<RateLimitResult> {
+export async function checkRateLimit(request: Request, type: RateLimitType): Promise<RateLimitResult> {
   const limiter = limiters[type];
   const key = getClientKey(request);
-  
+
   try {
     const result: RateLimiterRes = await limiter.consume(key);
     return {
@@ -119,7 +116,7 @@ export function rateLimitResponse(retryAfter: number): NextResponse {
         'Retry-After': String(retryAfter),
         'X-RateLimit-Remaining': '0',
       },
-    }
+    },
   );
 }
 
@@ -132,11 +129,11 @@ export function rateLimitResponse(retryAfter: number): NextResponse {
 export function withRateLimit(type: RateLimitType) {
   return async function rateLimit(request: Request): Promise<NextResponse | null> {
     const result = await checkRateLimit(request, type);
-    
+
     if (!result.success) {
       return rateLimitResponse(result.retryAfter || 60);
     }
-    
+
     return null; // 通过限制
   };
 }
@@ -147,7 +144,7 @@ export function withRateLimit(type: RateLimitType) {
 export async function resetRateLimit(request: Request, type: RateLimitType): Promise<void> {
   const limiter = limiters[type];
   const key = getClientKey(request);
-  
+
   try {
     await limiter.delete(key);
   } catch {

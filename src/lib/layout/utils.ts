@@ -2,11 +2,7 @@
  * 布局生成器通用工具函数
  */
 
-import type {
-  FieldCategory,
-  LayoutSourceField,
-  ModelGroup,
-} from '@/types/layout';
+import type { FieldCategory, LayoutSourceField, ModelGroup } from '@/types/layout';
 
 // ============================================================================
 // 常量
@@ -31,7 +27,7 @@ export const SECONDARY_Y = 14;
 /**
  * 从模型字段名提取前缀
  * 规则：取下划线前的部分，或字段名的前 3-4 个字符
- * 
+ *
  * @example
  * extractPrefixFromModelField("True_Response") // "True"
  * extractPrefixFromModelField("GPT4_Answer") // "GPT4"
@@ -49,7 +45,7 @@ export function extractPrefixFromModelField(fieldName: string): string {
 
 /**
  * 判断标注字段是否匹配模型前缀
- * 
+ *
  * @example
  * annotationMatchesPrefix("True_Score", "True") // true
  * annotationMatchesPrefix("GPT4_Rating", "True") // false
@@ -57,18 +53,18 @@ export function extractPrefixFromModelField(fieldName: string): string {
 export function annotationMatchesPrefix(annotationName: string, prefix: string): boolean {
   const lowerName = annotationName.toLowerCase();
   const lowerPrefix = prefix.toLowerCase();
-  
+
   // 直接前缀匹配
   if (lowerName.startsWith(lowerPrefix)) {
     return true;
   }
-  
+
   // 下划线分割后匹配
   const parts = annotationName.split('_');
   if (parts.length > 0 && parts[0].toLowerCase() === lowerPrefix) {
     return true;
   }
-  
+
   return false;
 }
 
@@ -79,12 +75,12 @@ export function annotationMatchesPrefix(annotationName: string, prefix: string):
 /**
  * 构建模型分组
  * 将模型字段、标注字段、附属信息字段按前缀分组
- * 
+ *
  * 边界处理：
  * 1. 同一字段不会同时出现在 model 和 annotation/model-meta 中（避免重复）
  * 2. 已被用作 model 的字段不会参与前缀匹配
  * 3. 无模型字段时返回空分组
- * 
+ *
  * @returns 模型分组数组 + 已匹配的标注/附属字段ID集合 + 警告信息
  */
 export function buildModelGroups(fields: LayoutSourceField[]): {
@@ -94,8 +90,8 @@ export function buildModelGroups(fields: LayoutSourceField[]): {
   warnings: string[];
 } {
   const warnings: string[] = [];
-  const modelFields = fields.filter(f => f.category === 'model');
-  
+  const modelFields = fields.filter((f) => f.category === 'model');
+
   // 边界：无模型字段，直接返回空
   if (modelFields.length === 0) {
     return {
@@ -105,61 +101,58 @@ export function buildModelGroups(fields: LayoutSourceField[]): {
       warnings: [],
     };
   }
-  
+
   // 收集所有 model 字段的 ID，避免它们同时被当作 annotation/meta
-  const modelFieldIds = new Set(modelFields.map(f => f.id));
-  
+  const modelFieldIds = new Set(modelFields.map((f) => f.id));
+
   // 只选取真正独立的 annotation/meta 字段（排除已被分类为 model 的字段）
-  const annotationFields = fields.filter(f => 
-    f.category === 'annotation' && !modelFieldIds.has(f.id)
-  );
-  const metaFields = fields.filter(f => 
-    f.category === 'model-meta' && !modelFieldIds.has(f.id)
-  );
-  
+  const annotationFields = fields.filter((f) => f.category === 'annotation' && !modelFieldIds.has(f.id));
+  const metaFields = fields.filter((f) => f.category === 'model-meta' && !modelFieldIds.has(f.id));
+
   const matchedAnnotationIds = new Set<string>();
   const matchedMetaIds = new Set<string>();
-  
+
   // 按前缀分组模型字段，避免生成重复的容器 ID
   const prefixGroups = new Map<string, LayoutSourceField[]>();
-  modelFields.forEach(modelField => {
+  modelFields.forEach((modelField) => {
     const prefix = extractPrefixFromModelField(modelField.name);
     if (!prefixGroups.has(prefix)) {
       prefixGroups.set(prefix, []);
     }
     prefixGroups.get(prefix)!.push(modelField);
   });
-  
+
   const modelGroups: ModelGroup[] = Array.from(prefixGroups.entries()).map(([prefix, groupModelFields]) => {
     // 匹配标注字段（排除已匹配的，防止一个字段被多个模型分组引用）
-    const matchedAnnotations = annotationFields.filter(af => 
-      annotationMatchesPrefix(af.name, prefix) && !matchedAnnotationIds.has(af.id)
+    const matchedAnnotations = annotationFields.filter(
+      (af) => annotationMatchesPrefix(af.name, prefix) && !matchedAnnotationIds.has(af.id),
     );
-    matchedAnnotations.forEach(af => matchedAnnotationIds.add(af.id));
-    
+    matchedAnnotations.forEach((af) => matchedAnnotationIds.add(af.id));
+
     // 匹配模型附属信息字段（如链接）
-    const matchedMeta = metaFields.filter(mf => 
-      annotationMatchesPrefix(mf.name, prefix) && !matchedMetaIds.has(mf.id)
+    const matchedMeta = metaFields.filter(
+      (mf) => annotationMatchesPrefix(mf.name, prefix) && !matchedMetaIds.has(mf.id),
     );
-    matchedMeta.forEach(mf => matchedMetaIds.add(mf.id));
-    
-    return { 
-      prefix, 
-      modelFields: groupModelFields, 
-      metaFields: matchedMeta, 
-      annotationFields: matchedAnnotations 
+    matchedMeta.forEach((mf) => matchedMetaIds.add(mf.id));
+
+    return {
+      prefix,
+      modelFields: groupModelFields,
+      metaFields: matchedMeta,
+      annotationFields: matchedAnnotations,
     };
   });
-  
+
   // 生成警告：检测被重复分类的字段
-  fields.forEach(f => {
-    if (f.category === 'model' && 
-        (annotationFields.some(af => af.id === f.id) || 
-         metaFields.some(mf => mf.id === f.id))) {
+  fields.forEach((f) => {
+    if (
+      f.category === 'model' &&
+      (annotationFields.some((af) => af.id === f.id) || metaFields.some((mf) => mf.id === f.id))
+    ) {
       warnings.push(`字段 "${f.name}" 同时被分类为模型回复和其他类型，已按模型回复处理`);
     }
   });
-  
+
   return { modelGroups, matchedAnnotationIds, matchedMetaIds, warnings };
 }
 
@@ -172,9 +165,9 @@ export function buildModelGroups(fields: LayoutSourceField[]): {
  */
 export function convertToLayoutSourceFields(
   fields: Array<{ id: string; name: string; type: string }>,
-  categoryMap: Record<string, FieldCategory>
+  categoryMap: Record<string, FieldCategory>,
 ): LayoutSourceField[] {
-  return fields.map(f => ({
+  return fields.map((f) => ({
     id: f.id,
     name: f.name,
     type: f.type,
@@ -193,10 +186,10 @@ export function getCategoryDisplayName(category: FieldCategory): string {
   const names: Record<FieldCategory, string> = {
     'business-primary': '业务主要',
     'business-secondary': '业务次要',
-    'model': '模型回复',
+    model: '模型回复',
     'model-meta': '模型附属',
-    'annotation': '标注字段',
-    'uncategorized': '未分类',
+    annotation: '标注字段',
+    uncategorized: '未分类',
   };
   return names[category] || '未分类';
 }
@@ -206,12 +199,12 @@ export function getCategoryDisplayName(category: FieldCategory): string {
  */
 export function getCategoryColor(category: FieldCategory): string {
   const colors: Record<FieldCategory, string> = {
-    'business-primary': '#3b82f6',    // blue
-    'business-secondary': '#8b5cf6',  // violet
-    'model': '#10b981',               // emerald
-    'model-meta': '#06b6d4',          // cyan
-    'annotation': '#f59e0b',          // amber
-    'uncategorized': '#6b7280',       // gray
+    'business-primary': '#3b82f6', // blue
+    'business-secondary': '#8b5cf6', // violet
+    model: '#10b981', // emerald
+    'model-meta': '#06b6d4', // cyan
+    annotation: '#f59e0b', // amber
+    uncategorized: '#6b7280', // gray
   };
   return colors[category] || '#6b7280';
 }
@@ -220,12 +213,5 @@ export function getCategoryColor(category: FieldCategory): string {
  * 获取所有分类列表
  */
 export function getAllCategories(): FieldCategory[] {
-  return [
-    'business-primary',
-    'business-secondary',
-    'model',
-    'model-meta',
-    'annotation',
-    'uncategorized',
-  ];
+  return ['business-primary', 'business-secondary', 'model', 'model-meta', 'annotation', 'uncategorized'];
 }

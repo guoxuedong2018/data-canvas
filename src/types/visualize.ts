@@ -5,26 +5,45 @@
 
 // ============= Widget 类型 =============
 
-export type WidgetType = 'kpi' | 'bar' | 'line' | 'pie' | 'table' | 'comparison-table' | 'aggregation-table' | 'container';
+export type WidgetType =
+  | 'kpi'
+  | 'bar'
+  | 'line'
+  | 'pie'
+  | 'table'
+  | 'comparison-table'
+  | 'aggregation-table'
+  | 'container';
 
 export type AggregationType = 'count' | 'sum' | 'avg' | 'min' | 'max' | 'distinct';
 
-export type FilterOperator = 
-  | 'eq' | 'ne' | 'gt' | 'lt' | 'gte' | 'lte' 
-  | 'contains' | 'not_contains'
-  | 'is_empty' | 'is_not_empty'           // 为空/不为空
-  | 'array_count_eq' | 'array_count_gt' | 'array_count_lt' | 'array_count_gte' | 'array_count_lte';  // 选项个数筛选
+export type FilterOperator =
+  | 'eq'
+  | 'ne'
+  | 'gt'
+  | 'lt'
+  | 'gte'
+  | 'lte'
+  | 'contains'
+  | 'not_contains'
+  | 'is_empty'
+  | 'is_not_empty' // 为空/不为空
+  | 'array_count_eq'
+  | 'array_count_gt'
+  | 'array_count_lt'
+  | 'array_count_gte'
+  | 'array_count_lte'; // 选项个数筛选
 
 // ============= 聚合规则类型 =============
 
 /** 聚合规则匹配类型 */
-export type AggregationRuleType = 
-  | 'exact'        // 精确匹配（值在列表中）
-  | 'prefix'       // 前缀匹配
-  | 'suffix'       // 后缀匹配
-  | 'contains'     // 包含关键词（支持多个，用|分隔）
-  | 'regex'        // 正则表达式
-  | 'range'        // 数值范围
+export type AggregationRuleType =
+  | 'exact' // 精确匹配（值在列表中）
+  | 'prefix' // 前缀匹配
+  | 'suffix' // 后缀匹配
+  | 'contains' // 包含关键词（支持多个，用|分隔）
+  | 'regex' // 正则表达式
+  | 'range' // 数值范围
   | 'auto-prefix'; // 自动前缀聚合（根据分隔符自动分组）
 
 /** 聚合规则定义 */
@@ -59,32 +78,33 @@ export interface WidgetFilter {
 // Widget 配置
 export interface WidgetConfig {
   // 数据源配置
-  fieldId: string;                // 要统计的字段
-  groupByFieldId?: string;        // 分组字段 (图表用)
-  aggregation: AggregationType;   // 聚合方式
-  
+  fieldId: string; // 要统计的字段
+  groupByFieldId?: string; // 分组字段 (图表用)
+  aggregation: AggregationType; // 聚合方式
+
   // 可选过滤
   filters?: WidgetFilter[];
-  
+
   // 显示配置
-  showLegend?: boolean;           // 显示图例
-  showLabel?: boolean;            // 显示数据标签
-  colorScheme?: string;           // 颜色方案
-  
+  showLegend?: boolean; // 显示图例
+  showLabel?: boolean; // 显示数据标签
+  colorScheme?: string; // 颜色方案
+
   // KPI 特有配置
-  prefix?: string;                // 前缀 (如 ¥)
-  suffix?: string;                // 后缀 (如 %)
-  compareFieldId?: string;        // 对比字段
-  
+  prefix?: string; // 前缀 (如 ¥)
+  suffix?: string; // 后缀 (如 %)
+  compareFieldId?: string; // 对比字段
+
   // 表格特有配置
-  tableColumns?: string[];        // 显示的列
-  pageSize?: number;              // 每页行数
-  
+  tableColumns?: string[]; // 显示的列
+  pageSize?: number; // 每页行数
+
   // ============= 多列对比表配置 (comparison-table) =============
-  comparisonColumns?: Array<{     // 对比列配置
-    fieldId: string;              // 字段ID
-    label?: string;               // 自定义列名
-    showPercentage?: boolean;     // 是否显示占比
+  comparisonColumns?: Array<{
+    // 对比列配置
+    fieldId: string; // 字段ID
+    label?: string; // 自定义列名
+    showPercentage?: boolean; // 是否显示占比
   }>;
   /** 差值计算参照列字段ID */
   comparisonReferenceColumnId?: string;
@@ -92,12 +112,13 @@ export interface WidgetConfig {
   showComparisonDiff?: boolean;
   /** 是否显示行平均值 */
   showRowAverage?: boolean;
-  
+
   // ============= 自定义聚合表配置 (aggregation-table) =============
-  aggregationColumns?: Array<{    // 聚合对比列
-    fieldId: string;              // 字段ID
-    label?: string;               // 自定义列名
-    showPercentage?: boolean;     // 是否显示占比
+  aggregationColumns?: Array<{
+    // 聚合对比列
+    fieldId: string; // 字段ID
+    label?: string; // 自定义列名
+    showPercentage?: boolean; // 是否显示占比
   }>;
   /** 差值计算参照列字段ID */
   aggregationReferenceColumnId?: string;
@@ -105,28 +126,30 @@ export interface WidgetConfig {
   showAggregationDiff?: boolean;
   /** 自动前缀聚合配置 */
   autoAggregation?: {
-    enabled: boolean;             // 是否启用自动聚合
-    delimiter: string;            // 分隔符，默认 "-"
-    sourceFieldId?: string;       // 来源字段（默认使用 aggregationSourceFieldId）
+    enabled: boolean; // 是否启用自动聚合
+    delimiter: string; // 分隔符，默认 "-"
+    sourceFieldId?: string; // 来源字段（默认使用 aggregationSourceFieldId）
   };
   /** @deprecated 使用 aggregationRulesV2 替代 */
-  aggregationRules?: Array<{      // 行聚合规则（旧格式，兼容）
-    label: string;                // 聚合后的标签名（如"高分"）
-    values: string[];             // 需要聚合的值（如["3", "2"]）
+  aggregationRules?: Array<{
+    // 行聚合规则（旧格式，兼容）
+    label: string; // 聚合后的标签名（如"高分"）
+    values: string[]; // 需要聚合的值（如["3", "2"]）
   }>;
-  aggregationRulesV2?: AggregationRule[];  // 行聚合规则（新格式，支持多种匹配方式）
+  aggregationRulesV2?: AggregationRule[]; // 行聚合规则（新格式，支持多种匹配方式）
   aggregationSourceFieldId?: string; // 聚合来源字段ID（行维度）
-  showAggregationSummary?: boolean;  // 是否显示汇总统计行
+  showAggregationSummary?: boolean; // 是否显示汇总统计行
   /** 是否显示未去重的合计行（默认不显示，只显示有效总计） */
   showRawSumRow?: boolean;
   /** 聚合表展示模式：table=表格（默认）, stacked-bar=堆叠百分比柱状图 */
   aggregationDisplayMode?: 'table' | 'stacked-bar';
-  summaryMetrics?: Array<{        // 汇总指标配置
-    label: string;                // 指标名称（如"3分+2分比例"）
-    type: 'sum' | 'percentage';   // 指标类型
-    includeValues?: string[];     // 包含的值（用于计算比例）
+  summaryMetrics?: Array<{
+    // 汇总指标配置
+    label: string; // 指标名称（如"3分+2分比例"）
+    type: 'sum' | 'percentage'; // 指标类型
+    includeValues?: string[]; // 包含的值（用于计算比例）
   }>;
-  
+
   // ============= 容器配置 (type='container' 时使用) =============
   /** 所属容器 ID（被容器包含时设置） */
   containerId?: string;
@@ -148,7 +171,7 @@ export interface Widget {
 
 // 布局项 (react-grid-layout)
 export interface LayoutItem {
-  i: string;      // Widget ID
+  i: string; // Widget ID
   x: number;
   y: number;
   w: number;
@@ -206,10 +229,10 @@ export interface AIReportConfig {
   apiKey: string;
   model: string;
   baseUrl?: string;
-  
+
   // 提示词模板
   promptTemplate: string;
-  
+
   // 报告配置
   outputFormat: 'markdown' | 'html';
 }
@@ -255,7 +278,7 @@ export const DEFAULT_LAYOUT_SIZE: Record<WidgetType, { w: number; h: number; min
   table: { w: 6, h: 5, minW: 3, minH: 3 },
   'comparison-table': { w: 6, h: 5, minW: 3, minH: 3 },
   'aggregation-table': { w: 6, h: 5, minW: 3, minH: 3 },
-  'container': { w: 12, h: 6, minW: 4, minH: 3 },
+  container: { w: 12, h: 6, minW: 4, minH: 3 },
 };
 
 // 颜色方案
@@ -324,9 +347,9 @@ export interface TemplateImportResult {
   };
   /** Widget 分类结果 */
   widgets: {
-    success: WidgetImportResult[];   // 完全匹配，可直接导入
-    partial: WidgetImportResult[];   // 部分匹配，可能显示不完整
-    failed: WidgetImportResult[];    // 完全无法使用
+    success: WidgetImportResult[]; // 完全匹配，可直接导入
+    partial: WidgetImportResult[]; // 部分匹配，可能显示不完整
+    failed: WidgetImportResult[]; // 完全无法使用
   };
   /** 最终配置（排除 failed 的 Widget） */
   config: MultiTabDashboardConfig;

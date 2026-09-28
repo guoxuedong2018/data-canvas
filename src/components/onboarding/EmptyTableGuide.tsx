@@ -1,8 +1,8 @@
 'use client';
 
-import { Upload, Plus, Table2, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAppStore } from '@/lib/store';
+import { ArrowRight, Plus, Table2, Upload } from 'lucide-react';
 
 /**
  * 空表格引导卡片
@@ -16,10 +16,10 @@ import { useAppStore } from '@/lib/store';
  * - 整个组件可直接删除而不影响任何功能
  */
 export function EmptyTableGuide() {
-  const addRow = useAppStore(state => state.addRow);
-  const addField = useAppStore(state => state.addField);
-  const currentProject = useAppStore(state => state.currentProject);
-  const setImportDialogOpen = useAppStore(state => state.setImportDialogOpen);
+  const addRow = useAppStore((state) => state.addRow);
+  const addField = useAppStore((state) => state.addField);
+  const currentProject = useAppStore((state) => state.currentProject);
+  const setImportDialogOpen = useAppStore((state) => state.setImportDialogOpen);
 
   const handleImport = () => {
     setImportDialogOpen(true);
@@ -92,9 +92,7 @@ export function EmptyTableGuide() {
           <div className="mt-5 pt-4 border-t border-gray-100">
             <div className="flex items-start gap-2 text-xs text-gray-400">
               <ArrowRight className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
-              <span>
-                添加数据后，双击表头可配置字段类型（AI 自动填充、Python 计算等）
-              </span>
+              <span>添加数据后，双击表头可配置字段类型（AI 自动填充、Python 计算等）</span>
             </div>
           </div>
         </div>

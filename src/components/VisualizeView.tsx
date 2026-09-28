@@ -6,20 +6,20 @@
 
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { LayoutDashboard, RotateCcw, BookTemplate, Check, Loader2, Cloud } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { useAppStore } from '@/lib/store';
 import { tokenManager } from '@/lib/api';
-import { DashboardCanvas } from './visualize/DashboardCanvas';
-import { WidgetToolbar } from './visualize/WidgetToolbar';
-import { WidgetConfigPanel } from './visualize/WidgetConfigPanel';
-import { ContainerConfigPanel } from './visualize/ContainerConfigPanel';
-import { DrillDownDrawer } from './visualize/DrillDownDrawer';
-import { TemplateLibraryDialog } from './visualize/TemplateLibraryDialog';
-import { GlobalFilterBar } from './visualize/GlobalFilterBar';
-import type { DashboardConfig, Widget, DashboardTabType, MultiTabDashboardConfig } from '@/types/visualize';
+import { useAppStore } from '@/lib/store';
+import type { DashboardConfig, DashboardTabType, MultiTabDashboardConfig, Widget } from '@/types/visualize';
 import { DEFAULT_MULTI_TAB_CONFIG } from '@/types/visualize';
+import { BookTemplate, Check, Cloud, LayoutDashboard, Loader2, RotateCcw } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ContainerConfigPanel } from './visualize/ContainerConfigPanel';
+import { DashboardCanvas } from './visualize/DashboardCanvas';
+import { DrillDownDrawer } from './visualize/DrillDownDrawer';
+import { GlobalFilterBar } from './visualize/GlobalFilterBar';
+import { TemplateLibraryDialog } from './visualize/TemplateLibraryDialog';
+import { WidgetConfigPanel } from './visualize/WidgetConfigPanel';
+import { WidgetToolbar } from './visualize/WidgetToolbar';
 
 // Tab 配置
 const TABS: Array<{ id: DashboardTabType; label: string }> = [
@@ -29,7 +29,7 @@ const TABS: Array<{ id: DashboardTabType; label: string }> = [
 
 export function VisualizeView() {
   const { currentProject, currentUser } = useAppStore();
-  
+
   // 多 Tab 看板配置状态
   const [multiTabConfig, setMultiTabConfig] = useState<MultiTabDashboardConfig>(DEFAULT_MULTI_TAB_CONFIG);
   const [activeTab, setActiveTab] = useState<DashboardTabType>('business');
@@ -47,7 +47,7 @@ export function VisualizeView() {
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [isLoading, setIsLoading] = useState(false);
   const [templateLibraryOpen, setTemplateLibraryOpen] = useState(false);
-  
+
   // 自动保存相关
   const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
   const isInitializedRef = useRef(false);
@@ -55,7 +55,7 @@ export function VisualizeView() {
 
   // 获取当前 Tab 的配置
   const getCurrentTabConfig = useCallback((): DashboardConfig => {
-    const tab = multiTabConfig.tabs.find(t => t.id === activeTab);
+    const tab = multiTabConfig.tabs.find((t) => t.id === activeTab);
     return tab
       ? { widgets: tab.widgets, layout: tab.layout, globalFilters: tab.globalFilters }
       : { widgets: [], layout: [] };
@@ -73,14 +73,14 @@ export function VisualizeView() {
   // 从 API 加载看板配置
   const loadDashboardConfig = useCallback(async () => {
     if (!currentProject || !currentUser) return;
-    
+
     setIsLoading(true);
     try {
       const token = tokenManager.getAccessToken();
       const response = await fetch(`/api/projects/${currentProject.id}/visualize`, {
-        headers: token ? { 'Authorization': `Bearer ${token}` } : {},
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
-      
+
       if (response.ok) {
         const data = await response.json();
         // 兼容旧格式（单 Tab）和新格式（多 Tab）
@@ -123,16 +123,19 @@ export function VisualizeView() {
   }, [loadDashboardConfig]);
 
   // 处理配置变化（当前 Tab）
-  const handleConfigChange = useCallback((newConfig: DashboardConfig) => {
-    setMultiTabConfig(prev => ({
-      ...prev,
-      tabs: prev.tabs.map(tab =>
-        tab.id === activeTab
-          ? { ...tab, widgets: newConfig.widgets, layout: newConfig.layout, globalFilters: newConfig.globalFilters }
-          : tab
-      ),
-    }));
-  }, [activeTab]);
+  const handleConfigChange = useCallback(
+    (newConfig: DashboardConfig) => {
+      setMultiTabConfig((prev) => ({
+        ...prev,
+        tabs: prev.tabs.map((tab) =>
+          tab.id === activeTab
+            ? { ...tab, widgets: newConfig.widgets, layout: newConfig.layout, globalFilters: newConfig.globalFilters }
+            : tab,
+        ),
+      }));
+    },
+    [activeTab],
+  );
 
   // 处理多 Tab 配置变化（用于模板导入）
   const handleMultiTabConfigChange = useCallback((newConfig: MultiTabDashboardConfig) => {
@@ -142,69 +145,72 @@ export function VisualizeView() {
   // 切换 Tab
   const handleTabChange = (tabId: DashboardTabType) => {
     setActiveTab(tabId);
-    setMultiTabConfig(prev => ({
+    setMultiTabConfig((prev) => ({
       ...prev,
       activeTab: tabId,
     }));
   };
 
   // 执行保存操作
-  const performSave = useCallback(async (configToSave: MultiTabDashboardConfig) => {
-    if (!currentProject || !currentUser) return;
-    
-    const configJson = JSON.stringify(configToSave);
-    // 如果配置没有变化，跳过保存
-    if (configJson === lastSavedConfigRef.current) return;
-    
-    setSaveStatus('saving');
-    try {
-      const token = tokenManager.getAccessToken();
-      const response = await fetch(`/api/projects/${currentProject.id}/visualize`, {
-        method: 'PUT',
-        headers: { 
-          'Content-Type': 'application/json',
-          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          config: configToSave,
-        }),
-      });
+  const performSave = useCallback(
+    async (configToSave: MultiTabDashboardConfig) => {
+      if (!currentProject || !currentUser) return;
 
-      if (response.ok) {
-        lastSavedConfigRef.current = configJson;
-        setSaveStatus('saved');
-        // 3秒后恢复为 idle 状态
-        setTimeout(() => setSaveStatus('idle'), 3000);
-      } else {
-        throw new Error('保存失败');
-      }
-    } catch (error) {
-      console.error('Failed to save dashboard config:', error);
-      setSaveStatus('error');
-      // 显示错误通知
+      const configJson = JSON.stringify(configToSave);
+      // 如果配置没有变化，跳过保存
+      if (configJson === lastSavedConfigRef.current) return;
+
+      setSaveStatus('saving');
       try {
-        const { notify } = await import('@/lib/notify');
-        notify.error('自动保存失败，请检查网络');
-      } catch {}
-      // 5秒后恢复为 idle 状态
-      setTimeout(() => setSaveStatus('idle'), 5000);
-    }
-  }, [currentProject, currentUser]);
-  
+        const token = tokenManager.getAccessToken();
+        const response = await fetch(`/api/projects/${currentProject.id}/visualize`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({
+            config: configToSave,
+          }),
+        });
+
+        if (response.ok) {
+          lastSavedConfigRef.current = configJson;
+          setSaveStatus('saved');
+          // 3秒后恢复为 idle 状态
+          setTimeout(() => setSaveStatus('idle'), 3000);
+        } else {
+          throw new Error('保存失败');
+        }
+      } catch (error) {
+        console.error('Failed to save dashboard config:', error);
+        setSaveStatus('error');
+        // 显示错误通知
+        try {
+          const { notify } = await import('@/lib/notify');
+          notify.error('自动保存失败，请检查网络');
+        } catch {}
+        // 5秒后恢复为 idle 状态
+        setTimeout(() => setSaveStatus('idle'), 5000);
+      }
+    },
+    [currentProject, currentUser],
+  );
+
   // 自动保存：监听配置变化
   useEffect(() => {
     if (!isInitializedRef.current || !currentProject || !currentUser) return;
-    
+
     // 清除之前的定时器
     if (autoSaveTimerRef.current) {
       clearTimeout(autoSaveTimerRef.current);
     }
-    
+
     // 设置新的 debounce 定时器（1.5秒后自动保存）
     autoSaveTimerRef.current = setTimeout(() => {
       performSave(multiTabConfig);
     }, 1500);
-    
+
     return () => {
       if (autoSaveTimerRef.current) {
         clearTimeout(autoSaveTimerRef.current);
@@ -214,13 +220,9 @@ export function VisualizeView() {
 
   // 重置看板（重置当前 Tab）
   const handleReset = () => {
-    setMultiTabConfig(prev => ({
+    setMultiTabConfig((prev) => ({
       ...prev,
-      tabs: prev.tabs.map(tab =>
-        tab.id === activeTab
-          ? { ...tab, widgets: [], layout: [] }
-          : tab
-      ),
+      tabs: prev.tabs.map((tab) => (tab.id === activeTab ? { ...tab, widgets: [], layout: [] } : tab)),
     }));
   };
 
@@ -300,18 +302,13 @@ export function VisualizeView() {
               onConfigChange={handleConfigChange}
               onEditWidget={handleEditWidget}
             />
-            
+
             {/* 模板库入口 */}
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setTemplateLibraryOpen(true)}
-              className="gap-1.5"
-            >
+            <Button variant="outline" size="sm" onClick={() => setTemplateLibraryOpen(true)} className="gap-1.5">
               <BookTemplate className="h-4 w-4" />
               模板库
             </Button>
-            
+
             <Button
               variant="outline"
               size="sm"
@@ -398,7 +395,7 @@ export function VisualizeView() {
       {/* 钻取详情抽屉 */}
       <DrillDownDrawer
         isOpen={drillDownState.isOpen}
-        onClose={() => setDrillDownState(prev => ({ ...prev, isOpen: false }))}
+        onClose={() => setDrillDownState((prev) => ({ ...prev, isOpen: false }))}
         title={drillDownState.title}
         rows={drillDownState.rows}
         fields={currentProject?.fields || []}

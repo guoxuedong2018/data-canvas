@@ -23,7 +23,7 @@
  * - AND/OR 优先级：先按 AND 分组，再用 OR 连接各组
  */
 
-import type { FieldDefinition, DataRow } from '@/types';
+import type { DataRow, FieldDefinition } from '@/types';
 import type { WidgetFilter } from '@/types/visualize';
 
 export type FilterInputType = 'select' | 'input' | 'number';
@@ -47,7 +47,7 @@ export function getFilterInputType(field: FieldDefinition, rows: DataRow[]): Fil
   if (field.type === 'text') {
     const uniqueValues = new Set<string>();
     let isShort = true;
-    
+
     // 检查数据特征
     for (const row of rows) {
       const val = row[field.id];
@@ -56,11 +56,11 @@ export function getFilterInputType(field: FieldDefinition, rows: DataRow[]): Fil
         // 长度超过30个字符（汉字或字母都算1个长度）
         if (val.length > 30) {
           isShort = false;
-          break; 
+          break;
         }
       }
     }
-    
+
     // 如果值都比较短，且枚举数量可控，则使用下拉选择
     if (isShort && uniqueValues.size <= 100) {
       return 'select';
@@ -72,25 +72,25 @@ export function getFilterInputType(field: FieldDefinition, rows: DataRow[]): Fil
 
 /**
  * 评估单个筛选条件是否匹配数据行
- * 
+ *
  * 支持的操作符：
  * - eq/ne: 等于/不等于（字符串比较，忽略大小写）
  * - gt/lt/gte/lte: 大于/小于/大于等于/小于等于（数值比较）
  * - contains/not_contains: 包含/不包含（支持多选值匹配）
  * - is_empty/is_not_empty: 为空/不为空（无需比较值）
  * - array_count_*: 选项个数筛选（针对多选字段）
- * 
+ *
  * @param row - 数据行对象
  * @param filter - 筛选条件
  * @returns 是否匹配
- * 
+ *
  * @example
  * // 基础筛选
  * evaluateFilter(row, { fieldId: 'status', operator: 'eq', value: 'done' })
- * 
+ *
  * // 为空检查
  * evaluateFilter(row, { fieldId: 'name', operator: 'is_not_empty', value: '' })
- * 
+ *
  * // 多选字段选项个数筛选
  * evaluateFilter(row, { fieldId: 'tags', operator: 'array_count_gte', value: 2 })
  */
@@ -101,23 +101,23 @@ export function evaluateFilter(row: Record<string, unknown>, filter: WidgetFilte
   // ========== 为空/不为空 操作符 ==========
   // 这些操作符不需要比较值，直接判断字段是否有值
   if (filter.operator === 'is_empty') {
-    return value === undefined || value === null || value === '' || 
-      (Array.isArray(value) && value.length === 0);
+    return value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0);
   }
   if (filter.operator === 'is_not_empty') {
-    return value !== undefined && value !== null && value !== '' &&
-      !(Array.isArray(value) && value.length === 0);
+    return value !== undefined && value !== null && value !== '' && !(Array.isArray(value) && value.length === 0);
   }
 
   // ========== 选项个数筛选（针对多选字段） ==========
   // 用于筛选多选字段中选中选项的数量
-  if (filter.operator === 'array_count_eq' || 
-      filter.operator === 'array_count_gt' || 
-      filter.operator === 'array_count_lt' ||
-      filter.operator === 'array_count_gte' ||
-      filter.operator === 'array_count_lte') {
+  if (
+    filter.operator === 'array_count_eq' ||
+    filter.operator === 'array_count_gt' ||
+    filter.operator === 'array_count_lt' ||
+    filter.operator === 'array_count_gte' ||
+    filter.operator === 'array_count_lte'
+  ) {
     let arrayLength = 0;
-    
+
     if (Array.isArray(value)) {
       arrayLength = value.length;
     } else if (typeof value === 'string' && value) {
@@ -127,19 +127,24 @@ export function evaluateFilter(row: Record<string, unknown>, filter: WidgetFilte
         arrayLength = Array.isArray(parsed) ? parsed.length : 1;
       } catch {
         // 不是 JSON，尝试按逗号分隔
-        arrayLength = value.includes(',') ? value.split(',').filter(v => v.trim()).length : 1;
+        arrayLength = value.includes(',') ? value.split(',').filter((v) => v.trim()).length : 1;
       }
     } else if (value) {
       arrayLength = 1;
     }
-    
+
     const targetCount = Number(filterValue) || 0;
     switch (filter.operator) {
-      case 'array_count_eq': return arrayLength === targetCount;
-      case 'array_count_gt': return arrayLength > targetCount;
-      case 'array_count_lt': return arrayLength < targetCount;
-      case 'array_count_gte': return arrayLength >= targetCount;
-      case 'array_count_lte': return arrayLength <= targetCount;
+      case 'array_count_eq':
+        return arrayLength === targetCount;
+      case 'array_count_gt':
+        return arrayLength > targetCount;
+      case 'array_count_lt':
+        return arrayLength < targetCount;
+      case 'array_count_gte':
+        return arrayLength >= targetCount;
+      case 'array_count_lte':
+        return arrayLength <= targetCount;
     }
   }
 
@@ -153,46 +158,55 @@ export function evaluateFilter(row: Record<string, unknown>, filter: WidgetFilte
     // 其他操作符，空值不匹配
     return false;
   }
-  
+
   const strValue = String(value).toLowerCase();
-  
+
   // 处理多选值的包含/不包含（filterValue 为数组时）
   if (Array.isArray(filterValue)) {
     if (filter.operator === 'contains') {
-      return filterValue.some(v => strValue.includes(String(v).toLowerCase()));
+      return filterValue.some((v) => strValue.includes(String(v).toLowerCase()));
     }
     if (filter.operator === 'not_contains') {
-      return !filterValue.some(v => strValue.includes(String(v).toLowerCase()));
+      return !filterValue.some((v) => strValue.includes(String(v).toLowerCase()));
     }
   }
 
   const strFilterValue = String(filterValue).toLowerCase();
 
   switch (filter.operator) {
-    case 'eq': return strValue === strFilterValue;
-    case 'ne': return strValue !== strFilterValue;
-    case 'contains': return strValue.includes(strFilterValue);
-    case 'not_contains': return !strValue.includes(strFilterValue);
-    case 'gt': return Number(value) > Number(filterValue);
-    case 'lt': return Number(value) < Number(filterValue);
-    case 'gte': return Number(value) >= Number(filterValue);
-    case 'lte': return Number(value) <= Number(filterValue);
-    default: return true;
+    case 'eq':
+      return strValue === strFilterValue;
+    case 'ne':
+      return strValue !== strFilterValue;
+    case 'contains':
+      return strValue.includes(strFilterValue);
+    case 'not_contains':
+      return !strValue.includes(strFilterValue);
+    case 'gt':
+      return Number(value) > Number(filterValue);
+    case 'lt':
+      return Number(value) < Number(filterValue);
+    case 'gte':
+      return Number(value) >= Number(filterValue);
+    case 'lte':
+      return Number(value) <= Number(filterValue);
+    default:
+      return true;
   }
 }
 
 /**
  * 对数据行应用多个筛选条件
- * 
+ *
  * 逻辑优先级：AND 优先于 OR
  * 例如：A OR B AND C 等价于 A OR (B AND C)
- * 
+ *
  * 实现方式：将条件按 OR 分组，每组内用 AND 连接，组间用 OR 连接
- * 
+ *
  * @param row - 数据行对象
  * @param filters - 筛选条件数组
  * @returns 是否匹配条件
- * 
+ *
  * @example
  * const filters = [
  *   { fieldId: 'status', operator: 'eq', value: 'active' },
@@ -204,12 +218,12 @@ export function evaluateFilter(row: Record<string, unknown>, filter: WidgetFilte
  */
 export function applyFilters(row: Record<string, unknown>, filters: WidgetFilter[]): boolean {
   if (filters.length === 0) return true;
-  
+
   // 将条件按 OR 分割成多个 AND 组
   // 每遇到一个 logic='or' 的条件，就开始一个新的组
   const andGroups: WidgetFilter[][] = [];
   let currentGroup: WidgetFilter[] = [];
-  
+
   filters.forEach((filter, index) => {
     if (index === 0) {
       // 第一个条件直接加入当前组
@@ -225,32 +239,30 @@ export function applyFilters(row: Record<string, unknown>, filters: WidgetFilter
       currentGroup.push(filter);
     }
   });
-  
+
   // 保存最后一个组
   if (currentGroup.length > 0) {
     andGroups.push(currentGroup);
   }
-  
+
   // 组内用 AND 连接（所有条件都要满足）
   // 组间用 OR 连接（任一组满足即可）
-  return andGroups.some(group => 
-    group.every(filter => evaluateFilter(row, filter))
-  );
+  return andGroups.some((group) => group.every((filter) => evaluateFilter(row, filter)));
 }
 
 /**
  * 筛选数据行（多行版本）
- * 
+ *
  * 这是最常用的筛选入口，直接筛选数据数组
- * 
+ *
  * @param rows - 数据行数组
  * @param filters - 筛选条件数组
  * @returns 筛选后的数据行数组
- * 
+ *
  * @example
  * const filteredData = filterRows(currentProject.data, tableFilters);
  */
 export function filterRows<T extends Record<string, unknown>>(rows: T[], filters: WidgetFilter[]): T[] {
   if (filters.length === 0) return rows;
-  return rows.filter(row => applyFilters(row, filters));
+  return rows.filter((row) => applyFilters(row, filters));
 }

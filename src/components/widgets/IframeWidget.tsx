@@ -1,17 +1,11 @@
 'use client';
 
-import { useState } from 'react';
-import { Input } from '@/components/ui/input';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { 
-  Monitor, 
-  RefreshCw, 
-  ExternalLink,
-  Copy,
-  Check
-} from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { notify } from '@/lib/notify';
+import { Check, Copy, ExternalLink, Monitor, RefreshCw } from 'lucide-react';
+import { useState } from 'react';
 
 interface IframeWidgetProps {
   fieldName: string;
@@ -24,7 +18,7 @@ export function IframeWidget({ fieldName, value, onChange }: IframeWidgetProps) 
   const [copied, setCopied] = useState(false);
 
   const handleRefresh = () => {
-    setRefreshKey(prev => prev + 1);
+    setRefreshKey((prev) => prev + 1);
   };
 
   const handleOpenExternal = () => {
@@ -50,7 +44,7 @@ export function IframeWidget({ fieldName, value, onChange }: IframeWidgetProps) 
       <CardHeader className="pb-2 flex-shrink-0">
         <div className="flex items-center justify-between">
           <CardTitle className="text-sm font-medium truncate flex-1">{fieldName}</CardTitle>
-          
+
           <div className="flex items-center gap-1 flex-shrink-0">
             {/* 复制链接 */}
             <Button
@@ -61,21 +55,11 @@ export function IframeWidget({ fieldName, value, onChange }: IframeWidgetProps) 
               title="复制链接"
               disabled={!value}
             >
-              {copied ? (
-                <Check className="h-3.5 w-3.5 text-green-500" />
-              ) : (
-                <Copy className="h-3.5 w-3.5" />
-              )}
+              {copied ? <Check className="h-3.5 w-3.5 text-green-500" /> : <Copy className="h-3.5 w-3.5" />}
             </Button>
 
             {/* 刷新按钮 */}
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-7 w-7 p-0"
-              onClick={handleRefresh}
-              title="刷新"
-            >
+            <Button variant="ghost" size="sm" className="h-7 w-7 p-0" onClick={handleRefresh} title="刷新">
               <RefreshCw className="h-3.5 w-3.5" />
             </Button>
 
@@ -93,7 +77,7 @@ export function IframeWidget({ fieldName, value, onChange }: IframeWidgetProps) 
           </div>
         </div>
       </CardHeader>
-      
+
       <CardContent className="flex-1 flex flex-col gap-2 min-h-0 pb-3">
         {/* iFrame Display - 设置最小宽度确保内嵌页面布局正常 */}
         <div className="flex-1 rounded-lg border border-gray-200 overflow-auto bg-white min-h-[120px]">
@@ -131,4 +115,3 @@ export function IframeWidget({ fieldName, value, onChange }: IframeWidgetProps) 
     </Card>
   );
 }
-

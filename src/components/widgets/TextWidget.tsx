@@ -1,15 +1,10 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { 
-  MAX_CELL_LENGTH, 
-  truncateToLimit, 
-  getLengthStatus, 
-  formatCharCount 
-} from '@/lib/cellLimits';
+import { MAX_CELL_LENGTH, formatCharCount, getLengthStatus, truncateToLimit } from '@/lib/cellLimits';
 import { notify } from '@/lib/notify';
 import { useDebouncedCallback } from '@/lib/useDebounce';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 interface TextWidgetProps {
   fieldName: string;
@@ -27,7 +22,7 @@ export function TextWidget({ fieldName, value, onChange, isTextarea = true, disa
   const [internalValue, setInternalValue] = useState(value || '');
   // 记录上次同步的外部值，防止重复同步
   const lastExternalValueRef = useRef(value);
-  
+
   // 当外部 value 变化时同步到 DOM（仅处理来自其他用户的协作更新）
   useEffect(() => {
     // 只有当外部值真正变化，且不在输入法组合过程中时才同步
@@ -48,7 +43,7 @@ export function TextWidget({ fieldName, value, onChange, isTextarea = true, disa
       }
     }
   }, [value]);
-  
+
   const lengthStatus = getLengthStatus(internalValue);
 
   // 防抖同步到父组件（减少 API 调用频率）
@@ -57,49 +52,57 @@ export function TextWidget({ fieldName, value, onChange, isTextarea = true, disa
   }, 300);
 
   // 处理输入变化 - 使用 onInput 而非 onChange，更接近原生行为
-  const handleInput = useCallback((e: React.FormEvent<HTMLTextAreaElement | HTMLInputElement>) => {
-    if (isComposingRef.current) return; // 输入法组合过程中不处理
-    
-    const target = e.currentTarget;
-    let newValue = target.value;
-    
-    // 检查长度限制
-    const result = truncateToLimit(newValue);
-    if (result.truncated) {
-      newValue = result.value;
-      target.value = newValue;
-      notify.warning(`内容已截断：移除了 ${formatCharCount(result.truncatedLength)} 字符（最大限制 ${formatCharCount(MAX_CELL_LENGTH)} 字符）`);
-    }
-    
-    // 更新内部状态（用于长度显示）
-    setInternalValue(newValue);
-    lastExternalValueRef.current = newValue;
-    // 防抖同步到父组件
-    debouncedOnChange(newValue);
-  }, [debouncedOnChange]);
-  
+  const handleInput = useCallback(
+    (e: React.FormEvent<HTMLTextAreaElement | HTMLInputElement>) => {
+      if (isComposingRef.current) return; // 输入法组合过程中不处理
+
+      const target = e.currentTarget;
+      let newValue = target.value;
+
+      // 检查长度限制
+      const result = truncateToLimit(newValue);
+      if (result.truncated) {
+        newValue = result.value;
+        target.value = newValue;
+        notify.warning(
+          `内容已截断：移除了 ${formatCharCount(result.truncatedLength)} 字符（最大限制 ${formatCharCount(MAX_CELL_LENGTH)} 字符）`,
+        );
+      }
+
+      // 更新内部状态（用于长度显示）
+      setInternalValue(newValue);
+      lastExternalValueRef.current = newValue;
+      // 防抖同步到父组件
+      debouncedOnChange(newValue);
+    },
+    [debouncedOnChange],
+  );
+
   // 输入法组合开始
   const handleCompositionStart = useCallback(() => {
     isComposingRef.current = true;
   }, []);
-  
+
   // 输入法组合结束，立即同步
-  const handleCompositionEnd = useCallback((e: React.CompositionEvent<HTMLTextAreaElement | HTMLInputElement>) => {
-    isComposingRef.current = false;
-    const target = e.currentTarget;
-    let newValue = target.value;
-    
-    const result = truncateToLimit(newValue);
-    if (result.truncated) {
-      newValue = result.value;
-      target.value = newValue;
-    }
-    
-    setInternalValue(newValue);
-    lastExternalValueRef.current = newValue;
-    debouncedOnChange(newValue);
-  }, [debouncedOnChange]);
-  
+  const handleCompositionEnd = useCallback(
+    (e: React.CompositionEvent<HTMLTextAreaElement | HTMLInputElement>) => {
+      isComposingRef.current = false;
+      const target = e.currentTarget;
+      let newValue = target.value;
+
+      const result = truncateToLimit(newValue);
+      if (result.truncated) {
+        newValue = result.value;
+        target.value = newValue;
+      }
+
+      setInternalValue(newValue);
+      lastExternalValueRef.current = newValue;
+      debouncedOnChange(newValue);
+    },
+    [debouncedOnChange],
+  );
+
   // 失焦时立即同步（确保最终值被保存，取消防抖等待）
   const handleBlur = useCallback(() => {
     debouncedOnChange.cancel();
@@ -110,43 +113,47 @@ export function TextWidget({ fieldName, value, onChange, isTextarea = true, disa
   }, [value, onChange, debouncedOnChange]);
 
   // 处理粘贴事件
-  const handlePaste = useCallback((e: React.ClipboardEvent<HTMLTextAreaElement | HTMLInputElement>) => {
-    const pastedText = e.clipboardData.getData('text');
-    const target = e.currentTarget;
-    const { selectionStart, selectionEnd } = target;
-    const currentValue = target.value;
-    
-    const beforeSelection = currentValue.slice(0, selectionStart || 0);
-    const afterSelection = currentValue.slice(selectionEnd || 0);
-    const newValue = beforeSelection + pastedText + afterSelection;
-    
-    if (newValue.length > MAX_CELL_LENGTH) {
-      e.preventDefault();
-      const availableSpace = MAX_CELL_LENGTH - beforeSelection.length - afterSelection.length;
-      const truncatedPaste = pastedText.slice(0, Math.max(0, availableSpace));
-      const finalValue = beforeSelection + truncatedPaste + afterSelection;
-      
-      target.value = finalValue;
-      setInternalValue(finalValue);
-      lastExternalValueRef.current = finalValue;
-      debouncedOnChange(finalValue);
-      
-      // 恢复光标位置
-      requestAnimationFrame(() => {
-        target.selectionStart = target.selectionEnd = beforeSelection.length + truncatedPaste.length;
-      });
-      
-      const truncatedLength = pastedText.length - truncatedPaste.length;
-      if (truncatedLength > 0) {
-        notify.warning(`粘贴内容已截断：移除了 ${formatCharCount(truncatedLength)} 字符（最大限制 ${formatCharCount(MAX_CELL_LENGTH)} 字符）`);
+  const handlePaste = useCallback(
+    (e: React.ClipboardEvent<HTMLTextAreaElement | HTMLInputElement>) => {
+      const pastedText = e.clipboardData.getData('text');
+      const target = e.currentTarget;
+      const { selectionStart, selectionEnd } = target;
+      const currentValue = target.value;
+
+      const beforeSelection = currentValue.slice(0, selectionStart || 0);
+      const afterSelection = currentValue.slice(selectionEnd || 0);
+      const newValue = beforeSelection + pastedText + afterSelection;
+
+      if (newValue.length > MAX_CELL_LENGTH) {
+        e.preventDefault();
+        const availableSpace = MAX_CELL_LENGTH - beforeSelection.length - afterSelection.length;
+        const truncatedPaste = pastedText.slice(0, Math.max(0, availableSpace));
+        const finalValue = beforeSelection + truncatedPaste + afterSelection;
+
+        target.value = finalValue;
+        setInternalValue(finalValue);
+        lastExternalValueRef.current = finalValue;
+        debouncedOnChange(finalValue);
+
+        // 恢复光标位置
+        requestAnimationFrame(() => {
+          target.selectionStart = target.selectionEnd = beforeSelection.length + truncatedPaste.length;
+        });
+
+        const truncatedLength = pastedText.length - truncatedPaste.length;
+        if (truncatedLength > 0) {
+          notify.warning(
+            `粘贴内容已截断：移除了 ${formatCharCount(truncatedLength)} 字符（最大限制 ${formatCharCount(MAX_CELL_LENGTH)} 字符）`,
+          );
+        }
       }
-    }
-  }, [debouncedOnChange]);
+    },
+    [debouncedOnChange],
+  );
 
   // 共享的 className
   const inputClassName = `${
-    lengthStatus === 'error' ? 'border-red-500' : 
-    lengthStatus === 'warning' ? 'border-yellow-500' : ''
+    lengthStatus === 'error' ? 'border-red-500' : lengthStatus === 'warning' ? 'border-yellow-500' : ''
   }`;
 
   return (

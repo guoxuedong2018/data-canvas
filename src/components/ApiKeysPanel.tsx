@@ -1,13 +1,13 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
-import { Plus, Trash2, Copy, CheckCircle, Key, AlertCircle, Info, AlertTriangle } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
 import { apiKeyApi } from '@/lib/api';
 import { useAppStore } from '@/lib/store';
+import { AlertCircle, AlertTriangle, CheckCircle, Copy, Info, Key, Plus, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 
 interface ApiKeyItem {
   id: string;
@@ -69,7 +69,7 @@ export function ApiKeysPanel() {
     try {
       const result = await apiKeyApi.create({
         name,
-        expiresInDays: createExpiresInDays ? parseInt(createExpiresInDays, 10) : undefined,
+        expiresInDays: createExpiresInDays ? Number.parseInt(createExpiresInDays, 10) : undefined,
       });
       setNewKeyPlaintext(result.key);
       setShowCreateForm(false);
@@ -135,7 +135,8 @@ export function ApiKeysPanel() {
           )}
         </div>
         <p className="text-xs text-blue-400">
-          调用「新建项目」接口时，将 owner 邮箱填入 <code className="font-mono bg-blue-100 px-0.5 rounded">owners</code> 字段即可设为项目负责人。
+          调用「新建项目」接口时，将 owner 邮箱填入 <code className="font-mono bg-blue-100 px-0.5 rounded">owners</code>{' '}
+          字段即可设为项目负责人。
         </p>
         <p className="text-xs text-blue-500 border-t border-blue-100 pt-2">
           项目权限等同于你在项目中的角色（owner / editor / viewer）
@@ -272,17 +273,19 @@ export function ApiKeysPanel() {
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-medium text-slate-800 truncate">{key.name}</span>
                       {expired && (
-                        <Badge variant="destructive" className="text-xs py-0">已过期</Badge>
+                        <Badge variant="destructive" className="text-xs py-0">
+                          已过期
+                        </Badge>
                       )}
                       {!key.isActive && (
-                        <Badge variant="secondary" className="text-xs py-0">已停用</Badge>
+                        <Badge variant="secondary" className="text-xs py-0">
+                          已停用
+                        </Badge>
                       )}
                     </div>
                     <div className="flex items-center gap-3 mt-0.5">
                       <code className="text-xs text-slate-500 font-mono">{key.keyPrefix}••••••••</code>
-                      <span className="text-xs text-slate-400">
-                        创建于 {formatDate(key.createdAt)}
-                      </span>
+                      <span className="text-xs text-slate-400">创建于 {formatDate(key.createdAt)}</span>
                       {key.expiresAt && (
                         <span className={`text-xs ${expired ? 'text-red-400' : 'text-slate-400'}`}>
                           {expired ? '已于' : '过期'} {formatDate(key.expiresAt)}
@@ -296,7 +299,7 @@ export function ApiKeysPanel() {
                     size="sm"
                     aria-label={`停用密钥 ${key.name}`}
                     className="h-8 w-8 p-0 text-red-400 hover:text-red-600 hover:bg-red-50 flex-shrink-0"
-                    onClick={() => setDeleteTarget((current) => current?.id === key.id ? null : key)}
+                    onClick={() => setDeleteTarget((current) => (current?.id === key.id ? null : key))}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </Button>
@@ -314,7 +317,13 @@ export function ApiKeysPanel() {
                       </div>
                     </div>
                     <div className="mt-2 flex justify-end gap-2">
-                      <Button type="button" variant="ghost" size="sm" disabled={deleting} onClick={() => setDeleteTarget(null)}>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={deleting}
+                        onClick={() => setDeleteTarget(null)}
+                      >
                         取消
                       </Button>
                       <Button type="button" variant="destructive" size="sm" disabled={deleting} onClick={handleDelete}>

@@ -9,7 +9,7 @@ import { RateLimiterMemory, RateLimiterRes } from 'rate-limiter-flexible';
 import { OpenApiError } from '../errors';
 
 const limiter = new RateLimiterMemory({
-  points: 5000,   // 配额
+  points: 5000, // 配额
   duration: 3600, // 每小时（秒）
 });
 

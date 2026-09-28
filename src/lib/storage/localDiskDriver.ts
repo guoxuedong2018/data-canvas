@@ -11,8 +11,8 @@
 
 import { promises as fs } from 'fs';
 import path from 'path';
-import { getMimeType, getExtension } from './mimeTypes';
-import type { PutInput, StoredObject, StorageDriver } from './types';
+import { getExtension, getMimeType } from './mimeTypes';
+import type { PutInput, StorageDriver, StoredObject } from './types';
 
 /** 上传根目录（仓库根 ./uploads）。可用 LOCAL_STORAGE_DIR 覆盖。 */
 const UPLOAD_ROOT = process.env.LOCAL_STORAGE_DIR
@@ -32,9 +32,7 @@ function generateKey(fileName: string, prefix?: string): string {
   const random = Math.random().toString(36).substring(2, 8);
   const date = new Date().toISOString().split('T')[0].replace(/-/g, '');
   // 仅保留安全的 prefix 片段，避免路径穿越
-  const safePrefix = prefix
-    ? prefix.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64)
-    : '';
+  const safePrefix = prefix ? prefix.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64) : '';
   const dir = safePrefix ? `${safePrefix}/${date}` : date;
   return `${dir}/${timestamp}_${random}.${ext}`;
 }

@@ -1,18 +1,18 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
-import { List, ChevronDown, X } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   MultiSelectDropdown,
+  type SingleSelectOption,
+  getOptionColor,
   parseMultiSelectValue,
   serializeMultiSelectValue,
-  getOptionColor,
-  type SingleSelectOption,
 } from '@/components/ui/select-core';
 import { cn } from '@/lib/utils';
+import { ChevronDown, List, X } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
 
 interface MultiSelectWidgetProps {
   fieldName: string;
@@ -22,7 +22,13 @@ interface MultiSelectWidgetProps {
   disabled?: boolean;
 }
 
-export function MultiSelectWidget({ fieldName, value, onChange, options = [], disabled = false }: MultiSelectWidgetProps) {
+export function MultiSelectWidget({
+  fieldName,
+  value,
+  onChange,
+  options = [],
+  disabled = false,
+}: MultiSelectWidgetProps) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -30,7 +36,7 @@ export function MultiSelectWidget({ fieldName, value, onChange, options = [], di
   const selectedValues = useMemo(() => parseMultiSelectValue(value), [value]);
 
   // 转换为通用格式
-  const selectOptions: SingleSelectOption[] = options.map(opt => ({
+  const selectOptions: SingleSelectOption[] = options.map((opt) => ({
     label: opt,
     value: opt,
   }));
@@ -69,20 +75,15 @@ export function MultiSelectWidget({ fieldName, value, onChange, options = [], di
           disabled={disabled}
           className={cn(
             'w-full justify-between h-9 text-sm font-normal',
-            selectedValues.length === 0 && 'text-muted-foreground'
+            selectedValues.length === 0 && 'text-muted-foreground',
           )}
         >
           <span className="truncate">
-            {selectedValues.length === 0 
-              ? '选择选项...' 
-              : `已选择 ${selectedValues.length} 项`}
+            {selectedValues.length === 0 ? '选择选项...' : `已选择 ${selectedValues.length} 项`}
           </span>
           <div className="flex items-center gap-1">
             {selectedValues.length > 0 && !disabled && (
-              <X
-                className="h-4 w-4 opacity-50 hover:opacity-100"
-                onClick={handleClearAll}
-              />
+              <X className="h-4 w-4 opacity-50 hover:opacity-100" onClick={handleClearAll} />
             )}
             <ChevronDown className="h-4 w-4 opacity-50" />
           </div>
@@ -102,19 +103,15 @@ export function MultiSelectWidget({ fieldName, value, onChange, options = [], di
         {/* 已选中的标签展示 */}
         {selectedValues.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
-            {selectedValues.map(val => {
+            {selectedValues.map((val) => {
               // 跳过空值（防御性编程）
               if (!val || !val.trim()) return null;
-              
+
               const index = options.indexOf(val);
               // 传入原始 index，getOptionColor 会处理 -1 的情况（历史遗留数据）
               const colorSet = getOptionColor(val, index);
               return (
-                <Badge
-                  key={val}
-                  variant="secondary"
-                  className={cn(colorSet.bg, colorSet.text, 'border-0 text-xs')}
-                >
+                <Badge key={val} variant="secondary" className={cn(colorSet.bg, colorSet.text, 'border-0 text-xs')}>
                   {val}
                 </Badge>
               );

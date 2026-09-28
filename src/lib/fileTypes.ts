@@ -4,20 +4,30 @@
  */
 
 import {
-  Image as ImageIcon,
-  Video,
-  Music,
-  FileText,
-  File as FileIcon,
   FileArchive,
   FileCode,
+  File as FileIcon,
   FileSpreadsheet,
+  FileText,
+  Image as ImageIcon,
   type LucideIcon,
+  Music,
+  Video,
 } from 'lucide-react';
 
 // ============= 文件类型分类 =============
 
-export type FileCategory = 'image' | 'video' | 'audio' | 'pdf' | 'document' | 'spreadsheet' | 'archive' | 'code' | 'text' | 'unknown';
+export type FileCategory =
+  | 'image'
+  | 'video'
+  | 'audio'
+  | 'pdf'
+  | 'document'
+  | 'spreadsheet'
+  | 'archive'
+  | 'code'
+  | 'text'
+  | 'unknown';
 
 /** 可内嵌预览的类型 */
 export type PreviewableCategory = 'image' | 'video' | 'audio' | 'pdf';
@@ -65,7 +75,11 @@ export const FILE_CATEGORIES: Record<FileCategory, FileCategoryConfig> = {
     canPreview: true,
   },
   document: {
-    mimePatterns: [/application\/(msword|vnd\.openxmlformats.*wordprocessing|vnd\.ms-word|rtf)/, /application\/vnd\.openxmlformats.*presentation/, /application\/vnd\.ms-powerpoint/],
+    mimePatterns: [
+      /application\/(msword|vnd\.openxmlformats.*wordprocessing|vnd\.ms-word|rtf)/,
+      /application\/vnd\.openxmlformats.*presentation/,
+      /application\/vnd\.ms-powerpoint/,
+    ],
     extensions: ['.doc', '.docx', '.ppt', '.pptx', '.rtf', '.odt', '.odp'],
     icon: FileText,
     label: '文档',
@@ -90,7 +104,29 @@ export const FILE_CATEGORIES: Record<FileCategory, FileCategoryConfig> = {
   },
   code: {
     mimePatterns: [/application\/(json|xml|javascript|typescript)/, /text\/(javascript|typescript|html|css|xml)/],
-    extensions: ['.json', '.xml', '.html', '.css', '.js', '.ts', '.jsx', '.tsx', '.py', '.java', '.go', '.rs', '.c', '.cpp', '.h', '.sh', '.yaml', '.yml', '.toml', '.sql', '.md'],
+    extensions: [
+      '.json',
+      '.xml',
+      '.html',
+      '.css',
+      '.js',
+      '.ts',
+      '.jsx',
+      '.tsx',
+      '.py',
+      '.java',
+      '.go',
+      '.rs',
+      '.c',
+      '.cpp',
+      '.h',
+      '.sh',
+      '.yaml',
+      '.yml',
+      '.toml',
+      '.sql',
+      '.md',
+    ],
     icon: FileCode,
     label: '代码',
     maxSize: 10 * 1024 * 1024,
@@ -118,11 +154,11 @@ export const FILE_CATEGORIES: Record<FileCategory, FileCategoryConfig> = {
 
 export interface AttachmentItem {
   url: string;
-  key?: string;          // 存储对象 key（存储驱动相对路径，用于服务端定位/删除）
+  key?: string; // 存储对象 key（存储驱动相对路径，用于服务端定位/删除）
   name: string;
   size: number;
-  type: string;        // MIME type
-  uploadedAt: string;  // ISO string
+  type: string; // MIME type
+  uploadedAt: string; // ISO string
 }
 
 // ============= 工具函数 =============
@@ -145,7 +181,7 @@ export function detectFileCategory(input: File | string): FileCategory {
     if (/^[a-z]+\/[a-z0-9.+\-]+$/i.test(input)) {
       for (const [category, config] of Object.entries(FILE_CATEGORIES)) {
         if (category === 'unknown') continue;
-        if (config.mimePatterns.some(p => p.test(input))) {
+        if (config.mimePatterns.some((p) => p.test(input))) {
           return category as FileCategory;
         }
       }
@@ -165,7 +201,7 @@ export function detectFileCategory(input: File | string): FileCategory {
   // 优先用 MIME
   for (const [category, config] of Object.entries(FILE_CATEGORIES)) {
     if (category === 'unknown') continue;
-    if (config.mimePatterns.some(p => p.test(mime))) {
+    if (config.mimePatterns.some((p) => p.test(mime))) {
       return category as FileCategory;
     }
   }

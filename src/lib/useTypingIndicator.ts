@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { collaborationManager } from './collaborationManager';
 
 interface TypingState {
@@ -13,16 +13,16 @@ interface UseTypingIndicatorOptions {
 
 /**
  * Hook to manage typing indicator for a specific cell
- * 
+ *
  * @example
  * const { isOtherTyping, typingUserName, startTyping, stopTyping } = useTypingIndicator(rowId, fieldId);
- * 
+ *
  * // In your input onChange:
  * const handleChange = (value: string) => {
  *   startTyping();
  *   setValue(value);
  * };
- * 
+ *
  * // In your input onBlur:
  * const handleBlur = () => {
  *   stopTyping();
@@ -31,10 +31,10 @@ interface UseTypingIndicatorOptions {
 export function useTypingIndicator(
   rowId: string | null,
   fieldId: string | null,
-  options: UseTypingIndicatorOptions = {}
+  options: UseTypingIndicatorOptions = {},
 ) {
   const { stopDelay = 2000 } = options;
-  
+
   const [typingState, setTypingState] = useState<TypingState | null>(null);
   const [isTyping, setIsTyping] = useState(false);
   const stopTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -138,14 +138,14 @@ export function useAllTypingStates() {
     const unsubscribe = collaborationManager.onTypingChange((typingStates) => {
       const currentUserId = collaborationManager.getCurrentUserId();
       const filteredStates = new Map<string, TypingState>();
-      
+
       for (const [key, state] of typingStates.entries()) {
         // Only include typing states from other users
         if (state.userId !== currentUserId) {
           filteredStates.set(key, { userId: state.userId, userName: state.userName });
         }
       }
-      
+
       setStates(filteredStates);
     });
 

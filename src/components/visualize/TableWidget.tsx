@@ -4,10 +4,10 @@
 
 'use client';
 
-import { useMemo } from 'react';
+import { applyFilters, computeAggregation, toLabel } from '@/lib/aggregation';
 import { useAppStore } from '@/lib/store';
-import { computeAggregation, applyFilters, toLabel } from '@/lib/aggregation';
 import type { Widget, WidgetFilter } from '@/types/visualize';
+import { useMemo } from 'react';
 
 interface TableWidgetProps {
   widget: Widget;
@@ -23,7 +23,7 @@ export function TableWidget({ widget, onDrillDown, externalFilters }: TableWidge
   const data = useMemo(() => {
     if (!widget.config.fieldId) return null;
     // 合并外部筛选条件
-    const configWithFilters = externalFilters?.length 
+    const configWithFilters = externalFilters?.length
       ? { ...widget.config, filters: [...(widget.config.filters || []), ...externalFilters] }
       : widget.config;
     return computeAggregation(rows, fields, configWithFilters);
@@ -39,16 +39,16 @@ export function TableWidget({ widget, onDrillDown, externalFilters }: TableWidge
 
   const handleRowClick = (label: string) => {
     if (!onDrillDown) return;
-    
+
     let filtered = applyFilters(rows, widget.config, externalFilters);
-    
+
     if (widget.config.groupByFieldId) {
-      filtered = filtered.filter(row => {
+      filtered = filtered.filter((row) => {
         const rowValue = row[widget.config.groupByFieldId!];
         return toLabel(rowValue) === label;
       });
     }
-    
+
     onDrillDown(`${widget.title} - ${label}`, filtered);
   };
 
@@ -75,17 +75,14 @@ export function TableWidget({ widget, onDrillDown, externalFilters }: TableWidge
         </thead>
         <tbody>
           {data.values.map((row, index) => (
-            <tr 
-              key={index} 
+            <tr
+              key={index}
               className="border-b border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-900 cursor-pointer"
               onClick={() => handleRowClick(row.label)}
             >
               <td className="py-2 px-3 text-gray-900 dark:text-gray-100">
                 <div className="flex items-center gap-2">
-                  <span
-                    className="w-2 h-2 rounded-full"
-                    style={{ backgroundColor: row.color }}
-                  />
+                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: row.color }} />
                   {row.label}
                 </div>
               </td>
@@ -97,9 +94,7 @@ export function TableWidget({ widget, onDrillDown, externalFilters }: TableWidge
         </tbody>
         <tfoot>
           <tr className="bg-gray-50 dark:bg-gray-800">
-            <td className="py-2 px-3 font-medium text-gray-600 dark:text-gray-300">
-              总计
-            </td>
+            <td className="py-2 px-3 font-medium text-gray-600 dark:text-gray-300">总计</td>
             <td className="py-2 px-3 text-right font-mono font-medium text-gray-900 dark:text-gray-100">
               {data.total.toLocaleString()}
             </td>

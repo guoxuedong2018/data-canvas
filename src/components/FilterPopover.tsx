@@ -1,14 +1,10 @@
-import { useState, useEffect, useRef } from 'react';
-import { Filter, Plus } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
 import { FilterConditionList, createNewFilter } from '@/components/FilterConditionList';
-import type { FieldDefinition, DataRow, ProjectMember } from '@/types';
+import { Button } from '@/components/ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import type { DataRow, FieldDefinition, ProjectMember } from '@/types';
 import type { WidgetFilter } from '@/types/visualize';
+import { Filter, Plus } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 
 interface FilterPopoverProps {
   fields: FieldDefinition[];
@@ -18,13 +14,7 @@ interface FilterPopoverProps {
   onApply: (filters: WidgetFilter[]) => void;
 }
 
-export function FilterPopover({
-  fields,
-  rows,
-  filters,
-  members = [],
-  onApply,
-}: FilterPopoverProps) {
+export function FilterPopover({ fields, rows, filters, members = [], onApply }: FilterPopoverProps) {
   const [open, setOpen] = useState(false);
   const [localFilters, setLocalFilters] = useState<WidgetFilter[]>([]);
   const isOpenRef = useRef(open);
@@ -37,7 +27,7 @@ export function FilterPopover({
   }, [open, filters]);
 
   const addFilter = () => {
-    setLocalFilters(prev => [...prev, createNewFilter(fields)]);
+    setLocalFilters((prev) => [...prev, createNewFilter(fields)]);
   };
 
   const handleApply = () => {
@@ -57,11 +47,7 @@ export function FilterPopover({
         <Button
           variant={activeFilterCount > 0 ? 'secondary' : 'outline'}
           size="sm"
-          className={
-            activeFilterCount > 0
-              ? 'bg-blue-50 text-blue-600 border-blue-200 hover:bg-blue-100'
-              : ''
-          }
+          className={activeFilterCount > 0 ? 'bg-blue-50 text-blue-600 border-blue-200 hover:bg-blue-100' : ''}
         >
           <Filter className="h-4 w-4 mr-2" />
           Filter

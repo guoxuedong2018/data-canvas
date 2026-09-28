@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Textarea } from '@/components/ui/textarea';
-import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { Code, Edit2, Check, X, ChevronsUpDown, Minimize2, AlertCircle } from 'lucide-react';
+import { AlertCircle, Check, ChevronsUpDown, Code, Edit2, Minimize2, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
 
 interface JsonWidgetProps {
   fieldName: string;
@@ -17,8 +17,8 @@ interface JsonWidgetProps {
 /**
  * 解析 JSON 字符串，返回解析结果和错误信息
  */
-function parseJsonSafely(value: string): { 
-  parsed: unknown | null; 
+function parseJsonSafely(value: string): {
+  parsed: unknown | null;
   error: string | null;
   isValid: boolean;
 } {
@@ -40,12 +40,12 @@ function parseJsonSafely(value: string): {
 function JsonSyntaxHighlight({ json }: { json: string }) {
   const highlighted = useMemo(() => {
     if (!json) return null;
-    
+
     // 简单的 JSON 语法高亮正则替换
     const syntaxHighlight = (str: string) => {
       // 转义 HTML
       str = str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      
+
       // 匹配 JSON 各部分并添加颜色
       return str.replace(
         /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,
@@ -64,17 +64,17 @@ function JsonSyntaxHighlight({ json }: { json: string }) {
             cls = 'text-gray-500'; // null
           }
           return `<span class="${cls}">${match}</span>`;
-        }
+        },
       );
     };
-    
+
     return syntaxHighlight(json);
   }, [json]);
 
   if (!highlighted) return null;
-  
+
   return (
-    <pre 
+    <pre
       className="text-xs font-mono whitespace-pre-wrap break-words bg-gray-50 p-3 rounded-md m-0 leading-relaxed"
       // Security: HTML is safe - generated from syntaxHighlight() which escapes all user input
       // eslint-disable-next-line react/no-danger
@@ -91,8 +91,7 @@ function JsonErrorIndicator({ error }: { error: string }) {
   const friendlyError = useMemo(() => {
     // 常见错误模式匹配
     if (error.includes('Unexpected token')) {
-      const match = error.match(/Unexpected token '?(.)'? at position (\d+)/i) ||
-                    error.match(/Unexpected token (.)/i);
+      const match = error.match(/Unexpected token '?(.)'? at position (\d+)/i) || error.match(/Unexpected token (.)/i);
       if (match) {
         return `发现意外字符 "${match[1]}"${match[2] ? `，位置：${match[2]}` : ''}`;
       }
@@ -138,7 +137,11 @@ export function JsonWidget({ fieldName, value, onChange, disabled = false }: Jso
   const [isExpanded, setIsExpanded] = useState(true);
 
   // 解析和校验 JSON
-  const { parsed, error: parseError, isValid: isValidJson } = useMemo(() => {
+  const {
+    parsed,
+    error: parseError,
+    isValid: isValidJson,
+  } = useMemo(() => {
     return parseJsonSafely(value);
   }, [value]);
 
@@ -214,9 +217,7 @@ export function JsonWidget({ fieldName, value, onChange, disabled = false }: Jso
               {fieldName}
             </CardTitle>
             {/* JSON 校验错误提示 */}
-            {!isEditing && parseError && (
-              <JsonErrorIndicator error={parseError} />
-            )}
+            {!isEditing && parseError && <JsonErrorIndicator error={parseError} />}
           </div>
           {!isEditing ? (
             <div className="flex items-center gap-1">
@@ -250,13 +251,7 @@ export function JsonWidget({ fieldName, value, onChange, disabled = false }: Jso
                   </Tooltip>
                 </TooltipProvider>
               )}
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleStartEdit}
-                className="h-6 w-6 p-0"
-                disabled={disabled}
-              >
+              <Button variant="ghost" size="sm" onClick={handleStartEdit} className="h-6 w-6 p-0" disabled={disabled}>
                 <Edit2 className="w-3 h-3" />
               </Button>
             </div>
@@ -308,9 +303,7 @@ export function JsonWidget({ fieldName, value, onChange, disabled = false }: Jso
             {displayJson ? (
               <JsonSyntaxHighlight json={displayJson} />
             ) : (
-              <div className="text-gray-400 text-sm italic flex items-center justify-center h-full">
-                暂无 JSON 数据
-              </div>
+              <div className="text-gray-400 text-sm italic flex items-center justify-center h-full">暂无 JSON 数据</div>
             )}
           </div>
         )}

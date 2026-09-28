@@ -33,7 +33,7 @@ export async function uploadFile(
   options?: {
     projectId?: string;
     onProgress?: UploadProgressCallback;
-  }
+  },
 ): Promise<UploadResult> {
   return new Promise((resolve) => {
     const formData = new FormData();
@@ -97,7 +97,7 @@ export async function uploadBlob(
     projectId?: string;
     fileName?: string;
     onProgress?: UploadProgressCallback;
-  }
+  },
 ): Promise<UploadResult> {
   const ext = blob.type.split('/')[1] || 'png';
   const fileName = options?.fileName || `paste_${Date.now()}.${ext}`;

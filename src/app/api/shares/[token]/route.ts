@@ -1,55 +1,58 @@
-import { NextRequest, NextResponse } from 'next/server'
-import prisma from '@/lib/prisma'
-import { getAuthenticatedUserId } from '@/lib/auth'
+import { getAuthenticatedUserId } from '@/lib/auth';
+import prisma from '@/lib/prisma';
+import { type NextRequest, NextResponse } from 'next/server';
 
 // 获取公开分享数据（无需登录，但会检测登录态以提供个性化体验）
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ token: string }> }
-) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   try {
-    const { token } = await params
-    
+    const { token } = await params;
+
     // 尝试获取当前用户 ID（可能为空）
-    const currentUserId = getAuthenticatedUserId(request)
+    const currentUserId = getAuthenticatedUserId(request);
 
     // 查询分享记录
     const share = await prisma.publicShare.findUnique({
-      where: { token }
-    })
+      where: { token },
+    });
 
     if (!share) {
-      return NextResponse.json({
-        success: false,
-        error: 'Share not found',
-        data: {
-          isValid: false,
-          invalidReason: 'not_found'
-        }
-      }, { status: 404 })
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Share not found',
+          data: {
+            isValid: false,
+            invalidReason: 'not_found',
+          },
+        },
+        { status: 404 },
+      );
     }
 
     // 检查链接是否有效
-    let isValid = true
-    let invalidReason: string | null = null
+    let isValid = true;
+    let invalidReason: string | null = null;
 
     if (!share.isActive) {
-      isValid = false
-      invalidReason = 'disabled'
+      isValid = false;
+      invalidReason = 'disabled';
     } else if (share.expiresAt && new Date() > share.expiresAt) {
-      isValid = false
-      invalidReason = 'expired'
+      isValid = false;
+      invalidReason = 'expired';
     }
 
     if (!isValid) {
-      return NextResponse.json({
-        success: false,
-        error: 'Share link is no longer valid',
-        data: {
-          isValid: false,
-          invalidReason
-        }
-      }, { status: 410 })
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Share link is no longer valid',
+          data: {
+            isValid: false,
+            invalidReason,
+          },
+        },
+        { status: 410 },
+      );
     }
 
     // 获取项目信息（包含强制布局）
@@ -61,87 +64,93 @@ export async function GET(
         enforcedLayout: true,
         enforcedLayoutEnabled: true,
         fields: {
-          orderBy: { order: 'asc' }
-        }
-      }
-    })
+          orderBy: { order: 'asc' },
+        },
+      },
+    });
 
     if (!project) {
-      return NextResponse.json({
-        success: false,
-        error: 'Project not found',
-        data: {
-          isValid: false,
-          invalidReason: 'project_deleted'
-        }
-      }, { status: 404 })
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Project not found',
+          data: {
+            isValid: false,
+            invalidReason: 'project_deleted',
+          },
+        },
+        { status: 404 },
+      );
     }
 
     // 获取行数据
     const row = await prisma.row.findUnique({
       where: { id: share.rowId },
       include: {
-        cells: true
-      }
-    })
+        cells: true,
+      },
+    });
 
     if (!row) {
-      return NextResponse.json({
-        success: false,
-        error: 'Row not found',
-        data: {
-          isValid: false,
-          invalidReason: 'row_deleted'
-        }
-      }, { status: 404 })
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Row not found',
+          data: {
+            isValid: false,
+            invalidReason: 'row_deleted',
+          },
+        },
+        { status: 404 },
+      );
     }
 
     // 将 cells 转换为 values 对象，并提取 metadata（包含 highlights）
-    const values: Record<string, unknown> = {}
-    const metadata: Record<string, unknown> = {}
-    row.cells.forEach(cell => {
-      values[cell.fieldId] = cell.value
+    const values: Record<string, unknown> = {};
+    const metadata: Record<string, unknown> = {};
+    row.cells.forEach((cell) => {
+      values[cell.fieldId] = cell.value;
       // 存储 metadata，用于 Markdown 高亮等功能
       if (cell.metadata) {
-        metadata[cell.fieldId] = cell.metadata
+        metadata[cell.fieldId] = cell.metadata;
       }
-    })
+    });
 
     // 更新查看次数
     await prisma.publicShare.update({
       where: { id: share.id },
-      data: { viewCount: { increment: 1 } }
-    })
+      data: { viewCount: { increment: 1 } },
+    });
 
     // 检查当前用户是否是项目成员（如果已登录）
-    let currentUserMembership: { isMember: boolean; role?: string; ownerName?: string } | null = null
+    let currentUserMembership: { isMember: boolean; role?: string; ownerName?: string } | null = null;
     if (currentUserId) {
       const membership = await prisma.projectMember.findUnique({
         where: {
           projectId_userId: {
             projectId: project.id,
-            userId: currentUserId
-          }
+            userId: currentUserId,
+          },
         },
-        select: { role: true }
-      })
-      
+        select: { role: true },
+      });
+
       // 获取项目 Owner 名称（用于联系加入）
       const ownerMember = await prisma.projectMember.findFirst({
         where: {
           projectId: project.id,
-          role: 'owner'
+          role: 'owner',
         },
         select: {
-          user: { select: { name: true } }
-        }
-      })
-      
+          user: { select: { name: true } },
+        },
+      });
+
       currentUserMembership = {
         isMember: !!membership,
         role: membership?.role,
-        ownerName: ownerMember?.user?.name
-      }
+        ownerName: ownerMember?.user?.name,
+      };
     }
 
     return NextResponse.json({
@@ -152,7 +161,7 @@ export async function GET(
       rowOrder: row.order,
       values,
       metadata, // 包含 highlights 等 metadata 信息
-      fields: project.fields.map(field => ({
+      fields: project.fields.map((field) => ({
         id: field.id,
         name: field.name,
         type: field.type,
@@ -161,7 +170,7 @@ export async function GET(
         layoutX: field.layoutX,
         layoutY: field.layoutY,
         layoutW: field.layoutW,
-        layoutH: field.layoutH
+        layoutH: field.layoutH,
       })),
       // 强制布局信息
       enforcedLayout: project.enforcedLayoutEnabled ? project.enforcedLayout : null,
@@ -170,32 +179,29 @@ export async function GET(
       expiresAt: share.expiresAt,
       viewCount: share.viewCount + 1,
       // 当前用户的项目成员状态（已登录时返回）
-      currentUserMembership
-    })
+      currentUserMembership,
+    });
   } catch (error) {
-    console.error('Failed to get share data:', error)
-    return NextResponse.json({ error: 'Failed to get share data' }, { status: 500 })
+    console.error('Failed to get share data:', error);
+    return NextResponse.json({ error: 'Failed to get share data' }, { status: 500 });
   }
 }
 
 // 删除/禁用分享链接
-export async function DELETE(
-  request: NextRequest,
-  { params }: { params: Promise<{ token: string }> }
-) {
+export async function DELETE(request: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   try {
-    const { token } = await params
-    
+    const { token } = await params;
+
     // 这里需要验证是否是创建者
     // 简化处理：直接标记为不活跃
     const share = await prisma.publicShare.update({
       where: { token },
-      data: { isActive: false }
-    })
+      data: { isActive: false },
+    });
 
-    return NextResponse.json({ success: true })
+    return NextResponse.json({ success: true });
   } catch (error) {
-    console.error('Failed to delete share:', error)
-    return NextResponse.json({ error: 'Failed to delete share' }, { status: 500 })
+    console.error('Failed to delete share:', error);
+    return NextResponse.json({ error: 'Failed to delete share' }, { status: 500 });
   }
 }

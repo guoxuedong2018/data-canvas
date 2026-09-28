@@ -4,7 +4,7 @@
  */
 
 import bcrypt from 'bcryptjs';
-import jwt, { Algorithm } from 'jsonwebtoken';
+import jwt, { type Algorithm } from 'jsonwebtoken';
 import { prisma } from './prisma';
 
 // ============== JWT 安全配置 ==============
@@ -21,11 +21,11 @@ function getJwtSecret(): string {
 
 // JWT 配置常量
 const JWT_CONFIG = {
-  algorithm: 'HS256' as Algorithm,      // 显式指定算法，防止 alg:none 攻击
-  issuer: 'data-canvas',                 // 签发者
-  audience: 'data-canvas-client',        // 受众
-  accessTokenExpiry: '24h',              // Access Token 有效期 24 小时
-  refreshTokenExpiry: '7d',              // Refresh Token 有效期 7 天
+  algorithm: 'HS256' as Algorithm, // 显式指定算法，防止 alg:none 攻击
+  issuer: 'data-canvas', // 签发者
+  audience: 'data-canvas-client', // 受众
+  accessTokenExpiry: '24h', // Access Token 有效期 24 小时
+  refreshTokenExpiry: '7d', // Refresh Token 有效期 7 天
 };
 
 // 密码加密轮数
@@ -36,12 +36,15 @@ const tokenBlacklist = new Set<string>();
 
 // 定期清理过期的黑名单 token（避免内存泄漏）
 if (typeof setInterval !== 'undefined') {
-  setInterval(() => {
-    // 简单实现：每小时清空（依赖 token 过期机制）
-    if (tokenBlacklist.size > 10000) {
-      tokenBlacklist.clear();
-    }
-  }, 60 * 60 * 1000);
+  setInterval(
+    () => {
+      // 简单实现：每小时清空（依赖 token 过期机制）
+      if (tokenBlacklist.size > 10000) {
+        tokenBlacklist.clear();
+      }
+    },
+    60 * 60 * 1000,
+  );
 }
 
 // ============== 密码处理 ==============
@@ -69,7 +72,7 @@ export async function verifyPassword(password: string, hashedPassword: string): 
 // Token payload 接口（不包含敏感信息）
 export interface TokenPayload {
   userId: string;
-  type: 'access' | 'refresh';  // Token 类型
+  type: 'access' | 'refresh'; // Token 类型
   // 注意：不在 payload 中存储 isAdmin，从数据库实时获取
 }
 
@@ -134,14 +137,14 @@ export function verifyToken(token: string): TokenPayload | null {
     if (tokenBlacklist.has(token)) {
       return null;
     }
-    
+
     // 验证 token，显式指定允许的算法
     const decoded = jwt.verify(token, getJwtSecret(), {
-      algorithms: [JWT_CONFIG.algorithm],  // 只允许 HS256，防止算法混淆攻击
+      algorithms: [JWT_CONFIG.algorithm], // 只允许 HS256，防止算法混淆攻击
       issuer: JWT_CONFIG.issuer,
       audience: JWT_CONFIG.audience,
     }) as InternalTokenPayload;
-    
+
     return {
       userId: decoded.userId,
       type: decoded.type || 'access', // 兼容旧 token
@@ -158,13 +161,13 @@ export function verifyToken(token: string): TokenPayload | null {
 // 注意：server/websocket-server.ts 中有一份对应的校验逻辑，修改时必须保持一致。
 const REALTIME_TOKEN_CONFIG = {
   audience: 'data-canvas-realtime',
-  expirySeconds: 120,                    // 只用于建立连接，出现在 URL 中，有效期必须短
+  expirySeconds: 120, // 只用于建立连接，出现在 URL 中，有效期必须短
 };
 
 export interface RealtimeTokenPayload {
   userId: string;
   projectId: string;
-  role: string;                          // 签发时用户在该项目中的角色
+  role: string; // 签发时用户在该项目中的角色
   type: 'realtime';
 }
 
@@ -174,7 +177,7 @@ export interface RealtimeTokenPayload {
 export function generateRealtimeToken(
   userId: string,
   projectId: string,
-  role: string
+  role: string,
 ): { token: string; expiresIn: number } {
   const payload: RealtimeTokenPayload = { userId, projectId, role, type: 'realtime' };
   const token = jwt.sign(payload, getJwtSecret(), {
@@ -228,25 +231,25 @@ export async function refreshAccessToken(refreshToken: string): Promise<{
   error?: string;
 }> {
   const payload = verifyToken(refreshToken);
-  
+
   if (!payload) {
     return { success: false, error: 'Invalid or expired refresh token' };
   }
-  
+
   if (payload.type !== 'refresh') {
     return { success: false, error: 'Invalid token type' };
   }
-  
+
   // 验证用户仍然存在
   const user = await prisma.user.findUnique({
     where: { id: payload.userId },
-    select: { id: true }
+    select: { id: true },
   });
-  
+
   if (!user) {
     return { success: false, error: 'User not found' };
   }
-  
+
   return {
     success: true,
     accessToken: generateAccessToken(payload.userId),
@@ -268,24 +271,24 @@ export async function authenticateRequest(request: Request): Promise<{
   if (authHeader?.startsWith('Bearer ')) {
     const token = authHeader.slice(7);
     const payload = verifyToken(token);
-    
+
     if (!payload) {
       return { authenticated: false, error: 'Invalid or expired token' };
     }
-    
+
     // 从数据库获取完整用户信息（包括实时的 isAdmin 状态）
     const user = await prisma.user.findUnique({
       where: { id: payload.userId },
-      select: { id: true, email: true, name: true, isAdmin: true }
+      select: { id: true, email: true, name: true, isAdmin: true },
     });
-    
+
     if (!user) {
       return { authenticated: false, error: 'User not found' };
     }
-    
+
     return { authenticated: true, userId: user.id, user };
   }
-  
+
   // 方式2: x-user-id header (旧版兼容模式，默认禁用)
   // 仅当显式设置 ENABLE_LEGACY_AUTH=true 时才启用（如内部测试环境）
   // 生产环境绝不应启用此模式——任何客户端可伪造 x-user-id 绕过认证
@@ -300,7 +303,7 @@ export async function authenticateRequest(request: Request): Promise<{
     // 旧版模式：验证用户是否存在
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, email: true, name: true, isAdmin: true }
+      select: { id: true, email: true, name: true, isAdmin: true },
     });
 
     if (!user) {
@@ -309,7 +312,7 @@ export async function authenticateRequest(request: Request): Promise<{
 
     return { authenticated: true, userId: user.id, user };
   }
-  
+
   return { authenticated: false, error: 'No authentication provided' };
 }
 
@@ -320,56 +323,53 @@ export async function authenticateRequest(request: Request): Promise<{
  * 注意：系统管理员(isAdmin=true)和以 monitor-user- 开头的测试用户拥有所有项目的访问权限
  */
 export async function checkProjectAccess(
-  userId: string, 
-  projectId: string
+  userId: string,
+  projectId: string,
 ): Promise<{ hasAccess: boolean; role?: string }> {
   // 检查用户是否是系统管理员
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { isAdmin: true }
+    select: { isAdmin: true },
   });
-  
+
   if (user?.isAdmin) {
     return { hasAccess: true, role: 'admin' };
   }
-  
+
   // 测试用户（monitor-user-*）在开发/测试环境拥有 admin 权限
   if (userId.startsWith('monitor-user-') && process.env.NODE_ENV !== 'production') {
     return { hasAccess: true, role: 'admin' };
   }
-  
+
   // 检查是否是项目成员
   const member = await prisma.projectMember.findUnique({
     where: {
-      projectId_userId: { projectId, userId }
+      projectId_userId: { projectId, userId },
     },
-    select: { role: true }
+    select: { role: true },
   });
-  
+
   if (member) {
     return { hasAccess: true, role: member.role };
   }
-  
+
   // 检查是否是项目所有者
   const project = await prisma.project.findUnique({
     where: { id: projectId },
-    select: { ownerId: true }
+    select: { ownerId: true },
   });
-  
+
   if (project?.ownerId === userId) {
     return { hasAccess: true, role: 'owner' };
   }
-  
+
   return { hasAccess: false };
 }
 
 /**
  * 检查用户是否有编辑权限（owner, admin, editor）
  */
-export async function checkEditPermission(
-  userId: string,
-  projectId: string
-): Promise<boolean> {
+export async function checkEditPermission(userId: string, projectId: string): Promise<boolean> {
   const { hasAccess, role } = await checkProjectAccess(userId, projectId);
   if (!hasAccess) return false;
   return ['owner', 'admin', 'editor'].includes(role || '');
@@ -414,7 +414,7 @@ export function isStrongPassword(password: string): { valid: boolean; message?: 
 /**
  * 从 API 请求中提取并验证用户身份
  * 支持 JWT Bearer token
- * 
+ *
  * @param request NextRequest 对象
  * @returns 用户ID 或 null（未认证）
  */
@@ -428,7 +428,7 @@ export function getAuthenticatedUserId(request: { headers: { get(name: string): 
       return payload.userId;
     }
   }
-  
+
   // 兼容旧版 x-user-id header（默认禁用，需显式 ENABLE_LEGACY_AUTH=true）
   // 生产环境绝不应启用——任何客户端可伪造 x-user-id 绕过认证
   const enableLegacyAuth = process.env.ENABLE_LEGACY_AUTH === 'true';
@@ -438,6 +438,6 @@ export function getAuthenticatedUserId(request: { headers: { get(name: string): 
       return userId;
     }
   }
-  
+
   return null;
 }

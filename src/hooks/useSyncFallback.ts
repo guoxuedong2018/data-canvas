@@ -1,6 +1,6 @@
-import { useEffect, useRef } from 'react'
-import { projectApi } from '@/lib/api'
-import { useAppStore } from '@/lib/store'
+import { projectApi } from '@/lib/api';
+import { useAppStore } from '@/lib/store';
+import { useEffect, useRef } from 'react';
 
 /**
  * 实时同步最终一致性兜底 hook
@@ -20,84 +20,84 @@ import { useAppStore } from '@/lib/store'
  * 设计取舍：避免拉取项目历史全量变更带来的首屏压力。
  */
 
-const POLL_INTERVAL_MS = 30_000
-const MAX_CONSECUTIVE_FAILURES = 5
-const RESUME_AFTER_PAUSE_MS = 5 * 60_000
+const POLL_INTERVAL_MS = 30_000;
+const MAX_CONSECUTIVE_FAILURES = 5;
+const RESUME_AFTER_PAUSE_MS = 5 * 60_000;
 
 export function useSyncFallback(projectId: string | null) {
-  const lastSinceRef = useRef<string | null>(null)
-  const inFlightRef = useRef(false)
-  const failuresRef = useRef(0)
-  const pausedUntilRef = useRef<number>(0)
+  const lastSinceRef = useRef<string | null>(null);
+  const inFlightRef = useRef(false);
+  const failuresRef = useRef(0);
+  const pausedUntilRef = useRef<number>(0);
 
   useEffect(() => {
-    if (!projectId) return
-    const userId = useAppStore.getState().currentUser?.id
-    if (!userId) return
+    if (!projectId) return;
+    const userId = useAppStore.getState().currentUser?.id;
+    if (!userId) return;
 
     // 起始 since = hook 挂载时刻。文档明示：仅覆盖挂载后的丢包。
-    lastSinceRef.current = new Date().toISOString()
-    failuresRef.current = 0
-    pausedUntilRef.current = 0
+    lastSinceRef.current = new Date().toISOString();
+    failuresRef.current = 0;
+    pausedUntilRef.current = 0;
 
-    let cancelled = false
+    let cancelled = false;
 
     const tick = async () => {
-      if (cancelled) return
-      if (Date.now() < pausedUntilRef.current) return
-      if (inFlightRef.current) return
-      if (document.visibilityState !== 'visible') return
-      if (!lastSinceRef.current) return
+      if (cancelled) return;
+      if (Date.now() < pausedUntilRef.current) return;
+      if (inFlightRef.current) return;
+      if (document.visibilityState !== 'visible') return;
+      if (!lastSinceRef.current) return;
 
-      inFlightRef.current = true
+      inFlightRef.current = true;
       try {
-        const res = await projectApi.syncCheck(projectId, lastSinceRef.current, userId)
-        if (cancelled) return
+        const res = await projectApi.syncCheck(projectId, lastSinceRef.current, userId);
+        if (cancelled) return;
 
         if (res.cellChanges.length > 0) {
-          useAppStore.getState().applyCellChanges(res.cellChanges)
+          useAppStore.getState().applyCellChanges(res.cellChanges);
         }
-        lastSinceRef.current = res.serverTime
-        failuresRef.current = 0
+        lastSinceRef.current = res.serverTime;
+        failuresRef.current = 0;
 
         // 单 µs 内写入超过单批容量 → 降级到全量 reload
         if (res.stalled) {
-          await useAppStore.getState().reloadCurrentProject?.()
-          return
+          await useAppStore.getState().reloadCurrentProject?.();
+          return;
         }
         // 还有未追平的批次，立即继续
         if (res.truncated) {
-          inFlightRef.current = false
-          await tick()
-          return
+          inFlightRef.current = false;
+          await tick();
+          return;
         }
       } catch (err) {
-        failuresRef.current += 1
+        failuresRef.current += 1;
         if (failuresRef.current >= MAX_CONSECUTIVE_FAILURES) {
           // 暂停 5 分钟后自动解除（避免标签页常驻时永久失效）
-          pausedUntilRef.current = Date.now() + RESUME_AFTER_PAUSE_MS
-          console.warn('[useSyncFallback] paused for 5min after consecutive failures', err)
+          pausedUntilRef.current = Date.now() + RESUME_AFTER_PAUSE_MS;
+          console.warn('[useSyncFallback] paused for 5min after consecutive failures', err);
         }
       } finally {
-        inFlightRef.current = false
+        inFlightRef.current = false;
       }
-    }
+    };
 
-    const interval = setInterval(tick, POLL_INTERVAL_MS)
+    const interval = setInterval(tick, POLL_INTERVAL_MS);
 
     const onVisibility = () => {
       if (document.visibilityState === 'visible') {
-        pausedUntilRef.current = 0
-        failuresRef.current = 0
-        void tick()
+        pausedUntilRef.current = 0;
+        failuresRef.current = 0;
+        void tick();
       }
-    }
-    document.addEventListener('visibilitychange', onVisibility)
+    };
+    document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
-      cancelled = true
-      clearInterval(interval)
-      document.removeEventListener('visibilitychange', onVisibility)
-    }
-  }, [projectId])
+      cancelled = true;
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [projectId]);
 }

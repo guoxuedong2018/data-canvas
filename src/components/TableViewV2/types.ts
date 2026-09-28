@@ -1,11 +1,11 @@
 /**
  * TableViewV2 类型定义
- * 
+ *
  * 定义 react-data-grid 与现有系统的类型映射
  */
 
+import type { ActiveUser, DataRow, FieldDefinition, FieldType } from '@/types';
 import type { Column, RenderCellProps, RenderEditCellProps } from 'react-data-grid';
-import type { DataRow, FieldDefinition, FieldType, ActiveUser } from '@/types';
 
 // ============= 列配置扩展 =============
 
