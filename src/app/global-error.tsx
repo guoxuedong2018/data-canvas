@@ -29,32 +29,38 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
   return (
     <html lang="zh-CN">
       <body>
-        <div style={{
-          minHeight: '100vh',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: '#f8f9fa',
-          fontFamily: 'system-ui, -apple-system, sans-serif',
-        }}>
-          <div style={{
-            maxWidth: '400px',
-            padding: '32px',
-            textAlign: 'center',
-            backgroundColor: 'white',
-            borderRadius: '12px',
-            boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
-          }}>
-            <div style={{
-              width: '64px',
-              height: '64px',
-              margin: '0 auto 24px',
-              borderRadius: '50%',
-              backgroundColor: '#fee2e2',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}>
+        <div
+          style={{
+            minHeight: '100vh',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: '#f8f9fa',
+            fontFamily: 'system-ui, -apple-system, sans-serif',
+          }}
+        >
+          <div
+            style={{
+              maxWidth: '400px',
+              padding: '32px',
+              textAlign: 'center',
+              backgroundColor: 'white',
+              borderRadius: '12px',
+              boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
+            }}
+          >
+            <div
+              style={{
+                width: '64px',
+                height: '64px',
+                margin: '0 auto 24px',
+                borderRadius: '50%',
+                backgroundColor: '#fee2e2',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
               <svg
                 width="32"
                 height="32"
@@ -70,65 +76,75 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
                 <line x1="12" y1="16" x2="12.01" y2="16" />
               </svg>
             </div>
-            
-            <h1 style={{
-              fontSize: '20px',
-              fontWeight: 'bold',
-              color: '#111827',
-              marginBottom: '8px',
-            }}>
+
+            <h1
+              style={{
+                fontSize: '20px',
+                fontWeight: 'bold',
+                color: '#111827',
+                marginBottom: '8px',
+              }}
+            >
               应用程序错误
             </h1>
-            
-            <p style={{
-              fontSize: '14px',
-              color: '#6b7280',
-              marginBottom: '24px',
-            }}>
+
+            <p
+              style={{
+                fontSize: '14px',
+                color: '#6b7280',
+                marginBottom: '24px',
+              }}
+            >
               抱歉，应用程序遇到了严重错误。请刷新页面或联系管理员。
             </p>
-            
+
             {/* 仅开发环境显示详情 */}
             {process.env.NODE_ENV === 'development' && (
               <details style={{ marginBottom: '16px', textAlign: 'left' }}>
-                <summary style={{
-                  cursor: 'pointer',
-                  fontSize: '12px',
-                  color: '#6b7280',
-                }}>
+                <summary
+                  style={{
+                    cursor: 'pointer',
+                    fontSize: '12px',
+                    color: '#6b7280',
+                  }}
+                >
                   开发者信息
                 </summary>
-                <pre style={{
-                  marginTop: '8px',
-                  padding: '12px',
-                  backgroundColor: '#f3f4f6',
-                  borderRadius: '6px',
-                  fontSize: '10px',
-                  overflow: 'auto',
-                  maxHeight: '150px',
-                  textAlign: 'left',
-                }}>
+                <pre
+                  style={{
+                    marginTop: '8px',
+                    padding: '12px',
+                    backgroundColor: '#f3f4f6',
+                    borderRadius: '6px',
+                    fontSize: '10px',
+                    overflow: 'auto',
+                    maxHeight: '150px',
+                    textAlign: 'left',
+                  }}
+                >
                   {error.message}
                   {'\n\n'}
                   {error.stack}
                 </pre>
               </details>
             )}
-            
+
             {/* 生产环境显示错误代码 */}
             {process.env.NODE_ENV === 'production' && error.digest && (
-              <p style={{
-                fontSize: '11px',
-                color: '#9ca3af',
-                marginBottom: '16px',
-              }}>
+              <p
+                style={{
+                  fontSize: '11px',
+                  color: '#9ca3af',
+                  marginBottom: '16px',
+                }}
+              >
                 错误代码: {error.digest}
               </p>
             )}
-            
+
             <div style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
               <button
-                onClick={() => window.location.href = '/'}
+                onClick={() => (window.location.href = '/')}
                 style={{
                   padding: '10px 20px',
                   fontSize: '14px',

@@ -3,7 +3,6 @@
 // 设计文档：docs/features/CODE_EDITOR_UPGRADE_DESIGN.md §Phase 2.10
 'use client';
 
-import { Code2 } from 'lucide-react';
 import {
   Select,
   SelectContent,
@@ -13,12 +12,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  getSnippetsByScene,
-  groupSnippetsByCategory,
-  type SnippetScene,
-  type CodeSnippet,
-} from './qianjiCodeSnippets';
+import { Code2 } from 'lucide-react';
+import { type CodeSnippet, type SnippetScene, getSnippetsByScene, groupSnippetsByCategory } from './qianjiCodeSnippets';
 
 export interface SnippetPickerProps {
   scene: SnippetScene;
@@ -32,13 +27,7 @@ export interface SnippetPickerProps {
   className?: string;
 }
 
-export function SnippetPicker({
-  scene,
-  currentCode,
-  emptyCode = '',
-  onPick,
-  className = 'w-32',
-}: SnippetPickerProps) {
+export function SnippetPicker({ scene, currentCode, emptyCode = '', onPick, className = 'w-32' }: SnippetPickerProps) {
   const snippets = getSnippetsByScene(scene);
   const grouped = groupSnippetsByCategory(snippets);
   const categories = Object.keys(grouped) as Array<keyof typeof grouped>;
@@ -48,7 +37,7 @@ export function SnippetPicker({
       value=""
       onValueChange={(id) => {
         if (!id) return;
-        const snippet = snippets.find(s => s.id === id);
+        const snippet = snippets.find((s) => s.id === id);
         if (!snippet) return;
         const trimmed = currentCode.trim();
         if (trimmed && trimmed !== emptyCode.trim()) {
@@ -62,10 +51,10 @@ export function SnippetPicker({
         <SelectValue placeholder="插入示例" />
       </SelectTrigger>
       <SelectContent>
-        {categories.map(cat => (
+        {categories.map((cat) => (
           <SelectGroup key={cat as string}>
             <SelectLabel className="text-[10px] text-gray-400 px-2 py-1">{cat as string}</SelectLabel>
-            {grouped[cat].map(s => (
+            {grouped[cat].map((s) => (
               <SelectItem key={s.id} value={s.id} className="text-xs">
                 <span className="font-medium">{s.label}</span>
                 <span className="text-gray-400 ml-1.5 text-[10px]">{s.description}</span>

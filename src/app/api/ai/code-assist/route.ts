@@ -1,3 +1,7 @@
+import { buildAiPrompt } from '@/lib/ai/buildPrompt';
+import type { AiCodeAssistRequest } from '@/lib/ai/types';
+import { getAuthenticatedUserId } from '@/lib/auth';
+import { getLogger } from '@/lib/log/app-logger';
 // AI 编程助手统一端点（开源版）
 // 设计：前端按 scene 装填上下文，本端通过 buildAiPrompt 组装最终 prompt，
 //       再走「通用 OpenAI 兼容 Chat Completions」流式接口（SSE）。
@@ -6,11 +10,7 @@
 //   - OPENAI_API_KEY / OPENAI_BASE_URL / OPENAI_MODEL   （优先）
 //   - DEEPSEEK_API_KEY / DEEPSEEK_BASE_URL / DEEPSEEK_MODEL（兼容 loki 既有配置）
 // 未配置任何 key 时：返回确定性 mock 代码片段（HTTP 200），保证离线也能跑通 UI 流程。
-import { NextRequest, NextResponse } from 'next/server';
-import { getAuthenticatedUserId } from '@/lib/auth';
-import { getLogger } from '@/lib/log/app-logger';
-import { buildAiPrompt } from '@/lib/ai/buildPrompt';
-import type { AiCodeAssistRequest } from '@/lib/ai/types';
+import { type NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
 
 // Next.js：允许最长 240s
@@ -199,9 +199,7 @@ export async function POST(request: NextRequest) {
           if (!isAbort) {
             const isTimeout =
               e instanceof Error && (e.message?.includes('timed out') || e.message?.includes('timeout'));
-            const errMsg = isTimeout
-              ? 'AI 响应超时，请重试（当前问题较复杂，可尝试简化需求描述）'
-              : 'AI 服务调用失败';
+            const errMsg = isTimeout ? 'AI 响应超时，请重试（当前问题较复杂，可尝试简化需求描述）' : 'AI 服务调用失败';
             await writer.write(encoder.encode(sseFrame({ error: errMsg }) + 'data: [DONE]\n\n'));
           }
           await writer.close();

@@ -5,7 +5,6 @@
 
 'use client';
 
-import { Hash, BarChart3, LineChart, PieChart, Table, Plus, Columns, Layers, LayoutGrid } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -14,8 +13,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import type { WidgetType, Widget, LayoutItem, DashboardConfig } from '@/types/visualize';
+import type { DashboardConfig, LayoutItem, Widget, WidgetType } from '@/types/visualize';
 import { DEFAULT_LAYOUT_SIZE, DEFAULT_WIDGET_CONFIG } from '@/types/visualize';
+import { BarChart3, Columns, Hash, Layers, LayoutGrid, LineChart, PieChart, Plus, Table } from 'lucide-react';
 
 interface WidgetToolbarProps {
   config: DashboardConfig;
@@ -133,7 +133,7 @@ export function WidgetToolbar({ config, onConfigChange, onEditWidget }: WidgetTo
     };
 
     onConfigChange(updatedConfig);
-    
+
     // 自动打开配置面板
     setTimeout(() => onEditWidget(newWidget), 100);
   };
@@ -149,10 +149,8 @@ export function WidgetToolbar({ config, onConfigChange, onEditWidget }: WidgetTo
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">
           {/* 基础图表 */}
-          <div className="px-2 py-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400">
-            基础图表
-          </div>
-          {WIDGET_OPTIONS.filter(o => o.category === 'basic').map((option) => (
+          <div className="px-2 py-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400">基础图表</div>
+          {WIDGET_OPTIONS.filter((o) => o.category === 'basic').map((option) => (
             <DropdownMenuItem
               key={option.type}
               onClick={() => handleAddWidget(option.type)}
@@ -165,14 +163,12 @@ export function WidgetToolbar({ config, onConfigChange, onEditWidget }: WidgetTo
               </div>
             </DropdownMenuItem>
           ))}
-          
+
           <DropdownMenuSeparator />
-          
+
           {/* 高级分析表 */}
-          <div className="px-2 py-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400">
-            高级分析表
-          </div>
-          {WIDGET_OPTIONS.filter(o => o.category === 'advanced').map((option) => (
+          <div className="px-2 py-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400">高级分析表</div>
+          {WIDGET_OPTIONS.filter((o) => o.category === 'advanced').map((option) => (
             <DropdownMenuItem
               key={option.type}
               onClick={() => handleAddWidget(option.type)}
@@ -185,14 +181,12 @@ export function WidgetToolbar({ config, onConfigChange, onEditWidget }: WidgetTo
               </div>
             </DropdownMenuItem>
           ))}
-          
+
           <DropdownMenuSeparator />
-          
+
           {/* 布局组件 */}
-          <div className="px-2 py-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400">
-            布局组件
-          </div>
-          {WIDGET_OPTIONS.filter(o => o.category === 'layout').map((option) => (
+          <div className="px-2 py-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400">布局组件</div>
+          {WIDGET_OPTIONS.filter((o) => o.category === 'layout').map((option) => (
             <DropdownMenuItem
               key={option.type}
               onClick={() => handleAddWidget(option.type)}

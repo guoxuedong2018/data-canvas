@@ -1,12 +1,8 @@
 'use client';
 
-import { Headphones, MessageCircle, FileText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { FileText, Headphones, MessageCircle } from 'lucide-react';
 
 /**
  * 客服浮窗组件
@@ -35,12 +31,7 @@ export function CustomerServiceFloat() {
             <span className="text-sm font-medium">帮助</span>
           </Button>
         </PopoverTrigger>
-        <PopoverContent 
-          className="w-44 p-1" 
-          side="top" 
-          align="end"
-          sideOffset={8}
-        >
+        <PopoverContent className="w-44 p-1" side="top" align="end" sideOffset={8}>
           <div className="flex flex-col">
             <button
               onClick={handleContactService}

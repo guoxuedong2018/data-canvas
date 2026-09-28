@@ -204,7 +204,7 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
 ];
 
 export function getSnippetsByScene(scene: SnippetScene): CodeSnippet[] {
-  return QIANJI_CODE_SNIPPETS.filter(s => s.scenes.includes(scene));
+  return QIANJI_CODE_SNIPPETS.filter((s) => s.scenes.includes(scene));
 }
 
 export function groupSnippetsByCategory(snippets: CodeSnippet[]): Record<SnippetCategory, CodeSnippet[]> {

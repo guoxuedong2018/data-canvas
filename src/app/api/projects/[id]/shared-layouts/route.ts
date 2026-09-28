@@ -1,12 +1,9 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { checkEditPermission, checkProjectAccess, getAuthenticatedUserId } from '@/lib/auth';
 import prisma from '@/lib/prisma';
-import { getAuthenticatedUserId, checkProjectAccess, checkEditPermission } from '@/lib/auth';
+import { type NextRequest, NextResponse } from 'next/server';
 
 // GET: 获取项目所有共享布局
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id: projectId } = await params;
   const userId = getAuthenticatedUserId(request);
 
@@ -34,10 +31,7 @@ export async function GET(
 }
 
 // POST: 创建或更新共享布局
-export async function POST(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id: projectId } = await params;
   const userId = getAuthenticatedUserId(request);
 
@@ -85,18 +79,18 @@ export async function POST(
     const errorMessage = error instanceof Error ? error.message : String(error);
     const errorStack = error instanceof Error ? error.stack : '';
     console.error('Failed to save shared layout:', errorMessage, errorStack);
-    return NextResponse.json({ 
-      error: 'Failed to save shared layout', 
-      details: errorMessage 
-    }, { status: 500 });
+    return NextResponse.json(
+      {
+        error: 'Failed to save shared layout',
+        details: errorMessage,
+      },
+      { status: 500 },
+    );
   }
 }
 
 // DELETE: 删除共享布局
-export async function DELETE(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id: projectId } = await params;
   const userId = getAuthenticatedUserId(request);
 

@@ -1,11 +1,11 @@
 /**
  * 数字单元格渲染器
- * 
+ *
  * 适用于: number 类型
  */
 
-import type { RenderCellProps } from 'react-data-grid';
 import type { DataRow, FieldDefinition } from '@/types';
+import type { RenderCellProps } from 'react-data-grid';
 
 interface NumberCellProps extends RenderCellProps<DataRow> {
   field: FieldDefinition;
@@ -13,7 +13,7 @@ interface NumberCellProps extends RenderCellProps<DataRow> {
 
 export function NumberCell({ row, column }: NumberCellProps) {
   const value = row[column.key];
-  
+
   if (value == null || value === '') {
     return (
       <div className="flex items-center justify-end h-full px-2">
@@ -21,11 +21,11 @@ export function NumberCell({ row, column }: NumberCellProps) {
       </div>
     );
   }
-  
+
   // 尝试格式化数字
   let displayValue: string;
   const numValue = Number(value);
-  
+
   if (isNaN(numValue)) {
     displayValue = String(value);
   } else {
@@ -35,12 +35,10 @@ export function NumberCell({ row, column }: NumberCellProps) {
       maximumFractionDigits: 2,
     });
   }
-  
+
   return (
     <div className="flex items-center justify-end h-full px-2">
-      <span className="font-mono text-sm tabular-nums">
-        {displayValue}
-      </span>
+      <span className="font-mono text-sm tabular-nums">{displayValue}</span>
     </div>
   );
 }

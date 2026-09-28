@@ -8,10 +8,16 @@
  */
 import type { ConnectionOptions } from 'bullmq';
 import {
-  REDIS_URL, QUEUE_NAME, WORKER_CONCURRENCY, JOB_BACKOFF_MS,
-  RATE_LIMIT_MAX, RATE_LIMIT_DURATION_MS, REMOVE_ON_COMPLETE_AGE, REMOVE_ON_FAIL_AGE,
+  JOB_BACKOFF_MS,
+  QUEUE_NAME,
+  RATE_LIMIT_DURATION_MS,
+  RATE_LIMIT_MAX,
+  REDIS_URL,
+  REMOVE_ON_COMPLETE_AGE,
+  REMOVE_ON_FAIL_AGE,
+  WORKER_CONCURRENCY,
 } from './config';
-import type { WorkflowQueue, QueueJobData, JobProcessor, EnqueueOptions } from './types';
+import type { EnqueueOptions, JobProcessor, QueueJobData, WorkflowQueue } from './types';
 
 export async function createBullMQQueue(maxAttempts: number): Promise<WorkflowQueue> {
   const { Queue, Worker } = await import('bullmq');
@@ -52,9 +58,7 @@ export async function createBullMQQueue(maxAttempts: number): Promise<WorkflowQu
           connection: conn,
           concurrency: WORKER_CONCURRENCY,
           // 限流（可选）：约束对上游 AI/HTTP 的调用速率
-          ...(RATE_LIMIT_MAX > 0
-            ? { limiter: { max: RATE_LIMIT_MAX, duration: RATE_LIMIT_DURATION_MS } }
-            : {}),
+          ...(RATE_LIMIT_MAX > 0 ? { limiter: { max: RATE_LIMIT_MAX, duration: RATE_LIMIT_DURATION_MS } } : {}),
         },
       );
       worker.on('error', (err) => {

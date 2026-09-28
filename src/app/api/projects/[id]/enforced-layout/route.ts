@@ -1,22 +1,19 @@
-import { NextRequest, NextResponse } from 'next/server';
-import prisma from '@/lib/prisma';
 import { getAuthenticatedUserId } from '@/lib/auth';
+import prisma from '@/lib/prisma';
 import { invalidateProjectCache } from '@/lib/projectCache';
 import { Prisma } from '@prisma/client';
+import { type NextRequest, NextResponse } from 'next/server';
 
 /**
  * 强制布局 API
- * 
+ *
  * GET: 获取当前强制布局配置
  * PUT: 设置/更新强制布局（仅 Owner）
  * DELETE: 关闭强制布局（仅 Owner）
  */
 
 // GET: 获取强制布局配置
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id: projectId } = await params;
   const userId = getAuthenticatedUserId(request);
 
@@ -50,10 +47,7 @@ export async function GET(
 }
 
 // PUT: 设置/更新强制布局（仅 Owner）
-export async function PUT(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id: projectId } = await params;
   const userId = getAuthenticatedUserId(request);
 
@@ -77,10 +71,13 @@ export async function PUT(
     }
 
     if (project.ownerId !== userId) {
-      return NextResponse.json({ 
-        error: 'Only project owner can set enforced layout',
-        detail: { ownerId: project.ownerId, userId }
-      }, { status: 403 });
+      return NextResponse.json(
+        {
+          error: 'Only project owner can set enforced layout',
+          detail: { ownerId: project.ownerId, userId },
+        },
+        { status: 403 },
+      );
     }
 
     const body = await request.json();
@@ -130,10 +127,7 @@ export async function PUT(
 }
 
 // DELETE: 关闭强制布局（仅 Owner）
-export async function DELETE(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id: projectId } = await params;
   const userId = getAuthenticatedUserId(request);
 

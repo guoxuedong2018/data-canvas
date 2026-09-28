@@ -1,26 +1,22 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { Users, UserPlus, Crown, Edit3, Eye, ChevronDown, UserMinus } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
-import { useAppStore } from '@/lib/store';
-import { collaborationManager } from '@/lib/collaborationManager';
 import { InviteUserDialog } from '@/components/InviteUserDialog';
 import { ShareLinkButton } from '@/components/ShareLinkButton';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { collaborationManager } from '@/lib/collaborationManager';
+import { useAppStore } from '@/lib/store';
 import type { ActiveUser, ProjectMember } from '@/types';
+import { ChevronDown, Crown, Edit3, Eye, UserMinus, UserPlus, Users } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 export function CollaboratorsPanel() {
   const { currentProject, currentUser, updateMemberRole, removeProjectMember, loadProjects } = useAppStore();
@@ -42,14 +38,14 @@ export function CollaboratorsPanel() {
   }
 
   // 检查当前用户是否是 owner
-  const currentUserMember = currentProject.members?.find(m => m.userId === currentUser.id);
+  const currentUserMember = currentProject.members?.find((m) => m.userId === currentUser.id);
   const isOwner = currentUserMember?.role === 'owner';
 
   // 对活跃用户按 userId 去重（同一用户可能在多个标签页打开）
-  const onlineUserIds = new Set(activeUsers.map(u => u.userId));
+  const onlineUserIds = new Set(activeUsers.map((u) => u.userId));
 
   // 从项目成员获取协作者列表
-  const collaborators = (currentProject.members || []).map(member => ({
+  const collaborators = (currentProject.members || []).map((member) => ({
     id: member.userId,
     name: member.userName || member.userEmail || 'Unknown',
     email: member.userEmail || '',
@@ -100,7 +96,7 @@ export function CollaboratorsPanel() {
     }
   };
 
-  const onlineCount = collaborators.filter(c => c.isOnline).length;
+  const onlineCount = collaborators.filter((c) => c.isOnline).length;
 
   // 按在线状态排序：在线用户排在前面
   const sortedCollaborators = [...collaborators].sort((a, b) => {
@@ -160,9 +156,7 @@ export function CollaboratorsPanel() {
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium truncate">
                     {collab.name}
-                    {collab.id === currentUser.id && (
-                      <span className="text-xs text-gray-500 ml-1">(You)</span>
-                    )}
+                    {collab.id === currentUser.id && <span className="text-xs text-gray-500 ml-1">(You)</span>}
                   </p>
                   <p className="text-xs text-gray-500 truncate">{collab.email}</p>
                 </div>
@@ -171,7 +165,9 @@ export function CollaboratorsPanel() {
                 {isOwner && collab.id !== currentUser.id ? (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <button className={`inline-flex items-center gap-1 text-xs px-2 py-1 rounded-md ${getRoleColor(collab.role)} hover:opacity-80 transition-opacity`}>
+                      <button
+                        className={`inline-flex items-center gap-1 text-xs px-2 py-1 rounded-md ${getRoleColor(collab.role)} hover:opacity-80 transition-opacity`}
+                      >
                         {getRoleIcon(collab.role)}
                         <span>{collab.role}</span>
                         <ChevronDown className="w-3 h-3" />
@@ -190,7 +186,7 @@ export function CollaboratorsPanel() {
                         <Eye className="w-3 h-3 mr-2" />
                         viewer
                       </DropdownMenuItem>
-                      <DropdownMenuItem 
+                      <DropdownMenuItem
                         onClick={() => handleRemoveMember(collab.id, collab.name)}
                         className="text-red-600 focus:text-red-600 focus:bg-red-50"
                       >
@@ -200,10 +196,7 @@ export function CollaboratorsPanel() {
                     </DropdownMenuContent>
                   </DropdownMenu>
                 ) : (
-                  <Badge
-                    variant="secondary"
-                    className={`text-xs px-2 py-0.5 ${getRoleColor(collab.role)}`}
-                  >
+                  <Badge variant="secondary" className={`text-xs px-2 py-0.5 ${getRoleColor(collab.role)}`}>
                     <span className="mr-1">{getRoleIcon(collab.role)}</span>
                     {collab.role}
                   </Badge>
@@ -221,7 +214,8 @@ export function CollaboratorsPanel() {
 
             <div className="p-3 bg-green-50 rounded-lg border border-green-200">
               <p className="text-xs text-green-800">
-                <strong>实时协作：</strong> 当前显示的是真实的在线用户。在不同浏览器标签页或窗口中登录不同账号，可以看到实时的协作状态更新。
+                <strong>实时协作：</strong>{' '}
+                当前显示的是真实的在线用户。在不同浏览器标签页或窗口中登录不同账号，可以看到实时的协作状态更新。
               </p>
             </div>
           </div>

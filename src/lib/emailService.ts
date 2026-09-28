@@ -16,8 +16,8 @@
  *   SMTP_FROM  - sender address (defaults to SMTP_USER)
  */
 
-import nodemailer from 'nodemailer';
 import { getLogger } from '@/lib/log/app-logger';
+import nodemailer from 'nodemailer';
 
 const APP_NAME = process.env.APP_NAME || 'Data Canvas';
 
@@ -29,7 +29,7 @@ export function isSmtpConfigured(): boolean {
 }
 
 function getSmtpConfig() {
-  const port = parseInt(process.env.SMTP_PORT || '465', 10);
+  const port = Number.parseInt(process.env.SMTP_PORT || '465', 10);
   return {
     host: process.env.SMTP_HOST || '',
     port,
@@ -103,7 +103,7 @@ function mockSend(to: string, code: string): boolean {
       `  to:      ${to}\n` +
       `  subject: ${buildSubject(code)}\n` +
       `  code:    ${code}\n` +
-      `  (Set SMTP_HOST / SMTP_USER / SMTP_PASS to enable real delivery.)`
+      `  (Set SMTP_HOST / SMTP_USER / SMTP_PASS to enable real delivery.)`,
   );
   return true;
 }

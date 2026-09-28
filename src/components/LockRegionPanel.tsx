@@ -1,22 +1,15 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { Lock, Unlock, Rows3, Columns3, AlertTriangle, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '@/components/ui/sheet';
+import { AlertTriangle, Columns3, Info, Lock, Rows3, Unlock } from 'lucide-react';
+import { useMemo, useState } from 'react';
 
-import { useAppStore } from '@/lib/store';
 import { notify } from '@/lib/notify';
-import type { CellLock, FieldDefinition, DataRow } from '@/types';
+import { useAppStore } from '@/lib/store';
+import type { CellLock, DataRow, FieldDefinition } from '@/types';
 
 interface LockRegionPanelProps {
   fields: FieldDefinition[];
@@ -34,12 +27,7 @@ interface LockGroup {
 }
 
 export function LockRegionPanel({ fields, rows }: LockRegionPanelProps) {
-  const {
-    cellLocks,
-    removeCellLock,
-    batchRemoveCellLocks,
-    isOwner,
-  } = useAppStore();
+  const { cellLocks, removeCellLock, batchRemoveCellLocks, isOwner } = useAppStore();
 
   const [open, setOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'row' | 'column'>('row');
@@ -49,14 +37,14 @@ export function LockRegionPanel({ fields, rows }: LockRegionPanelProps) {
     const rowGroups = new Map<string, LockGroup>();
     const columnGroups = new Map<string, LockGroup>();
     const seenIds = new Set<string>();
-    
+
     cellLocks.forEach((lock: CellLock) => {
       if (seenIds.has(lock.id)) return;
       seenIds.add(lock.id);
-      
+
       const groupKey = lock.batchId || lock.id;
       const targetGroups = lock.lockType === 'row' ? rowGroups : columnGroups;
-      
+
       if (targetGroups.has(groupKey)) {
         targetGroups.get(groupKey)!.locks.push(lock);
       } else {
@@ -71,10 +59,10 @@ export function LockRegionPanel({ fields, rows }: LockRegionPanelProps) {
         });
       }
     });
-    
-    const sortByTime = (a: LockGroup, b: LockGroup) => 
+
+    const sortByTime = (a: LockGroup, b: LockGroup) =>
       new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-    
+
     return {
       rowLockGroups: Array.from(rowGroups.values()).sort(sortByTime),
       columnLockGroups: Array.from(columnGroups.values()).sort(sortByTime),
@@ -84,53 +72,49 @@ export function LockRegionPanel({ fields, rows }: LockRegionPanelProps) {
   }, [cellLocks]);
 
   const getRowName = (rowId: string) => {
-    const rowIndex = rows.findIndex(r => r.id === rowId);
+    const rowIndex = rows.findIndex((r) => r.id === rowId);
     return rowIndex >= 0 ? '第 ' + (rowIndex + 1) + ' 行' : rowId;
   };
 
   const getColumnName = (fieldId: string) => {
-    const field = fields.find(f => f.id === fieldId);
+    const field = fields.find((f) => f.id === fieldId);
     return field?.name || fieldId;
   };
 
   const getGroupDisplayName = (group: LockGroup) => {
     if (group.locks.length === 1) {
-      return group.lockType === 'row' 
-        ? getRowName(group.locks[0].targetId)
-        : getColumnName(group.locks[0].targetId);
+      return group.lockType === 'row' ? getRowName(group.locks[0].targetId) : getColumnName(group.locks[0].targetId);
     }
-    
+
     if (group.lockType === 'row') {
       const rowIndices = group.locks
-        .map(l => rows.findIndex(r => r.id === l.targetId))
-        .filter(i => i >= 0)
+        .map((l) => rows.findIndex((r) => r.id === l.targetId))
+        .filter((i) => i >= 0)
         .sort((a, b) => a - b);
-      
+
       if (rowIndices.length === 0) return group.locks.length + ' 行';
-      
-      const isConsecutive = rowIndices.every((val, i, arr) => 
-        i === 0 || val === arr[i - 1] + 1
-      );
-      
+
+      const isConsecutive = rowIndices.every((val, i, arr) => i === 0 || val === arr[i - 1] + 1);
+
       if (isConsecutive && rowIndices.length > 2) {
         return '第 ' + (rowIndices[0] + 1) + ' - ' + (rowIndices[rowIndices.length - 1] + 1) + ' 行';
       }
-      
+
       return group.locks.length + ' 行';
     }
-    
+
     return group.locks.length + ' 列';
   };
 
   const handleUnlockGroup = async (group: LockGroup) => {
     const groupId = group.batchId;
     setUnlockingId(groupId);
-    
+
     try {
       if (group.locks.length === 1) {
         await removeCellLock(group.locks[0].id);
       } else {
-        const lockIds = group.locks.map(l => l.id);
+        const lockIds = group.locks.map((l) => l.id);
         const success = await batchRemoveCellLocks(lockIds);
         if (success) {
           notify.success('已解锁 ' + group.locks.length + (group.lockType === 'row' ? ' 行' : ' 列'));
@@ -166,9 +150,7 @@ export function LockRegionPanel({ fields, rows }: LockRegionPanelProps) {
               <Lock className="h-5 w-5" />
               锁定区域管理
             </SheetTitle>
-            <SheetDescription>
-              锁定行或列后，非管理员用户将无法编辑锁定区域的内容
-            </SheetDescription>
+            <SheetDescription>锁定行或列后，非管理员用户将无法编辑锁定区域的内容</SheetDescription>
           </SheetHeader>
 
           {!canManageLocks && (
@@ -198,9 +180,7 @@ export function LockRegionPanel({ fields, rows }: LockRegionPanelProps) {
                   已锁定的行 {totalRowLocks > 0 && <span className="text-gray-400">（共 {totalRowLocks} 行）</span>}
                 </Label>
                 {rowLockGroups.length === 0 ? (
-                  <div className="mt-2 p-4 text-center text-gray-500 bg-gray-50 rounded-md">
-                    暂无锁定的行
-                  </div>
+                  <div className="mt-2 p-4 text-center text-gray-500 bg-gray-50 rounded-md">暂无锁定的行</div>
                 ) : (
                   <div className="mt-2 space-y-2 max-h-[300px] overflow-y-auto">
                     {rowLockGroups.map((group) => (
@@ -212,17 +192,11 @@ export function LockRegionPanel({ fields, rows }: LockRegionPanelProps) {
                           <div className="font-medium text-sm flex items-center gap-2">
                             {getGroupDisplayName(group)}
                             {group.locks.length > 1 && (
-                              <span className="text-xs bg-orange-200 text-orange-700 px-1.5 py-0.5 rounded">
-                                批量
-                              </span>
+                              <span className="text-xs bg-orange-200 text-orange-700 px-1.5 py-0.5 rounded">批量</span>
                             )}
                           </div>
-                          {group.reason && (
-                            <div className="text-xs text-gray-500 truncate mt-0.5">{group.reason}</div>
-                          )}
-                          <div className="text-xs text-gray-400 mt-0.5">
-                            锁定者: {group.createdByName}
-                          </div>
+                          {group.reason && <div className="text-xs text-gray-500 truncate mt-0.5">{group.reason}</div>}
+                          <div className="text-xs text-gray-400 mt-0.5">锁定者: {group.createdByName}</div>
                         </div>
                         {canManageLocks && (
                           <Button
@@ -246,12 +220,11 @@ export function LockRegionPanel({ fields, rows }: LockRegionPanelProps) {
             <TabsContent value="column" className="mt-4 space-y-4">
               <div>
                 <Label className="text-sm font-medium text-gray-700">
-                  已锁定的列 {totalColumnLocks > 0 && <span className="text-gray-400">（共 {totalColumnLocks} 列）</span>}
+                  已锁定的列{' '}
+                  {totalColumnLocks > 0 && <span className="text-gray-400">（共 {totalColumnLocks} 列）</span>}
                 </Label>
                 {columnLockGroups.length === 0 ? (
-                  <div className="mt-2 p-4 text-center text-gray-500 bg-gray-50 rounded-md">
-                    暂无锁定的列
-                  </div>
+                  <div className="mt-2 p-4 text-center text-gray-500 bg-gray-50 rounded-md">暂无锁定的列</div>
                 ) : (
                   <div className="mt-2 space-y-2 max-h-[300px] overflow-y-auto">
                     {columnLockGroups.map((group) => (
@@ -263,17 +236,11 @@ export function LockRegionPanel({ fields, rows }: LockRegionPanelProps) {
                           <div className="font-medium text-sm flex items-center gap-2">
                             {getGroupDisplayName(group)}
                             {group.locks.length > 1 && (
-                              <span className="text-xs bg-blue-200 text-blue-700 px-1.5 py-0.5 rounded">
-                                批量
-                              </span>
+                              <span className="text-xs bg-blue-200 text-blue-700 px-1.5 py-0.5 rounded">批量</span>
                             )}
                           </div>
-                          {group.reason && (
-                            <div className="text-xs text-gray-500 truncate mt-0.5">{group.reason}</div>
-                          )}
-                          <div className="text-xs text-gray-400 mt-0.5">
-                            锁定者: {group.createdByName}
-                          </div>
+                          {group.reason && <div className="text-xs text-gray-500 truncate mt-0.5">{group.reason}</div>}
+                          <div className="text-xs text-gray-400 mt-0.5">锁定者: {group.createdByName}</div>
                         </div>
                         {canManageLocks && (
                           <Button
@@ -298,8 +265,12 @@ export function LockRegionPanel({ fields, rows }: LockRegionPanelProps) {
           <div className="mt-6 p-3 bg-gray-50 rounded-md flex items-start gap-2">
             <Info className="h-4 w-4 text-gray-500 mt-0.5 flex-shrink-0" />
             <div className="text-xs text-gray-600">
-              <p>• <strong>快捷操作</strong>：右键点击单元格可快速锁定/解锁行或列</p>
-              <p>• <strong>批量操作</strong>：选中多行后可在底部工具栏一键锁定</p>
+              <p>
+                • <strong>快捷操作</strong>：右键点击单元格可快速锁定/解锁行或列
+              </p>
+              <p>
+                • <strong>批量操作</strong>：选中多行后可在底部工具栏一键锁定
+              </p>
               <p>• 锁定后，非管理员用户将无法编辑锁定区域的数据</p>
               <p>• 管理员用户可以随时编辑任何区域</p>
             </div>

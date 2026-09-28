@@ -1,31 +1,31 @@
 /**
  * 字段定义到 DataGrid 列配置的映射
- * 
+ *
  * 核心转换逻辑：FieldDefinition → Column<DataRow>
  */
 
-import type { Column } from 'react-data-grid';
 import type { DataRow, FieldDefinition, FieldType } from '@/types';
+import type { Column } from 'react-data-grid';
 import type { ExtendedColumn } from './types';
 
 // ============= 渲染器和编辑器导入 =============
 
-import { TextCell } from './cells/TextCell';
-import { SelectCell } from './cells/SelectCell';
-import { MultiSelectCell } from './cells/MultiSelectCell';
 import { AssigneeCell } from './cells/AssigneeCell';
-import { NumberCell } from './cells/NumberCell';
-import { UrlCell } from './cells/UrlCell';
-import { MediaCell } from './cells/MediaCell';
 import { AttachmentCell } from './cells/AttachmentCell';
 import { ButtonCell } from './cells/ButtonCell';
 import { FieldHeader } from './cells/FieldHeader';
+import { MediaCell } from './cells/MediaCell';
+import { MultiSelectCell } from './cells/MultiSelectCell';
+import { NumberCell } from './cells/NumberCell';
+import { SelectCell } from './cells/SelectCell';
+import { TextCell } from './cells/TextCell';
+import { UrlCell } from './cells/UrlCell';
 
-import { TextEditor } from './editors/TextEditor';
-import { SelectEditor } from './editors/SelectEditor';
-import { TagsEditor } from './editors/TagsEditor';
 import { AssigneeEditor } from './editors/AssigneeEditor';
 import { NumberEditor } from './editors/NumberEditor';
+import { SelectEditor } from './editors/SelectEditor';
+import { TagsEditor } from './editors/TagsEditor';
+import { TextEditor } from './editors/TextEditor';
 import { withCellLock } from './editors/withCellLock';
 
 // 协作高亮包装器
@@ -45,27 +45,27 @@ const LockedAssigneeEditor = withCellLock(AssigneeEditor);
  */
 function getCellRenderer(field: FieldDefinition) {
   const type = field.type;
-  
+
   switch (type) {
     case 'text':
     case 'markdown':
     case 'json':
       return TextCell;
-    
+
     case 'url':
       return UrlCell;
-    
+
     case 'image':
     case 'video':
     case 'iframe':
       return MediaCell;
-    
+
     case 'single-select':
       return SelectCell;
-    
+
     case 'multi-select':
       return MultiSelectCell;
-    
+
     case 'number':
       return NumberCell;
 
@@ -73,10 +73,10 @@ function getCellRenderer(field: FieldDefinition) {
       return AssigneeCell;
 
     case 'attachment':
-      return AttachmentCell;  // Popover 式上传/管理
+      return AttachmentCell; // Popover 式上传/管理
 
     case 'button':
-      return ButtonCell;  // 触发工作流执行
+      return ButtonCell; // 触发工作流执行
 
     default:
       return TextCell;
@@ -88,34 +88,34 @@ function getCellRenderer(field: FieldDefinition) {
  */
 function getEditor(field: FieldDefinition) {
   const type = field.type;
-  
+
   // iframe / attachment / button 类型不走 editor 机制
   // （iframe 只读；attachment 用 Popover 自管理；button 触发工作流，非可编辑值）
   if (type === 'iframe' || type === 'attachment' || type === 'button') {
     return undefined;
   }
-  
+
   switch (type) {
     case 'text':
     case 'markdown':
     case 'json':
     case 'url':
-    case 'image':  // 图片类型可编辑 URL
-    case 'video':  // 视频类型可编辑 URL
+    case 'image': // 图片类型可编辑 URL
+    case 'video': // 视频类型可编辑 URL
       return LockedTextEditor;
-    
+
     case 'single-select':
       return LockedSelectEditor;
-    
+
     case 'multi-select':
       return LockedTagsEditor;
-    
+
     case 'number':
       return LockedNumberEditor;
-    
+
     case 'assignee':
       return LockedAssigneeEditor;
-    
+
     default:
       return LockedTextEditor;
   }
@@ -132,11 +132,11 @@ export function fieldToColumn(
     onOpenConfig?: (fieldId: string) => void;
     onCellUpdate?: (rowId: string, fieldId: string, value: unknown) => void;
     onBatchExecute?: (fieldId: string) => void;
-  }
+  },
 ): ExtendedColumn {
   const CellRenderer = getCellRenderer(field);
   const Editor = getEditor(field);
-  
+
   return {
     key: field.id,
     name: field.name,
@@ -147,25 +147,31 @@ export function fieldToColumn(
     resizable: true,
     sortable: true,
     draggable: true,
-    
+
     // 🆕 自定义列头（显示配置入口 + AI工具执行按钮）
     renderHeaderCell: (props) => {
       return (
-        <FieldHeader 
-          {...props} 
+        <FieldHeader
+          {...props}
           field={field}
           onOpenConfig={options?.onOpenConfig}
           onBatchExecute={options?.onBatchExecute}
         />
       );
     },
-    
+
     // 单元格渲染器（包含协作高亮）
     renderCell: (props) => {
-      const cellContent = (field.type === 'single-select' || field.type === 'multi-select' || field.type === 'assignee' || field.type === 'attachment')
-        ? <CellRenderer {...props} field={field} onCellUpdate={options?.onCellUpdate} />
-        : <CellRenderer {...props} field={field} />;
-      
+      const cellContent =
+        field.type === 'single-select' ||
+        field.type === 'multi-select' ||
+        field.type === 'assignee' ||
+        field.type === 'attachment' ? (
+          <CellRenderer {...props} field={field} onCellUpdate={options?.onCellUpdate} />
+        ) : (
+          <CellRenderer {...props} field={field} />
+        );
+
       // 使用协作高亮包装器
       return (
         <CollaborativeCellWrapper rowId={props.row.id} fieldId={field.id}>
@@ -173,12 +179,14 @@ export function fieldToColumn(
         </CollaborativeCellWrapper>
       );
     },
-    
+
     // 编辑器（如果有）
-    renderEditCell: Editor ? (props) => {
-      return <Editor {...props} field={field} options={field.config?.options || []} />;
-    } : undefined,
-    
+    renderEditCell: Editor
+      ? (props) => {
+          return <Editor {...props} field={field} options={field.config?.options || []} />;
+        }
+      : undefined,
+
     // 保存原始字段定义
     fieldDefinition: field,
   };
@@ -194,21 +202,21 @@ export function fieldsToColumns(
     onOpenConfig?: (fieldId: string) => void;
     onCellUpdate?: (rowId: string, fieldId: string, value: unknown) => void;
     onBatchExecute?: (fieldId: string) => void;
-  }
+  },
 ): ExtendedColumn[] {
   // 如果指定了可见字段，则过滤
   const visibleFields = options?.visibleFieldIds
-    ? fields.filter(f => options.visibleFieldIds!.includes(f.id))
+    ? fields.filter((f) => options.visibleFieldIds!.includes(f.id))
     : fields;
-  
+
   // 置顶字段排在前面
   const sortedFields = [...visibleFields].sort((a, b) => {
     if (a.isPinned && !b.isPinned) return -1;
     if (!a.isPinned && b.isPinned) return 1;
     return 0;
   });
-  
-  return sortedFields.map(field => fieldToColumn(field, options));
+
+  return sortedFields.map((field) => fieldToColumn(field, options));
 }
 
 /**
@@ -218,7 +226,7 @@ export function fieldsToColumns(
  */
 export function createIndexColumn(
   onGoToReview?: (rowId: string) => void,
-  onInsertRowAfter?: (afterRowId: string) => void
+  onInsertRowAfter?: (afterRowId: string) => void,
 ): Column<DataRow> {
   return {
     key: '__index__',
@@ -250,7 +258,7 @@ export function createIndexColumn(
             </button>
           )}
         </div>
-        
+
         {/* 序号 */}
         <div className="flex-1 text-center">
           {onGoToReview ? (

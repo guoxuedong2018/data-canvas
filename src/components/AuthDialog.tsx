@@ -1,19 +1,26 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { LogIn, UserPlus, Mail, Lock, User as UserIcon, Sparkles, Eye, EyeOff, ShieldCheck, KeyRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { VisuallyHidden } from '@radix-ui/react-visually-hidden';
-import { useAppStore } from '@/lib/store';
-import { collaborationManager } from '@/lib/collaborationManager';
 import { userApi } from '@/lib/api';
+import { collaborationManager } from '@/lib/collaborationManager';
+import { useAppStore } from '@/lib/store';
 import type { User } from '@/types';
+import { VisuallyHidden } from '@radix-ui/react-visually-hidden';
+import {
+  Eye,
+  EyeOff,
+  KeyRound,
+  Lock,
+  LogIn,
+  Mail,
+  ShieldCheck,
+  Sparkles,
+  User as UserIcon,
+  UserPlus,
+} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 
 interface AuthDialogProps {
   open: boolean;
@@ -98,7 +105,12 @@ export function AuthDialog({ open, onOpenChange, defaultMode = 'login', onSucces
           setResetSuccess(false);
         }, 2000);
       } else if (mode === 'register') {
-        const user = await registerUser(email, name.trim() || email.split('@')[0], password, verificationCode || undefined);
+        const user = await registerUser(
+          email,
+          name.trim() || email.split('@')[0],
+          password,
+          verificationCode || undefined,
+        );
 
         if (user) {
           collaborationManager.startSession(user.id, user.name, user.avatar);
@@ -178,14 +190,20 @@ export function AuthDialog({ open, onOpenChange, defaultMode = 'login', onSucces
               {mode === 'login' ? '欢迎回来' : mode === 'register' ? '创建账号' : '重置密码'}
             </h2>
             <p className="text-sm text-gray-500 mt-1">
-              {mode === 'login' ? '登录以继续使用 Data Canvas' : mode === 'register' ? '注册新账号，开启协作之旅' : '通过邮箱验证码重置登录密码'}
+              {mode === 'login'
+                ? '登录以继续使用 Data Canvas'
+                : mode === 'register'
+                  ? '注册新账号，开启协作之旅'
+                  : '通过邮箱验证码重置登录密码'}
             </p>
           </div>
 
           {/* 表单 */}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
-              <label className="text-sm font-medium text-slate-700">邮箱地址 <span className="text-red-500">*</span></label>
+              <label className="text-sm font-medium text-slate-700">
+                邮箱地址 <span className="text-red-500">*</span>
+              </label>
               <div className="relative">
                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                 <Input
@@ -208,7 +226,9 @@ export function AuthDialog({ open, onOpenChange, defaultMode = 'login', onSucces
             {/* 注册或重置密码模式：邮箱验证码 */}
             {(mode === 'register' || mode === 'reset') && (
               <div className="space-y-1.5">
-                <label className="text-sm font-medium text-slate-700">邮箱验证码 <span className="text-red-500">*</span></label>
+                <label className="text-sm font-medium text-slate-700">
+                  邮箱验证码 <span className="text-red-500">*</span>
+                </label>
                 <div className="flex gap-2">
                   <div className="relative flex-1">
                     <ShieldCheck className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -237,9 +257,7 @@ export function AuthDialog({ open, onOpenChange, defaultMode = 'login', onSucces
                     {codeSending ? '发送中...' : codeCooldown > 0 ? `${codeCooldown}s 后重发` : '获取验证码'}
                   </Button>
                 </div>
-                {codeError && (
-                  <p className="text-xs text-red-500 mt-1">{codeError}</p>
-                )}
+                {codeError && <p className="text-xs text-red-500 mt-1">{codeError}</p>}
               </div>
             )}
 
@@ -272,9 +290,7 @@ export function AuthDialog({ open, onOpenChange, defaultMode = 'login', onSucces
                 <label className="text-sm font-medium text-slate-700">
                   {mode === 'reset' ? '新密码' : '密码'} <span className="text-red-500">*</span>
                 </label>
-                {(mode === 'register' || mode === 'reset') && (
-                  <span className="text-xs text-slate-400">至少 8 位</span>
-                )}
+                {(mode === 'register' || mode === 'reset') && <span className="text-xs text-slate-400">至少 8 位</span>}
               </div>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -312,21 +328,25 @@ export function AuthDialog({ open, onOpenChange, defaultMode = 'login', onSucces
                         password.length >= 8
                           ? 'w-full bg-emerald-500'
                           : password.length >= 4
-                          ? 'w-1/2 bg-amber-500'
-                          : 'w-1/4 bg-red-400'
+                            ? 'w-1/2 bg-amber-500'
+                            : 'w-1/4 bg-red-400'
                       }`}
                     />
                   </div>
-                  <span className={`text-xs ${
-                    password.length >= 8 ? 'text-emerald-600' : password.length >= 4 ? 'text-amber-600' : 'text-red-500'
-                  }`}>
+                  <span
+                    className={`text-xs ${
+                      password.length >= 8
+                        ? 'text-emerald-600'
+                        : password.length >= 4
+                          ? 'text-amber-600'
+                          : 'text-red-500'
+                    }`}
+                  >
                     {password.length >= 8 ? '强度良好' : `还需 ${8 - password.length} 位`}
                   </span>
                 </div>
               )}
-              {passwordError && (
-                <p className="text-xs text-red-500 mt-1">{passwordError}</p>
-              )}
+              {passwordError && <p className="text-xs text-red-500 mt-1">{passwordError}</p>}
             </div>
 
             {/* 登录模式：忘记密码 */}
@@ -334,7 +354,10 @@ export function AuthDialog({ open, onOpenChange, defaultMode = 'login', onSucces
               <div className="flex items-center justify-end">
                 <button
                   type="button"
-                  onClick={() => { setMode('reset'); resetForm(); }}
+                  onClick={() => {
+                    setMode('reset');
+                    resetForm();
+                  }}
                   className="text-sm text-cyan-600 hover:text-cyan-700 hover:underline transition-colors"
                 >
                   忘记密码？
@@ -347,8 +370,7 @@ export function AuthDialog({ open, onOpenChange, defaultMode = 'login', onSucces
               <div className="flex items-start gap-2 p-3 rounded-lg bg-gradient-to-r from-cyan-50 to-emerald-50 border border-cyan-100">
                 <Sparkles className="w-4 h-4 text-cyan-500 mt-0.5 flex-shrink-0" />
                 <p className="text-xs text-slate-600 leading-relaxed">
-                  注册后即可使用<span className="text-cyan-600 font-medium">多人实时协作</span>功能，
-                  快速开展你的项目。
+                  注册后即可使用<span className="text-cyan-600 font-medium">多人实时协作</span>功能， 快速开展你的项目。
                 </p>
               </div>
             )}
@@ -357,9 +379,7 @@ export function AuthDialog({ open, onOpenChange, defaultMode = 'login', onSucces
             {resetSuccess && (
               <div className="flex items-start gap-2 p-3 rounded-lg bg-green-50 border border-green-200">
                 <Lock className="w-4 h-4 text-green-600 mt-0.5 flex-shrink-0" />
-                <p className="text-xs text-green-700 leading-relaxed">
-                  密码重置成功，正在跳转到登录页...
-                </p>
+                <p className="text-xs text-green-700 leading-relaxed">密码重置成功，正在跳转到登录页...</p>
               </div>
             )}
 

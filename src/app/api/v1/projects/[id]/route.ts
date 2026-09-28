@@ -1,9 +1,9 @@
+import { getProjectDetail } from '@/lib/openapi/services/project.service';
+import { withOpenApiRoute } from '@/lib/openapi/withOpenApiRoute';
 /**
  * GET /api/v1/projects/:id — 项目详情（含字段 + 成员）
  */
 import { NextResponse } from 'next/server';
-import { withOpenApiRoute } from '@/lib/openapi/withOpenApiRoute';
-import { getProjectDetail } from '@/lib/openapi/services/project.service';
 import { z } from 'zod';
 
 export const GET = withOpenApiRoute({

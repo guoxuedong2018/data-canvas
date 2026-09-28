@@ -1,19 +1,19 @@
 /**
  * ContainerConfigPanel - 容器配置面板
- * 
+ *
  * 配置容器的筛选条件和关联的 Widget
  */
 
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
-import { X, Plus, Filter, Box, Check } from 'lucide-react';
+import { FilterConditionList, createNewFilter } from '@/components/FilterConditionList';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
 import { useAppStore } from '@/lib/store';
-import { FilterConditionList, createNewFilter } from '@/components/FilterConditionList';
-import type { Widget, WidgetConfig, DashboardConfig, WidgetFilter } from '@/types/visualize';
+import type { DashboardConfig, Widget, WidgetConfig, WidgetFilter } from '@/types/visualize';
+import { Box, Check, Filter, Plus, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 
 interface ContainerConfigPanelProps {
   widget: Widget | null;
@@ -34,12 +34,7 @@ const WIDGET_TYPE_LABELS: Record<string, string> = {
   container: '容器',
 };
 
-export function ContainerConfigPanel({
-  widget,
-  config,
-  onConfigChange,
-  onClose,
-}: ContainerConfigPanelProps) {
+export function ContainerConfigPanel({ widget, config, onConfigChange, onClose }: ContainerConfigPanelProps) {
   const fields = useAppStore((state) => state.currentProject?.fields || []);
   const rows = useAppStore((state) => state.currentProject?.data || []);
   const members = useAppStore((state) => state.currentProject?.members || []);
@@ -58,10 +53,7 @@ export function ContainerConfigPanel({
 
   // 获取可关联的 Widget 列表（排除自身和其他容器）
   const availableWidgets = useMemo(() => {
-    return config.widgets.filter(w => 
-      w.id !== widget?.id && 
-      w.type !== 'container'
-    );
+    return config.widgets.filter((w) => w.id !== widget?.id && w.type !== 'container');
   }, [config.widgets, widget?.id]);
 
   // 获取已关联的 Widget ID 集合
@@ -79,11 +71,9 @@ export function ContainerConfigPanel({
   // 保存配置
   const handleSave = () => {
     if (!widget || !localConfig) return;
-    
-    const updatedWidgets = config.widgets.map(w =>
-      w.id === widget.id 
-        ? { ...w, title: localTitle, config: localConfig } 
-        : w
+
+    const updatedWidgets = config.widgets.map((w) =>
+      w.id === widget.id ? { ...w, title: localTitle, config: localConfig } : w,
     );
     onConfigChange({ ...config, widgets: updatedWidgets });
     onClose();
@@ -107,14 +97,14 @@ export function ContainerConfigPanel({
     const newIds = selectedWidgetIds.has(widgetId)
       ? currentIds.filter((id: string) => id !== widgetId)
       : [...currentIds, widgetId];
-    
+
     updateLocalConfig({ containerWidgetIds: newIds });
   };
 
   // 全选/取消全选
   const toggleSelectAll = () => {
-    const allSelected = availableWidgets.every(w => selectedWidgetIds.has(w.id));
-    const newIds = allSelected ? [] : availableWidgets.map(w => w.id);
+    const allSelected = availableWidgets.every((w) => selectedWidgetIds.has(w.id));
+    const newIds = allSelected ? [] : availableWidgets.map((w) => w.id);
     updateLocalConfig({ containerWidgetIds: newIds });
   };
 
@@ -140,14 +130,8 @@ export function ContainerConfigPanel({
         <div className="space-y-6">
           {/* 容器标题 */}
           <div className="space-y-2">
-            <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
-              容器名称
-            </label>
-            <Input
-              value={localTitle}
-              onChange={(e) => setLocalTitle(e.target.value)}
-              placeholder="输入容器名称"
-            />
+            <label className="text-sm font-medium text-gray-700 dark:text-gray-300">容器名称</label>
+            <Input value={localTitle} onChange={(e) => setLocalTitle(e.target.value)} placeholder="输入容器名称" />
           </div>
 
           {/* 筛选条件 */}
@@ -157,20 +141,13 @@ export function ContainerConfigPanel({
                 <Filter className="w-4 h-4" />
                 筛选条件
               </label>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleAddFilter}
-                className="h-7 text-xs"
-              >
+              <Button variant="outline" size="sm" onClick={handleAddFilter} className="h-7 text-xs">
                 <Plus className="w-3 h-3 mr-1" />
                 添加条件
               </Button>
             </div>
-            
-            <p className="text-xs text-gray-500">
-              关联的图表将自动继承这些筛选条件
-            </p>
+
+            <p className="text-xs text-gray-500">关联的图表将自动继承这些筛选条件</p>
 
             <FilterConditionList
               fields={fields}
@@ -193,20 +170,13 @@ export function ContainerConfigPanel({
                 </Badge>
               </label>
               {availableWidgets.length > 0 && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={toggleSelectAll}
-                  className="h-7 text-xs"
-                >
-                  {availableWidgets.every(w => selectedWidgetIds.has(w.id)) ? '取消全选' : '全选'}
+                <Button variant="ghost" size="sm" onClick={toggleSelectAll} className="h-7 text-xs">
+                  {availableWidgets.every((w) => selectedWidgetIds.has(w.id)) ? '取消全选' : '全选'}
                 </Button>
               )}
             </div>
 
-            <p className="text-xs text-gray-500">
-              选择要应用筛选条件的图表
-            </p>
+            <p className="text-xs text-gray-500">选择要应用筛选条件的图表</p>
 
             {availableWidgets.length === 0 ? (
               <div className="text-center py-4 text-xs text-gray-400 border border-dashed rounded-md">
@@ -225,25 +195,21 @@ export function ContainerConfigPanel({
                     onClick={() => toggleWidgetSelection(w.id)}
                   >
                     {/* 自定义复选框 */}
-                    <div className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-colors ${
-                      selectedWidgetIds.has(w.id)
-                        ? 'border-purple-500 bg-purple-500'
-                        : 'border-gray-300 dark:border-gray-600'
-                    }`}>
-                      {selectedWidgetIds.has(w.id) && (
-                        <Check className="w-3 h-3 text-white" />
-                      )}
+                    <div
+                      className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-colors ${
+                        selectedWidgetIds.has(w.id)
+                          ? 'border-purple-500 bg-purple-500'
+                          : 'border-gray-300 dark:border-gray-600'
+                      }`}
+                    >
+                      {selectedWidgetIds.has(w.id) && <Check className="w-3 h-3 text-white" />}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="text-sm font-medium truncate">
-                        {w.title || '未命名图表'}
-                      </div>
+                      <div className="text-sm font-medium truncate">{w.title || '未命名图表'}</div>
                       <div className="text-xs text-gray-500">
                         {WIDGET_TYPE_LABELS[w.type] || w.type}
                         {w.config.filters && w.config.filters.length > 0 && (
-                          <span className="ml-2 text-blue-500">
-                            +{w.config.filters.length} 筛选
-                          </span>
+                          <span className="ml-2 text-blue-500">+{w.config.filters.length} 筛选</span>
                         )}
                       </div>
                     </div>
@@ -260,9 +226,7 @@ export function ContainerConfigPanel({
         <Button variant="outline" onClick={onClose}>
           取消
         </Button>
-        <Button onClick={handleSave}>
-          保存
-        </Button>
+        <Button onClick={handleSave}>保存</Button>
       </div>
     </div>
   );

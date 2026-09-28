@@ -46,8 +46,16 @@ export function parseWorkflowInterface(code: string): { inputs: string[]; output
     let flat = '';
     let d = 0;
     for (const ch of argsStr) {
-      if (ch === '(' || ch === '[' || ch === '{') { d++; flat += ' '; continue; }
-      if (ch === ')' || ch === ']' || ch === '}') { d--; flat += ' '; continue; }
+      if (ch === '(' || ch === '[' || ch === '{') {
+        d++;
+        flat += ' ';
+        continue;
+      }
+      if (ch === ')' || ch === ']' || ch === '}') {
+        d--;
+        flat += ' ';
+        continue;
+      }
       flat += d > 0 ? ' ' : ch;
     }
 

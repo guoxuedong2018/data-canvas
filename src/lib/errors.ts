@@ -1,6 +1,6 @@
 /**
  * 统一错误类型定义
- * 
+ *
  * 用于在错误边界中区分不同类型的错误，提供针对性的用户反馈
  */
 
@@ -45,9 +45,11 @@ export function isAuthenticationError(error: unknown): boolean {
     return true;
   }
   if (error instanceof Error) {
-    return error.name === 'AuthenticationError' || 
-           error.message.includes('Session expired') ||
-           error.message.includes('会话已过期');
+    return (
+      error.name === 'AuthenticationError' ||
+      error.message.includes('Session expired') ||
+      error.message.includes('会话已过期')
+    );
   }
   return false;
 }

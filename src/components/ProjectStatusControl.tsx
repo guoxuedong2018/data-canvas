@@ -1,13 +1,16 @@
 'use client';
 
-import { Circle, CheckCircle2, ChevronDown, Check } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
-  DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useAppStore } from '@/lib/store';
+import { Check, CheckCircle2, ChevronDown, Circle } from 'lucide-react';
 import { useState } from 'react';
 
 export function ProjectStatusControl() {
@@ -20,7 +23,7 @@ export function ProjectStatusControl() {
   const isOwnerOrAdmin = (() => {
     if (!currentUser) return false;
     if (currentUser.isAdmin) return true;
-    const member = currentProject.members?.find(m => m.userId === currentUser.id);
+    const member = currentProject.members?.find((m) => m.userId === currentUser.id);
     return member?.role === 'owner';
   })();
 
@@ -41,9 +44,14 @@ export function ProjectStatusControl() {
 
   if (!isOwnerOrAdmin) {
     return (
-      <Badge variant="outline" className={`h-8 px-2.5 text-xs ${status === 'completed'
-        ? 'bg-green-50 text-green-700 border-green-200 gap-1'
-        : 'bg-gray-100 text-gray-600 border-gray-200 gap-1'}`}>
+      <Badge
+        variant="outline"
+        className={`h-8 px-2.5 text-xs ${
+          status === 'completed'
+            ? 'bg-green-50 text-green-700 border-green-200 gap-1'
+            : 'bg-gray-100 text-gray-600 border-gray-200 gap-1'
+        }`}
+      >
         {status === 'completed' ? <CheckCircle2 className="w-3 h-3" /> : <Circle className="w-3 h-3" />}
         {status === 'completed' ? '已完成' : '进行中'}
       </Badge>
@@ -53,7 +61,12 @@ export function ProjectStatusControl() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className={`h-8 gap-1.5 whitespace-nowrap ${status === 'completed' ? 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100' : ''}`} disabled={switching}>
+        <Button
+          variant="outline"
+          size="sm"
+          className={`h-8 gap-1.5 whitespace-nowrap ${status === 'completed' ? 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100' : ''}`}
+          disabled={switching}
+        >
           {status === 'completed' ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Circle className="w-3.5 h-3.5" />}
           {status === 'completed' ? '已完成' : '进行中'}
           <ChevronDown className="w-3 h-3 opacity-50" />
@@ -77,9 +90,7 @@ export function ProjectStatusControl() {
           {status === 'completed' && <Check className="w-4 h-4 text-blue-600 flex-shrink-0 mt-0.5" />}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
-        <div className="px-2 py-1.5 text-xs text-gray-500 leading-relaxed">
-          双向可切换，已完成状态下数据导入不可用
-        </div>
+        <div className="px-2 py-1.5 text-xs text-gray-500 leading-relaxed">双向可切换，已完成状态下数据导入不可用</div>
       </DropdownMenuContent>
     </DropdownMenu>
   );

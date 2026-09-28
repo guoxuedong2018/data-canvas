@@ -1,16 +1,16 @@
 'use client';
 
-import { useRef, useEffect, useCallback, useState } from 'react';
-import { FileSpreadsheet, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { deduplicateFieldNames } from '@/lib/utils';
-import { notify } from '@/lib/notify';
 import { DEFAULT_MAX_IMPORT_ROWS } from '@/lib/constants/import';
+import { notify } from '@/lib/notify';
+import { deduplicateFieldNames } from '@/lib/utils';
+import type { DataRow, FieldDefinition, FieldType } from '@/types';
+import { FileSpreadsheet, Loader2 } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
-import type { FieldDefinition, DataRow, FieldType } from '@/types';
-import type { SheetSummary, ParsedImportData } from './types';
 import { selectEffectiveColumns } from './columnUtils';
+import type { ParsedImportData, SheetSummary } from './types';
 
 interface ParsedCellValue {
   value: string;
@@ -22,27 +22,40 @@ function safeStringify(val: unknown): string {
   if (typeof val === 'string') return val;
   if (typeof val === 'number' || typeof val === 'boolean') return String(val);
   if (val instanceof Date) {
-    try { return val.toISOString(); } catch { return ''; }
+    try {
+      return val.toISOString();
+    } catch {
+      return '';
+    }
   }
   if (typeof val === 'object') {
     try {
       const obj = val as Record<string, unknown>;
-      if ('Target' in obj && typeof obj.Target === 'string' &&
-          (Object.keys(obj).length <= 2) &&
-          (!('Tooltip' in obj) || typeof obj.Tooltip === 'string' || obj.Tooltip === undefined)) {
+      if (
+        'Target' in obj &&
+        typeof obj.Target === 'string' &&
+        Object.keys(obj).length <= 2 &&
+        (!('Tooltip' in obj) || typeof obj.Tooltip === 'string' || obj.Tooltip === undefined)
+      ) {
         return obj.Target;
       }
       const str = String(val);
       if (str && str !== '[object Object]') return str;
       return JSON.stringify(val);
-    } catch { return ''; }
+    } catch {
+      return '';
+    }
   }
-  try { return String(val); } catch { return ''; }
+  try {
+    return String(val);
+  } catch {
+    return '';
+  }
 }
 
 function parseSheetJSCellValue(
   cellValue: unknown,
-  hyperlink?: { Target?: string; Tooltip?: string; Ref?: string }
+  hyperlink?: { Target?: string; Tooltip?: string; Ref?: string },
 ): ParsedCellValue {
   try {
     if (cellValue === null || cellValue === undefined) {
@@ -68,9 +81,7 @@ function parseSheetJSCellValue(
           } else if (typeof cell.v === 'object' && cell.v !== null) {
             const vObj = cell.v as Record<string, unknown>;
             if ('richText' in vObj && Array.isArray(vObj.richText)) {
-              displayText = (vObj.richText as Array<{ text?: string }>)
-                .map(rt => rt.text || '')
-                .join('');
+              displayText = (vObj.richText as Array<{ text?: string }>).map((rt) => rt.text || '').join('');
             } else {
               displayText = JSON.stringify(cell.v);
             }
@@ -87,9 +98,9 @@ function parseSheetJSCellValue(
       displayText = safeStringify(cellValue);
     }
 
-    const hasHyperlink = !!(hyperlink?.Target) ||
-      (typeof cellValue === 'object' && cellValue !== null &&
-       'l' in (cellValue as Record<string, unknown>));
+    const hasHyperlink =
+      !!hyperlink?.Target ||
+      (typeof cellValue === 'object' && cellValue !== null && 'l' in (cellValue as Record<string, unknown>));
 
     return { value: displayText, isHyperlink: hasHyperlink };
   } catch (error) {
@@ -100,17 +111,17 @@ function parseSheetJSCellValue(
 
 function detectUrlFieldType(columnValues: ParsedCellValue[]): boolean {
   if (columnValues.length === 0) return false;
-  const hasHyperlinks = columnValues.some(v => v.isHyperlink);
+  const hasHyperlinks = columnValues.some((v) => v.isHyperlink);
   if (hasHyperlinks) return true;
-  const nonEmptyValues = columnValues.filter(v => v.value.trim() !== '');
+  const nonEmptyValues = columnValues.filter((v) => v.value.trim() !== '');
   if (nonEmptyValues.length === 0) return false;
   const urlPattern = /^(https?:\/\/|www\.|[a-zA-Z0-9-]+\.[a-zA-Z]{2,})/i;
-  const urlCount = nonEmptyValues.filter(v => urlPattern.test(v.value)).length;
+  const urlCount = nonEmptyValues.filter((v) => urlPattern.test(v.value)).length;
   return urlCount / nonEmptyValues.length > 0.6;
 }
 
 function parseCSV(text: string): string[][] {
-  if (text.charCodeAt(0) === 0xFEFF) {
+  if (text.charCodeAt(0) === 0xfeff) {
     text = text.slice(1);
   }
   const result: string[][] = [];
@@ -123,27 +134,40 @@ function parseCSV(text: string): string[][] {
     const nextChar = text[i + 1];
     if (inQuotes) {
       if (char === '"') {
-        if (nextChar === '"') { currentCell += '"'; i++; }
-        else { inQuotes = false; }
-      } else { currentCell += char; }
+        if (nextChar === '"') {
+          currentCell += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        currentCell += char;
+      }
     } else {
-      if (char === '"') { inQuotes = true; }
-      else if (char === ',') { currentRow.push(currentCell); currentCell = ''; }
-      else if (char === '\r') {
+      if (char === '"') {
+        inQuotes = true;
+      } else if (char === ',') {
+        currentRow.push(currentCell);
+        currentCell = '';
+      } else if (char === '\r') {
         if (nextChar === '\n') i++;
         currentRow.push(currentCell);
-        if (currentRow.length > 0 && currentRow.some(cell => cell !== '')) result.push(currentRow);
-        currentRow = []; currentCell = '';
+        if (currentRow.length > 0 && currentRow.some((cell) => cell !== '')) result.push(currentRow);
+        currentRow = [];
+        currentCell = '';
       } else if (char === '\n') {
         currentRow.push(currentCell);
-        if (currentRow.length > 0 && currentRow.some(cell => cell !== '')) result.push(currentRow);
-        currentRow = []; currentCell = '';
-      } else { currentCell += char; }
+        if (currentRow.length > 0 && currentRow.some((cell) => cell !== '')) result.push(currentRow);
+        currentRow = [];
+        currentCell = '';
+      } else {
+        currentCell += char;
+      }
     }
   }
   if (currentCell || currentRow.length > 0) {
     currentRow.push(currentCell);
-    if (currentRow.some(cell => cell !== '')) result.push(currentRow);
+    if (currentRow.some((cell) => cell !== '')) result.push(currentRow);
   }
   return result;
 }
@@ -152,10 +176,10 @@ function buildFieldsAndRows(
   headers: string[],
   columnIndexes: number[],
   parsedData: ParsedCellValue[][],
-  rawRows: unknown[][]
+  rawRows: unknown[][],
 ): { fields: FieldDefinition[]; rows: DataRow[] } {
   const columnDataMap = new Map<number, ParsedCellValue[]>();
-  parsedData.forEach(row => {
+  parsedData.forEach((row) => {
     headers.forEach((_, idx) => {
       if (!columnDataMap.has(idx)) columnDataMap.set(idx, []);
       const srcCol = columnIndexes[idx];
@@ -222,83 +246,88 @@ export function LocalFileSource({
   const fileGenerationRef = useRef(0);
   const [parsing, setParsing] = useState(false);
 
-  const loadSheet = useCallback((sheetName: string) => {
-    const workbook = workbookRef.current;
-    if (!workbook) return;
+  const loadSheet = useCallback(
+    (sheetName: string) => {
+      const workbook = workbookRef.current;
+      if (!workbook) return;
 
-    const worksheet = workbook.Sheets[sheetName];
-    if (!worksheet) {
-      onError('工作表为空');
-      return;
-    }
-
-    const hyperlinkMap = new Map<string, { Target?: string; Tooltip?: string }>();
-    const hyperlinks = worksheet['!hyperlinks'] as Array<{ ref: string; Target?: string; Tooltip?: string }> | undefined;
-    if (hyperlinks && Array.isArray(hyperlinks)) {
-      hyperlinks.forEach(link => {
-        if (link.ref && link.Target) hyperlinkMap.set(link.ref, { Target: link.Target, Tooltip: link.Tooltip });
-      });
-    }
-    Object.keys(worksheet).forEach(cellRef => {
-      if (cellRef.startsWith('!')) return;
-      const cell = worksheet[cellRef] as { l?: { Target?: string; Tooltip?: string } };
-      if (cell?.l?.Target) hyperlinkMap.set(cellRef, { Target: cell.l.Target, Tooltip: cell.l.Tooltip });
-    });
-
-    const range = XLSX.utils.decode_range(worksheet['!ref'] || 'A1');
-    const parsedData: ParsedCellValue[][] = [];
-    const jsonData: unknown[][] = [];
-
-    for (let rowNum = range.s.r; rowNum <= range.e.r; rowNum++) {
-      const parsedRow: ParsedCellValue[] = [];
-      const rowData: unknown[] = [];
-      for (let colNum = range.s.c; colNum <= range.e.c; colNum++) {
-        const cellRef = XLSX.utils.encode_cell({ r: rowNum, c: colNum });
-        const cell = worksheet[cellRef];
-        const hyperlink = hyperlinkMap.get(cellRef);
-        const parsed = parseSheetJSCellValue(cell, hyperlink);
-        parsedRow.push(parsed);
-        rowData.push(parsed.value);
+      const worksheet = workbook.Sheets[sheetName];
+      if (!worksheet) {
+        onError('工作表为空');
+        return;
       }
-      parsedData.push(parsedRow);
-      jsonData.push(rowData);
-    }
 
-    if (jsonData.length === 0) {
-      onError('工作表为空');
-      return;
-    }
+      const hyperlinkMap = new Map<string, { Target?: string; Tooltip?: string }>();
+      const hyperlinks = worksheet['!hyperlinks'] as
+        | Array<{ ref: string; Target?: string; Tooltip?: string }>
+        | undefined;
+      if (hyperlinks && Array.isArray(hyperlinks)) {
+        hyperlinks.forEach((link) => {
+          if (link.ref && link.Target) hyperlinkMap.set(link.ref, { Target: link.Target, Tooltip: link.Tooltip });
+        });
+      }
+      Object.keys(worksheet).forEach((cellRef) => {
+        if (cellRef.startsWith('!')) return;
+        const cell = worksheet[cellRef] as { l?: { Target?: string; Tooltip?: string } };
+        if (cell?.l?.Target) hyperlinkMap.set(cellRef, { Target: cell.l.Target, Tooltip: cell.l.Tooltip });
+      });
 
-    const dataRows = parsedData.slice(1);
-    const rawRows = jsonData.slice(1);
+      const range = XLSX.utils.decode_range(worksheet['!ref'] || 'A1');
+      const parsedData: ParsedCellValue[][] = [];
+      const jsonData: unknown[][] = [];
 
-    const effective = selectEffectiveColumns(jsonData[0] as unknown[], rawRows);
-    const rawHeaders = effective.map(e => e.name);
-    const columnIndexes = effective.map(e => e.colIndex);
-    const { uniqueNames: headers, renamedFields } = deduplicateFieldNames(rawHeaders);
-    if (renamedFields.size > 0) {
-      const renamedList = Array.from(renamedFields.entries())
-        .map(([old, newName]) => `"${old}" → "${newName}"`)
-        .join('、');
-      notify.info(`已自动重命名重复字段：${renamedList}`);
-    }
+      for (let rowNum = range.s.r; rowNum <= range.e.r; rowNum++) {
+        const parsedRow: ParsedCellValue[] = [];
+        const rowData: unknown[] = [];
+        for (let colNum = range.s.c; colNum <= range.e.c; colNum++) {
+          const cellRef = XLSX.utils.encode_cell({ r: rowNum, c: colNum });
+          const cell = worksheet[cellRef];
+          const hyperlink = hyperlinkMap.get(cellRef);
+          const parsed = parseSheetJSCellValue(cell, hyperlink);
+          parsedRow.push(parsed);
+          rowData.push(parsed.value);
+        }
+        parsedData.push(parsedRow);
+        jsonData.push(rowData);
+      }
 
-    const { fields, rows } = buildFieldsAndRows(headers, columnIndexes, dataRows, rawRows);
+      if (jsonData.length === 0) {
+        onError('工作表为空');
+        return;
+      }
 
-    const truncated = rows.length > DEFAULT_MAX_IMPORT_ROWS;
-    const finalRows = truncated ? rows.slice(0, DEFAULT_MAX_IMPORT_ROWS) : rows;
+      const dataRows = parsedData.slice(1);
+      const rawRows = jsonData.slice(1);
 
-    onRawRowsReady(rawRows);
-    onDataParsed({
-      fields,
-      rows: finalRows,
-      headers,
-      rowCount: finalRows.length,
-      truncated,
-      originalRowCount: rows.length,
-      columnIndexes,
-    });
-  }, [onDataParsed, onRawRowsReady, onError]);
+      const effective = selectEffectiveColumns(jsonData[0] as unknown[], rawRows);
+      const rawHeaders = effective.map((e) => e.name);
+      const columnIndexes = effective.map((e) => e.colIndex);
+      const { uniqueNames: headers, renamedFields } = deduplicateFieldNames(rawHeaders);
+      if (renamedFields.size > 0) {
+        const renamedList = Array.from(renamedFields.entries())
+          .map(([old, newName]) => `"${old}" → "${newName}"`)
+          .join('、');
+        notify.info(`已自动重命名重复字段：${renamedList}`);
+      }
+
+      const { fields, rows } = buildFieldsAndRows(headers, columnIndexes, dataRows, rawRows);
+
+      const truncated = rows.length > DEFAULT_MAX_IMPORT_ROWS;
+      const finalRows = truncated ? rows.slice(0, DEFAULT_MAX_IMPORT_ROWS) : rows;
+
+      onRawRowsReady(rawRows);
+      onDataParsed({
+        fields,
+        rows: finalRows,
+        headers,
+        rowCount: finalRows.length,
+        truncated,
+        originalRowCount: rows.length,
+        columnIndexes,
+      });
+    },
+    [onDataParsed, onRawRowsReady, onError],
+  );
 
   useEffect(() => {
     if (selectedSheetId && workbookRef.current) {
@@ -328,12 +357,15 @@ export function LocalFileSource({
         try {
           const text = e.target?.result as string;
           const jsonData = parseCSV(text);
-          if (jsonData.length === 0) { onError('CSV 文件为空'); return; }
+          if (jsonData.length === 0) {
+            onError('CSV 文件为空');
+            return;
+          }
 
           const dataRowsRaw = jsonData.slice(1);
           const effective = selectEffectiveColumns(jsonData[0], dataRowsRaw);
-          const rawHeaders = effective.map(e => e.name);
-          const columnIndexes = effective.map(e => e.colIndex);
+          const rawHeaders = effective.map((e) => e.name);
+          const columnIndexes = effective.map((e) => e.colIndex);
           const { uniqueNames: headers, renamedFields } = deduplicateFieldNames(rawHeaders);
           if (renamedFields.size > 0) {
             const renamedList = Array.from(renamedFields.entries())
@@ -477,10 +509,7 @@ export function LocalFileSource({
           ) : (
             <FileSpreadsheet className="w-4 h-4 shrink-0 text-gray-500" />
           )}
-          <span
-            className="truncate flex-1 min-w-0 text-sm"
-            title={fileNameRef.current}
-          >
+          <span className="truncate flex-1 min-w-0 text-sm" title={fileNameRef.current}>
             {fileNameRef.current}
           </span>
           <Button
@@ -494,12 +523,7 @@ export function LocalFileSource({
           </Button>
         </div>
       ) : (
-        <Button
-          variant="outline"
-          className="w-full"
-          onClick={() => fileInputRef.current?.click()}
-          disabled={parsing}
-        >
+        <Button variant="outline" className="w-full" onClick={() => fileInputRef.current?.click()} disabled={parsing}>
           {parsing ? (
             <Loader2 className="w-4 h-4 mr-2 shrink-0 animate-spin" />
           ) : (

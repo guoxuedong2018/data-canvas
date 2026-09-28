@@ -1,14 +1,14 @@
+import { filterRows } from '@/lib/filterRules';
+import { OpenApiError } from '@/lib/openapi/errors';
+import { DataQuerySchema } from '@/lib/openapi/schemas/data';
+import { withOpenApiRoute } from '@/lib/openapi/withOpenApiRoute';
+import { prisma } from '@/lib/prisma';
+import type { WidgetFilter } from '@/types/visualize';
 /**
  * GET /api/v1/projects/:id/data — 数据查询（filter / sort / fields）
  */
 import { NextResponse } from 'next/server';
-import { withOpenApiRoute } from '@/lib/openapi/withOpenApiRoute';
-import { DataQuerySchema } from '@/lib/openapi/schemas/data';
-import { prisma } from '@/lib/prisma';
-import { filterRows } from '@/lib/filterRules';
-import { OpenApiError } from '@/lib/openapi/errors';
 import { z } from 'zod';
-import type { WidgetFilter } from '@/types/visualize';
 
 // 导入 schemas 以确保 OpenAPI registry 注册
 import '@/lib/openapi/schemas/data';
@@ -113,19 +113,31 @@ export const GET = withOpenApiRoute({
             sortRules.push({ field: r.field, direction: r.direction });
           }
         } catch {
-          throw new OpenApiError({ code: 'INVALID_PARAMS', details: { sort, hint: 'JSON 数组应为 [{"field":"<name>","direction":"asc|desc"}]' } });
+          throw new OpenApiError({
+            code: 'INVALID_PARAMS',
+            details: { sort, hint: 'JSON 数组应为 [{"field":"<name>","direction":"asc|desc"}]' },
+          });
         }
       } else {
         // 简洁字符串格式：逗号分隔多条规则，每条 "字段:asc/desc" 或 "-字段"(desc) / "字段"(asc)
-        for (const rawRule of trimmed.split(',').map((s: string) => s.trim()).filter(Boolean)) {
+        for (const rawRule of trimmed
+          .split(',')
+          .map((s: string) => s.trim())
+          .filter(Boolean)) {
           let field: string;
           let direction: 'asc' | 'desc';
           if (rawRule.includes(':')) {
             const colonIdx = rawRule.lastIndexOf(':');
             field = rawRule.slice(0, colonIdx).trim();
-            const dir = rawRule.slice(colonIdx + 1).trim().toLowerCase();
+            const dir = rawRule
+              .slice(colonIdx + 1)
+              .trim()
+              .toLowerCase();
             if (dir !== 'asc' && dir !== 'desc') {
-              throw new OpenApiError({ code: 'INVALID_PARAMS', details: { sort, hint: 'direction 必须是 asc 或 desc' } });
+              throw new OpenApiError({
+                code: 'INVALID_PARAMS',
+                details: { sort, hint: 'direction 必须是 asc 或 desc' },
+              });
             }
             direction = dir;
           } else if (rawRule.startsWith('-')) {
@@ -168,7 +180,12 @@ export const GET = withOpenApiRoute({
     // 字段裁剪
     let selectedFields = project.fields;
     if (fieldsParam) {
-      const wanted = new Set(fieldsParam.split(',').map((s: string) => s.trim()).filter(Boolean));
+      const wanted = new Set(
+        fieldsParam
+          .split(',')
+          .map((s: string) => s.trim())
+          .filter(Boolean),
+      );
       selectedFields = project.fields.filter((f) => wanted.has(f.name));
     }
     const selectedFieldIds = new Set(selectedFields.map((f) => f.id));

@@ -1,7 +1,5 @@
 'use client';
 
-import { useState, useRef, useEffect, useCallback } from 'react';
-import { Upload, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -13,12 +11,14 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
-import { useAppStore } from '@/lib/store';
 import { notify } from '@/lib/notify';
-import type { FieldDefinition, DataRow } from '@/types';
+import { useAppStore } from '@/lib/store';
+import type { DataRow, FieldDefinition } from '@/types';
+import { AlertTriangle, Upload } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { LocalFileSource, safeStringify } from './ImportDataDialog/LocalFileSource';
 import { SheetPicker } from './ImportDataDialog/SheetPicker';
-import type { SheetSummary, ParsedImportData } from './ImportDataDialog/types';
+import type { ParsedImportData, SheetSummary } from './ImportDataDialog/types';
 
 interface ImportDataDialogProps {
   onImport: (data: { fields: FieldDefinition[]; rows: DataRow[] }) => void | Promise<void>;
@@ -38,8 +38,8 @@ export function ImportDataDialog({ onImport, trigger, disabled, currentProjectNa
   const rawRowsRef = useRef<unknown[][] | null>(null);
   const { addHistoryEntry, currentProject } = useAppStore();
 
-  const importDialogOpen = useAppStore(state => state.importDialogOpen);
-  const setImportDialogOpen = useAppStore(state => state.setImportDialogOpen);
+  const importDialogOpen = useAppStore((state) => state.importDialogOpen);
+  const setImportDialogOpen = useAppStore((state) => state.setImportDialogOpen);
   useEffect(() => {
     if (importDialogOpen) {
       setOpen(true);
@@ -92,7 +92,7 @@ export function ImportDataDialog({ onImport, trigger, disabled, currentProjectNa
       finalFields = currentProject.fields;
       const headers = parsedData.headers;
       const fieldNameToId = new Map<string, string>();
-      finalFields.forEach(f => {
+      finalFields.forEach((f) => {
         fieldNameToId.set(f.name.toLowerCase().trim(), f.id);
       });
 
@@ -116,7 +116,9 @@ export function ImportDataDialog({ onImport, trigger, disabled, currentProjectNa
           headers.forEach((header) => {
             const fieldId = fieldNameToId.get(header.toLowerCase().trim());
             if (fieldId) {
-              const srcField = parsedData.fields.find(f => f.name.toLowerCase().trim() === header.toLowerCase().trim());
+              const srcField = parsedData.fields.find(
+                (f) => f.name.toLowerCase().trim() === header.toLowerCase().trim(),
+              );
               if (srcField) {
                 dataRow[fieldId] = row[srcField.id] ?? '';
               }
@@ -144,7 +146,13 @@ export function ImportDataDialog({ onImport, trigger, disabled, currentProjectNa
   };
 
   return (
-    <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) resetState(); }}>
+    <Dialog
+      open={open}
+      onOpenChange={(v) => {
+        setOpen(v);
+        if (!v) resetState();
+      }}
+    >
       <DialogTrigger asChild>
         {trigger || (
           <Button variant="outline" size="sm" className="gap-2" disabled={disabled}>
@@ -156,9 +164,7 @@ export function ImportDataDialog({ onImport, trigger, disabled, currentProjectNa
       <DialogContent className="sm:max-w-lg">
         <DialogHeader className="min-w-0">
           <DialogTitle>导入数据</DialogTitle>
-          <DialogDescription>
-            上传 CSV 或 Excel 文件以导入数据，第一行将作为列标题。
-          </DialogDescription>
+          <DialogDescription>上传 CSV 或 Excel 文件以导入数据，第一行将作为列标题。</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-4 min-w-0">
@@ -173,9 +179,7 @@ export function ImportDataDialog({ onImport, trigger, disabled, currentProjectNa
                       {currentProjectName}
                     </span>
                   </div>
-                  <div className="text-xs text-amber-700 mt-1.5">
-                    导入将替换该项目所有现有数据，操作不可撤销
-                  </div>
+                  <div className="text-xs text-amber-700 mt-1.5">导入将替换该项目所有现有数据，操作不可撤销</div>
                 </div>
               </div>
             </div>
@@ -191,17 +195,13 @@ export function ImportDataDialog({ onImport, trigger, disabled, currentProjectNa
             />
           </div>
 
-          <SheetPicker
-            sheets={sheets}
-            selectedId={selectedSheetId}
-            onChange={handleSheetSelect}
-            disabled={importing}
-          />
+          <SheetPicker sheets={sheets} selectedId={selectedSheetId} onChange={handleSheetSelect} disabled={importing} />
 
           {parsedData?.truncated && (
             <div className="p-3 bg-amber-50 rounded-lg border border-amber-200">
               <div className="text-xs text-amber-700">
-                原表共 {(parsedData.originalRowCount ?? 0).toLocaleString()} 行，将导入前 {parsedData.rowCount.toLocaleString()} 行
+                原表共 {(parsedData.originalRowCount ?? 0).toLocaleString()} 行，将导入前{' '}
+                {parsedData.rowCount.toLocaleString()} 行
               </div>
             </div>
           )}
@@ -210,14 +210,9 @@ export function ImportDataDialog({ onImport, trigger, disabled, currentProjectNa
             <div className="flex items-center justify-between p-3 bg-amber-50 rounded-lg border border-amber-200">
               <div>
                 <div className="text-sm font-medium text-amber-900">保留现有字段配置</div>
-                <div className="text-xs text-amber-700 mt-0.5">
-                  仅导入数据行，保留已配置的字段属性（按字段名匹配）
-                </div>
+                <div className="text-xs text-amber-700 mt-0.5">仅导入数据行，保留已配置的字段属性（按字段名匹配）</div>
               </div>
-              <Switch
-                checked={keepFieldConfig}
-                onCheckedChange={setKeepFieldConfig}
-              />
+              <Switch checked={keepFieldConfig} onCheckedChange={setKeepFieldConfig} />
             </div>
           )}
 
@@ -234,9 +229,7 @@ export function ImportDataDialog({ onImport, trigger, disabled, currentProjectNa
                     </span>
                   ))}
                   {parsedData.headers.length > 5 && (
-                    <span className="px-2 py-1 text-xs text-gray-500">
-                      还有 {parsedData.headers.length - 5} 列
-                    </span>
+                    <span className="px-2 py-1 text-xs text-gray-500">还有 {parsedData.headers.length - 5} 列</span>
                   )}
                 </div>
               </div>
@@ -248,10 +241,7 @@ export function ImportDataDialog({ onImport, trigger, disabled, currentProjectNa
           <Button variant="outline" onClick={() => setOpen(false)}>
             取消
           </Button>
-          <Button
-            onClick={handleImport}
-            disabled={!parsedData || importing}
-          >
+          <Button onClick={handleImport} disabled={!parsedData || importing}>
             {importing ? '导入中...' : '导入数据'}
           </Button>
         </DialogFooter>

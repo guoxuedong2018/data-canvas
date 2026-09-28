@@ -1,6 +1,6 @@
 /**
  * 资源 URL 过期检测工具
- * 
+ *
  * 用于检测 OSS、CDN 等带签名 URL 的资源是否已过期
  * 支持阿里云 OSS、AWS S3、腾讯云 COS 等常见云存储服务
  */
@@ -27,7 +27,7 @@ export function parseUrlExpiration(url: string): { expireTime: Date | null; prov
     // 阿里云 OSS: Expires 参数（Unix 时间戳，秒）
     const ossExpires = params.get('Expires');
     if (ossExpires) {
-      const expireTime = new Date(parseInt(ossExpires, 10) * 1000);
+      const expireTime = new Date(Number.parseInt(ossExpires, 10) * 1000);
       return { expireTime, provider: 'aliyun-oss' };
     }
 
@@ -40,7 +40,7 @@ export function parseUrlExpiration(url: string): { expireTime: Date | null; prov
       if (dateMatch) {
         const [, year, month, day, hour, minute, second] = dateMatch;
         const startTime = new Date(`${year}-${month}-${day}T${hour}:${minute}:${second}Z`);
-        const expireTime = new Date(startTime.getTime() + parseInt(amzExpires, 10) * 1000);
+        const expireTime = new Date(startTime.getTime() + Number.parseInt(amzExpires, 10) * 1000);
         return { expireTime, provider: 'aws-s3' };
       }
     }
@@ -50,7 +50,7 @@ export function parseUrlExpiration(url: string): { expireTime: Date | null; prov
     if (cosSignTime) {
       const [, endTime] = cosSignTime.split(';');
       if (endTime) {
-        const expireTime = new Date(parseInt(endTime, 10) * 1000);
+        const expireTime = new Date(Number.parseInt(endTime, 10) * 1000);
         return { expireTime, provider: 'tencent-cos' };
       }
     }
@@ -58,7 +58,7 @@ export function parseUrlExpiration(url: string): { expireTime: Date | null; prov
     // 七牛云: e 参数（Unix 时间戳，秒）
     const qiniuExpires = params.get('e');
     if (qiniuExpires && /^\d+$/.test(qiniuExpires)) {
-      const expireTime = new Date(parseInt(qiniuExpires, 10) * 1000);
+      const expireTime = new Date(Number.parseInt(qiniuExpires, 10) * 1000);
       return { expireTime, provider: 'qiniu' };
     }
 
@@ -84,7 +84,7 @@ export function checkUrlExpiration(url: string): UrlExpirationResult {
   if (expireTime) {
     const now = new Date();
     const isExpired = expireTime < now;
-    
+
     if (isExpired) {
       return {
         isExpired: true,

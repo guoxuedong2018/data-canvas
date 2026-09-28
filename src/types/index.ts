@@ -6,38 +6,38 @@ export type FieldType =
   | 'text'
   | 'url'
   | 'image'
-  | 'images'   // 多图展示
+  | 'images' // 多图展示
   | 'video'
-  | 'audio'    // 音频播放器
+  | 'audio' // 音频播放器
   | 'iframe'
-  | 'html'     // HTML 源码渲染（srcdoc iframe 沙箱，支持 AI 生成富文本卡片）
+  | 'html' // HTML 源码渲染（srcdoc iframe 沙箱，支持 AI 生成富文本卡片）
   // 输入类组件
   | 'markdown'
   | 'json'
   | 'single-select'
   | 'multi-select'
   | 'number'
-  | 'attachment'  // 文件附件（上传+预览，本地磁盘存储）
+  | 'attachment' // 文件附件（上传+预览，本地磁盘存储）
   | 'assignee'
-  | 'button';     // 按钮：触发工作流执行（异步队列）
+  | 'button'; // 按钮：触发工作流执行（异步队列）
 
 export type ComponentType =
   | 'input'
   | 'textarea'
   | 'markdown-editor'
   | 'image-viewer'
-  | 'image-gallery'   // 多图展示
+  | 'image-gallery' // 多图展示
   | 'video-player'
-  | 'audio-player'    // 音频播放器（带波形图）
+  | 'audio-player' // 音频播放器（带波形图）
   | 'iframe-embed'
-  | 'html-viewer'  // HTML 源码渲染器（srcdoc iframe）
+  | 'html-viewer' // HTML 源码渲染器（srcdoc iframe）
   | 'select'
   | 'multi-select'
   | 'number-input'
   | 'json-editor'
-  | 'attachment-uploader'  // 文件附件上传器
+  | 'attachment-uploader' // 文件附件上传器
   | 'assignee-select'
-  | 'button-trigger';      // 按钮：触发工作流执行
+  | 'button-trigger'; // 按钮：触发工作流执行
 
 // ============= 字段工具类型 =============
 
@@ -47,30 +47,31 @@ export type FieldToolType = 'user-input' | 'ai-model' | 'python';
 // AI 模型配置
 export interface AIModelConfig {
   model: 'deepseek-chat' | 'deepseek-coder' | 'gpt-4' | 'gpt-3.5-turbo';
-  systemPrompt: string;           // 系统提示词
-  userPromptTemplate: string;     // 用户提示词模板，支持 {{字段名}} 变量引用
-  temperature?: number;           // 温度 0-2，默认 1
-  maxTokens?: number;             // 最大 token 数，默认 2048
+  systemPrompt: string; // 系统提示词
+  userPromptTemplate: string; // 用户提示词模板，支持 {{字段名}} 变量引用
+  temperature?: number; // 温度 0-2，默认 1
+  maxTokens?: number; // 最大 token 数，默认 2048
 }
 
 // Python 外部服务配置（调用外部 API）
 export interface PythonServiceConfig {
-  endpoint: string;               // 外部服务 URL
-  method?: 'GET' | 'POST';        // HTTP 方法，默认 POST
+  endpoint: string; // 外部服务 URL
+  method?: 'GET' | 'POST'; // HTTP 方法，默认 POST
   headers?: Record<string, string>; // 自定义请求头
-  inputMapping: string;           // 输入映射模板 (JSON)，支持 {{字段名}} 变量
-  outputPath?: string;            // 响应中提取结果的 JSON 路径，如 "data.result"
-  timeout?: number;               // 超时时间(秒)，默认 30
+  inputMapping: string; // 输入映射模板 (JSON)，支持 {{字段名}} 变量
+  outputPath?: string; // 响应中提取结果的 JSON 路径，如 "data.result"
+  timeout?: number; // 超时时间(秒)，默认 30
 }
 
 // Python 代码执行配置（在线编辑器）
 export interface PythonCodeConfig {
-  code: string;                   // Python 代码，必须定义 main(input: Dict) -> Dict 函数
-  inputVariables: Array<{         // 输入变量配置
-    name: string;                 // 变量名（在代码中通过 input.get("name") 获取）
-    fieldId: string;              // 映射的字段ID
+  code: string; // Python 代码，必须定义 main(input: Dict) -> Dict 函数
+  inputVariables: Array<{
+    // 输入变量配置
+    name: string; // 变量名（在代码中通过 input.get("name") 获取）
+    fieldId: string; // 映射的字段ID
   }>;
-  timeout?: number;               // 超时时间(秒)，默认 30
+  timeout?: number; // 超时时间(秒)，默认 30
 }
 
 // ============= 工作流（按钮触发的异步 Python 执行）=============
@@ -79,21 +80,21 @@ export interface PythonCodeConfig {
 export type ButtonCellStatus = 'idle' | 'queued' | 'running' | 'success' | 'failed';
 
 export interface WorkflowInputVariable {
-  name: string;       // 变量名（代码中通过 input.get("name") 获取）
-  fieldId?: string;   // 映射的源字段 ID
+  name: string; // 变量名（代码中通过 input.get("name") 获取）
+  fieldId?: string; // 映射的源字段 ID
 }
 
 export interface WorkflowOutputVariable {
-  name: string;       // 输出 key（Python 返回值 outputs 的 key）
-  fieldId?: string;   // 目标字段 ID
+  name: string; // 输出 key（Python 返回值 outputs 的 key）
+  fieldId?: string; // 目标字段 ID
 }
 
 export interface WorkflowConfig {
-  code: string;                            // Python 代码，定义 main(input) -> {"outputs": {...}}
-  nodeChain?: string[];                    // [] 或 ["main"] = 单函数模式
+  code: string; // Python 代码，定义 main(input) -> {"outputs": {...}}
+  nodeChain?: string[]; // [] 或 ["main"] = 单函数模式
   inputVariables: WorkflowInputVariable[];
   outputVariables: WorkflowOutputVariable[];
-  timeout?: number;                        // 单次执行超时（秒），默认 120
+  timeout?: number; // 单次执行超时（秒），默认 120
 }
 
 export interface Workflow {
@@ -113,7 +114,7 @@ export interface Workflow {
 // 按钮字段配置（存储在 FieldDefinition.config.buttonConfig）
 export interface ButtonFieldConfig {
   workflowId: string;
-  buttonLabel?: string;   // 按钮文案，默认 "运行"
+  buttonLabel?: string; // 按钮文案，默认 "运行"
   inputMapping: Array<{ variableName: string; fieldId: string }>;
   outputMapping: Array<{ variableName: string; fieldId: string }>;
 }
@@ -130,9 +131,9 @@ export interface WorkflowBatch {
   workflowId: string;
   buttonFieldId: string;
   triggeredBy: string | null;
-  startedAt: number;       // ms
+  startedAt: number; // ms
   total: number;
-  completed: number;       // success + failed + cancelled
+  completed: number; // success + failed + cancelled
   failed: number;
   running: number;
   // 'running' 正常执行中 / 'cancelling' 已发起取消但仍有 running job 未返回
@@ -163,16 +164,16 @@ export interface ExecutionResult {
   success: boolean;
   output?: string;
   error?: string;
-  duration?: number;  // 执行耗时(ms)
+  duration?: number; // 执行耗时(ms)
 }
 
 export interface FieldDefinition {
   id: string;
   name: string;
-  key?: string;  // 字段key，用于API/导出，只能包含字母、数字、下划线
+  key?: string; // 字段key，用于API/导出，只能包含字母、数字、下划线
   type: FieldType;
   componentType: ComponentType;
-  width?: number;  // 列宽（像素），默认200
+  width?: number; // 列宽（像素），默认200
   isPinned?: boolean;
   config?: {
     // 工具类型：用户输入（默认）、AI模型、Python代码执行
@@ -255,7 +256,7 @@ export interface ActiveUser {
 }
 
 // 历史记录操作类型
-export type HistoryActionType = 
+export type HistoryActionType =
   | 'import_data'
   | 'add_field'
   | 'delete_field'
@@ -266,8 +267,8 @@ export type HistoryActionType =
   | 'reorder_fields'
   | 'reorder_rows'
   | 'batch_update'
-  | 'lock_added'      // 新增：锁定操作
-  | 'lock_removed';   // 新增：解锁操作
+  | 'lock_added' // 新增：锁定操作
+  | 'lock_removed'; // 新增：解锁操作
 
 // 历史记录快照类型
 export type SnapshotType = 'full_snapshot' | 'affected_data' | 'fields_only';
@@ -369,12 +370,12 @@ export interface CellLock {
   id: string;
   projectId: string;
   lockType: LockType;
-  targetId: string;           // rowId | fieldId | "rowId:fieldId"
-  createdBy: string;          // 创建者用户ID
-  createdByName?: string;     // 用于前端显示
+  targetId: string; // rowId | fieldId | "rowId:fieldId"
+  createdBy: string; // 创建者用户ID
+  createdByName?: string; // 用于前端显示
   createdAt: string;
-  reason?: string;            // 锁定原因
-  batchId?: string;           // 批次ID（同一次批量锁定共享）
+  reason?: string; // 锁定原因
+  batchId?: string; // 批次ID（同一次批量锁定共享）
 }
 
 // 批量锁定请求

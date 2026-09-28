@@ -1,6 +1,6 @@
 /**
  * 离线编辑队列管理器
- * 
+ *
  * 当网络断开时，将编辑操作存入队列
  * 网络恢复后自动重试
  */
@@ -37,19 +37,19 @@ class OfflineQueueManager {
   private isProcessing = false;
   private listeners: Array<(queue: OfflineEdit[]) => void> = [];
   private failedListeners: Array<(failed: FailedEdit[]) => void> = [];
-  
+
   constructor() {
     // 从 localStorage 恢复队列
     if (typeof window !== 'undefined') {
       this.loadFromStorage();
       this.loadFailedFromStorage();
-      
+
       // 监听网络状态
       window.addEventListener('online', () => this.onOnline());
       window.addEventListener('offline', () => this.onOffline());
     }
   }
-  
+
   /**
    * 从 localStorage 加载队列
    */
@@ -65,7 +65,7 @@ class OfflineQueueManager {
       this.queue = [];
     }
   }
-  
+
   /**
    * 保存队列到 localStorage
    */
@@ -76,7 +76,7 @@ class OfflineQueueManager {
       console.error('[OfflineQueue] 保存失败:', e);
     }
   }
-  
+
   /**
    * 从 localStorage 加载失败记录
    */
@@ -94,7 +94,7 @@ class OfflineQueueManager {
       this.failedEdits = [];
     }
   }
-  
+
   /**
    * 保存失败记录到 localStorage
    */
@@ -105,7 +105,7 @@ class OfflineQueueManager {
       console.error('[OfflineQueue] 保存失败记录失败:', e);
     }
   }
-  
+
   /**
    * 添加失败记录
    */
@@ -120,7 +120,7 @@ class OfflineQueueManager {
       failedAt: Date.now(),
       reason,
     };
-    
+
     // 限制失败记录数量
     if (this.failedEdits.length >= MAX_FAILED_SIZE) {
       this.failedEdits.shift();
@@ -129,16 +129,16 @@ class OfflineQueueManager {
     this.saveFailedToStorage();
     this.notifyFailedListeners();
   }
-  
+
   /**
    * 添加编辑到队列
    */
   enqueue(projectId: string, rowId: string, fieldId: string, value: unknown): void {
     // 检查是否已有相同单元格的编辑，如有则更新
     const existingIndex = this.queue.findIndex(
-      e => e.projectId === projectId && e.rowId === rowId && e.fieldId === fieldId
+      (e) => e.projectId === projectId && e.rowId === rowId && e.fieldId === fieldId,
     );
-    
+
     const edit: OfflineEdit = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       projectId,
@@ -146,9 +146,9 @@ class OfflineQueueManager {
       fieldId,
       value,
       timestamp: Date.now(),
-      retries: 0
+      retries: 0,
     };
-    
+
     if (existingIndex >= 0) {
       // 更新已有的编辑
       this.queue[existingIndex] = edit;
@@ -160,13 +160,13 @@ class OfflineQueueManager {
       }
       this.queue.push(edit);
     }
-    
+
     this.saveToStorage();
     this.notifyListeners();
-    
+
     console.log(`[OfflineQueue] 已加入队列: ${rowId}:${fieldId}, 队列长度: ${this.queue.length}`);
   }
-  
+
   /**
    * 网络恢复时触发
    */
@@ -177,14 +177,14 @@ class OfflineQueueManager {
       this.processQueue();
     }, 1000);
   }
-  
+
   /**
    * 网络断开时触发
    */
   private onOffline(): void {
     console.log('[OfflineQueue] 网络已断开，编辑将存入队列');
   }
-  
+
   /**
    * 手动触发同步（可从外部调用）
    */
@@ -193,18 +193,18 @@ class OfflineQueueManager {
       this.processQueue();
     }
   }
-  
+
   /**
    * 处理队列中的编辑
    */
   async processQueue(): Promise<void> {
     if (this.isProcessing || this.queue.length === 0) return;
     if (!navigator.onLine) return;
-    
+
     this.isProcessing = true;
-    
+
     const { cellApi } = await import('./api');
-    
+
     // 从用户会话获取 userId
     let userId: string | null = null;
     try {
@@ -216,36 +216,28 @@ class OfflineQueueManager {
     } catch {
       // ignore
     }
-    
+
     if (!userId) {
       console.warn('[OfflineQueue] 未找到用户ID，无法同步');
       this.isProcessing = false;
       return;
     }
-    
+
     // 按项目分组处理
     const processed: string[] = [];
-    
+
     for (const edit of [...this.queue]) {
       try {
-        await cellApi.update(
-          edit.projectId,
-          edit.rowId,
-          edit.fieldId,
-          edit.value,
-          userId
-        );
-        
+        await cellApi.update(edit.projectId, edit.rowId, edit.fieldId, edit.value, userId);
+
         processed.push(edit.id);
         console.log(`[OfflineQueue] 同步成功: ${edit.rowId}:${edit.fieldId}`);
       } catch (error: unknown) {
         const err = error as { message?: string };
         edit.retries++;
-        
+
         // 版本冲突或行不存在，放弃重试并记录失败
-        if (err.message?.includes('conflict') || 
-            err.message?.includes('not found') ||
-            edit.retries > 3) {
+        if (err.message?.includes('conflict') || err.message?.includes('not found') || edit.retries > 3) {
           processed.push(edit.id);
           // 记录失败原因
           let reason = '未知错误';
@@ -263,14 +255,14 @@ class OfflineQueueManager {
         }
       }
     }
-    
+
     // 移除已处理的编辑
-    this.queue = this.queue.filter(e => !processed.includes(e.id));
+    this.queue = this.queue.filter((e) => !processed.includes(e.id));
     this.saveToStorage();
     this.notifyListeners();
-    
+
     this.isProcessing = false;
-    
+
     // 如果还有剩余，稍后重试
     if (this.queue.length > 0) {
       setTimeout(() => this.processQueue(), 5000);
@@ -285,24 +277,26 @@ class OfflineQueueManager {
         } else {
           notify.success('离线编辑已全部同步');
         }
-      } catch { /* 通知失败不阻塞主流程 */ }
+      } catch {
+        /* 通知失败不阻塞主流程 */
+      }
     }
   }
-  
+
   /**
    * 获取队列长度
    */
   getQueueLength(): number {
     return this.queue.length;
   }
-  
+
   /**
    * 检查是否有待同步的编辑
    */
   hasPendingEdits(): boolean {
     return this.queue.length > 0;
   }
-  
+
   /**
    * 订阅队列变化
    */
@@ -310,14 +304,14 @@ class OfflineQueueManager {
     this.listeners.push(callback);
     callback(this.queue);
     return () => {
-      this.listeners = this.listeners.filter(l => l !== callback);
+      this.listeners = this.listeners.filter((l) => l !== callback);
     };
   }
-  
+
   private notifyListeners(): void {
-    this.listeners.forEach(l => l(this.queue));
+    this.listeners.forEach((l) => l(this.queue));
   }
-  
+
   /**
    * 清空队列（谨慎使用）
    */
@@ -326,23 +320,23 @@ class OfflineQueueManager {
     this.saveToStorage();
     this.notifyListeners();
   }
-  
+
   // ============== 失败记录相关方法 ==============
-  
+
   /**
    * 获取失败记录数量
    */
   getFailedCount(): number {
     return this.failedEdits.length;
   }
-  
+
   /**
    * 获取失败记录列表
    */
   getFailedEdits(): FailedEdit[] {
     return [...this.failedEdits];
   }
-  
+
   /**
    * 订阅失败记录变化
    */
@@ -350,14 +344,14 @@ class OfflineQueueManager {
     this.failedListeners.push(callback);
     callback(this.failedEdits);
     return () => {
-      this.failedListeners = this.failedListeners.filter(l => l !== callback);
+      this.failedListeners = this.failedListeners.filter((l) => l !== callback);
     };
   }
-  
+
   private notifyFailedListeners(): void {
-    this.failedListeners.forEach(l => l(this.failedEdits));
+    this.failedListeners.forEach((l) => l(this.failedEdits));
   }
-  
+
   /**
    * 清空失败记录
    */
@@ -366,7 +360,7 @@ class OfflineQueueManager {
     this.saveFailedToStorage();
     this.notifyFailedListeners();
   }
-  
+
   /**
    * 导出失败记录为 CSV
    */
@@ -374,9 +368,9 @@ class OfflineQueueManager {
     if (this.failedEdits.length === 0) {
       return '';
     }
-    
+
     const headers = ['时间', '行ID', '字段ID', '值', '失败原因', '原始编辑时间'];
-    const rows = this.failedEdits.map(edit => [
+    const rows = this.failedEdits.map((edit) => [
       new Date(edit.failedAt).toLocaleString('zh-CN'),
       edit.rowId,
       edit.fieldId,
@@ -384,7 +378,7 @@ class OfflineQueueManager {
       edit.reason,
       new Date(edit.timestamp).toLocaleString('zh-CN'),
     ]);
-    
+
     // CSV 转义处理
     const escapeCSV = (value: string) => {
       if (value.includes(',') || value.includes('"') || value.includes('\n')) {
@@ -392,15 +386,15 @@ class OfflineQueueManager {
       }
       return value;
     };
-    
+
     const csvContent = [
       headers.join(','),
-      ...rows.map(row => row.map(cell => escapeCSV(String(cell))).join(','))
+      ...rows.map((row) => row.map((cell) => escapeCSV(String(cell))).join(',')),
     ].join('\n');
-    
+
     return csvContent;
   }
-  
+
   /**
    * 下载失败记录 CSV 文件
    */
@@ -409,7 +403,7 @@ class OfflineQueueManager {
     if (!csv) {
       return;
     }
-    
+
     // 添加 BOM 以支持中文在 Excel 中正确显示
     const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);

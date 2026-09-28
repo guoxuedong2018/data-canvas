@@ -1,33 +1,24 @@
 'use client';
 
-import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import { FilePreview } from '@/components/file-preview';
 import { WidgetCard, WidgetContent, WidgetHeader, widgetIconCls } from '@/components/ui/WidgetPrimitives';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { type FileState, useFileUpload } from '@/hooks/useFileUpload';
 import {
-  Upload,
-  ClipboardPaste,
-  Loader2,
-  X,
-  Download,
-  Paperclip,
-  Eye,
-  EyeOff,
-} from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { useFileUpload, type FileState } from '@/hooks/useFileUpload';
-import { FilePreview } from '@/components/file-preview';
-import {
-  parseAttachmentValue,
-  serializeAttachmentValue,
+  type AttachmentItem,
+  canPreviewFile,
+  detectFileCategory,
   formatFileSize,
   getFileIcon,
-  detectFileCategory,
-  canPreviewFile,
-  type AttachmentItem,
+  parseAttachmentValue,
+  serializeAttachmentValue,
 } from '@/lib/fileTypes';
+import { cn } from '@/lib/utils';
+import { ClipboardPaste, Download, Eye, EyeOff, Loader2, Paperclip, Upload, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 // ============= Props =============
 
@@ -67,27 +58,35 @@ export function AttachmentWidget({
   // 并发 onSuccess 中需读到最新累积值，必须用 ref 承接（INC-164）
   // closure 捕获的 value 是触发上传时的旧值，多文件并发时各 callback 各自基于旧值累加，最后写入覆盖
   const valueRef = useRef<string>(value);
-  useEffect(() => { valueRef.current = value; }, [value]);
+  useEffect(() => {
+    valueRef.current = value;
+  }, [value]);
 
   // 本地磁盘存储返回的 url 稳定可直接访问，无需签名/刷新
   const getDisplayUrl = useCallback((att: AttachmentItem): string => att.url, []);
 
   // 更新附件列表
-  const updateAttachments = useCallback((items: AttachmentItem[]) => {
-    const serialized = serializeAttachmentValue(items, multiple);
-    valueRef.current = serialized;  // 立即同步 ref，承接下一次并发回调
-    onChange(serialized);
-  }, [onChange, multiple]);
+  const updateAttachments = useCallback(
+    (items: AttachmentItem[]) => {
+      const serialized = serializeAttachmentValue(items, multiple);
+      valueRef.current = serialized; // 立即同步 ref，承接下一次并发回调
+      onChange(serialized);
+    },
+    [onChange, multiple],
+  );
 
   // 上传成功回调：追加到附件列表
-  const handleUploadSuccess = useCallback((attachment: AttachmentItem) => {
-    if (multiple) {
-      const current = parseAttachmentValue(valueRef.current);
-      updateAttachments([...current, attachment]);
-    } else {
-      updateAttachments([attachment]);
-    }
-  }, [multiple, updateAttachments]);
+  const handleUploadSuccess = useCallback(
+    (attachment: AttachmentItem) => {
+      if (multiple) {
+        const current = parseAttachmentValue(valueRef.current);
+        updateAttachments([...current, attachment]);
+      } else {
+        updateAttachments([attachment]);
+      }
+    },
+    [multiple, updateAttachments],
+  );
 
   // 上传 Hook
   const {
@@ -133,24 +132,30 @@ export function AttachmentWidget({
   }, [canUpload, addFiles, showPasteMsg]);
 
   // 删除已上传附件
-  const handleRemoveAttachment = useCallback((index: number) => {
-    const updated = attachments.filter((_, i) => i !== index);
-    updateAttachments(updated);
-  }, [attachments, updateAttachments]);
+  const handleRemoveAttachment = useCallback(
+    (index: number) => {
+      const updated = attachments.filter((_, i) => i !== index);
+      updateAttachments(updated);
+    },
+    [attachments, updateAttachments],
+  );
 
   // 下载文件
-  const handleDownload = useCallback((attachment: AttachmentItem) => {
-    const url = getDisplayUrl(attachment);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = attachment.name;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    a.click();
-  }, [getDisplayUrl]);
+  const handleDownload = useCallback(
+    (attachment: AttachmentItem) => {
+      const url = getDisplayUrl(attachment);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = attachment.name;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.click();
+    },
+    [getDisplayUrl],
+  );
 
   // 正在上传中的文件（排除已完成的）
-  const pendingFiles = uploadingFiles.filter(f => f.status === 'uploading' || f.status === 'pending');
+  const pendingFiles = uploadingFiles.filter((f) => f.status === 'uploading' || f.status === 'pending');
 
   const isEmpty = attachments.length === 0 && pendingFiles.length === 0;
   const inputProps = getInputProps();
@@ -160,9 +165,11 @@ export function AttachmentWidget({
       <WidgetHeader
         fieldName={fieldName}
         icon={<Paperclip className={widgetIconCls} />}
-        extra={attachments.length > 0 ? (
-          <span className="text-xs text-gray-400 flex-shrink-0">{attachments.length} 个文件</span>
-        ) : undefined}
+        extra={
+          attachments.length > 0 ? (
+            <span className="text-xs text-gray-400 flex-shrink-0">{attachments.length} 个文件</span>
+          ) : undefined
+        }
       />
       <WidgetContent className="flex flex-col gap-2 overflow-hidden">
         {/* 隐藏的 file input */}
@@ -234,12 +241,8 @@ export function AttachmentWidget({
                 ))}
 
                 {/* 上传中的文件 */}
-                {pendingFiles.map(file => (
-                  <UploadingItemCard
-                    key={file.id}
-                    file={file}
-                    onRemove={() => removeFile(file.id)}
-                  />
+                {pendingFiles.map((file) => (
+                  <UploadingItemCard key={file.id} file={file} onRemove={() => removeFile(file.id)} />
                 ))}
               </div>
             </ScrollArea>
@@ -256,55 +259,57 @@ export function AttachmentWidget({
               </div>
             )}
             <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              className="flex-1 h-8"
-              onClick={openFileDialog}
-              disabled={isUploading}
-            >
-              <Upload className="w-3 h-3 mr-1.5" />
-              选择文件
-            </Button>
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-8 px-2"
-                    disabled={isUploading}
-                    onClick={async () => {
-                      try {
-                        const items = await navigator.clipboard.read();
-                        const pastedFiles: File[] = [];
-                        for (const item of items) {
-                          for (const type of item.types) {
-                            if (type.startsWith('image/') || type.startsWith('video/') || type.startsWith('audio/')) {
-                              const blob = await item.getType(type);
-                              pastedFiles.push(new File([blob], `paste_${Date.now()}.${type.split('/')[1]}`, { type }));
+              <Button
+                variant="outline"
+                size="sm"
+                className="flex-1 h-8"
+                onClick={openFileDialog}
+                disabled={isUploading}
+              >
+                <Upload className="w-3 h-3 mr-1.5" />
+                选择文件
+              </Button>
+              <TooltipProvider>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-8 px-2"
+                      disabled={isUploading}
+                      onClick={async () => {
+                        try {
+                          const items = await navigator.clipboard.read();
+                          const pastedFiles: File[] = [];
+                          for (const item of items) {
+                            for (const type of item.types) {
+                              if (type.startsWith('image/') || type.startsWith('video/') || type.startsWith('audio/')) {
+                                const blob = await item.getType(type);
+                                pastedFiles.push(
+                                  new File([blob], `paste_${Date.now()}.${type.split('/')[1]}`, { type }),
+                                );
+                              }
                             }
                           }
+                          if (pastedFiles.length > 0) {
+                            addFiles(pastedFiles);
+                            showPasteMsg(`已从粘贴板添加 ${pastedFiles.length} 个文件`);
+                          } else {
+                            showPasteMsg('粘贴板中没有可上传的文件');
+                          }
+                        } catch {
+                          showPasteMsg('无法访问粘贴板，请使用 Ctrl+V');
                         }
-                        if (pastedFiles.length > 0) {
-                          addFiles(pastedFiles);
-                          showPasteMsg(`已从粘贴板添加 ${pastedFiles.length} 个文件`);
-                        } else {
-                          showPasteMsg('粘贴板中没有可上传的文件');
-                        }
-                      } catch {
-                        showPasteMsg('无法访问粘贴板，请使用 Ctrl+V');
-                      }
-                    }}
-                  >
-                    <ClipboardPaste className="w-3 h-3" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p>从粘贴板粘贴（Ctrl+V）</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+                      }}
+                    >
+                      <ClipboardPaste className="w-3 h-3" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    <p>从粘贴板粘贴（Ctrl+V）</p>
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
             </div>
           </div>
         )}
@@ -344,12 +349,12 @@ function AttachmentItemCard({
         <span className="text-[10px] text-gray-300 font-mono w-4 text-center flex-shrink-0">{index + 1}</span>
         <Icon className="w-4 h-4 text-gray-400 flex-shrink-0" />
         <div className="flex-1 min-w-0">
-          <p className="text-sm truncate" title={attachment.name}>{attachment.name}</p>
+          <p className="text-sm truncate" title={attachment.name}>
+            {attachment.name}
+          </p>
           <p className="text-xs text-gray-400">
             {formatFileSize(attachment.size)}
-            {attachment.uploadedAt && (
-              <> &middot; {new Date(attachment.uploadedAt).toLocaleDateString()}</>
-            )}
+            {attachment.uploadedAt && <> &middot; {new Date(attachment.uploadedAt).toLocaleDateString()}</>}
           </p>
         </div>
         <div className="flex items-center gap-1 flex-shrink-0">
@@ -361,19 +366,10 @@ function AttachmentItemCard({
               onClick={() => setExpanded(!expanded)}
               title={expanded ? '收起预览' : '展开预览'}
             >
-              {expanded
-                ? <EyeOff className="w-3.5 h-3.5" />
-                : <Eye className="w-3.5 h-3.5" />
-              }
+              {expanded ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
             </Button>
           )}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="h-7 w-7"
-            onClick={onDownload}
-            title="下载"
-          >
+          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onDownload} title="下载">
             <Download className="w-3.5 h-3.5" />
           </Button>
           {allowUpload && (
@@ -392,10 +388,7 @@ function AttachmentItemCard({
 
       {/* 可预览资源：自适应卡片宽度 */}
       {expanded && previewable && (
-        <div className={cn(
-          'w-full border-t border-gray-100',
-          isImage && 'relative group cursor-pointer bg-gray-50',
-        )}>
+        <div className={cn('w-full border-t border-gray-100', isImage && 'relative group cursor-pointer bg-gray-50')}>
           <FilePreview
             url={displayUrl}
             name={attachment.name}
@@ -433,20 +426,11 @@ function UploadingItemCard({
                 <span className="text-xs text-blue-600 w-8 text-right">{file.progress}%</span>
               </>
             )}
-            {file.status === 'error' && (
-              <span className="text-xs text-red-500">{file.error || '上传失败'}</span>
-            )}
-            {file.status === 'pending' && (
-              <span className="text-xs text-gray-400">等待上传...</span>
-            )}
+            {file.status === 'error' && <span className="text-xs text-red-500">{file.error || '上传失败'}</span>}
+            {file.status === 'pending' && <span className="text-xs text-gray-400">等待上传...</span>}
           </div>
         </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-6 w-6 flex-shrink-0"
-          onClick={onRemove}
-        >
+        <Button variant="ghost" size="icon" className="h-6 w-6 flex-shrink-0" onClick={onRemove}>
           <X className="w-3 h-3" />
         </Button>
       </div>
