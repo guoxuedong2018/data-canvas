@@ -2,7 +2,7 @@
   "schemaVersion": "0.1.0",
   "key": "DC_P2_02_DATA_LAYER",
   "title": "数据层与领域内核：状态拆分、查询层、共享契约、字段类型内核",
-  "status": "ready",
+  "status": "executing",
   "level": "standard",
   "parentKey": "DATA_CANVAS_PHASE2_FRONTEND_REFACTOR",
   "dependsOn": [
@@ -33,6 +33,7 @@
       "src/app/api/projects/**",
       "src/app/api/v1/projects/**",
       "src/app/api/invite/**",
+      "src/app/api/execute/**",
       "src/app/ClientBody.tsx",
       "src/app/page.tsx",
       "src/app/[projectId]/**",
@@ -43,6 +44,7 @@
       "src/hooks/**",
       "src/types/**",
       "tests/**",
+      "playwright.config.ts",
       "scripts/gates/**",
       ".doveloop/verifications.json",
       ".doveloop/baselines/**",
@@ -200,5 +202,5 @@
   "acceptanceEvidence": [],
   "outcomeMetrics": [],
   "createdAt": "2026-09-14T15:57:24.733Z",
-  "updatedAt": "2026-09-24T01:40:15.033Z"
+  "updatedAt": "2026-09-30T02:06:53.387Z"
 }
