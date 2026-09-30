@@ -34,3 +34,12 @@ export interface Member {
   joinedAt: string;
   user: { id: string; name: string; email: string; avatar: string | null };
 }
+
+/** `PATCH /api/projects/[id]` takes metadata only; fields, rows and views have their own operations. */
+export const ProjectUpdateRequest = z
+  .object({
+    name: z.string().trim().min(1).max(200).optional(),
+    currentView: z.string().min(1).max(64).optional(),
+  })
+  .strict();
+export type ProjectUpdateRequest = z.infer<typeof ProjectUpdateRequest>;

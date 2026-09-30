@@ -14,7 +14,7 @@ const FieldLayout = z.object({
   h: z.number().int().optional(),
 });
 
-const FieldProperties = z.object({
+export const FieldProperties = z.object({
   name: z.string().min(1).max(200),
   type: z.string().min(1).max(64),
   componentType: z.string().min(1).max(64),

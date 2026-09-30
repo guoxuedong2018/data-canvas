@@ -36,7 +36,7 @@ export function ImportDataDialog({ onImport, trigger, disabled, currentProjectNa
   const [importing, setImporting] = useState(false);
 
   const rawRowsRef = useRef<unknown[][] | null>(null);
-  const { addHistoryEntry, currentProject } = useAppStore();
+  const { currentProject } = useAppStore();
 
   const importDialogOpen = useAppStore((state) => state.importDialogOpen);
   const setImportDialogOpen = useAppStore((state) => state.setImportDialogOpen);
@@ -134,7 +134,6 @@ export function ImportDataDialog({ onImport, trigger, disabled, currentProjectNa
 
     setImporting(true);
     try {
-      addHistoryEntry('import_data', `导入数据 (${finalRows.length} 行)`);
       await onImport({ fields: finalFields, rows: finalRows });
       setOpen(false);
       resetState();

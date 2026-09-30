@@ -15,7 +15,8 @@ type Tx = Prisma.TransactionClient;
 
 type FieldProperties = Omit<FieldUpdateRequest, 'fieldId'>;
 
-function fieldData(p: FieldProperties): Prisma.FieldUpdateManyMutationInput {
+/** The columns a set of field properties writes; properties left out stay as they are. */
+export function fieldData(p: FieldProperties): Prisma.FieldUpdateManyMutationInput {
   const data: Prisma.FieldUpdateManyMutationInput = {};
   if (p.name !== undefined) data.name = p.name;
   if (p.type !== undefined) data.type = p.type;
@@ -31,7 +32,7 @@ function fieldData(p: FieldProperties): Prisma.FieldUpdateManyMutationInput {
 }
 
 /** Adds or removes the field in every view's visible fields. */
-async function updateViews(tx: Tx, projectId: string, fieldId: string, visible: boolean): Promise<void> {
+export async function updateViews(tx: Tx, projectId: string, fieldId: string, visible: boolean): Promise<void> {
   const views = await tx.view.findMany({ where: { projectId }, select: { id: true, visibleFields: true } });
   for (const view of views) {
     const ids = (view.visibleFields ?? []) as string[];
