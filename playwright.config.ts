@@ -9,7 +9,8 @@ const gates = JSON.parse(readFileSync(resolve(__dirname, 'scripts/gates/gates.co
 const APP_PORT = Number(process.env.GATES_APP_PORT || gates.appPort);
 const BASE_URL = `http://127.0.0.1:${APP_PORT}`;
 
-// End-to-end, visual and performance projects (DC_P2_01_QUALITY_GATES).
+// End-to-end, visual and performance projects (DC_P2_01_QUALITY_GATES) and the API
+// contract project (DC_P2_02_DATA_LAYER).
 // Retries stay at zero on purpose: a retry hides a flaky test instead of fixing it,
 // and F1 is judged by five consecutive clean runs.
 export default defineConfig({
@@ -28,6 +29,14 @@ export default defineConfig({
     timezoneId: 'Asia/Shanghai',
   },
   projects: [
+    {
+      // API contract (DC_P2_02): the request client against the real services, no browser.
+      name: 'api',
+      testDir: 'tests/api',
+      testMatch: /.*\.api\.ts$/,
+      // Each file builds one project in beforeAll; files run in parallel, tests in order.
+      fullyParallel: false,
+    },
     {
       name: 'smoke',
       testDir: 'tests/e2e',
