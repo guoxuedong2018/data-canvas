@@ -1,6 +1,9 @@
 // API Client for database operations
 
 import type { Workflow, WorkflowJobAccepted } from '@/types';
+import type { RowDeleteResponse, RowInsertResponse } from './contracts/rows';
+
+type NewRowCell = { fieldId: string; value: string };
 
 const BASE_URL = '/api';
 
@@ -380,28 +383,19 @@ export const viewApi = {
 
 // Row API
 export const rowApi = {
-  add: (
-    projectId: string,
-    rowId: string,
-    cells: Array<{ fieldId: string; value: string }>,
-    userId: string,
-    afterRowId?: string,
-  ) =>
-    request<any>(
+  /** Inserts rows after `afterRowId`, else at the end. */
+  add: (projectId: string, rows: Array<{ id: string; cells: NewRowCell[] }>, userId: string, afterRowId?: string) =>
+    request<RowInsertResponse>(
       `/projects/${projectId}/rows`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ rowId, cells, afterRowId }),
-      },
+      { method: 'POST', body: JSON.stringify({ rows, afterRowId }) },
       { userId },
     ),
 
-  delete: (projectId: string, rowId: string, userId: string) =>
-    request<any>(
-      `/projects/${projectId}/rows?rowId=${rowId}`,
-      {
-        method: 'DELETE',
-      },
+  /** Deletes rows; the server records the history entry they can be recovered from. */
+  delete: (projectId: string, rowIds: string[], userId: string) =>
+    request<RowDeleteResponse>(
+      `/projects/${projectId}/rows`,
+      { method: 'DELETE', body: JSON.stringify({ rowIds }) },
       { userId },
     ),
 };
@@ -454,12 +448,11 @@ export const fieldApi = {
       { userId },
     ),
 
+  /** Deletes a field; the server records the history entry it can be recovered from. */
   delete: (projectId: string, fieldId: string, userId: string) =>
-    request<any>(
-      `/projects/${projectId}/fields?fieldId=${fieldId}`,
-      {
-        method: 'DELETE',
-      },
+    request<{ success: true }>(
+      `/projects/${projectId}/fields`,
+      { method: 'DELETE', body: JSON.stringify({ fieldId }) },
       { userId },
     ),
 

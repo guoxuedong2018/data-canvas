@@ -11,7 +11,6 @@ export type ProjectAction =
   | 'cell.write'
   | 'row.insert'
   | 'row.delete'
-  | 'row.reorder'
   | 'import.append'
   | 'field.add'
   | 'field.update'
@@ -28,10 +27,9 @@ export const MINIMUM_ROLE: Record<ProjectAction, ProjectRole> = {
   'cell.write': 'editor',
   'row.insert': 'editor',
   'row.delete': 'editor',
-  'row.reorder': 'editor',
   'import.append': 'editor',
   'field.add': 'owner',
-  'field.update': 'owner',
+  'field.update': 'editor',
   'field.delete': 'owner',
   'field.reorder': 'owner',
   'import.replace': 'owner',

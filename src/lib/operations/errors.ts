@@ -40,3 +40,5 @@ export const forbidden = (message = 'Access denied') => new OperationError('forb
 export const notFound = (message = 'Not found') => new OperationError('not_found', message);
 export const invalid = (message: string, details?: Record<string, unknown>) =>
   new OperationError('invalid', message, details);
+export const foreignReference = (ids: string[]) =>
+  new OperationError('foreign_reference', 'A referenced row or field belongs to another project', { ids });

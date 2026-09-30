@@ -315,7 +315,6 @@ interface AppState {
   addRowAfter: (afterRowId: string) => Promise<void>;
   deleteRow: (rowId: string) => Promise<void>;
   deleteRows: (rowIds: string[]) => Promise<void>;
-  reorderRows: (startIndex: number, endIndex: number) => Promise<void>;
   navigateRow: (direction: 'prev' | 'next') => void;
 
   // 单元格撤销/重做 (支持 10 步)
@@ -1103,13 +1102,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     const previousData = [...state.currentProject.data];
     const previousViews = [...state.currentProject.views];
 
-    // 保存被删除字段的数据用于历史快照
-    const deletedField = state.currentProject.fields.find((f) => f.id === fieldId);
-    const deletedColumnData = state.currentProject.data.map((row) => ({
-      rowId: row.id,
-      value: row[fieldId],
-    }));
-
     // 立即更新本地状态（乐观更新）
     set((s) => {
       if (!s.currentProject) return s;
@@ -1140,39 +1132,28 @@ export const useAppStore = create<AppState>((set, get) => ({
     // 通过 WebSocket 广播删除字段给其他用户
     collaborationManager.broadcastProjectUpdate('delete-field', { fieldId });
 
-    // 异步保存到数据库（使用专用 API）
-    fieldApi
-      .delete(projectId, fieldId, userId)
-      .then(() => {
-        // 保存历史快照（只保存被删除字段的定义和数据）
-        get()
-          .addHistoryEntry('delete_field', `删除字段: ${fieldName}`, {
-            field: deletedField,
-            columnData: deletedColumnData,
-          })
-          .catch(console.error);
-      })
-      .catch(async (error) => {
-        console.error('Failed to delete field:', error);
-        // 回滚到之前的状态
-        set((s) => {
-          if (!s.currentProject || s.currentProject.id !== projectId) return s;
-          const rolledBackProject = {
-            ...s.currentProject,
-            fields: previousFields,
-            data: previousData,
-            views: previousViews,
-          };
-          return {
-            currentProject: rolledBackProject,
-            projects: s.projects.map((p) => (p.id === projectId ? rolledBackProject : p)),
-          };
-        });
-        try {
-          const { notify } = await import('./notify');
-          notify.error('删除字段失败，已恢复');
-        } catch {}
+    // 服务端删除并记录可找回的历史快照
+    fieldApi.delete(projectId, fieldId, userId).catch(async (error) => {
+      console.error('Failed to delete field:', error);
+      // 回滚到之前的状态
+      set((s) => {
+        if (!s.currentProject || s.currentProject.id !== projectId) return s;
+        const rolledBackProject = {
+          ...s.currentProject,
+          fields: previousFields,
+          data: previousData,
+          views: previousViews,
+        };
+        return {
+          currentProject: rolledBackProject,
+          projects: s.projects.map((p) => (p.id === projectId ? rolledBackProject : p)),
+        };
       });
+      try {
+        const { notify } = await import('./notify');
+        notify.error('删除字段失败，已恢复');
+      } catch {}
+    });
 
     try {
       const { notify } = await import('./notify');
@@ -1684,7 +1665,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     }));
 
     try {
-      await rowApi.add(projectId, newRow.id, cells, userId);
+      await rowApi.add(projectId, [{ id: newRow.id, cells }], userId);
     } catch (error) {
       console.error('Failed to add row:', error);
       // 回滚本地状态
@@ -1759,15 +1740,11 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     // 异步保存到数据库
     try {
-      // 并行保存所有行
-      await Promise.all(
-        newRows.map((newRow) => {
-          const cells = fields.map((field) => ({
-            fieldId: field.id,
-            value: '',
-          }));
-          return rowApi.add(projectId, newRow.id, cells, userId);
-        }),
+      const cells = fields.map((field) => ({ fieldId: field.id, value: '' }));
+      await rowApi.add(
+        projectId,
+        newRows.map((row) => ({ id: row.id, cells })),
+        userId,
       );
     } catch (error) {
       console.error('Failed to add rows:', error);
@@ -1842,7 +1819,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     }));
 
     try {
-      await rowApi.add(projectId, newRow.id, cells, userId, afterRowId);
+      await rowApi.add(projectId, [{ id: newRow.id, cells }], userId, afterRowId);
     } catch (error) {
       console.error('Failed to add row after:', error);
       // 回滚本地状态
@@ -1879,10 +1856,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     const previousSelectedRowId = state.selectedRowId;
     const previousPagination = { ...state.rowsPagination };
 
-    // 保存被删除行的数据和原始索引用于历史快照
-    const rowIndex = state.currentProject.data.findIndex((row) => row.id === rowId);
-    const deletedRow = rowIndex >= 0 ? state.currentProject.data[rowIndex] : undefined;
-
     // 立即更新本地状态（乐观更新）
     set((s) => {
       if (!s.currentProject) return s;
@@ -1905,20 +1878,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     // 通过 WebSocket 广播删除行给其他用户
     collaborationManager.broadcastRowUpdate('delete', { rowId });
 
-    // 异步删除数据库中的行（使用专用 API，更快）
+    // 服务端删除并记录可找回的历史快照
     try {
-      await rowApi.delete(projectId, rowId, userId);
-
-      // 保存历史快照（保存被删除的行数据和原始位置）
-      if (deletedRow) {
-        get()
-          .addHistoryEntry('delete_row', `删除行`, {
-            rowId,
-            rowData: deletedRow,
-            rowIndex, // 保存原始索引，用于恢复到原位置
-          })
-          .catch(console.error);
-      }
+      await rowApi.delete(projectId, [rowId], userId);
     } catch (error) {
       console.error('Failed to delete row:', error);
       // 回滚本地状态
@@ -1957,13 +1919,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     const previousSelectedRowId = state.selectedRowId;
     const previousPagination = { ...state.rowsPagination };
 
-    // 保存被删除行的数据和原始索引用于历史快照
-    const deletedRowsWithIndex = rowIds
-      .map((id) => {
-        const index = state.currentProject!.data.findIndex((row) => row.id === id);
-        return { index, row: index >= 0 ? state.currentProject!.data[index] : undefined };
-      })
-      .filter((item) => item.row !== undefined) as { index: number; row: (typeof state.currentProject.data)[0] }[];
     const rowIdsSet = new Set(rowIds);
 
     // 立即更新本地状态（乐观更新）
@@ -1989,21 +1944,9 @@ export const useAppStore = create<AppState>((set, get) => ({
       collaborationManager.broadcastRowUpdate('delete', { rowId });
     }
 
-    // 异步删除数据库中的行
+    // 服务端删除并记录可找回的历史快照
     try {
-      // 并行删除所有行
-      await Promise.all(rowIds.map((rowId) => rowApi.delete(projectId, rowId, userId)));
-
-      // 保存历史快照（保存被删除的行数据和原始位置）
-      if (deletedRowsWithIndex.length > 0) {
-        get()
-          .addHistoryEntry('delete_row', `批量删除 ${deletedRowsWithIndex.length} 行`, {
-            rowIds,
-            rowsData: deletedRowsWithIndex.map((item) => item.row),
-            rowIndices: deletedRowsWithIndex.map((item) => item.index), // 保存原始索引数组
-          })
-          .catch(console.error);
-      }
+      await rowApi.delete(projectId, rowIds, userId);
 
       // 通知用户
       try {
@@ -2027,27 +1970,6 @@ export const useAppStore = create<AppState>((set, get) => ({
         const { notify } = await import('./notify');
         notify.error('删除行失败，已恢复');
       } catch {}
-    }
-  },
-
-  reorderRows: async (startIndex, endIndex) => {
-    const state = get();
-    if (!state.currentUser || !state.currentProject) return;
-
-    try {
-      const data = [...state.currentProject.data];
-      const [removed] = data.splice(startIndex, 1);
-      data.splice(endIndex, 0, removed);
-
-      const updatedProject = {
-        ...state.currentProject,
-        data,
-      };
-
-      await projectApi.update(state.currentProject.id, updatedProject, state.currentUser.id);
-      await get().reloadCurrentProject();
-    } catch (error) {
-      console.error('Failed to reorder rows:', error);
     }
   },
 
