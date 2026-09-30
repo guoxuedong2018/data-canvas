@@ -1,4 +1,4 @@
-import type { ProjectStatus, ProjectStatusResponse } from '@/lib/contracts/projects';
+import type { ProjectStatus, ProjectStatusResponse, ProjectUpdateRequest } from '@/lib/contracts/projects';
 import prisma from '@/lib/prisma';
 import { invalidateProjectCache } from '@/lib/projectCache';
 import { authorize } from './authorize';
@@ -49,4 +49,25 @@ export async function setProjectStatus(ctx: OperationContext, status: ProjectSta
   publish(ctx, 'project-updated', { action: 'status-changed', ...result });
   announceHistory();
   return result;
+}
+
+/** Renames the project or changes its current view. */
+export async function updateProjectMeta(ctx: OperationContext, input: ProjectUpdateRequest) {
+  await authorize(ctx, 'project.update');
+  const before = await prisma.project.findUnique({
+    where: { id: ctx.projectId },
+    select: { name: true, currentView: true },
+  });
+  if (!before) throw notFound('Project not found');
+  const updated = await prisma.project.update({
+    where: { id: ctx.projectId },
+    data: { ...input, updatedAt: new Date() },
+    select: { id: true, name: true, currentView: true, updatedAt: true },
+  });
+  invalidateProjectCache(ctx.projectId);
+  if (updated.name !== before.name) publish(ctx, 'project-renamed', { name: updated.name });
+  if (updated.currentView !== before.currentView) {
+    publish(ctx, 'current-view-changed', { currentView: updated.currentView });
+  }
+  return { ...updated, updatedAt: updated.updatedAt.toISOString() };
 }

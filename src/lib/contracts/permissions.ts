@@ -18,6 +18,7 @@ export type ProjectAction =
   | 'field.reorder'
   | 'import.replace'
   | 'history.restore'
+  | 'project.update'
   | 'view.update'
   | 'project.status'
   | 'member.manage';
@@ -38,6 +39,7 @@ export const MINIMUM_ROLE: Record<ProjectAction, ProjectRole> = {
   'import.replace': 'owner',
   'history.restore': 'owner',
   // Not named in D1; these keep the rules the routes already had
+  'project.update': 'editor',
   'view.update': 'editor',
   'project.status': 'owner',
   'member.manage': 'owner',

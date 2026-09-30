@@ -1,6 +1,8 @@
 // API Client for database operations
 
 import type { Workflow, WorkflowJobAccepted } from '@/types';
+import type { ImportRequest, ImportResponse, RestoreResponse } from './contracts/imports';
+import type { ProjectUpdateRequest } from './contracts/projects';
 import type { RowDeleteResponse, RowInsertResponse } from './contracts/rows';
 
 type NewRowCell = { fieldId: string; value: string };
@@ -274,13 +276,15 @@ export const projectApi = {
       { userId },
     ),
 
-  update: (projectId: string, data: any, userId: string) =>
-    request<any>(
-      `/projects/${projectId}`,
-      {
-        method: 'PATCH',
-        body: JSON.stringify(data),
-      },
+  /** Renames the project or changes its current view. */
+  update: (projectId: string, data: ProjectUpdateRequest, userId: string) =>
+    request<unknown>(`/projects/${projectId}`, { method: 'PATCH', body: JSON.stringify(data) }, { userId }),
+
+  /** Replaces the project's fields and rows with a parsed import; the server keeps the old state in history. */
+  importData: (projectId: string, data: ImportRequest, userId: string) =>
+    request<ImportResponse>(
+      `/projects/${projectId}/import`,
+      { method: 'POST', body: JSON.stringify(data) },
       { userId },
     ),
 
@@ -637,19 +641,9 @@ export const historyApi = {
       { userId },
     ),
 
-  // 获取单条历史记录的完整快照
-  getSnapshot: (projectId: string, historyId: string, userId: string) =>
-    request<any>(`/projects/${projectId}/history?historyId=${historyId}`, {}, { userId }),
-
-  create: (projectId: string, type: string, description: string, snapshot: any | null, userId: string) =>
-    request<any>(
-      `/projects/${projectId}/history`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ actionType: type, actionLabel: description, snapshot }),
-      },
-      { userId },
-    ),
+  /** Rolls back to the entry, or recovers the rows or field it deleted, on the server. */
+  restore: (projectId: string, historyId: string, userId: string) =>
+    request<RestoreResponse>(`/projects/${projectId}/history/${historyId}/restore`, { method: 'POST' }, { userId }),
 };
 
 // Init API (for seeding test accounts)
