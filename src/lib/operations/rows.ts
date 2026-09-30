@@ -1,6 +1,7 @@
 import { cellLockedFor } from '@/lib/contracts/permissions';
 import type { NewRow } from '@/lib/contracts/rows';
 import prisma from '@/lib/prisma';
+import { invalidateProjectCache } from '@/lib/projectCache';
 import type { Prisma } from '@prisma/client';
 import { authorize } from './authorize';
 import type { OperationContext } from './context';
@@ -102,7 +103,10 @@ export async function insertRows(
 
   const created = new Set(rowIds);
   for (const id of requested) if (!created.has(id)) skipped.add(id);
-  if (rowIds.length > 0) publish(ctx, 'rows-added', { ids: rowIds });
+  if (rowIds.length > 0) {
+    invalidateProjectCache(ctx.projectId);
+    publish(ctx, 'rows-added', { ids: rowIds });
+  }
   return { rowIds, skipped: [...skipped] };
 }
 
@@ -189,6 +193,7 @@ export async function deleteRows(ctx: OperationContext, rowIds: string[]): Promi
   );
 
   if (deleted.length > 0) {
+    invalidateProjectCache(ctx.projectId);
     publish(ctx, 'rows-removed', { ids: deleted });
     announceHistory();
   }

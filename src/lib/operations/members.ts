@@ -1,5 +1,6 @@
 import type { Member, MemberRole } from '@/lib/contracts/projects';
 import prisma from '@/lib/prisma';
+import { invalidateProjectCache } from '@/lib/projectCache';
 import { invalidateAccess } from './access';
 import { authorize } from './authorize';
 import type { OperationContext } from './context';
@@ -58,6 +59,7 @@ export async function addMembers(
     return { added, skipped };
   });
 
+  if (result.added.length > 0) invalidateProjectCache(ctx.projectId);
   for (const m of result.added) {
     invalidateAccess(ctx.projectId, m.userId);
     publish(ctx, 'member-added', { userId: m.userId, role: m.role });
@@ -75,6 +77,7 @@ export async function removeMember(ctx: OperationContext, memberId: string): Pro
     const remaining = await tx.projectMember.count({ where: { projectId: ctx.projectId } });
     if (remaining <= 1) await tx.project.update({ where: { id: ctx.projectId }, data: { isCollaborative: false } });
   });
+  invalidateProjectCache(ctx.projectId);
   invalidateAccess(ctx.projectId, memberId);
   publish(ctx, 'member-removed', { memberId });
 }
@@ -86,6 +89,7 @@ export async function changeMemberRole(ctx: OperationContext, memberId: string, 
   if (!(await prisma.projectMember.findUnique({ where, select: { id: true } }))) throw notFound('Member not found');
   if (memberId === ctx.actor.id) throw invalid('Cannot change your own role');
   const updated = await prisma.projectMember.update({ where, data: { role }, select: memberSelect });
+  invalidateProjectCache(ctx.projectId);
   invalidateAccess(ctx.projectId, memberId);
   publish(ctx, 'member-role-changed', { memberId, role, updatedBy: ctx.actor.id });
   return toMember(updated);

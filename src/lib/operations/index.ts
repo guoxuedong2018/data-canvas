@@ -11,6 +11,7 @@ export { readCellMetadata, writeCellMetadata, writeCells } from './cells';
 export type { Actor, OperationContext, OperationSource } from './context';
 export { apiKeyContext, operationId, userContext } from './context';
 export { addField, deleteField, reorderFields, updateField } from './fields';
+export { type ExportTable, readExportTable, writeXlsx } from './export';
 export { OperationError, forbidden, foreignReference, invalid, notFound, unauthorized } from './errors';
 export { recordHistory } from './history';
 export { importProject, mergeRows, restoreHistory } from './imports';

@@ -64,13 +64,13 @@ function scan(file, text) {
     )
       hits.push({ rule: 'no-cell-write-outside-core', line: line(node) });
     // Raw SQL: $executeRaw`...` or $executeRawUnsafe('...') that touches "CellData"
-    const rawText = ts.isTaggedTemplateExpression(node)
-      ? ts.isPropertyAccessExpression(node.tag) && node.tag.name.text === '$executeRaw' && node.template.getText(source)
-      : ts.isCallExpression(node) &&
-        ts.isPropertyAccessExpression(node.expression) &&
-        node.expression.name.text === '$executeRawUnsafe' &&
-        node.arguments[0]?.getText(source);
-    if (rawText && rawText.includes('"CellData"') && OUTSIDE_CORE(file))
+    let rawText;
+    if (ts.isTaggedTemplateExpression(node) && ts.isPropertyAccessExpression(node.tag)) {
+      if (node.tag.name.text === '$executeRaw') rawText = node.template.getText(source);
+    } else if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+      if (node.expression.name.text === '$executeRawUnsafe') rawText = node.arguments[0]?.getText(source);
+    }
+    if (rawText?.includes('"CellData"') && OUTSIDE_CORE(file))
       hits.push({ rule: 'no-cell-write-outside-core', line: line(node) });
     if (!ui) {
       ts.forEachChild(node, visit);
@@ -162,7 +162,7 @@ if (!baseline) {
 if (flag('--adopt')) {
   const rule = args[args.indexOf('--adopt') + 1];
   if (!ADVICE[rule] || baseline.rules.includes(rule)) {
-    console.error(`[arch-boundaries] --adopt takes a rule that is defined and not yet in the baseline`);
+    console.error('[arch-boundaries] --adopt takes a rule that is defined and not yet in the baseline');
     process.exit(2);
   }
   const adopted = Object.fromEntries(Object.entries(counts).filter(([key]) => key.startsWith(`${rule} `)));

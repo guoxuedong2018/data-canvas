@@ -47,6 +47,16 @@ export class Client {
     return { status: res.status(), body: (text ? JSON.parse(text) : {}) as T };
   }
 
+  /** A binary download (an exported workbook): the status and the body as bytes. */
+  async download(path: string, data?: unknown): Promise<{ status: number; type: string; body: Buffer }> {
+    const res = await this.request.fetch(`/api${path}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${this.token}` },
+      data,
+    });
+    return { status: res.status(), type: res.headers()['content-type'] ?? '', body: await res.body() };
+  }
+
   get<T = Json>(path: string) {
     return this.send<T>('GET', path);
   }
