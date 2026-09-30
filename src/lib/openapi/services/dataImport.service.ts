@@ -12,18 +12,16 @@ import { randomUUID } from 'node:crypto';
  * - 同 keyFields 多行 → AMBIGUOUS_KEY
  * - mode=replace 会保存导入前历史快照，再以文件表头同步字段集合并重建全部数据行
  *
- * import 是 Phase 1 唯一写入通道，执行后复用现有项目刷新事件通知已打开页面。
+ * 写入经 operations 核心（DC_P2_02）：一次导入一个事务，导入前的项目存为历史快照，
+ * 完成后发布 data-imported 通知已打开的页面。
  */
+import type { ContentRow } from '@/lib/contracts/imports';
+import { apiKeyContext, importProject, mergeRows } from '@/lib/operations';
 import { prisma } from '@/lib/prisma';
-import { Prisma } from '@prisma/client';
 import { OpenApiError } from '../errors';
+import { viaCore } from './core';
 
 const MAX_FILE_SIZE_BYTES = 300 * 1024 * 1024; // 300MB
-const MAX_ERROR_ROWS = 100;
-const HISTORY_SNAPSHOT_SIZE_THRESHOLD = 100000;
-const HISTORY_SNAPSHOT_PREVIEW_ROWS = 1000;
-const ROW_BATCH_SIZE = 500;
-const CELL_BATCH_SIZE = 5000;
 
 export type ImportMode = 'append' | 'upsert' | 'replace';
 
@@ -44,71 +42,6 @@ export interface ImportResult {
 interface ParsedRow {
   index: number; // 1-based row number (skipping header)
   data: Record<string, string>;
-}
-
-const snapshotFieldSelect = {
-  id: true,
-  name: true,
-  type: true,
-  componentType: true,
-  width: true,
-  isPinned: true,
-  config: true,
-  layoutX: true,
-  layoutY: true,
-  layoutW: true,
-  layoutH: true,
-  order: true,
-} satisfies Prisma.FieldSelect;
-
-const snapshotRowSelect = {
-  id: true,
-  cells: {
-    select: {
-      fieldId: true,
-      value: true,
-    },
-  },
-} satisfies Prisma.RowSelect;
-
-type ImportDbClient = Pick<
-  Prisma.TransactionClient,
-  'field' | 'row' | 'cellData' | 'view' | 'historyEntry' | 'project'
->;
-
-type SnapshotFieldRecord = Prisma.FieldGetPayload<{ select: typeof snapshotFieldSelect }>;
-type SnapshotRowRecord = Prisma.RowGetPayload<{ select: typeof snapshotRowSelect }>;
-
-interface HistorySnapshotField {
-  id: string;
-  name: string;
-  type: string;
-  componentType: string;
-  width: number;
-  isPinned: boolean;
-  config?: Prisma.JsonValue;
-  layout: { x: number; y: number; w: number; h: number };
-}
-
-interface HistorySnapshotRow {
-  id: string;
-  [fieldId: string]: string;
-}
-
-interface HistorySnapshot {
-  type: 'full_snapshot';
-  fields: HistorySnapshotField[];
-  data: HistorySnapshotRow[];
-  _truncated?: boolean;
-  _originalRowCount?: number;
-}
-
-function chunkArray<T>(items: T[], size: number): T[][] {
-  const chunks: T[][] = [];
-  for (let i = 0; i < items.length; i += size) {
-    chunks.push(items.slice(i, i + size));
-  }
-  return chunks;
 }
 
 function assertUniqueHeaders(headers: string[]): void {
@@ -138,140 +71,6 @@ function assertUniqueHeaders(headers: string[]): void {
       code: 'INVALID_PARAMS',
       details: { duplicateHeaders: Array.from(duplicates) },
     });
-  }
-}
-
-function formatSnapshotFields(fields: SnapshotFieldRecord[]): HistorySnapshotField[] {
-  return fields.map((field) => ({
-    id: field.id,
-    name: field.name,
-    type: field.type,
-    componentType: field.componentType,
-    width: field.width,
-    isPinned: Boolean(field.isPinned),
-    config: field.config ?? undefined,
-    layout: {
-      x: field.layoutX,
-      y: field.layoutY,
-      w: field.layoutW,
-      h: field.layoutH,
-    },
-  }));
-}
-
-function formatSnapshotRows(rows: SnapshotRowRecord[]): HistorySnapshotRow[] {
-  return rows.map((row) => {
-    const rowData: HistorySnapshotRow = { id: row.id };
-    for (const cell of row.cells) {
-      rowData[cell.fieldId] = cell.value;
-    }
-    return rowData;
-  });
-}
-
-async function buildProjectHistorySnapshot(projectId: string, db: ImportDbClient): Promise<HistorySnapshot> {
-  const fields = await db.field.findMany({
-    where: { projectId },
-    select: snapshotFieldSelect,
-    orderBy: { order: 'asc' },
-  });
-  const rowCount = await db.row.count({ where: { projectId } });
-  const totalCells = fields.length * rowCount;
-  const shouldTruncate = totalCells > HISTORY_SNAPSHOT_SIZE_THRESHOLD;
-  const rows = await db.row.findMany({
-    where: { projectId },
-    orderBy: { order: 'asc' },
-    ...(shouldTruncate ? { take: HISTORY_SNAPSHOT_PREVIEW_ROWS } : {}),
-    select: snapshotRowSelect,
-  });
-
-  return {
-    type: 'full_snapshot',
-    fields: formatSnapshotFields(fields),
-    data: formatSnapshotRows(rows),
-    ...(shouldTruncate ? { _truncated: true, _originalRowCount: rowCount } : {}),
-  };
-}
-
-async function pruneOldHistoryEntries(projectId: string, db: ImportDbClient): Promise<void> {
-  const oldEntries = await db.historyEntry.findMany({
-    where: { projectId },
-    orderBy: { timestamp: 'desc' },
-    skip: 100,
-    select: { id: true },
-  });
-
-  if (oldEntries.length > 0) {
-    await db.historyEntry.deleteMany({
-      where: { id: { in: oldEntries.map((entry) => entry.id) } },
-    });
-  }
-}
-
-async function createImportHistoryEntry(params: {
-  projectId: string;
-  userId: string;
-  mode: ImportMode;
-  rowCount: number;
-  db: ImportDbClient;
-  onCreated?: (id: string) => void;
-}): Promise<string> {
-  const { projectId, userId, mode, rowCount, db, onCreated } = params;
-  const snapshot = await buildProjectHistorySnapshot(projectId, db);
-  const actionLabel = mode === 'replace' ? `API 导入替换: ${rowCount} 行` : `API 导入数据: ${mode} ${rowCount} 行`;
-
-  const entry = await db.historyEntry.create({
-    data: {
-      projectId,
-      userId,
-      actionType: 'batch_update',
-      actionLabel,
-      snapshot: snapshot as unknown as Prisma.InputJsonValue,
-    },
-    select: { id: true },
-  });
-
-  onCreated?.(entry.id);
-
-  await pruneOldHistoryEntries(projectId, db);
-  return entry.id;
-}
-
-async function createRowsWithCells(params: {
-  projectId: string;
-  headers: string[];
-  rows: ParsedRow[];
-  fieldMap: Map<string, string>;
-  db: ImportDbClient;
-  baseOrder?: number;
-}): Promise<void> {
-  const { projectId, headers, rows, fieldMap, db, baseOrder = 0 } = params;
-  const rowData = rows.map((_, index) => ({
-    id: randomUUID(),
-    projectId,
-    order: baseOrder + index,
-  }));
-
-  for (const batch of chunkArray(rowData, ROW_BATCH_SIZE)) {
-    await db.row.createMany({ data: batch });
-  }
-
-  const cellData: Array<{ rowId: string; fieldId: string; value: string }> = [];
-  rows.forEach((row, rowIndex) => {
-    const rowId = rowData[rowIndex].id;
-    for (const header of headers) {
-      const fieldId = fieldMap.get(header);
-      if (!fieldId) continue;
-      cellData.push({
-        rowId,
-        fieldId,
-        value: row.data[header] ?? '',
-      });
-    }
-  });
-
-  for (const batch of chunkArray(cellData, CELL_BATCH_SIZE)) {
-    await db.cellData.createMany({ data: batch, skipDuplicates: true });
   }
 }
 
@@ -418,201 +217,6 @@ async function parseXlsx(buffer: Uint8Array): Promise<{ headers: string[]; rows:
   return { headers, rows };
 }
 
-// ============== Field ensurer — 自动建 text 字段（仅 createFields=true 时调用）==============
-
-async function ensureFields(
-  projectId: string,
-  headers: string[],
-  existingFields: Map<string, string>, // name → id
-  onFieldCreated?: () => void,
-): Promise<{ fieldMap: Map<string, string>; fieldsCreated: string[] }> {
-  const result = new Map(existingFields);
-  const fieldsCreated: string[] = [];
-  let maxOrder = 0;
-  for (const field of await prisma.field.findMany({
-    where: { projectId },
-    select: { order: true },
-  })) {
-    if (field.order > maxOrder) maxOrder = field.order;
-  }
-
-  for (const header of headers) {
-    if (!result.has(header)) {
-      const newField = await prisma.field.create({
-        data: {
-          name: header,
-          type: 'text',
-          order: ++maxOrder,
-          projectId,
-        },
-      });
-      result.set(header, newField.id);
-      fieldsCreated.push(header);
-      onFieldCreated?.();
-    }
-  }
-
-  // 新字段必须追加到所有 View.visibleFields，否则前端按 visibleFieldIds 过滤后列不渲染（v0.8.24）
-  if (fieldsCreated.length > 0) {
-    const newFieldIds = fieldsCreated.map((name) => result.get(name)!);
-    const views = await prisma.view.findMany({
-      where: { projectId },
-      select: { id: true, visibleFields: true },
-    });
-    for (const view of views) {
-      const existing = (view.visibleFields ?? []) as string[];
-      const toAppend = newFieldIds.filter((fid) => !existing.includes(fid));
-      if (toAppend.length > 0) {
-        await prisma.view.update({
-          where: { id: view.id },
-          data: { visibleFields: [...existing, ...toAppend] },
-        });
-        onFieldCreated?.();
-      }
-    }
-  }
-
-  return { fieldMap: result, fieldsCreated };
-}
-
-async function syncFieldsForReplace(
-  projectId: string,
-  headers: string[],
-  db: ImportDbClient,
-): Promise<{
-  fieldMap: Map<string, string>;
-  fieldsCreated: string[];
-  deletedFields: number;
-  orderedFieldIds: string[];
-}> {
-  const existingFields = await db.field.findMany({
-    where: { projectId },
-    select: { id: true, name: true, order: true },
-    orderBy: { order: 'asc' },
-  });
-  const headerSet = new Set(headers);
-  const existingByName = new Map<string, { id: string; name: string; order: number }>();
-  const duplicateExistingFieldIds: string[] = [];
-
-  for (const field of existingFields) {
-    if (existingByName.has(field.name)) {
-      duplicateExistingFieldIds.push(field.id);
-    } else {
-      existingByName.set(field.name, field);
-    }
-  }
-
-  const deletedFieldIds = [
-    ...existingFields.filter((field) => !headerSet.has(field.name)).map((field) => field.id),
-    ...duplicateExistingFieldIds,
-  ];
-
-  if (deletedFieldIds.length > 0) {
-    await db.field.deleteMany({
-      where: {
-        projectId,
-        id: { in: deletedFieldIds },
-      },
-    });
-  }
-
-  const fieldMap = new Map<string, string>();
-  const fieldsCreated: string[] = [];
-  const orderedFieldIds: string[] = [];
-
-  for (const [order, header] of headers.entries()) {
-    const existing = existingByName.get(header);
-    if (existing && !deletedFieldIds.includes(existing.id)) {
-      await db.field.update({
-        where: { id: existing.id },
-        data: { order },
-      });
-      fieldMap.set(header, existing.id);
-      orderedFieldIds.push(existing.id);
-      continue;
-    }
-
-    const created = await db.field.create({
-      data: {
-        name: header,
-        type: 'text',
-        order,
-        projectId,
-      },
-      select: { id: true },
-    });
-    fieldMap.set(header, created.id);
-    orderedFieldIds.push(created.id);
-    fieldsCreated.push(header);
-  }
-
-  return {
-    fieldMap,
-    fieldsCreated,
-    deletedFields: deletedFieldIds.length,
-    orderedFieldIds,
-  };
-}
-
-async function replaceProjectData(params: {
-  projectId: string;
-  headers: string[];
-  rows: ParsedRow[];
-  userId?: string;
-}): Promise<Pick<ImportResult, 'fieldsCreated' | 'deletedRows' | 'deletedFields' | 'historyEntryId'>> {
-  const { projectId, headers, rows, userId } = params;
-
-  return prisma.$transaction(
-    async (tx) => {
-      const historyEntryId = userId
-        ? await createImportHistoryEntry({ projectId, userId, mode: 'replace', rowCount: rows.length, db: tx })
-        : undefined;
-
-      const deletedRows = await tx.row.count({ where: { projectId } });
-      await tx.row.deleteMany({ where: { projectId } });
-
-      const { fieldMap, fieldsCreated, deletedFields, orderedFieldIds } = await syncFieldsForReplace(
-        projectId,
-        headers,
-        tx,
-      );
-
-      await createRowsWithCells({
-        projectId,
-        headers,
-        rows,
-        fieldMap,
-        db: tx,
-      });
-
-      await tx.view.updateMany({
-        where: { projectId },
-        data: {
-          visibleFields: orderedFieldIds,
-          sortBy: null,
-          filterBy: Prisma.JsonNull,
-        },
-      });
-
-      await tx.project.update({
-        where: { id: projectId },
-        data: { updatedAt: new Date() },
-      });
-
-      return {
-        fieldsCreated,
-        deletedRows,
-        deletedFields,
-        historyEntryId,
-      };
-    },
-    {
-      maxWait: 30000,
-      timeout: 120000,
-    },
-  );
-}
-
 // ============== Main import function ==============
 
 export async function importData(opts: {
@@ -623,7 +227,7 @@ export async function importData(opts: {
   keyFields?: string[]; // upsert 模式的 key 字段名
   maxRows: number;
   createFields?: boolean; // P1-1: 是否允许自动建新字段（默认 true）
-  userId?: string; // 记录导入历史用；Open API apiKey 模式必传
+  userId?: string; // Key 的所有者；写入以此用户执行，缺失时拒绝
 }): Promise<ImportResult> {
   const { projectId, fileBuffer, fileName, mode, keyFields, maxRows, createFields = true, userId } = opts;
 
@@ -712,16 +316,44 @@ export async function importData(opts: {
     }
   }
 
+  if (!userId) throw new OpenApiError({ code: 'UNAUTHORIZED' });
+  const ctx = apiKeyContext(userId, projectId);
+
   if (mode === 'replace') {
-    const replaced = await replaceProjectData({ projectId, headers, rows, userId });
+    // Columns keep the project field of the same name (its id, type and settings); a later
+    // field with a repeated name, and fields no column names, are deleted
+    const existing = await prisma.field.findMany({
+      where: { projectId },
+      orderBy: { order: 'asc' },
+      select: { id: true, name: true },
+    });
+    const idOf = new Map<string, string>();
+    for (const f of existing) if (!idOf.has(f.name)) idOf.set(f.name, f.id);
+    const fields = headers.map((name) => ({ id: idOf.get(name) ?? randomUUID(), name }));
+    const replaced = await viaCore(() =>
+      importProject(
+        ctx,
+        {
+          fields,
+          rows: rows.map((row) => {
+            const target: ContentRow = { id: randomUUID() };
+            headers.forEach((h, i) => {
+              target[fields[i].id] = row.data[h] ?? '';
+            });
+            return target;
+          }),
+        },
+        { label: `API 导入替换: ${rows.length} 行`, resetViewFilters: true },
+      ),
+    );
     return {
       imported: rows.length,
       inserted: rows.length,
       updated: 0,
       skipped: 0,
-      fieldsCreated: replaced.fieldsCreated,
-      deletedRows: replaced.deletedRows,
-      deletedFields: replaced.deletedFields,
+      fieldsCreated: headers.filter((h) => !idOf.has(h)),
+      deletedRows: replaced.rowsDeleted,
+      deletedFields: replaced.fieldsDeleted,
       errors: [],
       errorsTruncated: false,
       totalErrors: 0,
@@ -729,208 +361,27 @@ export async function importData(opts: {
     };
   }
 
-  // Round 8：append/upsert 模式自 history 创建起就产生不可逆副作用；
-  // 之后任何阶段抛错都不能让 importData rethrow（否则 route 会释放 reservation → 重试重复写入 history/字段/行）。
-  // 改为捕获后返回 partial 结果：route 视为业务成功（reservation 进入 completed），客户端拿到错误明细，按需用新 Key 修正后重试剩余数据。
-  let historyEntryId: string | undefined;
-  let sideEffectsCommitted = false;
-  try {
-    // 加载现有字段供 ensureFields / 行写入复用；keyFields 校验已在 try 外前置完成（Round 7 Finding 1）
-    const existingFieldsArr = await prisma.field.findMany({
-      where: { projectId },
-      select: { id: true, name: true },
-    });
-    let fieldMap = new Map(existingFieldsArr.map((f) => [f.name, f.id]));
-
-    historyEntryId = userId
-      ? await createImportHistoryEntry({
-          projectId,
-          userId,
-          mode,
-          rowCount: rows.length,
-          db: prisma,
-          onCreated: (id) => {
-            historyEntryId = id;
-            sideEffectsCommitted = true;
-          },
-        })
-      : undefined;
-
-    // 自动建字段（仅 text 类型；createFields=false 时跳过，仅使用已有字段）
-    let fieldsCreated: string[] = [];
-    if (createFields) {
-      const ensured = await ensureFields(projectId, headers, fieldMap, () => {
-        sideEffectsCommitted = true;
-      });
-      fieldMap = ensured.fieldMap;
-      fieldsCreated = ensured.fieldsCreated;
-    }
-
-    // 执行导入
-    const errors: Array<{ row: number; message: string }> = [];
-    let inserted = 0;
-    let updated = 0;
-    const skipped = 0;
-    let totalErrors = 0;
-
-    // Row.order 为 Int：用单调递增的整数 order（从当前最大值之后续接），
-    // 避免分数值（Date.now()+Math.random()）写入整型列时被运行时拒绝。
-    const lastRow = await prisma.row.findFirst({
-      where: { projectId },
-      orderBy: { order: 'desc' },
-      select: { order: true },
-    });
-    let nextOrder = (lastRow?.order ?? -1) + 1;
-
-    for (const row of rows) {
-      try {
-        if (mode === 'append') {
-          // 新建行
-          const newRow = await prisma.row.create({
-            data: {
-              projectId,
-              order: nextOrder++, // approximate ordering
-            },
-          });
-          sideEffectsCommitted = true;
-          const cellsData = headers
-            .filter((h) => fieldMap.has(h))
-            .map((h) => ({
-              rowId: newRow.id,
-              fieldId: fieldMap.get(h)!,
-              value: row.data[h] ?? '',
-            }));
-          if (cellsData.length > 0) {
-            await prisma.cellData.createMany({ data: cellsData, skipDuplicates: true });
-          }
-          inserted++;
-        } else {
-          // upsert: 按 keyFields 查找匹配行（keyFields 已在循环外校验，此处必然全部命中）
-          const keyFieldIds = (keyFields ?? []).map((k) => fieldMap.get(k)!).filter(Boolean);
-
-          // 查找符合 keyFields 条件的现有行
-          let matchedRowId: string | null = null;
-          if (keyFieldIds.length > 0) {
-            const cells = await prisma.cellData.findMany({
-              where: {
-                fieldId: { in: keyFieldIds },
-                row: { projectId },
-              },
-              select: { rowId: true, fieldId: true, value: true },
-            });
-
-            // 按 rowId 分组
-            const rowCellMap = new Map<string, Record<string, string>>();
-            for (const cell of cells) {
-              if (!rowCellMap.has(cell.rowId)) rowCellMap.set(cell.rowId, {});
-              rowCellMap.get(cell.rowId)![cell.fieldId] = cell.value;
-            }
-
-            for (const [rowId, cellValues] of rowCellMap) {
-              const matches = keyFieldIds.every((fid) => {
-                const kName = headers.find((h) => fieldMap.get(h) === fid);
-                return kName && cellValues[fid] === (row.data[kName] ?? '');
-              });
-              if (matches) {
-                matchedRowId = rowId;
-                break;
-              }
-            }
-          }
-
-          if (matchedRowId) {
-            // 更新现有行
-            for (const h of headers) {
-              const fieldId = fieldMap.get(h);
-              if (!fieldId) continue;
-              await prisma.cellData.upsert({
-                where: { rowId_fieldId: { rowId: matchedRowId, fieldId } },
-                create: { rowId: matchedRowId, fieldId, value: row.data[h] ?? '' },
-                update: { value: row.data[h] ?? '' },
-              });
-              sideEffectsCommitted = true;
-            }
-            updated++;
-          } else {
-            // 插入新行
-            const newRow = await prisma.row.create({
-              data: { projectId, order: nextOrder++ },
-            });
-            sideEffectsCommitted = true;
-            const cellsData = headers
-              .filter((h) => fieldMap.has(h))
-              .map((h) => ({
-                rowId: newRow.id,
-                fieldId: fieldMap.get(h)!,
-                value: row.data[h] ?? '',
-              }));
-            if (cellsData.length > 0) {
-              await prisma.cellData.createMany({ data: cellsData, skipDuplicates: true });
-            }
-            inserted++;
-          }
-        }
-      } catch (err) {
-        totalErrors++;
-        if (errors.length < MAX_ERROR_ROWS) {
-          errors.push({
-            row: row.index,
-            message: err instanceof Error ? err.message : String(err),
-          });
-        }
-      }
-    }
-
-    // append/upsert 写入后同步 Project.updatedAt，使依赖该字段的 rows ETag / 缓存能及时刷新（Round 3 Item 3）。
-    // 即便文件只有表头（rows=0）但因 createFields 自动建了字段，也需要 bump（Round 5 Item 4）
-    if (inserted > 0 || updated > 0 || fieldsCreated.length > 0) {
-      await prisma.project.update({
-        where: { id: projectId },
-        data: { updatedAt: new Date() },
-      });
-    }
-
-    return {
-      imported: rows.length,
-      inserted,
-      updated,
-      skipped,
-      fieldsCreated,
-      deletedRows: 0,
-      deletedFields: 0,
-      errors,
-      errorsTruncated: totalErrors > MAX_ERROR_ROWS,
-      totalErrors,
-      historyEntryId,
-    };
-  } catch (err) {
-    // 若副作用已提交（history / 字段 / 行 任一阶段已落库），不再 rethrow：
-    // 让 route 把 reservation 标记为 completed，避免重试再次产生副作用造成重复
-    if (!sideEffectsCommitted) {
-      throw err;
-    }
-    const message = err instanceof Error ? err.message : String(err);
-    console.error(
-      '[openapi] importData aborted after side-effects committed; returning partial result to lock idempotency',
-      {
-        projectId,
-        mode,
-        historyEntryId,
-        error: err,
-      },
-    );
-    return {
-      imported: 0,
-      inserted: 0,
-      updated: 0,
-      skipped: 0,
-      fieldsCreated: [],
-      deletedRows: 0,
-      deletedFields: 0,
-      errors: [{ row: -1, message: `导入中断（部分数据可能已写入）：${message}` }],
-      errorsTruncated: false,
-      totalErrors: 1,
-      historyEntryId,
-    };
-  }
+  const merged = await viaCore(() =>
+    mergeRows(ctx, {
+      mode,
+      columns: headers,
+      rows: rows.map((row) => row.data),
+      keyColumns: keyFields,
+      createFields,
+      label: `API 导入数据: ${mode} ${rows.length} 行`,
+    }),
+  );
+  return {
+    imported: rows.length,
+    inserted: merged.inserted,
+    updated: merged.updated,
+    skipped: 0,
+    fieldsCreated: merged.fieldsCreated,
+    deletedRows: 0,
+    deletedFields: 0,
+    errors: [],
+    errorsTruncated: false,
+    totalErrors: 0,
+    historyEntryId: merged.historyEntryId,
+  };
 }

@@ -13,7 +13,7 @@ export { apiKeyContext, operationId, userContext } from './context';
 export { addField, deleteField, reorderFields, updateField } from './fields';
 export { OperationError, forbidden, foreignReference, invalid, notFound, unauthorized } from './errors';
 export { recordHistory } from './history';
-export { importProject, restoreHistory } from './imports';
+export { importProject, mergeRows, restoreHistory } from './imports';
 export { addMembers, changeMemberRole, removeMember } from './members';
 export { setProjectStatus, updateProjectMeta } from './projects';
 export { errorResponse, parseBody, requestContext, requireUser } from './http';

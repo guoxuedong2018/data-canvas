@@ -1,14 +1,23 @@
+import { randomUUID } from 'node:crypto';
 import { ContentField, ContentRow, type ImportRequest, type RestoreResponse } from '@/lib/contracts/imports';
 import prisma from '@/lib/prisma';
 import { invalidateProjectCache } from '@/lib/projectCache';
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { authorize } from './authorize';
-import { applyContent, assertContentIds, newFieldData } from './content';
+import {
+  type CellValue,
+  type ContentChanges,
+  applyContent,
+  assertContentIds,
+  createCells,
+  newFieldData,
+  writeCellValues,
+} from './content';
 import type { OperationContext } from './context';
 import { foreignReference, invalid, notFound } from './errors';
 import { updateViews } from './fields';
-import { fullSnapshot, recordHistory } from './history';
+import { fullSnapshot, recordHistory, recordHistoryEntry } from './history';
 import { lockProject } from './projectLock';
 import { publish } from './publish';
 import { toFieldDefinition } from './records';
@@ -18,33 +27,151 @@ type Tx = Prisma.TransactionClient;
 
 const LONG_TRANSACTION = { maxWait: 30_000, timeout: 120_000 };
 
+export interface ImportOptions {
+  /** History label; the Build view's import label by default. */
+  label?: string;
+  /** Also clear every view's sort and filter (API v1 replace). */
+  resetViewFilters?: boolean;
+}
+
 /**
- * Replaces the project's fields and rows with an import the client parsed. The project as
- * it was is kept as a `full_snapshot` history entry, from which the import can be rolled
- * back. Rows and fields whose ids the import keeps are updated in place.
+ * Replaces the project's fields and rows with an import (parsed by the client, or by the
+ * API v1 service). The project as it was is kept as a `full_snapshot` history entry, from
+ * which the import can be rolled back. Rows and fields whose ids the import keeps are
+ * updated in place.
  */
 export async function importProject(
   ctx: OperationContext,
   input: ImportRequest,
-): Promise<{ rowCount: number; fieldCount: number }> {
+  opts: ImportOptions = {},
+): Promise<ContentChanges & { rowCount: number; fieldCount: number; historyEntryId: string }> {
   await authorize(ctx, 'import.replace');
   await assertContentIds(ctx.projectId, input.fields, input.rows);
 
-  const announceHistory = await prisma.$transaction(async (tx) => {
+  const { changes, history } = await prisma.$transaction(async (tx) => {
     await lockProject(tx, ctx.projectId);
-    const announce = await recordHistory(tx, ctx, {
+    const history = await recordHistoryEntry(tx, ctx, {
       actionType: 'batch_update',
-      actionLabel: `导入数据: ${input.rows.length} 行, ${input.fields.length} 列`,
+      actionLabel: opts.label ?? `导入数据: ${input.rows.length} 行, ${input.fields.length} 列`,
       snapshot: await fullSnapshot(tx, ctx.projectId),
     });
-    await applyContent(tx, ctx.projectId, input);
-    return announce;
+    const changes = await applyContent(tx, ctx.projectId, input, { resetViewFilters: opts.resetViewFilters });
+    return { changes, history };
   }, LONG_TRANSACTION);
 
   invalidateProjectCache(ctx.projectId);
   publish(ctx, 'data-imported', { rowCount: input.rows.length });
-  announceHistory();
-  return { rowCount: input.rows.length, fieldCount: input.fields.length };
+  history.announce();
+  return {
+    ...changes,
+    rowCount: input.rows.length,
+    fieldCount: input.fields.length,
+    historyEntryId: history.id,
+  };
+}
+
+export interface MergeInput {
+  mode: 'append' | 'upsert';
+  /** Column names in file order; a column matches the project field of the same name. */
+  columns: string[];
+  /** Values by column name. */
+  rows: Array<Record<string, string>>;
+  /** Upsert: a row whose values in these columns equal an existing row's updates it. */
+  keyColumns?: string[];
+  /** Create a text field for each column the project lacks; otherwise such columns are ignored. */
+  createFields: boolean;
+  label: string;
+}
+
+/**
+ * Appends rows, or updates the rows they match and appends the rest (upsert), in one
+ * transaction. The project as it was is kept as a history entry. Updated cells whose
+ * value changes get version + 1.
+ */
+export async function mergeRows(
+  ctx: OperationContext,
+  input: MergeInput,
+): Promise<{ inserted: number; updated: number; fieldsCreated: string[]; historyEntryId: string }> {
+  await authorize(ctx, 'import.append');
+  const { projectId } = ctx;
+
+  const { result, history } = await prisma.$transaction(async (tx) => {
+    await lockProject(tx, projectId);
+    const history = await recordHistoryEntry(tx, ctx, {
+      actionType: 'batch_update',
+      actionLabel: input.label,
+      snapshot: await fullSnapshot(tx, projectId),
+    });
+
+    const existing = await tx.field.findMany({
+      where: { projectId },
+      orderBy: { order: 'asc' },
+      select: { id: true, name: true, order: true },
+    });
+    const idOf = new Map(existing.map((f) => [f.name, f.id]));
+    const fieldsCreated = input.createFields ? [...new Set(input.columns.filter((c) => !idOf.has(c)))] : [];
+    let order = existing.reduce((max, f) => Math.max(max, f.order), -1);
+    for (const name of fieldsCreated) {
+      const { id } = await tx.field.create({
+        data: { projectId, name, type: 'text', order: ++order },
+        select: { id: true },
+      });
+      idOf.set(name, id);
+      await updateViews(tx, projectId, id, true);
+    }
+    const columns = input.columns.filter((c) => idOf.has(c));
+    const valuesOf = (row: Record<string, string>, rowId: string) =>
+      columns.map((c) => ({ rowId, fieldId: idOf.get(c) as string, value: row[c] ?? '' }));
+
+    const matchOf = new Map<string, string>();
+    const keyIds = (input.keyColumns ?? []).map((k) => idOf.get(k)).filter((id): id is string => !!id);
+    const keyOf = (values: Array<string | undefined>) => values.join('\u0000');
+    if (input.mode === 'upsert' && keyIds.length > 0) {
+      const cells = await tx.cellData.findMany({
+        where: { fieldId: { in: keyIds }, row: { projectId } },
+        select: { rowId: true, fieldId: true, value: true },
+      });
+      const byRow = new Map<string, Map<string, string>>();
+      for (const c of cells) byRow.set(c.rowId, (byRow.get(c.rowId) ?? new Map()).set(c.fieldId, c.value));
+      for (const [rowId, values] of byRow) {
+        if (!keyIds.every((id) => values.has(id))) continue;
+        const key = keyOf(keyIds.map((id) => values.get(id)));
+        if (!matchOf.has(key)) matchOf.set(key, rowId);
+      }
+    }
+
+    const updates: CellValue[] = [];
+    const inserts: Array<Record<string, string>> = [];
+    let updated = 0;
+    for (const row of input.rows) {
+      const matched =
+        matchOf.size > 0 ? matchOf.get(keyOf((input.keyColumns ?? []).map((k) => row[k] ?? ''))) : undefined;
+      if (matched) {
+        updated++;
+        updates.push(...valuesOf(row, matched));
+      } else {
+        inserts.push(row);
+      }
+    }
+    await writeCellValues(tx, updates);
+
+    const last = await tx.row.findFirst({ where: { projectId }, orderBy: { order: 'desc' }, select: { order: true } });
+    const start = (last?.order ?? -1) + 1;
+    const newRows = inserts.map((row, i) => ({ id: randomUUID(), projectId, order: start + i, row }));
+    for (let i = 0; i < newRows.length; i += 5000) {
+      await tx.row.createMany({ data: newRows.slice(i, i + 5000).map(({ row: _, ...r }) => r) });
+    }
+    await createCells(
+      tx,
+      newRows.flatMap((r) => valuesOf(r.row, r.id)),
+    );
+    return { result: { inserted: inserts.length, updated, fieldsCreated }, history };
+  }, LONG_TRANSACTION);
+
+  invalidateProjectCache(projectId);
+  publish(ctx, 'data-imported', { rowCount: input.rows.length });
+  history.announce();
+  return { ...result, historyEntryId: history.id };
 }
 
 const FullSnapshot = z.object({

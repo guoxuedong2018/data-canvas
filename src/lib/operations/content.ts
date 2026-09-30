@@ -17,6 +17,59 @@ function chunks<T>(items: T[], size = CHUNK): T[][] {
 
 const cellKey = (rowId: string, fieldId: string) => `${rowId}\u0000${fieldId}`;
 
+export interface CellValue {
+  rowId: string;
+  fieldId: string;
+  value: string;
+}
+
+/** Creates cells at version 1; cells that exist already are left alone. */
+export async function createCells(tx: Tx, cells: CellValue[]): Promise<void> {
+  for (const batch of chunks(cells)) {
+    await tx.cellData.createMany({ data: batch.map((c) => ({ ...c, version: 1 })), skipDuplicates: true });
+  }
+}
+
+/** Sets existing cells' values, each version increased by one. */
+export async function updateCellValues(tx: Tx, cells: CellValue[]): Promise<void> {
+  for (const batch of chunks(cells)) {
+    await tx.$executeRaw`
+      UPDATE "CellData" AS c SET value = u.val, version = c.version + 1, "updatedAt" = now()
+      FROM unnest(
+        ${batch.map((u) => u.rowId)}::text[],
+        ${batch.map((u) => u.fieldId)}::text[],
+        ${batch.map((u) => u.value)}::text[]
+      ) AS u(rid, fid, val)
+      WHERE c."rowId" = u.rid AND c."fieldId" = u.fid`;
+  }
+}
+
+/**
+ * Writes values into cells that may or may not exist: missing cells are created, cells
+ * whose value differs are updated (version + 1), equal ones are left untouched.
+ */
+export async function writeCellValues(tx: Tx, cells: CellValue[]): Promise<void> {
+  const current = new Map<string, string>();
+  const rowIds = [...new Set(cells.map((c) => c.rowId))];
+  const fieldIds = [...new Set(cells.map((c) => c.fieldId))];
+  for (const ids of chunks(rowIds)) {
+    const found = await tx.cellData.findMany({
+      where: { rowId: { in: ids }, fieldId: { in: fieldIds } },
+      select: { rowId: true, fieldId: true, value: true },
+    });
+    for (const c of found) current.set(cellKey(c.rowId, c.fieldId), c.value);
+  }
+  const existing = (c: CellValue) => current.get(cellKey(c.rowId, c.fieldId));
+  await createCells(
+    tx,
+    cells.filter((c) => existing(c) === undefined),
+  );
+  await updateCellValues(
+    tx,
+    cells.filter((c) => existing(c) !== undefined && existing(c) !== c.value),
+  );
+}
+
 /** Columns of a new field: the given properties over the usual defaults. */
 export function newFieldData(f: ContentField, projectId: string, order: number): Prisma.FieldCreateManyInput {
   return {
@@ -118,31 +171,22 @@ export async function applyContent(
     });
     for (const c of cells) current.set(cellKey(c.rowId, c.fieldId), c.value);
   }
-  const creates: Array<{ rowId: string; fieldId: string; value: string; version: number }> = [];
-  const updates: Array<{ rowId: string; fieldId: string; value: string }> = [];
+  const creates: CellValue[] = [];
+  const updates: CellValue[] = [];
   for (const row of target.rows) {
     for (const fieldId of fieldIds) {
       const raw = row[fieldId];
       const existing = current.get(cellKey(row.id, fieldId));
       if (existing === undefined) {
-        if (raw !== undefined) creates.push({ rowId: row.id, fieldId, value: serializeCellValue(raw), version: 1 });
+        if (raw !== undefined) creates.push({ rowId: row.id, fieldId, value: serializeCellValue(raw) });
         continue;
       }
       const value = raw === undefined ? '' : serializeCellValue(raw);
       if (value !== existing) updates.push({ rowId: row.id, fieldId, value });
     }
   }
-  for (const batch of chunks(creates)) await tx.cellData.createMany({ data: batch, skipDuplicates: true });
-  for (const batch of chunks(updates)) {
-    await tx.$executeRaw`
-      UPDATE "CellData" AS c SET value = u.val, version = c.version + 1, "updatedAt" = now()
-      FROM unnest(
-        ${batch.map((u) => u.rowId)}::text[],
-        ${batch.map((u) => u.fieldId)}::text[],
-        ${batch.map((u) => u.value)}::text[]
-      ) AS u(rid, fid, val)
-      WHERE c."rowId" = u.rid AND c."fieldId" = u.fid`;
-  }
+  await createCells(tx, creates);
+  await updateCellValues(tx, updates);
 
   await tx.view.updateMany({
     where: { projectId },

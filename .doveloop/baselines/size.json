@@ -27,8 +27,7 @@
     "src/lib/api.ts": 875,
     "src/lib/collaborationManager.ts": 1241,
     "src/lib/dashboardTemplate.ts": 787,
-    "src/lib/openapi/services/dataImport.service.ts": 936,
-    "src/lib/store.ts": 2604
+    "src/lib/store.ts": 2595
   },
-  "updatedAt": "2026-09-30T02:55:14.308Z"
+  "updatedAt": "2026-09-30T03:04:27.883Z"
 }

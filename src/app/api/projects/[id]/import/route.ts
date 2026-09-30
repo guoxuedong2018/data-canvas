@@ -7,8 +7,8 @@ import { type NextRequest, NextResponse } from 'next/server';
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const ctx = requestContext(request, (await params).id);
-    const result = await importProject(ctx, await parseBody(request, ImportRequest));
-    return NextResponse.json({ success: true, ...result });
+    const { rowCount, fieldCount } = await importProject(ctx, await parseBody(request, ImportRequest));
+    return NextResponse.json({ success: true, rowCount, fieldCount });
   } catch (error) {
     return errorResponse(error);
   }
