@@ -42,3 +42,12 @@ export function userContext(
     source: opts.source ?? 'ui',
   };
 }
+
+/** An API v1 call: the actor is the user who owns the key. */
+export function apiKeyContext(
+  userId: string,
+  projectId: string,
+  opts: { opId?: string | null } = {},
+): OperationContext {
+  return { actor: { kind: 'apiKey', id: userId }, projectId, opId: operationId(opts.opId), source: 'api-v1' };
+}

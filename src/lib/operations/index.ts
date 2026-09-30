@@ -5,14 +5,18 @@
  * and publishes an event stamped with the actor and operation id after it commits.
  * Server only; components must not import it (enforced by arch-boundaries).
  */
+export { authorizeRead, invalidateAccess } from './access';
 export { authorize, resolveRole } from './authorize';
 export { readCellMetadata, writeCellMetadata, writeCells } from './cells';
 export type { Actor, OperationContext, OperationSource } from './context';
-export { operationId, userContext } from './context';
+export { apiKeyContext, operationId, userContext } from './context';
 export { addField, deleteField, reorderFields, updateField } from './fields';
 export { OperationError, forbidden, foreignReference, invalid, notFound, unauthorized } from './errors';
 export { recordHistory } from './history';
+export { addMembers, changeMemberRole, removeMember } from './members';
+export { setProjectStatus } from './projects';
 export { errorResponse, parseBody, requestContext, requireUser } from './http';
 export { toDataRow, toFieldDefinition } from './records';
 export { deleteRows, insertRows } from './rows';
 export { serializeCellValue } from './values';
+export { updateViewFields } from './views';
