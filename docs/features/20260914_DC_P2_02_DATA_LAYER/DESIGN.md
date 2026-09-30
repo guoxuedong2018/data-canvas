@@ -35,7 +35,7 @@
      提交后 publish(event with actorId, opId, version)
    ```
    - 单元格：`writeCells`（单格与批量同一实现）、`writeCellMetadata`。
-   - 行：`insertRows`、`deleteRows`、`reorderRows`。行序是整数；`insertAfter` 在相邻两行之间没有空位时，把之后的行整体后移，不再写入 `(a+b)/2` 这种小数（现状 `rows/route.ts` 328 行会把小数写进 Int 列，且 310 行查找 afterRowId 时不限定项目）。
+   - 行：`insertRows`、`deleteRows`（删除时服务端记录 `delete_row` 历史，快照形态与现有找回逻辑一致）。行序是整数；`insertAfter` 在相邻两行之间没有空位时，把之后的行整体后移，不再写入 `(a+b)/2` 这种小数（现状 `rows/route.ts` 328 行会把小数写进 Int 列，且 310 行查找 afterRowId 时不限定项目）。
    - 字段：`addField`、`updateField`、`deleteField`、`reorderFields`。字段 id 由服务端生成（现状由客户端生成 `row-${Date.now()}` 一类的 id）。
    - 视图、状态、成员：从现有路由与 v1 服务提升。
    - `importRows`（追加或替换）与 `restoreHistory`：按行比较，未变化的行原样保留（行 id、version、metadata、工作流任务都不动），变化的单元格 version 加一，新增与删除按行进行。历史快照由服务端生成，不再接受客户端拼好的快照（现状 `history/route.ts` 164–234 行存的是客户端快照）。
@@ -94,7 +94,9 @@ F1 说“除修正的缺陷外行为不变”，修正的就是下面这些，�
 | 接口 | 变化 |
 | --- | --- |
 | `PATCH /api/projects/[id]` | 只接受元数据；带字段、行或视图时返回 400 |
-| `PATCH /api/projects/[id]/cells` 与 `/cells/batch` | 请求可带 `expectedVersion`；冲突返回 409 与当前值、当前 version、最后写入者；响应带新 version |
+| `PATCH /api/projects/[id]/cells` 与 `/cells/batch` | 请求可带 `expectedVersion`；冲突返回 409 与当前值、当前 version、更新时间；响应带新 version |
+| `POST` 与 `DELETE /api/projects/[id]/rows` | 插入可一次多行（`{ rows, afterRowId }`），行 id 可由服务端生成，单行形式照旧；删除改为请求体 `{ rowIds }`，一次多行，历史由服务端记录 |
+| `/api/projects/[id]/fields` | 新增时 `fieldId` 可省略，由服务端生成；删除改为请求体 `{ fieldId }`，历史由服务端记录；重排返回排好的完整顺序，请求里漏掉的字段保持相对顺序排在后面 |
 | `POST /api/projects/[id]/import` | 新增。请求为客户端解析好的字段与行，模式为追加或替换；由核心按行比较执行 |
 | `POST /api/projects/[id]/history/[entryId]/restore` | 新增。回滚与找回由服务端按快照执行 |
 | `GET /api/projects/[id]/export` | 新增。服务端生成 xlsx |
@@ -151,4 +153,8 @@ F1 说“除修正的缺陷外行为不变”，修正的就是下面这些，�
 | 事件在 02 的形态 | 现有事件名不变，只增加 actorId、opId、version | 信封与传输归 03；这些字段 03 的信封也需要，不是过渡代码 |
 | 兼容层 | 迁移期间允许存在，交付前必须删除，门禁检查 | 逐文件迁移才能每步可验证；不跨需求存活 |
 | 行序 | 整数，插入时重排 | 不改 schema；重排在一个事务里完成 |
+| 修改字段配置（2026-09-30 实施时） | editor 以上 | D1 只把增删字段与调整字段顺序给 owner；现状界面允许 editor 修改名称、类型、宽度、配置、布局与固定，保持不变 |
+| 行重排（2026-09-30 实施时） | 核心不提供 | 界面没有行拖拽入口，`store.reorderRows` 从未被调用；整项目 PATCH 不再接受行，它随之删除。以后需要时按插入的整数重排加一个操作 |
+| 删除行、删除字段与持久锁（2026-09-30 实施时） | 删除一行或一列等于写其中的每一格：任一格对执行者锁定即 423 | 与单元格写入同一条规则，不另立规则；因此他人的列锁会挡住删行，他人的行锁会挡住删字段 |
+| 冲突响应里的写入者（2026-09-30 实施时） | 409 返回当前值、version 与更新时间，不含最后写入者 | `CellData` 不记录写入者，02 不改 schema；D3 的界面不需要写入者；写入者随 04 的 ChangeSet 提供 |
 | ChangeSet | 不在 02 建表；核心的每次写入都带 actor 与来源，04 在同一处落库 | 表结构归 04；接口先定下来 |

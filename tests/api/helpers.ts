@@ -56,8 +56,11 @@ export class Client {
   patch<T = Json>(path: string, data?: unknown, headers?: Record<string, string>) {
     return this.send<T>('PATCH', path, data, headers);
   }
-  delete<T = Json>(path: string) {
-    return this.send<T>('DELETE', path);
+  put<T = Json>(path: string, data?: unknown) {
+    return this.send<T>('PUT', path, data);
+  }
+  delete<T = Json>(path: string, data?: unknown) {
+    return this.send<T>('DELETE', path, data);
   }
 }
 
@@ -67,6 +70,32 @@ export class Client {
  */
 export function fileContext(baseURL: string | undefined): Promise<APIRequestContext> {
   return playwrightRequest.newContext({ baseURL });
+}
+
+interface Clients {
+  owner: Client;
+  editor: Client;
+  viewer: Client;
+}
+
+const signedIn = new WeakMap<APIRequestContext, Promise<Clients>>();
+
+/**
+ * A, B and C signed in once per request context. One after another: the login limiter
+ * allows five attempts a minute per client and a success resets it, so concurrent
+ * sign-ins from parallel files would trip it.
+ */
+function signInAll(request: APIRequestContext): Promise<Clients> {
+  let clients = signedIn.get(request);
+  if (!clients) {
+    clients = (async () => ({
+      owner: await Client.signIn(request, ACCOUNTS.ownerA),
+      editor: await Client.signIn(request, ACCOUNTS.editorB),
+      viewer: await Client.signIn(request, ACCOUNTS.viewerC),
+    }))();
+    signedIn.set(request, clients);
+  }
+  return clients;
 }
 
 export interface TestProject {
@@ -89,11 +118,7 @@ export async function makeProject(
   rows = 2,
   { members = true }: { members?: boolean } = {},
 ): Promise<TestProject> {
-  const [owner, editor, viewer] = await Promise.all([
-    Client.signIn(request, ACCOUNTS.ownerA),
-    Client.signIn(request, ACCOUNTS.editorB),
-    Client.signIn(request, ACCOUNTS.viewerC),
-  ]);
+  const { owner, editor, viewer } = await signInAll(request);
   const created = await owner.post('/projects', { name: `api-${name}-${Date.now()}` });
   expect(created.status, 'create project').toBe(201);
   const id = created.body.id as string;

@@ -4,7 +4,7 @@ import prisma from '@/lib/prisma';
 import { Prisma } from '@prisma/client';
 import { authorize } from './authorize';
 import type { OperationContext } from './context';
-import { OperationError } from './errors';
+import { OperationError, foreignReference } from './errors';
 import { publish } from './publish';
 import { serializeCellValue } from './values';
 
@@ -26,11 +26,7 @@ async function scopeCells<T extends CellRef>(projectId: string, refs: T[]): Prom
     prisma.field.findMany({ where: { id: { in: fieldIds } }, select: { id: true, projectId: true } }),
   ]);
   const foreign = [...rows, ...fields].filter((x) => x.projectId !== projectId);
-  if (foreign.length > 0) {
-    throw new OperationError('foreign_reference', 'rowId or fieldId does not belong to this project', {
-      ids: foreign.map((x) => x.id),
-    });
-  }
+  if (foreign.length > 0) throw foreignReference(foreign.map((x) => x.id));
   const rowSet = new Set(rows.map((r) => r.id));
   const fieldSet = new Set(fields.map((f) => f.id));
   const present = refs.filter((r) => rowSet.has(r.rowId) && fieldSet.has(r.fieldId));
