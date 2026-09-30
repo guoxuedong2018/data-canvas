@@ -75,7 +75,8 @@ F1 说“除修正的缺陷外行为不变”，修正的就是下面这些，�
 
 允许修改的路径见 FRS.json。要点：
 
-- 服务端：`src/lib/operations/**`、`src/lib/contracts/**`、`src/app/api/projects/**`、`src/app/api/v1/projects/**`（只为改调核心，契约不变）、`src/lib/openapi/services/**`、`serverEvents.ts`、`projectCache.ts`。
+- 服务端：`src/lib/operations/**`、`src/lib/contracts/**`、`src/app/api/projects/**`、`src/app/api/v1/projects/**`（只为改调核心，契约不变）、`src/app/api/execute/**`（AI 与 Python 的结果写入改调核心，2026-09-30 补入）、`src/lib/openapi/services/**`、`serverEvents.ts`、`projectCache.ts`。
+- 测试配置：`playwright.config.ts` 增加 `api` 项目（2026-09-30 补入）。
 - 客户端：`src/lib/queries/**`、`src/lib/state/**`、`src/entities/**`、`src/components/**`、`src/hooks/**`、页面与 `ClientBody.tsx`。
 - 删除：`src/lib/store.ts`、`src/lib/optimisticUpdateManager.ts`。
 - 不改：`collaborationManager.ts`、`offlineQueue.ts`、`useSyncFallback.ts`、`server/**`、`prisma/**`、`.env*`、`.github/**`。
