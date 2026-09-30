@@ -24,10 +24,10 @@
     "src/components/visualize/TemplateLibraryDialog.tsx": 729,
     "src/components/visualize/WidgetConfigPanel.tsx": 1672,
     "src/components/widgets/MarkdownWidget.tsx": 1244,
-    "src/lib/api.ts": 875,
+    "src/lib/api.ts": 873,
     "src/lib/collaborationManager.ts": 1241,
     "src/lib/dashboardTemplate.ts": 787,
     "src/lib/store.ts": 2595
   },
-  "updatedAt": "2026-09-30T03:04:27.883Z"
+  "updatedAt": "2026-09-30T03:16:56.743Z"
 }

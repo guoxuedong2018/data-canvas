@@ -81,7 +81,7 @@ async function refreshAccessToken(): Promise<boolean> {
 }
 
 // 通用请求函数（带自动刷新 Token）
-async function request<T>(path: string, options: RequestInit = {}, apiOptions: ApiOptions = {}): Promise<T> {
+export async function request<T>(path: string, options: RequestInit = {}, apiOptions: ApiOptions = {}): Promise<T> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string>),
@@ -93,10 +93,8 @@ async function request<T>(path: string, options: RequestInit = {}, apiOptions: A
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  let response = await fetch(`${BASE_URL}${path}`, {
-    ...options,
-    headers,
-  });
+  const send = () => fetch(`${BASE_URL}${path}`, { ...options, headers });
+  let response = await send();
 
   // Token 过期，尝试刷新
   if (response.status === 401 && token && !apiOptions.skipAuth) {
@@ -113,10 +111,7 @@ async function request<T>(path: string, options: RequestInit = {}, apiOptions: A
     if (refreshed) {
       // 用新 token 重试请求
       headers['Authorization'] = `Bearer ${tokenManager.getAccessToken()}`;
-      response = await fetch(`${BASE_URL}${path}`, {
-        ...options,
-        headers,
-      });
+      response = await send();
     } else {
       tokenManager.clear();
       // 使用自定义错误类型，便于 error.tsx 识别
@@ -137,7 +132,10 @@ async function request<T>(path: string, options: RequestInit = {}, apiOptions: A
     throw Object.assign(new Error(errorMsg), { status: response.status });
   }
 
-  return response.json();
+  // Workbooks and other files come back as a Blob
+  return (
+    /json/.test(response.headers.get('content-type') ?? 'json') ? response.json() : response.blob()
+  ) as Promise<T>;
 }
 
 // User API

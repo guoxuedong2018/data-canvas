@@ -51,11 +51,10 @@ export function ExportDataDialog({ disabled }: ExportDataDialogProps) {
       // 使用 setTimeout 让 UI 有时间更新
       await new Promise((resolve) => setTimeout(resolve, 100));
 
-      exportData(
-        filteredData,
-        currentProject.fields,
+      await exportData(
+        currentProject.id,
+        filteredData.map((row) => row.id),
         currentProject.name,
-        currentProject.members, // 传递成员列表用于 Assignee 名称转换
       );
 
       notify.success(`已导出 ${filteredRows} 行数据为 Excel 格式`);

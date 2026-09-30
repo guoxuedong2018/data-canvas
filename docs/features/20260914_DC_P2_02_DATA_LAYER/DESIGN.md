@@ -40,7 +40,7 @@
    - 视图、状态、成员：从现有路由与 v1 服务提升。
    - `importRows`（追加或替换）与 `restoreHistory`：按行比较，未变化的行原样保留（行 id、version、metadata、工作流任务都不动），变化的单元格 version 加一，新增与删除按行进行。历史快照由服务端生成，不再接受客户端拼好的快照（现状 `history/route.ts` 164–234 行存的是客户端快照）。
    - 事件在事务提交后发布，并带上 actorId、opId、version；发布失败只记日志，不回滚已提交的写入（补偿策略归 03）。
-3. **路由变薄**（`src/app/api/projects/**`）。每条内部写入路由只做三件事：用契约解析输入、调用核心、返回契约化的结果。`PATCH /api/projects/[id]` 只接受元数据（名称等），不再接受字段、行与视图；新增 `POST /api/projects/[id]/import`、`POST /api/projects/[id]/history/[entryId]/restore`、`GET /api/projects/[id]/export`。`cells/metadata` 经核心校验成员、角色与归属。
+3. **路由变薄**（`src/app/api/projects/**`）。每条内部写入路由只做三件事：用契约解析输入、调用核心、返回契约化的结果。`PATCH /api/projects/[id]` 只接受元数据（名称等），不再接受字段、行与视图；新增 `POST /api/projects/[id]/import`、`POST /api/projects/[id]/history/[entryId]/restore`、`POST /api/projects/[id]/export`。`cells/metadata` 经核心校验成员、角色与归属。
 4. **API v1 服务改调核心**，请求与响应不变。v1 写入的 version 从此真正递增，这与 v1 已公布的契约一致。
 
 **阶段 B：字段类型注册表（工作包 5）**
@@ -100,7 +100,7 @@ F1 说“除修正的缺陷外行为不变”，修正的就是下面这些，�
 | `/api/projects/[id]/fields` | 新增时 `fieldId` 可省略，由服务端生成；删除改为请求体 `{ fieldId }`，历史由服务端记录；重排返回排好的完整顺序，请求里漏掉的字段保持相对顺序排在后面 |
 | `POST /api/projects/[id]/import` | 新增。请求为客户端解析好的字段与行，模式为追加或替换；由核心按行比较执行 |
 | `POST /api/projects/[id]/history/[entryId]/restore` | 新增。回滚与找回由服务端按快照执行 |
-| `GET /api/projects/[id]/export` | 新增。服务端生成 xlsx |
+| `POST /api/projects/[id]/export` | 新增。服务端生成 xlsx；请求体可带 Build 视图筛选后剩下的行 id，所以用 POST（2026-09-30 实施时由 GET 改）；API v1 的 xlsx 与之共用工作簿生成，exceljs 不再进入浏览器 |
 | 其余内部写入路由 | 路径不变；输入经契约校验，非法输入返回 400 与字段路径 |
 | 事件 | 现有事件名不变，载荷增加 `actorId`、`opId`、`version` |
 | API v1 | 请求与响应不变 |

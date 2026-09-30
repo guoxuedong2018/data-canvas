@@ -1,4 +1,5 @@
 import prisma from '@/lib/prisma';
+import { invalidateProjectCache } from '@/lib/projectCache';
 import { authorize } from './authorize';
 import type { OperationContext } from './context';
 import { foreignReference, notFound } from './errors';
@@ -17,6 +18,7 @@ export async function updateViewFields(ctx: OperationContext, viewId: string, vi
   if (foreign.length > 0) throw foreignReference(foreign.map((f) => f.id));
 
   const updated = await prisma.view.update({ where: { id: viewId }, data: { visibleFields } });
+  invalidateProjectCache(ctx.projectId);
   const before = (view.visibleFields ?? []) as string[];
   publish(ctx, 'view-updated', {
     viewId,
