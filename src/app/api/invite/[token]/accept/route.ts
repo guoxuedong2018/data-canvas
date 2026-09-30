@@ -1,5 +1,5 @@
-import { clearAccessCache } from '@/app/api/projects/[id]/rows/route';
 import { getAuthenticatedUserId } from '@/lib/auth';
+import { invalidateAccess } from '@/lib/operations';
 import prisma from '@/lib/prisma';
 import { projectEventBus } from '@/lib/serverEvents';
 import { type NextRequest, NextResponse } from 'next/server';
@@ -123,7 +123,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     ]);
 
     // 清除该用户对该项目的权限缓存，确保后续请求能获取到最新权限
-    clearAccessCache(inviteLink.projectId, userId);
+    invalidateAccess(inviteLink.projectId, userId);
 
     // 广播成员加入事件，通知其他用户实时更新成员列表
     projectEventBus.emit(inviteLink.projectId, 'member-added', {

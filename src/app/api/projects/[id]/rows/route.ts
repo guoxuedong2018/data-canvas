@@ -1,46 +1,12 @@
 import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
-import { getAuthenticatedUserId } from '@/lib/auth';
 import { RowDeleteRequest, RowInsertRequest } from '@/lib/contracts/rows';
-import { deleteRows, errorResponse, insertRows, parseBody, requestContext } from '@/lib/operations';
+import { authorizeRead, deleteRows, errorResponse, insertRows, parseBody, requestContext } from '@/lib/operations';
 import prisma from '@/lib/prisma';
 import type { DataRow } from '@/types';
 import { type NextRequest, NextResponse } from 'next/server';
 
 const gzipAsync = promisify(gzip);
-
-// ============= 权限检查缓存 =============
-const accessCache = new Map<string, { hasAccess: boolean; expireAt: number }>();
-const ACCESS_CACHE_TTL_MS = 10000; // 10秒缓存
-
-function getCachedAccess(projectId: string, userId: string): boolean | null {
-  const key = `${projectId}:${userId}`;
-  const cached = accessCache.get(key);
-  if (cached && cached.expireAt > Date.now()) {
-    return cached.hasAccess;
-  }
-  accessCache.delete(key);
-  return null;
-}
-
-function setCachedAccess(projectId: string, userId: string, hasAccess: boolean) {
-  const key = `${projectId}:${userId}`;
-  // 限制缓存大小
-  if (accessCache.size > 5000) {
-    const now = Date.now();
-    for (const [k, v] of accessCache) {
-      if (v.expireAt < now) accessCache.delete(k);
-    }
-    if (accessCache.size > 4000) accessCache.clear();
-  }
-  accessCache.set(key, { hasAccess, expireAt: Date.now() + ACCESS_CACHE_TTL_MS });
-}
-
-// 导出清除缓存函数，供其他模块调用（如加入项目后）
-export function clearAccessCache(projectId: string, userId: string) {
-  const key = `${projectId}:${userId}`;
-  accessCache.delete(key);
-}
 
 /**
  * 获取项目全量行数据（优化版）
@@ -55,44 +21,7 @@ export function clearAccessCache(projectId: string, userId: string) {
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id: projectId } = await params;
-    const userId = getAuthenticatedUserId(request);
-
-    if (!userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    // 检查权限（优先使用缓存）
-    let hasAccess = getCachedAccess(projectId, userId);
-
-    if (hasAccess === null) {
-      // 并行查询用户和项目信息
-      const [user, project] = await Promise.all([
-        prisma.user.findUnique({
-          where: { id: userId },
-          select: { isAdmin: true },
-        }),
-        prisma.project.findUnique({
-          where: { id: projectId },
-          select: {
-            id: true,
-            ownerId: true,
-            members: { select: { userId: true } },
-          },
-        }),
-      ]);
-
-      if (!project) {
-        return NextResponse.json({ error: 'Project not found' }, { status: 404 });
-      }
-
-      hasAccess = user?.isAdmin || project.ownerId === userId || project.members.some((m) => m.userId === userId);
-
-      setCachedAccess(projectId, userId, hasAccess);
-    }
-
-    if (!hasAccess) {
-      return NextResponse.json({ error: 'Access denied' }, { status: 403 });
-    }
+    await authorizeRead(requestContext(request, projectId));
 
     // ETag：基于项目 updatedAt（写接口会 bump updatedAt）
     // 304 命中可直接跳过昂贵的 rows 聚合查询
@@ -201,8 +130,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       },
     });
   } catch (error) {
-    console.error('Failed to fetch rows:', error);
-    return NextResponse.json({ error: 'Failed to fetch rows' }, { status: 500 });
+    return errorResponse(error);
   }
 }
 

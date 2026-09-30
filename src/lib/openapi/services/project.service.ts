@@ -1,4 +1,3 @@
-import { checkProjectAccess } from '@/lib/auth';
 /**
  * OpenAPI Service — 项目创建 / 详情聚合
  *
@@ -7,12 +6,12 @@ import { checkProjectAccess } from '@/lib/auth';
  * - Key 持有者不隐式加入 owners
  * - 每个工号必须已在千机建档（先登录一次）
  */
+import { apiKeyContext, setProjectStatus as setStatus } from '@/lib/operations';
 import { prisma } from '@/lib/prisma';
-import { invalidateProjectCache } from '@/lib/projectCache';
-import { broadcastViaWS, projectEventBus } from '@/lib/serverEvents';
 import type { Prisma } from '@prisma/client';
 import { OpenApiError } from '../errors';
 import { normalizeFieldType } from '../schemas/common';
+import { viaCore } from './core';
 
 export async function createProject(opts: {
   name: string;
@@ -201,74 +200,8 @@ export async function getProjectList(userId: string, status?: string) {
 }
 
 export async function setProjectStatus(projectId: string, userId: string, status: 'active' | 'completed') {
-  // 权限校验：仅 owner / admin 可切换状态
-  const access = await checkProjectAccess(userId, projectId);
-  if (!access.hasAccess || !['owner', 'admin'].includes(access.role || '')) {
-    throw new OpenApiError({ code: 'FORBIDDEN' });
-  }
-
-  // 读取当前状态
-  const current = await prisma.project.findUnique({
-    where: { id: projectId },
-    select: { status: true, completedAt: true, completedBy: true },
-  });
-  if (!current) {
-    throw new OpenApiError({ code: 'PROJECT_NOT_FOUND' });
-  }
-  const oldStatus = current.status;
-
-  if (oldStatus === status) {
-    return {
-      id: projectId,
-      status,
-      completedAt: status === 'completed' ? (current.completedAt?.toISOString() ?? null) : null,
-      completedBy: status === 'completed' ? (current.completedBy ?? null) : null,
-    };
-  }
-
-  const completedAt = status === 'completed' ? new Date() : null;
-  const completedBy = status === 'completed' ? userId : null;
-
-  const actionLabel = status === 'completed' ? '项目标记为已完成' : '项目重新激活';
-
-  await prisma.$transaction([
-    prisma.project.update({
-      where: { id: projectId },
-      data: { status, completedAt, completedBy },
-    }),
-    prisma.historyEntry.create({
-      data: {
-        projectId,
-        userId,
-        actionType: 'status_changed',
-        actionLabel,
-        snapshot: {
-          type: 'meta_event',
-          from: oldStatus,
-          to: status,
-          completedAt: completedAt?.toISOString() ?? null,
-          source: 'manual',
-        },
-      },
-    }),
-  ]);
-
-  // 缓存失效 + 事件通知
-  invalidateProjectCache(projectId);
-  projectEventBus.emit(projectId, 'project-updated', { status });
-  broadcastViaWS(projectId, 'project-update', {
-    action: 'status-changed',
-    status,
-    completedAt: completedAt?.toISOString() ?? null,
-    completedBy,
-  });
-
-  return {
-    id: projectId,
-    status,
-    completedAt: completedAt?.toISOString() ?? null,
-    completedBy,
-  };
+  const result = await viaCore(() => setStatus(apiKeyContext(userId, projectId), status));
+  return { id: projectId, ...result };
 }
 
 export async function getProjectDetail(projectId: string) {

@@ -17,7 +17,10 @@ export type ProjectAction =
   | 'field.delete'
   | 'field.reorder'
   | 'import.replace'
-  | 'history.restore';
+  | 'history.restore'
+  | 'view.update'
+  | 'project.status'
+  | 'member.manage';
 
 const RANK: Record<ProjectRole, number> = { viewer: 0, editor: 1, owner: 2 };
 
@@ -34,6 +37,10 @@ export const MINIMUM_ROLE: Record<ProjectAction, ProjectRole> = {
   'field.reorder': 'owner',
   'import.replace': 'owner',
   'history.restore': 'owner',
+  // Not named in D1; these keep the rules the routes already had
+  'view.update': 'editor',
+  'project.status': 'owner',
+  'member.manage': 'owner',
 };
 
 export function roleAllows(role: ProjectRole | null | undefined, action: ProjectAction): boolean {
