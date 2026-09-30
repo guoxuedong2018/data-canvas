@@ -2,7 +2,7 @@
   "schemaVersion": "0.1.0",
   "key": "DC_P2_01_QUALITY_GATES",
   "title": "底座与门禁：测试安全网、CI、棘轮、React 19 与代码切分",
-  "status": "reviewing",
+  "status": "delivered",
   "level": "standard",
   "parentKey": "DATA_CANVAS_PHASE2_FRONTEND_REFACTOR",
   "dependsOn": [
@@ -391,9 +391,24 @@
       "measuredValue": "npm run gates: 125.4 s locally (limit 600 s)",
       "recordedAt": "2026-09-27T15:03:37.185Z",
       "logSummary": "All 12 gates in 2 min 05 s on the reference machine (Apple M4); failure output names gate, rule, file and line and a rerun command (samples: perf-baseline throttled limit, typecheck TS2322 at src/lib/__gate_probe.ts:1:14)."
+    },
+    {
+      "criterionId": "T6",
+      "status": "passed",
+      "method": "inspection",
+      "commit": "d18b1617f1c32b022323a9630abf702b0a32040c",
+      "artifact": "https://github.com/guoxuedong2018/data-canvas/actions/runs/36654757012",
+      "recordedAt": "2026-09-30T01:29:15.678Z",
+      "logSummary": "CI runs on both triggers with all 12 gates: pull request #8 (e.g. run 36326364363, 3 attempts green) and the push of merge 6e606a8 to main (run 36654757012, all passed in 295 s). A failing run uploaded its reports (run 36292525391, artifact gate-reports). .github is tracked, deploy-sae.yml deleted. The DoveLoop scope review runs locally (CLI unpublished): cloud review_diff passed for 01's 378 files."
     }
   ],
   "outcomeMetrics": [],
   "createdAt": "2026-09-14T15:56:27.378Z",
-  "updatedAt": "2026-09-27T15:51:59.657Z"
+  "updatedAt": "2026-09-30T01:31:32.590Z",
+  "bindCommits": [
+    "d18b1617f1c32b022323a9630abf702b0a32040c"
+  ],
+  "deliveryCommit": "d18b1617f1c32b022323a9630abf702b0a32040c",
+  "reviewApprovedAt": "2026-09-30T01:28:12.285Z",
+  "reviewApprovedBy": "XueDong"
 }
