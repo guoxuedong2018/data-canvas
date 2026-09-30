@@ -6,7 +6,7 @@
     "projectId": "d07beff2-8c0d-4b3b-bf92-108f128924b3",
     "tool": "doveloop_get_context_pack",
     "readAt": "2026-09-15T07:18:12Z",
-    "note": "逐个读取云端 context pack 后导出结构字段；验收原文以云端为准，本文件只保存 ID、类型、依赖、验证映射与 scope.include。2026-09-19 范围变更后，DC_P2_00_DESIGN_BASELINE 与总需求两条记录按 doveloop_ensure_feature 返回的合同刷新，并补充 createdAt；01 至 07 经 doveloop_get_project_state 核对 scope 与验收条数未变，保留 2026-09-15 的读取结果。 2026-09-24 DC_P2_00_DESIGN_BASELINE 在云端转为 delivered（交付 commit c331b82），只更新了这一条的 status。 2026-09-27 在 01 交付前按云端合同刷新 01 与 02 两条：01 为 2026-09-27 同步 T4 至 T6 表述后的合同（13 条验收、12 个验证），02 为 2026-09-24 批准的合同（11 条验收、9 个验证，新增 api-contract）。",
+    "note": "逐个读取云端 context pack 后导出结构字段；验收原文以云端为准，本文件只保存 ID、类型、依赖、验证映射与 scope.include。2026-09-19 范围变更后，DC_P2_00_DESIGN_BASELINE 与总需求两条记录按 doveloop_ensure_feature 返回的合同刷新，并补充 createdAt；01 至 07 经 doveloop_get_project_state 核对 scope 与验收条数未变，保留 2026-09-15 的读取结果。 2026-09-24 DC_P2_00_DESIGN_BASELINE 在云端转为 delivered（交付 commit c331b82），只更新了这一条的 status。 2026-09-27 在 01 交付前按云端合同刷新 01 与 02 两条：01 为 2026-09-27 同步 T4 至 T6 表述后的合同（13 条验收、12 个验证），02 为 2026-09-24 批准的合同（11 条验收、9 个验证，新增 api-contract）。 2026-09-30 DC_P2_01_QUALITY_GATES 在云端转为 delivered（交付 commit d18b161），只更新了这一条的 status。",
     "refreshedAt": "2026-09-27T14:44:48Z"
   },
   "superseded": [
@@ -167,7 +167,7 @@
       "key": "DC_P2_01_QUALITY_GATES",
       "title": "底座与门禁：测试安全网、CI、棘轮、React 19 与代码切分",
       "level": "standard",
-      "status": "executing",
+      "status": "delivered",
       "parentKey": "DATA_CANVAS_PHASE2_FRONTEND_REFACTOR",
       "dependsOn": [
         "DC_P2_00_DESIGN_BASELINE"
