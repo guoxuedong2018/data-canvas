@@ -1,4 +1,4 @@
-import { checkEditPermission, getAuthenticatedUserId } from '@/lib/auth';
+import { authorize, errorResponse, requestContext, writeCells } from '@/lib/operations';
 import { prisma } from '@/lib/prisma';
 import { type NextRequest, NextResponse } from 'next/server';
 import OpenAI from 'openai';
@@ -47,11 +47,6 @@ function formatSSE(event: SSEEvent): string {
 
 export async function POST(request: NextRequest) {
   try {
-    const userId = getAuthenticatedUserId(request);
-    if (!userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
     const body = await request.json();
     const { projectId, fieldId, rowIds, config, mode, stream = false } = body;
 
@@ -59,11 +54,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    // IDOR 防护：验证用户是否有编辑此项目的权限
-    const canEdit = await checkEditPermission(userId, projectId);
-    if (!canEdit) {
-      return NextResponse.json({ error: 'Access denied' }, { status: 403 });
-    }
+    // Results are written through the operations core: role, project, locks, versions and events
+    const ctx = requestContext(request, projectId, 'execute');
+    await authorize(ctx, 'cell.write');
 
     // 获取项目数据，包含所有字段和指定行的单元格
     const project = await prisma.project.findUnique({
@@ -167,21 +160,7 @@ export async function POST(request: NextRequest) {
 
               // 如果不是测试模式，更新数据库
               if (mode !== 'test') {
-                const existingCell = row.cells.find((c) => c.fieldId === fieldId);
-                if (existingCell) {
-                  await prisma.cellData.update({
-                    where: { id: existingCell.id },
-                    data: { value: output },
-                  });
-                } else {
-                  await prisma.cellData.create({
-                    data: {
-                      rowId: row.id,
-                      fieldId: fieldId,
-                      value: output,
-                    },
-                  });
-                }
+                await writeCells(ctx, [{ rowId: row.id, fieldId, value: output }], { announceValues: true });
               }
 
               // 发送行完成事件
@@ -320,21 +299,7 @@ export async function POST(request: NextRequest) {
         });
 
         if (mode !== 'test') {
-          const existingCell = row.cells.find((c) => c.fieldId === fieldId);
-          if (existingCell) {
-            await prisma.cellData.update({
-              where: { id: existingCell.id },
-              data: { value: output },
-            });
-          } else {
-            await prisma.cellData.create({
-              data: {
-                rowId: row.id,
-                fieldId: fieldId,
-                value: output,
-              },
-            });
-          }
+          await writeCells(ctx, [{ rowId: row.id, fieldId, value: output }], { announceValues: true });
         }
       } catch (error) {
         const duration = Date.now() - startTime;
@@ -359,10 +324,6 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (error) {
-    console.error('AI execution error:', error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal server error' },
-      { status: 500 },
-    );
+    return errorResponse(error);
   }
 }

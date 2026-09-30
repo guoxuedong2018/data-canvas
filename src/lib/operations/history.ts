@@ -31,15 +31,15 @@ function limitSnapshot(snapshot: FullSnapshot): FullSnapshot {
 
 /**
  * Records a history entry inside the operation's transaction, with the snapshot the
- * server itself built, and trims the project's history to the latest entries. Returns
- * a function that publishes `history-updated`; call it after the transaction commits.
+ * server itself built, and trims the project's history to the latest entries. `announce`
+ * publishes `history-updated`; call it after the transaction commits.
  */
-export async function recordHistory(
+export async function recordHistoryEntry(
   tx: Tx,
   ctx: OperationContext,
   entry: { actionType: string; actionLabel: string; snapshot: FullSnapshot },
-): Promise<() => void> {
-  const created = await tx.historyEntry.create({
+): Promise<{ id: string; announce: () => void }> {
+  const { id } = await tx.historyEntry.create({
     data: {
       projectId: ctx.projectId,
       userId: ctx.actor.id,
@@ -56,7 +56,16 @@ export async function recordHistory(
     select: { id: true },
   });
   if (stale.length > 0) await tx.historyEntry.deleteMany({ where: { id: { in: stale.map((e) => e.id) } } });
-  return () => publish(ctx, 'history-updated', { id: created.id });
+  return { id, announce: () => publish(ctx, 'history-updated', { id }) };
+}
+
+/** `recordHistoryEntry` for callers that only need to announce it. */
+export async function recordHistory(
+  tx: Tx,
+  ctx: OperationContext,
+  entry: { actionType: string; actionLabel: string; snapshot: FullSnapshot },
+): Promise<() => void> {
+  return (await recordHistoryEntry(tx, ctx, entry)).announce;
 }
 
 /**
