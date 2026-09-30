@@ -108,6 +108,17 @@
       "timeoutMs": 900000
     },
     {
+      "id": "api-contract",
+      "command": "./node_modules/.bin/playwright test --project=api",
+      "criteria": [
+        "F4",
+        "F5",
+        "T4",
+        "T5"
+      ],
+      "timeoutMs": 600000
+    },
+    {
       "id": "visual-regression",
       "command": "./node_modules/.bin/playwright test --project=visual",
       "criteria": [
