@@ -1,0 +1,22 @@
+{
+  "$comment": "frs-export.json: structure of the cloud FRS set read back for the verification plan (DC_P2_00 T1).",
+  "type": "object",
+  "required": ["schemaVersion", "source", "features"],
+  "properties": {
+    "source": { "type": "object", "required": ["project", "projectId", "tool", "readAt"] },
+    "features": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "required": ["key", "title", "level", "status", "dependsOn", "acceptance", "verification", "scopeInclude"],
+        "properties": {
+          "dependsOn": { "type": "array", "items": { "type": "string" } },
+          "acceptance": { "type": "array", "minItems": 1, "items": { "type": "object", "required": ["id", "kind"], "properties": { "kind": { "enum": ["functional", "technical", "experience"] } } } },
+          "verification": { "type": "array", "minItems": 1, "items": { "type": "object", "required": ["id", "required", "criteria"] } },
+          "scopeInclude": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+        }
+      }
+    }
+  }
+}

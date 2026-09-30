@@ -3,7 +3,6 @@
  */
 
 import type { DataRow, FieldDefinition, ProjectMember } from '@/types';
-import ExcelJS from 'exceljs';
 
 // 生成时间戳文件名
 const generateFileName = (projectName: string, extension: string): string => {
@@ -83,7 +82,8 @@ export async function exportToExcel(
     });
   });
 
-  // 创建工作簿和工作表
+  // 创建工作簿和工作表（exceljs 约 900 KB，只在导出 Excel 时加载）
+  const { default: ExcelJS } = await import('exceljs');
   const workbook = new ExcelJS.Workbook();
   const worksheet = workbook.addWorksheet('Data');
 

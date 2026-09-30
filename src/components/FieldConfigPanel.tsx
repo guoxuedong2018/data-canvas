@@ -1,7 +1,7 @@
 'use client';
 
 import { FieldTypeIcon, actionFieldTypes, displayFieldTypes, inputFieldTypes } from '@/components/FieldTypeIcon';
-import { DraggableCodeEditor as QianjiDraggableCodeEditor } from '@/components/python/DraggableCodeEditor';
+import { LazyDraggableCodeEditor as QianjiDraggableCodeEditor } from '@/components/python/lazyEditors';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';

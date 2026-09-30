@@ -7,41 +7,29 @@ const nextConfig = {
   experimental: {
     esmExternals: true,
   },
-  allowedDevOrigins: ["*.preview.same-app.com"],
   images: {
     unoptimized: true,
     remotePatterns: [
       {
-        protocol: "https",
-        hostname: "source.unsplash.com",
-        pathname: "/**",
+        protocol: 'https',
+        hostname: 'source.unsplash.com',
+        pathname: '/**',
       },
       {
-        protocol: "https",
-        hostname: "images.unsplash.com",
-        pathname: "/**",
+        protocol: 'https',
+        hostname: 'images.unsplash.com',
+        pathname: '/**',
       },
       {
-        protocol: "https",
-        hostname: "ext.same-assets.com",
-        pathname: "/**",
-      },
-      {
-        protocol: "https",
-        hostname: "ugc.same-assets.com",
-        pathname: "/**",
-      },
-      {
-        protocol: "https",
-        hostname: "api.dicebear.com",
-        pathname: "/**",
+        protocol: 'https',
+        hostname: 'api.dicebear.com',
+        pathname: '/**',
       },
     ],
   },
-  typescript: {
-    // 生产构建时忽略 TypeScript 错误
-    ignoreBuildErrors: true,
-  },
+  // Only the gate build (scripts/gates/serve.mjs) sets this: bundle-budget reads the maps
+  // to name the modules inside an oversized chunk. Deployed builds never ship source maps.
+  productionBrowserSourceMaps: process.env.GATES_BUNDLE_SOURCEMAPS === '1',
   // 安全响应头
   async headers() {
     return [

@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import './globals.css';
 import { GlobalLoadingOverlay } from '@/components/ui/GlobalLoadingOverlay';
 import { NotificationContainer } from '@/components/ui/notification';
-import Script from 'next/script';
 import ClientBody from './ClientBody';
 
 // 使用系统字体，避免依赖 Google Fonts（国内网络不稳定）
@@ -39,9 +38,6 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <head>
-        <Script crossOrigin="anonymous" src="//unpkg.com/same-runtime/dist/index.global.js" />
-      </head>
       <body suppressHydrationWarning className="antialiased">
         <ClientBody>
           {children}

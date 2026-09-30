@@ -1,0 +1,84 @@
+{
+  "capturedAt": "2026-09-15T07:43:48.061Z",
+  "baseUrl": "http://localhost:3100",
+  "viewport": "1440x900",
+  "projects": {
+    "extraction": "human-baseline-extraction",
+    "table": "phase2-baseline-300x60"
+  },
+  "sideEffects": [
+    "在 human-baseline-extraction 项目 EX-001 的品牌字段写入“山川食品”，用于展示修改后无署名"
+  ],
+  "dialogs": [],
+  "skipped": [],
+  "shots": [
+    {
+      "file": "01-table-image-field.png",
+      "gaps": [
+        "media-preview"
+      ],
+      "note": "抽取项目的构建视图：图片字段在单元格里显示为文件地址文本，没有缩略图。"
+    },
+    {
+      "file": "02-table-markdown-field.png",
+      "gaps": [
+        "media-preview"
+      ],
+      "note": "300×60 项目滚动到最右侧：Markdown 字段 F57–F60 在单元格中显示原始标记文本。"
+    },
+    {
+      "file": "03-edited-cell-hover.png",
+      "gaps": [
+        "attribution-old-value"
+      ],
+      "note": "EX-001 的品牌刚被写入“山川食品”：悬停时没有写入人、运行、时间或旧值，单元格上也没有任何标记。"
+    },
+    {
+      "file": "04-history-drawer.png",
+      "gaps": [
+        "attribution-old-value",
+        "run-revert"
+      ],
+      "note": "历史抽屉：只有导入这类批量操作及其快照回滚，刚才的单元格修改没有记录，也没有按一次运行整体撤销的入口。"
+    },
+    {
+      "file": "05-filter-popover.png",
+      "gaps": [
+        "filter-by-run"
+      ],
+      "note": "筛选面板：只能按字段值筛选，没有按写入人、按一次运行或按最近被 agent 修改筛选。"
+    },
+    {
+      "file": "06-field-config-panel.png",
+      "gaps": [
+        "column-stats",
+        "conditional-format"
+      ],
+      "note": "列头只提供“配置字段”入口，打开后是字段类型与选项配置：没有分布、空值数、唯一值数等列统计，也没有条件格式。"
+    },
+    {
+      "file": "07-row-index.png",
+      "gaps": [
+        "row-drag-sort",
+        "row-detail"
+      ],
+      "note": "悬停第 3 行的行号：只出现“在此行下方插入新行”按钮；点击行号会切到审阅视图，但表格内没有行详情侧栏，也没有行拖拽手柄（只有列头可拖拽）。"
+    },
+    {
+      "file": "08-cell-context-menu.png",
+      "gaps": [
+        "attribution-old-value",
+        "row-detail"
+      ],
+      "note": "在单元格上右键后的现状：没有查看修改记录、旧值或打开行详情的入口。"
+    },
+    {
+      "file": "09-review-canvas.png",
+      "gaps": [
+        "review-diff",
+        "media-preview"
+      ],
+      "note": "审阅画布的默认布局：逐条查看记录，不区分由谁写入的字段，不显示与旧值的差异，也不能逐字段回退；经 API v1 创建的图片字段没有设置图片组件，画布里同样显示为地址文本。"
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "fields": [
+    {
+      "name": "编号",
+      "type": "text"
+    },
+    {
+      "name": "反馈内容",
+      "type": "text"
+    },
+    {
+      "name": "主类别",
+      "type": "single-select",
+      "options": [
+        "物流",
+        "质量",
+        "价格",
+        "客服",
+        "功能建议",
+        "其他"
+      ]
+    },
+    {
+      "name": "情绪",
+      "type": "single-select",
+      "options": [
+        "正面",
+        "中性",
+        "负面"
+      ]
+    },
+    {
+      "name": "标签",
+      "type": "multi-select",
+      "options": [
+        "退款",
+        "破损",
+        "延迟",
+        "好评",
+        "功能缺失",
+        "账号问题"
+      ]
+    }
+  ]
+}

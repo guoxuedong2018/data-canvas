@@ -1,0 +1,399 @@
+{
+  "schemaVersion": "0.1.0",
+  "key": "DC_P2_01_QUALITY_GATES",
+  "title": "底座与门禁：测试安全网、CI、棘轮、React 19 与代码切分",
+  "status": "reviewing",
+  "level": "standard",
+  "parentKey": "DATA_CANVAS_PHASE2_FRONTEND_REFACTOR",
+  "dependsOn": [
+    "DC_P2_00_DESIGN_BASELINE"
+  ],
+  "milestone": "M0 · 设计与门禁",
+  "owner": "xuedong guo",
+  "priority": "critical",
+  "goal": "建立后续所有子需求依赖的测试安全网与门禁：单元与组件测试、7 条核心链路的端到端冒烟、视觉与性能基线、CI，以及只降不升的棘轮、分层边界与包体预算。同时完成三项底座变更：清除 same.new 脚手架残留与失效的 lint 配置，升级 React 19，按视图懒加载；清单、阈值与需要显式批准的事项见本包文档。",
+  "nonGoals": [],
+  "scope": {
+    "include": [
+      "docs/features/20260914_DC_P2_01_QUALITY_GATES/**",
+      "docs/features/20260914_DC_P2_00_DESIGN_BASELINE/verification-plan.md",
+      "docs/features/20260914_DC_P2_00_DESIGN_BASELINE/frs-export.json",
+      ".doveloop/verifications.proposal.json",
+      "package.json",
+      "package-lock.json",
+      "tsconfig.json",
+      "next.config.js",
+      "biome.json",
+      "eslint.config.mjs",
+      "vitest.config.mts",
+      "playwright.config.ts",
+      "tests/**",
+      "scripts/gates/**",
+      "prisma/seed.ts",
+      "src/**",
+      ".doveloop/verifications.json",
+      ".doveloop/baselines/**",
+      ".github/workflows/ci.yml",
+      ".github/workflows/deploy-sae.yml",
+      ".gitignore",
+      ".git-blame-ignore-revs",
+      "README.md",
+      "docs/TESTING.md",
+      "docs/CHANGELOG.md"
+    ],
+    "exclude": [
+      "server/**",
+      "agent/**",
+      "prisma/schema.prisma",
+      "prisma/migrations/**",
+      "docker-compose.yml",
+      "docker-compose.prod.yml",
+      "**/.env*",
+      "**/node_modules/**",
+      ".next/**",
+      "uploads/**",
+      "**/*.pem",
+      "**/*.key",
+      ".codex/**",
+      ".claude/**",
+      ".cursor/**",
+      ".vscode/**"
+    ]
+  },
+  "acceptance": [
+    {
+      "id": "F1",
+      "statement": "7 条核心链路的 E2E 在本地与 CI 连续 5 次通过无 flaky：登录与登出；创建项目并切换三视图；Build 编辑单元格刷新后仍在；导入 CSV 再导出往返一致；Review 逐条切换并保存布局；Visualize 新建 KPI 与柱状图；两个浏览器上下文编辑同一单元格看到锁与实时更新。已知的产品缺陷用预期失败的用例钉住，不计入这 7 条。",
+      "kind": "functional"
+    },
+    {
+      "id": "F2",
+      "statement": "react、react-dom 与对应类型包升级到 19，next.config 的 ignoreBuildErrors 移除；升级后 tsc 0 错误、next build 通过，全部 E2E 与视觉基线通过；npm ci 不使用 legacy-peer-deps 或 force。",
+      "kind": "functional"
+    },
+    {
+      "id": "F3",
+      "statement": "三个视图以及导入、导出、Python 编辑器、Markdown 渲染改为按需加载后功能不变，加载期间有可见占位，无白屏与布局跳动。",
+      "kind": "functional"
+    },
+    {
+      "id": "T1",
+      "statement": "Biome 的检查范围覆盖 src、server、scripts 与 tests；格式化与可安全自动修复的规则一次性机械修复，修复后的错误计数按规则写入 .doveloop/baselines/biome.json；棘轮脚本在任何一条规则的计数上升时非零退出，基线值只能下调。",
+      "kind": "technical"
+    },
+    {
+      "id": "T2",
+      "statement": "行数棘轮覆盖 store.ts、CanvasView.tsx、FieldConfigPanel.tsx、WidgetConfigPanel.tsx、MarkdownWidget.tsx、collaborationManager.ts 六个文件，基线取格式化之后的行数，只减不增；新建文件不超过 600 行。",
+      "kind": "technical"
+    },
+    {
+      "id": "T3",
+      "statement": "分层边界门禁生效：src/components 与 src/app（API 路由除外）不得依赖 collaborationManager，不得直接创建 WebSocket 或 EventSource，不得调用 setInterval；现存违规逐条写入 .doveloop/baselines/boundaries.json，只减不增，新增违规非零退出。",
+      "kind": "technical"
+    },
+    {
+      "id": "T4",
+      "statement": "包体预算生效：/[projectId] 首屏加载的单个 chunk 不超过 800 KB（raw），First Load JS（gzip）较 00 基线 1368 KB 下降不少于 40%；DESIGN 第 8 节各切分点的重型库（exceljs、xlsx、CodeMirror、pinyin-pro、Markdown 栈、react-grid-layout、recharts）都不在 /[projectId] 首屏（替代原先的“至少 4 处 dynamic import”：实测已有 54 处却无一拆出重型库，这一项永远通过）；按需加载的 chunk 以首次实测值为上限写入 .doveloop/baselines/bundle.json，只降不升；超出任何一项非零退出。",
+      "kind": "technical"
+    },
+    {
+      "id": "T5",
+      "statement": "视觉回归基线覆盖登录页与三视图，本地与 CI 各一套；性能项目按 00 的口径重采首屏可交互、进入编辑与输入反馈的 p95，输出 JSON 并与 00 的结果对照，偏差有解释；增加节流口径（4 倍 CPU 降速、Fast 4G）并首次实测；阈值按 ADR-12：同机同口径不超过基线的 1.25 倍，节流条件下首屏可交互不超过 2000 ms（基准机上拦截；CI 档案上只报告，2026-09-27 用户决定）。",
+      "kind": "technical"
+    },
+    {
+      "id": "T6",
+      "statement": "CI：.github/workflows/ci.yml 在 pull request 与 main 的 push 上运行，起 Postgres 服务、执行迁移与种子数据、构建并启动 Next 与 WebSocket，跑完全部门禁，失败时上传 Playwright 报告；/.github 不再被 .gitignore 忽略，已失效的 deploy-sae.yml 已删除。DoveLoop 范围审查交付前在本机运行：它的 CLI 没有公开发布，CI 无法安装。",
+      "kind": "technical"
+    },
+    {
+      "id": "T7",
+      "statement": "单元与组件测试底座：Vitest、Testing Library 与 MSW 配置就绪，vitest run 通过；首批特征测试覆盖不少于 8 个纯逻辑模块与 3 个组件，MSW 处理器对 API v1 复用现有 Zod 契约。",
+      "kind": "technical"
+    },
+    {
+      "id": "T8",
+      "statement": "底座清理：tsconfig 不再使用 same-runtime 的 JSX 运行时，根布局不再从 unpkg 加载第三方脚本，same-runtime、ESLint 相关与未被引用的开发依赖已移除，lint 脚本改为 Biome；.gitignore 不再忽略任意目录下的 package.json；构建产物中不含 bippy。",
+      "kind": "technical"
+    },
+    {
+      "id": "T9",
+      "statement": "phase2-program-audit 聚合审计脚本读取各需求的本地 FRS 包，输出子需求状态、证据与交付 commit 的一致性和结果指标表；指标出现 0 填充或证据与交付 commit 不一致时非零退出；progress 模式在 01 的交付 commit 上通过，默认模式在 8 个子需求未全部 delivered 时非零退出并列出缺口。",
+      "kind": "technical"
+    },
+    {
+      "id": "E1",
+      "statement": "本地一条命令 npm run gates 跑完全部门禁不超过 10 分钟，失败时输出能定位到具体门禁、规则与文件。",
+      "kind": "experience"
+    }
+  ],
+  "verification": [
+    {
+      "id": "typecheck",
+      "required": true,
+      "criteria": [
+        "F2"
+      ]
+    },
+    {
+      "id": "production-build",
+      "required": true,
+      "criteria": [
+        "F2"
+      ]
+    },
+    {
+      "id": "unit-tests",
+      "required": true,
+      "criteria": [
+        "T7"
+      ]
+    },
+    {
+      "id": "e2e-smoke",
+      "required": true,
+      "criteria": [
+        "F1",
+        "F2",
+        "F3"
+      ]
+    },
+    {
+      "id": "visual-regression",
+      "required": true,
+      "criteria": [
+        "F2",
+        "T5"
+      ]
+    },
+    {
+      "id": "perf-baseline",
+      "required": true,
+      "criteria": [
+        "T5"
+      ]
+    },
+    {
+      "id": "biome-ratchet",
+      "required": true,
+      "criteria": [
+        "T1"
+      ]
+    },
+    {
+      "id": "size-ratchet",
+      "required": true,
+      "criteria": [
+        "T2"
+      ]
+    },
+    {
+      "id": "arch-boundaries",
+      "required": true,
+      "criteria": [
+        "T3"
+      ]
+    },
+    {
+      "id": "bundle-budget",
+      "required": true,
+      "criteria": [
+        "T4"
+      ]
+    },
+    {
+      "id": "base-hygiene",
+      "required": true,
+      "criteria": [
+        "T8"
+      ]
+    },
+    {
+      "id": "program-audit-progress",
+      "required": true,
+      "criteria": [
+        "T9"
+      ]
+    }
+  ],
+  "acceptanceEvidence": [
+    {
+      "criterionId": "F2",
+      "status": "passed",
+      "method": "verification",
+      "command": "./node_modules/.bin/tsc --noEmit",
+      "verificationId": "typecheck",
+      "commit": "d18b1617f1c32b022323a9630abf702b0a32040c",
+      "recordedAt": "2026-09-27T15:00:08.141Z",
+      "logSummary": "passed (exit 0)",
+      "logHash": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "criterionId": "T8",
+      "status": "passed",
+      "method": "verification",
+      "command": "node scripts/gates/base-hygiene.mjs",
+      "verificationId": "base-hygiene",
+      "commit": "d18b1617f1c32b022323a9630abf702b0a32040c",
+      "recordedAt": "2026-09-27T15:00:08.440Z",
+      "logSummary": "passed (exit 0)\nPASS [jsx-runtime] tsconfig 不使用第三方 JSX 运行时\nPASS [no-remote-script] 根布局不加载远端第三方脚本\nPASS [no-dead-deps] 已移除的依赖没有回到 package.json\nPASS [lint-is-biome] lint 与 format 脚本走 Biome\nPASS [no-eslint-config] ESLint 配置文件已删除\nPASS [gitignore-package-json] .gitignore 不忽略任意目录下的 package.json\nPASS [gitignore-workflows] .gitignore 不忽略 /.github\nPASS [no-bippy] 构建产物里没有 bippy\n\n8/8 checks passed.",
+      "logHash": "sha256:160fbf101dce3e3f1b19bbcd49b472a017ce9690534c74a0cb6556cad50c06d7"
+    },
+    {
+      "criterionId": "T1",
+      "status": "passed",
+      "method": "verification",
+      "command": "node scripts/gates/biome-ratchet.mjs",
+      "verificationId": "biome-ratchet",
+      "commit": "d18b1617f1c32b022323a9630abf702b0a32040c",
+      "recordedAt": "2026-09-27T15:00:09.458Z",
+      "logSummary": "passed (exit 0)\n[biome-ratchet] 620 errors (baseline 620); no rule got worse",
+      "logHash": "sha256:295d13d443d5b106cddb0864525310a66000121d48f590c62f0c0c2d9e36f35c"
+    },
+    {
+      "criterionId": "T2",
+      "status": "passed",
+      "method": "verification",
+      "command": "node scripts/gates/size-ratchet.mjs",
+      "verificationId": "size-ratchet",
+      "commit": "d18b1617f1c32b022323a9630abf702b0a32040c",
+      "recordedAt": "2026-09-27T15:00:09.684Z",
+      "logSummary": "passed (exit 0)\n[size-ratchet] 20 tracked files; none grew",
+      "logHash": "sha256:06addf8d02287dc20595dc9b38840352b48ea6220e42343dab48f92d61a6b11a"
+    },
+    {
+      "criterionId": "T3",
+      "status": "passed",
+      "method": "verification",
+      "command": "node scripts/gates/arch-boundaries.mjs",
+      "verificationId": "arch-boundaries",
+      "commit": "d18b1617f1c32b022323a9630abf702b0a32040c",
+      "recordedAt": "2026-09-27T15:00:10.149Z",
+      "logSummary": "passed (exit 0)\n[arch-boundaries] 14 known violations in UI code; none new",
+      "logHash": "sha256:e54ced1801f28afe27ae6251f89634ddf3a9d3fa7092310e2377e4e0bfe974a3"
+    },
+    {
+      "criterionId": "T7",
+      "status": "passed",
+      "method": "verification",
+      "command": "./node_modules/.bin/vitest run",
+      "verificationId": "unit-tests",
+      "commit": "d18b1617f1c32b022323a9630abf702b0a32040c",
+      "recordedAt": "2026-09-27T15:00:12.106Z",
+      "logSummary": "passed (exit 0)\nRUN  v5.0.1 /Volumes/990PRO/代码数据/data-canvas\n\n\n Test Files  13 passed (13)\n      Tests  71 passed (71)\n   Start at  23:00:10\n   Duration  1.53s (environment 53%, setup 25%, tests 8%, import 7%, transform 6%, worker 1%)",
+      "logHash": "sha256:2813269ef366e74b4f47247d5d94dcd175b74df077d581923ccef25c61b4c34b"
+    },
+    {
+      "criterionId": "F2",
+      "status": "passed",
+      "method": "verification",
+      "command": "npm run build",
+      "verificationId": "production-build",
+      "commit": "d18b1617f1c32b022323a9630abf702b0a32040c",
+      "recordedAt": "2026-09-27T15:00:25.185Z",
+      "logSummary": "passed (exit 0)\n├ ƒ /api/v1/auth/keys\n├ ƒ /api/v1/auth/keys/[keyId]\n├ ƒ /api/v1/docs\n├ ƒ /api/v1/openapi.json\n├ ƒ /api/v1/projects\n├ ƒ /api/v1/projects/[id]\n├ ƒ /api/v1/projects/[id]/data\n├ ƒ /api/v1/projects/[id]/data/export\n├ ƒ /api/v1/projects/[id]/data/import\n├ ƒ /api/v1/projects/[id]/members\n├ ƒ /api/v1/projects/[id]/status\n├ ƒ /api/v1/projects/[id]/visualize\n├ ƒ /api/v1/projects/[id]/visualize/data\n├ ƒ /api/v1/redoc\n├ ƒ /invite/[token]\n└ ƒ /share/[token]\n\n\n○  (Static)   prerendered as static content\nƒ  (Dynamic)  server-rendered on demand",
+      "logHash": "sha256:cca36bfa1009f30c5e07bd5f66b073e7a3618e6b5a5cc5091fda543f9da66e27"
+    },
+    {
+      "criterionId": "T4",
+      "status": "passed",
+      "method": "verification",
+      "command": "node scripts/gates/bundle-budget.mjs",
+      "verificationId": "bundle-budget",
+      "commit": "d18b1617f1c32b022323a9630abf702b0a32040c",
+      "recordedAt": "2026-09-27T15:00:37.617Z",
+      "logSummary": "passed (exit 0)\n| check | measured | limit | result | detail |\n| --- | --- | --- | --- | --- |\n| /[projectId] largest up-front chunk (raw) | 293.6 KB | ≤ 800.0 KB | PASS | static/chunks/033223e6c0b7fdfe.js |\n| /[projectId] First Load JS (gzip) | 316.7 KB | ≤ 820.0 KB | PASS | 18 files; 00: 1367.9 KB |\n| heavy libraries in /[projectId] first load | none | none | PASS | 0 of 7 split points |\n| largest on-demand chunk (raw) | 909.6 KB | ≤ 909.6 KB | PASS | static/chunks/a2297caa90ca2d8e.js; 24 on-demand chunks |",
+      "logHash": "sha256:f58d8300b59ebf707de018cc4fee52d73d34be044ad70d7343232ea03599710a"
+    },
+    {
+      "criterionId": "F2",
+      "status": "passed",
+      "method": "verification",
+      "command": "./node_modules/.bin/playwright test --project=visual",
+      "verificationId": "visual-regression",
+      "commit": "d18b1617f1c32b022323a9630abf702b0a32040c",
+      "recordedAt": "2026-09-27T15:00:58.771Z",
+      "logSummary": "passed (exit 0)\n[WebServer] [WS Auth] Client authenticated: userId=seed-user-a\n[WebServer] [WS Auth] Token from Sec-WebSocket-Protocol header\n[WebServer] [WS Auth] Client authenticated: userId=seed-user-a\n[WebServer] User Gates A joined project seed-project-demo\n[WebServer] [WS Auth] Token from Sec-WebSocket-Protocol header\n[WebServer] [WS Auth] Client authenticated: userId=seed-user-a\n[WebServer] User Gates A joined project seed-project-demo\n[WebServer] User Gates A disconnected from project seed-project-demo\n  ✓  2 [visual] › tests/visual/views.visual.ts:32:7 › 演示项目的三个视图 › 构建 (1.1s)\n[WebServer] [WS Auth] Token from Sec-WebSocket-Protocol header\n[WebServer] [WS Auth] Client authenticated: userId=seed-user-a\n[WebServer] [WS Auth] Token from Sec-WebSocket-Protocol header\n[WebServer] [WS Auth] Client authenticated: userId=seed-user-a\n[WebServer] User Gates A joined project seed-project-demo\n[WebServer] User Gates A disconnected from project seed-project-demo\n  ✓  3 [visual] › tests/visual/views.visual.ts:38:7 › 演示项目的三个视图 › 审阅 (1.3s)\n[WebServer] User Gates A disconnected from project seed-project-demo\n  ✓  4 [visual] › tests/visual/views.visual.ts:45:7 › 演示项目的三个视图 › 分析 (1.4s)\n\n  4 passed (20.6s)",
+      "logHash": "sha256:99c70bd42d74940c887c1a3bf14da4b89e61a1cd30b1473ba4d18e16246c1ded"
+    },
+    {
+      "criterionId": "T5",
+      "status": "passed",
+      "method": "verification",
+      "command": "./node_modules/.bin/playwright test --project=visual",
+      "verificationId": "visual-regression",
+      "commit": "d18b1617f1c32b022323a9630abf702b0a32040c",
+      "recordedAt": "2026-09-27T15:00:58.771Z",
+      "logSummary": "passed (exit 0)\n[WebServer] [WS Auth] Client authenticated: userId=seed-user-a\n[WebServer] [WS Auth] Token from Sec-WebSocket-Protocol header\n[WebServer] [WS Auth] Client authenticated: userId=seed-user-a\n[WebServer] User Gates A joined project seed-project-demo\n[WebServer] [WS Auth] Token from Sec-WebSocket-Protocol header\n[WebServer] [WS Auth] Client authenticated: userId=seed-user-a\n[WebServer] User Gates A joined project seed-project-demo\n[WebServer] User Gates A disconnected from project seed-project-demo\n  ✓  2 [visual] › tests/visual/views.visual.ts:32:7 › 演示项目的三个视图 › 构建 (1.1s)\n[WebServer] [WS Auth] Token from Sec-WebSocket-Protocol header\n[WebServer] [WS Auth] Client authenticated: userId=seed-user-a\n[WebServer] [WS Auth] Token from Sec-WebSocket-Protocol header\n[WebServer] [WS Auth] Client authenticated: userId=seed-user-a\n[WebServer] User Gates A joined project seed-project-demo\n[WebServer] User Gates A disconnected from project seed-project-demo\n  ✓  3 [visual] › tests/visual/views.visual.ts:38:7 › 演示项目的三个视图 › 审阅 (1.3s)\n[WebServer] User Gates A disconnected from project seed-project-demo\n  ✓  4 [visual] › tests/visual/views.visual.ts:45:7 › 演示项目的三个视图 › 分析 (1.4s)\n\n  4 passed (20.6s)",
+      "logHash": "sha256:99c70bd42d74940c887c1a3bf14da4b89e61a1cd30b1473ba4d18e16246c1ded"
+    },
+    {
+      "criterionId": "T5",
+      "status": "passed",
+      "method": "verification",
+      "command": "node scripts/gates/perf-baseline.mjs",
+      "verificationId": "perf-baseline",
+      "commit": "d18b1617f1c32b022323a9630abf702b0a32040c",
+      "recordedAt": "2026-09-27T15:02:32.077Z",
+      "logSummary": "passed (exit 0)\n..............\n[perf-baseline] profile darwin-arm64-Apple M4-10c-32g-node24\n| metric | p50 | p95 | 00 baseline p95 | recorded p95 (this profile) |\n| --- | --- | --- | --- | --- |\n| buildFirstInteractive | 142.2 | 152.9 | 358.4 | 167.2 |\n| cellEditOpen | 27.8 | 30.6 | 50.3 | 34.2 |\n| cellTypingFeedback | 15.4 | 17.1 | 16.3 | 16.1 |\n| throttledBuildFirstInteractive | 1608 | 1622.3 | — | 1659.7 |",
+      "logHash": "sha256:8e5b05262faef74f482d2e9a0d2fb3472506da6d251ee099cc547127736a7ef4"
+    },
+    {
+      "criterionId": "F1",
+      "status": "passed",
+      "method": "verification",
+      "command": "./node_modules/.bin/playwright test --project=smoke",
+      "verificationId": "e2e-smoke",
+      "commit": "d18b1617f1c32b022323a9630abf702b0a32040c",
+      "recordedAt": "2026-09-27T15:03:06.391Z",
+      "logSummary": "passed (exit 0)\n[WebServer] [WS] 📥 Received message type: cell-lock-request\n[WebServer] [Lock] Request received: rowId=seed-project-defects-row-3, fieldId=seed-project-defects-field-name, hasInfo=true\n[WebServer] [Lock] requestCellLock: key=seed-project-defects:seed-project-defects-row-3:seed-project-defects-field-name, userId=seed-user-a, existing=none\n[WebServer] [Lock] Acquired: seed-project-defects:seed-project-defects-row-3:seed-project-defects-field-name by Gates A\n[WebServer] [Lock] Result: granted=true, reason=N/A\n[WebServer] [Lock] Response sent to client\n[WebServer] [WS] 📥 Received message type: cell-lock-release\n[WebServer] [Lock] Released: seed-project-defects:seed-project-defects-row-3:seed-project-defects-field-name\n[WebServer] [WS] 📥 Received message type: cell-lock-release\n[WebServer] User Gates A disconnected from project seed-project-defects\n  ✓  18 [smoke] › tests/e2e/known-defects.spec.ts:103:7 › defects 项目（按顺序运行） › A1 回归：小项目连续编辑两次后表格仍能响应 (976ms)\n[WebServer] [WS Auth] Token from Sec-WebSocket-Protocol header\n[WebServer] [WS Auth] Client authenticated: userId=seed-user-a\n[WebServer] User Gates A joined project seed-project-viz\n[WebServer] User Gates A disconnected from project seed-project-viz\n  ✓  16 [smoke] › tests/e2e/visualize.spec.ts:6:16 › 分析视图新建 KPI 与柱状图，刷新后仍在 (7.0s)\n[WebServer] User Gates A disconnected from project seed-project-demo\n  ✓  12 [smoke] › tests/e2e/loading.spec.ts:57:5 › 限速下按需加载：每个加载过程都有占位，没有白屏，布局不位移 (12.4s)\n\n  18 passed (33.9s)",
+      "logHash": "sha256:21850ad2b7e8e6e62ecf158ffb07ec4e80ee029db4ed9eee4236d59a8a994f8f"
+    },
+    {
+      "criterionId": "F2",
+      "status": "passed",
+      "method": "verification",
+      "command": "./node_modules/.bin/playwright test --project=smoke",
+      "verificationId": "e2e-smoke",
+      "commit": "d18b1617f1c32b022323a9630abf702b0a32040c",
+      "recordedAt": "2026-09-27T15:03:06.391Z",
+      "logSummary": "passed (exit 0)\n[WebServer] [WS] 📥 Received message type: cell-lock-request\n[WebServer] [Lock] Request received: rowId=seed-project-defects-row-3, fieldId=seed-project-defects-field-name, hasInfo=true\n[WebServer] [Lock] requestCellLock: key=seed-project-defects:seed-project-defects-row-3:seed-project-defects-field-name, userId=seed-user-a, existing=none\n[WebServer] [Lock] Acquired: seed-project-defects:seed-project-defects-row-3:seed-project-defects-field-name by Gates A\n[WebServer] [Lock] Result: granted=true, reason=N/A\n[WebServer] [Lock] Response sent to client\n[WebServer] [WS] 📥 Received message type: cell-lock-release\n[WebServer] [Lock] Released: seed-project-defects:seed-project-defects-row-3:seed-project-defects-field-name\n[WebServer] [WS] 📥 Received message type: cell-lock-release\n[WebServer] User Gates A disconnected from project seed-project-defects\n  ✓  18 [smoke] › tests/e2e/known-defects.spec.ts:103:7 › defects 项目（按顺序运行） › A1 回归：小项目连续编辑两次后表格仍能响应 (976ms)\n[WebServer] [WS Auth] Token from Sec-WebSocket-Protocol header\n[WebServer] [WS Auth] Client authenticated: userId=seed-user-a\n[WebServer] User Gates A joined project seed-project-viz\n[WebServer] User Gates A disconnected from project seed-project-viz\n  ✓  16 [smoke] › tests/e2e/visualize.spec.ts:6:16 › 分析视图新建 KPI 与柱状图，刷新后仍在 (7.0s)\n[WebServer] User Gates A disconnected from project seed-project-demo\n  ✓  12 [smoke] › tests/e2e/loading.spec.ts:57:5 › 限速下按需加载：每个加载过程都有占位，没有白屏，布局不位移 (12.4s)\n\n  18 passed (33.9s)",
+      "logHash": "sha256:21850ad2b7e8e6e62ecf158ffb07ec4e80ee029db4ed9eee4236d59a8a994f8f"
+    },
+    {
+      "criterionId": "F3",
+      "status": "passed",
+      "method": "verification",
+      "command": "./node_modules/.bin/playwright test --project=smoke",
+      "verificationId": "e2e-smoke",
+      "commit": "d18b1617f1c32b022323a9630abf702b0a32040c",
+      "recordedAt": "2026-09-27T15:03:06.391Z",
+      "logSummary": "passed (exit 0)\n[WebServer] [WS] 📥 Received message type: cell-lock-request\n[WebServer] [Lock] Request received: rowId=seed-project-defects-row-3, fieldId=seed-project-defects-field-name, hasInfo=true\n[WebServer] [Lock] requestCellLock: key=seed-project-defects:seed-project-defects-row-3:seed-project-defects-field-name, userId=seed-user-a, existing=none\n[WebServer] [Lock] Acquired: seed-project-defects:seed-project-defects-row-3:seed-project-defects-field-name by Gates A\n[WebServer] [Lock] Result: granted=true, reason=N/A\n[WebServer] [Lock] Response sent to client\n[WebServer] [WS] 📥 Received message type: cell-lock-release\n[WebServer] [Lock] Released: seed-project-defects:seed-project-defects-row-3:seed-project-defects-field-name\n[WebServer] [WS] 📥 Received message type: cell-lock-release\n[WebServer] User Gates A disconnected from project seed-project-defects\n  ✓  18 [smoke] › tests/e2e/known-defects.spec.ts:103:7 › defects 项目（按顺序运行） › A1 回归：小项目连续编辑两次后表格仍能响应 (976ms)\n[WebServer] [WS Auth] Token from Sec-WebSocket-Protocol header\n[WebServer] [WS Auth] Client authenticated: userId=seed-user-a\n[WebServer] User Gates A joined project seed-project-viz\n[WebServer] User Gates A disconnected from project seed-project-viz\n  ✓  16 [smoke] › tests/e2e/visualize.spec.ts:6:16 › 分析视图新建 KPI 与柱状图，刷新后仍在 (7.0s)\n[WebServer] User Gates A disconnected from project seed-project-demo\n  ✓  12 [smoke] › tests/e2e/loading.spec.ts:57:5 › 限速下按需加载：每个加载过程都有占位，没有白屏，布局不位移 (12.4s)\n\n  18 passed (33.9s)",
+      "logHash": "sha256:21850ad2b7e8e6e62ecf158ffb07ec4e80ee029db4ed9eee4236d59a8a994f8f"
+    },
+    {
+      "criterionId": "T9",
+      "status": "passed",
+      "method": "verification",
+      "command": "node scripts/gates/phase2-program-audit.mjs --progress",
+      "verificationId": "program-audit-progress",
+      "commit": "d18b1617f1c32b022323a9630abf702b0a32040c",
+      "recordedAt": "2026-09-27T15:03:06.612Z",
+      "logSummary": "passed (exit 0)\n[program-audit] DATA_CANVAS_PHASE2_FRONTEND_REFACTOR — mode: progress\n\n| child | status | local package | delivery commit | evidence |\n| --- | --- | --- | --- | --- |\n| DC_P2_00_DESIGN_BASELINE | delivered | yes | c331b82 | 11/11 |\n| DC_P2_01_QUALITY_GATES | executing | yes |  |  |\n| DC_P2_02_DATA_LAYER | ready | yes |  |  |\n| DC_P2_03_REALTIME_STREAM | draft | no |  |  |\n| DC_P2_04_AGENT_RUNTIME | draft | no |  |  |\n| DC_P2_05_RULES_AND_REVIEW | draft | no |  |  |\n| DC_P2_06_VISUALIZE_ENGINE | draft | no |  |  |\n| DC_P2_07_DATA_SKILLS | draft | no |  |  |\n\n1/8 children delivered; 13 outcome metrics checked\nPASS",
+      "logHash": "sha256:4ab9f636e559d8200d5511e8ff1d6c296f548d9035564989c83d14ab7fb2f53b"
+    },
+    {
+      "criterionId": "E1",
+      "status": "passed",
+      "method": "measurement",
+      "commit": "d18b1617f1c32b022323a9630abf702b0a32040c",
+      "artifact": "docs/features/20260914_DC_P2_01_QUALITY_GATES/ACCEPTANCE.md#统一入口与-ci",
+      "measuredValue": "npm run gates: 125.4 s locally (limit 600 s)",
+      "recordedAt": "2026-09-27T15:03:37.185Z",
+      "logSummary": "All 12 gates in 2 min 05 s on the reference machine (Apple M4); failure output names gate, rule, file and line and a rerun command (samples: perf-baseline throttled limit, typecheck TS2322 at src/lib/__gate_probe.ts:1:14)."
+    }
+  ],
+  "outcomeMetrics": [],
+  "createdAt": "2026-09-14T15:56:27.378Z",
+  "updatedAt": "2026-09-27T15:51:59.657Z"
+}
