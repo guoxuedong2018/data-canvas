@@ -2,7 +2,8 @@
   "rules": [
     "no-collab-manager-in-ui",
     "no-transport-in-ui",
-    "no-interval-in-ui"
+    "no-interval-in-ui",
+    "no-cell-write-outside-core"
   ],
   "violations": {
     "no-collab-manager-in-ui src/app/[projectId]/page.tsx": 1,
@@ -18,7 +19,13 @@
     "no-collab-manager-in-ui src/components/UserMenu.tsx": 1,
     "no-collab-manager-in-ui src/components/UserSettingsDialog.tsx": 1,
     "no-interval-in-ui src/components/python/AiChatPanel.tsx": 1,
-    "no-collab-manager-in-ui src/components/widgets/useReviewLock.tsx": 1
+    "no-collab-manager-in-ui src/components/widgets/useReviewLock.tsx": 1,
+    "no-cell-write-outside-core src/app/api/projects/[id]/duplicate/route.ts": 1,
+    "no-cell-write-outside-core src/app/api/projects/[id]/workflows/[wfId]/batch-cancel/route.ts": 1,
+    "no-cell-write-outside-core src/app/api/projects/[id]/workflows/[wfId]/cancel-job/route.ts": 1,
+    "no-cell-write-outside-core src/app/api/projects/[id]/workflows/[wfId]/route.ts": 1,
+    "no-cell-write-outside-core src/lib/workflow/jobProcessor.ts": 4,
+    "no-cell-write-outside-core src/lib/workflowJobEnqueue.ts": 1
   },
-  "updatedAt": "2026-09-26T13:57:09.679Z"
+  "updatedAt": "2026-09-30T03:10:42.855Z"
 }

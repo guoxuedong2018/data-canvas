@@ -1,35 +1,50 @@
 #!/usr/bin/env node
 // Layer boundaries (DC_P2_01_QUALITY_GATES, T3; verification id arch-boundaries).
 //
-//   node scripts/gates/arch-boundaries.mjs [--update | --init] [--list]
+//   node scripts/gates/arch-boundaries.mjs [--update | --init | --adopt <rule>] [--list]
 //
-// Scans UI code (src/components and src/app, API routes excluded) with the TypeScript
-// compiler API and counts, per file and rule:
+// Scans source with the TypeScript compiler API and counts, per file and rule. In UI code
+// (src/components and src/app, API routes excluded):
 //   no-collab-manager-in-ui   an import of src/lib/collaborationManager
 //   no-transport-in-ui        new WebSocket(...) or new EventSource(...)
 //   no-interval-in-ui         setInterval(...), including window.setInterval
+// In all of src except the operations core (DC_P2_02):
+//   no-cell-write-outside-core  a CellData write method (x.cellData.create/update/upsert/delete...)
+//                               or a raw execute ($executeRaw, $executeRawUnsafe) touching "CellData"
 // Existing violations are listed in .doveloop/baselines/boundaries.json and may only
-// disappear; a new one fails the gate. The rules tighten as 02 and 03 deliver.
+// disappear; a new one fails the gate. A rule added later enters the baseline once, with
+// the violations it finds that day (--adopt); the rules tighten as 02 and 03 deliver.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
-import { ROOT, compareCounts, flag, lowered, readBaseline, writeBaseline } from './lib/baseline.mjs';
+import { ROOT, args, compareCounts, flag, lowered, readBaseline, writeBaseline } from './lib/baseline.mjs';
 
-const IN_SCOPE = (file) =>
-  /^src\/(components|app)\//.test(file) &&
-  !file.startsWith('src/app/api/') &&
-  /\.(ts|tsx)$/.test(file) &&
-  !/\.test\.tsx?$/.test(file);
+const SOURCE = (file) => /^src\//.test(file) && /\.(ts|tsx)$/.test(file) && !/\.test\.tsx?$/.test(file);
+const UI = (file) => SOURCE(file) && /^src\/(components|app)\//.test(file) && !file.startsWith('src/app/api/');
+const OUTSIDE_CORE = (file) => SOURCE(file) && !file.startsWith('src/lib/operations/');
+const CELL_WRITES = new Set([
+  'create',
+  'createMany',
+  'createManyAndReturn',
+  'update',
+  'updateMany',
+  'upsert',
+  'delete',
+  'deleteMany',
+]);
 const ADVICE = {
   'no-collab-manager-in-ui':
     'components do not talk to the realtime transport; go through src/lib (03 provides the realtime entry)',
   'no-transport-in-ui': 'only the realtime layer under src/lib creates WebSocket or EventSource connections',
   'no-interval-in-ui': 'polling timers live in src/lib; components subscribe to data instead',
+  'no-cell-write-outside-core':
+    'cell values are written by the operations core (src/lib/operations): call writeCells or another operation',
 };
 
 function scan(file, text) {
   const hits = [];
+  const ui = UI(file);
   const source = ts.createSourceFile(
     file,
     text,
@@ -39,6 +54,28 @@ function scan(file, text) {
   );
   const line = (node) => source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
   const visit = (node) => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      CELL_WRITES.has(node.expression.name.text) &&
+      ts.isPropertyAccessExpression(node.expression.expression) &&
+      node.expression.expression.name.text === 'cellData' &&
+      OUTSIDE_CORE(file)
+    )
+      hits.push({ rule: 'no-cell-write-outside-core', line: line(node) });
+    // Raw SQL: $executeRaw`...` or $executeRawUnsafe('...') that touches "CellData"
+    const rawText = ts.isTaggedTemplateExpression(node)
+      ? ts.isPropertyAccessExpression(node.tag) && node.tag.name.text === '$executeRaw' && node.template.getText(source)
+      : ts.isCallExpression(node) &&
+        ts.isPropertyAccessExpression(node.expression) &&
+        node.expression.name.text === '$executeRawUnsafe' &&
+        node.arguments[0]?.getText(source);
+    if (rawText && rawText.includes('"CellData"') && OUTSIDE_CORE(file))
+      hits.push({ rule: 'no-cell-write-outside-core', line: line(node) });
+    if (!ui) {
+      ts.forEachChild(node, visit);
+      return;
+    }
     if (
       (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
       node.moduleSpecifier &&
@@ -81,7 +118,7 @@ function measure() {
     encoding: 'utf8',
   })
     .split('\n')
-    .filter(IN_SCOPE);
+    .filter((file) => UI(file) || OUTSIDE_CORE(file));
   const counts = {};
   const lines = {};
   for (const file of files) {
@@ -122,6 +159,20 @@ if (!baseline) {
   console.error('[arch-boundaries] no baseline yet; record it with --init');
   process.exit(2);
 }
+if (flag('--adopt')) {
+  const rule = args[args.indexOf('--adopt') + 1];
+  if (!ADVICE[rule] || baseline.rules.includes(rule)) {
+    console.error(`[arch-boundaries] --adopt takes a rule that is defined and not yet in the baseline`);
+    process.exit(2);
+  }
+  const adopted = Object.fromEntries(Object.entries(counts).filter(([key]) => key.startsWith(`${rule} `)));
+  writeBaseline('boundaries', {
+    rules: [...baseline.rules, rule],
+    violations: { ...baseline.violations, ...adopted },
+  });
+  console.log(`[arch-boundaries] ${rule} adopted with ${Object.keys(adopted).length} existing violation group(s)`);
+  process.exit(0);
+}
 if (flag('--update')) {
   try {
     writeBaseline('boundaries', { ...baseline, violations: lowered(baseline.violations, counts) });
@@ -142,7 +193,7 @@ if (better.length)
   console.log(`[arch-boundaries] ${better.length} violation group(s) fixed; lower the baseline with --update`);
 const total = Object.values(counts).reduce((a, b) => a + b, 0);
 console.log(
-  `[arch-boundaries] ${total} known violations in UI code; ${worse.length ? `${worse.length} new or grown` : 'none new'}`,
+  `[arch-boundaries] ${total} known violations; ${worse.length ? `${worse.length} new or grown` : 'none new'}`,
 );
 if (worse.length) console.log('单跑：node scripts/gates/arch-boundaries.mjs --list');
 process.exit(worse.length ? 1 : 0);
