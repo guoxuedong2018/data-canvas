@@ -1,0 +1,7 @@
+{
+  "appPort": 3100,
+  "wsPort": 3101,
+  "database": "data_canvas_e2e",
+  "devDatabase": "data_canvas",
+  "note": "Ports avoid the development 3000/3001 so the gates can run while a dev server is up. Both serve.mjs and playwright.config.ts read this file so they cannot drift apart."
+}

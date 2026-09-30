@@ -1,0 +1,106 @@
+# Gates for every pull request and every push to main (DC_P2_01_QUALITY_GATES, T6).
+# Everything runs through npm run gates, the same entry point as on a laptop; see
+# docs/TESTING.md. This workflow only builds and checks: it never deploys. The DoveLoop
+# scope review runs locally before delivery: its CLI is not published, so CI cannot
+# install it (user decision 2026-09-27).
+name: ci
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      record_baselines:
+        description: Record the Linux visual baselines and the CI performance baseline as an artifact to review and commit
+        type: boolean
+        default: false
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# Recording mode (record_baselines on a manual run, or the record-baselines label on a
+# pull request) skips the gates and re-records the Linux visual baselines and the CI
+# performance baseline instead; they come back as an artifact to review and commit.
+# The label exists because manual runs are only offered once this file is on main.
+env:
+  RECORD_BASELINES: ${{ inputs.record_baselines || contains(github.event.pull_request.labels.*.name, 'record-baselines') }}
+
+jobs:
+  gates:
+    runs-on: ubuntu-24.04
+    # The normal run takes minutes; a record_baselines run samples performance five times.
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: data_canvas_e2e
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      GATES_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/data_canvas_e2e?schema=public
+      # A throwaway value that exists only inside this job; it is not a repository
+      # secret and signs nothing outside the gate database.
+      GATES_JWT_SECRET: ci-gates-throwaway-jwt-secret
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: ./node_modules/.bin/prisma generate
+
+      - name: Chromium and CJK fonts
+        run: |
+          ./node_modules/.bin/playwright install --with-deps chromium
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+
+      - name: Gates
+        if: ${{ env.RECORD_BASELINES != 'true' }}
+        run: npm run gates -- --ci
+
+      - name: Record baselines
+        if: ${{ env.RECORD_BASELINES == 'true' }}
+        run: |
+          ./node_modules/.bin/playwright test --project=visual --update-snapshots=all
+          node scripts/gates/perf-baseline.mjs --record --runs 5
+
+      - name: Upload recorded baselines
+        if: ${{ always() && env.RECORD_BASELINES == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-baselines
+          path: |
+            tests/visual/__screenshots__/linux/
+            .doveloop/baselines/perf.json
+          if-no-files-found: error
+
+      - name: Upload reports
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-reports
+          path: |
+            playwright-report/
+            test-results/
+            .gates/
+          if-no-files-found: ignore
+          retention-days: 14

@@ -1,0 +1,17 @@
+{
+  "$comment": "screenshots/index.json (DC_P2_00 E1).",
+  "type": "object",
+  "required": ["capturedAt", "baseUrl", "viewport", "shots", "skipped"],
+  "properties": {
+    "skipped": { "type": "array", "maxItems": 0 },
+    "shots": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["file", "gaps", "note"],
+        "properties": { "file": { "type": "string", "pattern": "^[0-9]{2}-[a-z0-9-]+\\.png$" }, "gaps": { "type": "array", "minItems": 1 } }
+      }
+    }
+  }
+}

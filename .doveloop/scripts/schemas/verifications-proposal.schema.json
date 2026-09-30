@@ -1,0 +1,24 @@
+{
+  "$comment": ".doveloop/verifications.proposal.json (DC_P2_00 T1).",
+  "type": "object",
+  "required": ["schemaVersion", "featureKey", "source", "registrationRules", "verifications", "manual", "scopeGaps", "deliveryGaps"],
+  "properties": {
+    "featureKey": { "const": "DC_P2_00_DESIGN_BASELINE" },
+    "verifications": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "command", "timeoutMs", "owner", "register", "scriptPath", "preconditions", "mappings"],
+        "properties": {
+          "command": { "type": "string", "minLength": 1 },
+          "timeoutMs": { "type": "integer", "minimum": 1, "maximum": 900000 },
+          "register": { "type": "object", "required": ["when", "status"], "properties": { "status": { "enum": ["registered", "proposed"] } } },
+          "scriptPath": { "type": ["string", "null"] },
+          "mappings": { "type": "array", "minItems": 1, "items": { "type": "object", "required": ["feature", "criteria"] } }
+        }
+      }
+    },
+    "manual": { "type": "array", "items": { "type": "object", "required": ["feature", "criterion", "reason", "evidenceMethod", "evidence"] } }
+  }
+}

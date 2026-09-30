@@ -1,13 +1,12 @@
 'use client';
 
-import { CanvasView } from '@/components/CanvasView';
 import { EmptyProjectsGuide } from '@/components/EmptyProjectsGuide';
 import { LandingPage } from '@/components/LandingPage';
 import { Sidebar } from '@/components/Sidebar';
 import TableView from '@/components/TableView';
 import { TopBar } from '@/components/TopBar';
-import { VisualizeView } from '@/components/VisualizeView';
 import { PageLoading } from '@/components/ui/LoadingSpinner';
+import { CanvasView, VisualizeView } from '@/components/views/LazyViews';
 import { useSyncFallback } from '@/hooks/useSyncFallback';
 import { collaborationManager } from '@/lib/collaborationManager';
 import { openProjectEventStream } from '@/lib/projectEvents';

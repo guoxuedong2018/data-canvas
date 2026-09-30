@@ -1,0 +1,743 @@
+{
+  "schemaVersion": "engineering-baseline/1",
+  "featureKey": "DC_P2_00_DESIGN_BASELINE",
+  "meta": {
+    "generatedAt": "2026-09-15T07:36:48.426Z",
+    "commit": "012802a20f7c76427a43d26e0a350e5e9b7c721c",
+    "branch": "phase2/00-design-baseline",
+    "productCodeDirty": false,
+    "staticComparedWith": "仓库外的上一次运行结果（engineering.json）",
+    "staticIdentical": true
+  },
+  "environment": {
+    "os": "darwin 25.5.0 arm64",
+    "cpu": "Apple M4",
+    "cpuCount": 10,
+    "memoryGB": 32,
+    "node": "v24.6.0",
+    "npm": "11.5.1",
+    "chrome": "Google Chrome 153.0.8010.36"
+  },
+  "static": {
+    "typecheck": {
+      "command": "./node_modules/.bin/tsc --noEmit",
+      "exitCode": 0,
+      "errorCount": 0
+    },
+    "biome": {
+      "command": "./node_modules/.bin/biome check src server scripts --reporter=json --max-diagnostics=100000",
+      "exitCode": 1,
+      "biomeVersion": "1.9.4",
+      "filesChecked": 317,
+      "errors": 1239,
+      "warnings": 0,
+      "diagnosticsNotPrinted": 0,
+      "rules": {
+        "format": {
+          "total": 314,
+          "errors": 314,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/a11y/useIframeTitle": {
+          "total": 1,
+          "errors": 1,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/a11y/useMediaCaption": {
+          "total": 4,
+          "errors": 4,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/a11y/useSemanticElements": {
+          "total": 1,
+          "errors": 1,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/complexity/noForEach": {
+          "total": 99,
+          "errors": 99,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/complexity/noStaticOnlyClass": {
+          "total": 1,
+          "errors": 1,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/complexity/noThisInStatic": {
+          "total": 10,
+          "errors": 10,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/complexity/noUselessFragments": {
+          "total": 1,
+          "errors": 1,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/complexity/noUselessSwitchCase": {
+          "total": 7,
+          "errors": 7,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/complexity/useLiteralKeys": {
+          "total": 4,
+          "errors": 4,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/complexity/useOptionalChain": {
+          "total": 5,
+          "errors": 5,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/correctness/noSwitchDeclarations": {
+          "total": 9,
+          "errors": 9,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/correctness/useExhaustiveDependencies": {
+          "total": 48,
+          "errors": 48,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/performance/noDelete": {
+          "total": 1,
+          "errors": 1,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/security/noDangerouslySetInnerHtml": {
+          "total": 3,
+          "errors": 3,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/style/noInferrableTypes": {
+          "total": 11,
+          "errors": 11,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/style/noNonNullAssertion": {
+          "total": 51,
+          "errors": 51,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/style/noParameterAssign": {
+          "total": 4,
+          "errors": 4,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/style/noUnusedTemplateLiteral": {
+          "total": 19,
+          "errors": 19,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/style/noUselessElse": {
+          "total": 12,
+          "errors": 12,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/style/useConst": {
+          "total": 1,
+          "errors": 1,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/style/useExponentiationOperator": {
+          "total": 5,
+          "errors": 5,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/style/useImportType": {
+          "total": 74,
+          "errors": 74,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/style/useNodejsImportProtocol": {
+          "total": 12,
+          "errors": 12,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/style/useNumberNamespace": {
+          "total": 47,
+          "errors": 47,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/style/useSelfClosingElements": {
+          "total": 3,
+          "errors": 3,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/style/useSingleVarDeclarator": {
+          "total": 1,
+          "errors": 1,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/style/useTemplate": {
+          "total": 44,
+          "errors": 44,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/suspicious/noArrayIndexKey": {
+          "total": 41,
+          "errors": 41,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/suspicious/noAssignInExpressions": {
+          "total": 21,
+          "errors": 21,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/suspicious/noControlCharactersInRegex": {
+          "total": 4,
+          "errors": 4,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/suspicious/noExplicitAny": {
+          "total": 106,
+          "errors": 106,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/suspicious/noGlobalIsFinite": {
+          "total": 1,
+          "errors": 1,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/suspicious/noGlobalIsNan": {
+          "total": 22,
+          "errors": 22,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/suspicious/noImplicitAnyLet": {
+          "total": 6,
+          "errors": 6,
+          "warnings": 0,
+          "infos": 0
+        },
+        "lint/suspicious/noShadowRestrictedNames": {
+          "total": 1,
+          "errors": 1,
+          "warnings": 0,
+          "infos": 0
+        },
+        "organizeImports": {
+          "total": 245,
+          "errors": 245,
+          "warnings": 0,
+          "infos": 0
+        }
+      }
+    },
+    "sources": {
+      "giantFiles": [
+        {
+          "file": "src/components/CanvasView.tsx",
+          "lines": 3005
+        },
+        {
+          "file": "src/lib/store.ts",
+          "lines": 2978
+        },
+        {
+          "file": "src/components/widgets/MarkdownWidget.tsx",
+          "lines": 1977
+        },
+        {
+          "file": "src/components/visualize/WidgetConfigPanel.tsx",
+          "lines": 1676
+        },
+        {
+          "file": "src/components/FieldConfigPanel.tsx",
+          "lines": 1623
+        },
+        {
+          "file": "src/lib/collaborationManager.ts",
+          "lines": 1122
+        }
+      ],
+      "sourceFileCount": 317,
+      "sourceLineCount": 68364,
+      "largestSourceFiles": [
+        {
+          "file": "src/components/CanvasView.tsx",
+          "lines": 3005
+        },
+        {
+          "file": "src/lib/store.ts",
+          "lines": 2978
+        },
+        {
+          "file": "src/components/widgets/MarkdownWidget.tsx",
+          "lines": 1977
+        },
+        {
+          "file": "src/components/visualize/WidgetConfigPanel.tsx",
+          "lines": 1676
+        },
+        {
+          "file": "src/components/FieldConfigPanel.tsx",
+          "lines": 1623
+        },
+        {
+          "file": "src/components/TableViewV2/index.tsx",
+          "lines": 1130
+        },
+        {
+          "file": "src/lib/collaborationManager.ts",
+          "lines": 1122
+        },
+        {
+          "file": "src/components/LayoutGeneratorSheet.tsx",
+          "lines": 964
+        },
+        {
+          "file": "src/lib/openapi/services/dataImport.service.ts",
+          "lines": 932
+        },
+        {
+          "file": "src/components/CanvasContainer.tsx",
+          "lines": 874
+        }
+      ]
+    },
+    "build": {
+      "skipped": false,
+      "command": "npm run build",
+      "exitCode": 0,
+      "bundler": "turbopack",
+      "typeValidationSkipped": true,
+      "routeCount": 74,
+      "pageRoutes": [
+        {
+          "route": "/",
+          "kind": "static"
+        },
+        {
+          "route": "/_not-found",
+          "kind": "static"
+        },
+        {
+          "route": "/[projectId]",
+          "kind": "dynamic"
+        },
+        {
+          "route": "/admin",
+          "kind": "static"
+        },
+        {
+          "route": "/invite/[token]",
+          "kind": "dynamic"
+        },
+        {
+          "route": "/share/[token]",
+          "kind": "dynamic"
+        }
+      ]
+    },
+    "firstLoadJs": {
+      "method": "按 .next/server/app/**/page_client-reference-manifest.js 的 entryJSFiles 与 build-manifest.json 的 rootMainFiles 去重求和；不含仅供旧浏览器加载的 polyfill；gzip 为 level 9。",
+      "routes": [
+        {
+          "route": "/",
+          "files": 16,
+          "rawBytes": 4658809,
+          "gzipBytes": 1404746
+        },
+        {
+          "route": "/_global-error",
+          "files": 6,
+          "rawBytes": 443192,
+          "gzipBytes": 128701
+        },
+        {
+          "route": "/_not-found",
+          "files": 11,
+          "rawBytes": 567479,
+          "gzipBytes": 166059
+        },
+        {
+          "route": "/[projectId]",
+          "files": 16,
+          "rawBytes": 4641735,
+          "gzipBytes": 1400702
+        },
+        {
+          "route": "/admin",
+          "files": 14,
+          "rawBytes": 655375,
+          "gzipBytes": 191942
+        },
+        {
+          "route": "/invite/[token]",
+          "files": 13,
+          "rawBytes": 636461,
+          "gzipBytes": 188023
+        },
+        {
+          "route": "/share/[token]",
+          "files": 14,
+          "rawBytes": 1511258,
+          "gzipBytes": 438395
+        }
+      ],
+      "clientChunks": {
+        "count": 30,
+        "totalRawBytes": 5903435,
+        "totalGzipBytes": 1776094,
+        "largest": [
+          {
+            "file": "static/chunks/6d0ac8fba61a2330.js",
+            "rawBytes": 3116522,
+            "gzipBytes": 954997
+          },
+          {
+            "file": "static/chunks/3424b148f8c21e88.js",
+            "rawBytes": 865802,
+            "gzipBytes": 247456
+          },
+          {
+            "file": "static/chunks/9ea9ec6ff211b32a.js",
+            "rawBytes": 865802,
+            "gzipBytes": 249956
+          },
+          {
+            "file": "static/chunks/fa4959a4ad57ce91.js",
+            "rawBytes": 299447,
+            "gzipBytes": 88970
+          },
+          {
+            "file": "static/chunks/a6dad97d9634a72d.js",
+            "rawBytes": 112594,
+            "gzipBytes": 39520
+          }
+        ]
+      }
+    }
+  },
+  "performance": {
+    "status": "measured",
+    "environment": {
+      "chrome": "Chrome/153.0.8010.36",
+      "mode": "无头模式，开启焦点模拟",
+      "viewport": "1440x900",
+      "deviceScaleFactor": 1,
+      "network": "本机回环，未节流",
+      "cpuThrottling": "无"
+    },
+    "dataset": {
+      "rows": 300,
+      "fields": 60,
+      "seed": 20260915,
+      "projectName": "phase2-baseline-300x60",
+      "projectId": "cmu2ah43e00051yb35lymp17f",
+      "fieldTypes": {
+        "text": 40,
+        "number": 12,
+        "url": 4,
+        "markdown": 4
+      },
+      "source": "脚本内确定性生成，seed 固定",
+      "integrity": {
+        "mismatchedCellsBeforeRun": 2,
+        "repairedWithReplaceImport": true,
+        "verifiedCells": 18000
+      }
+    },
+    "protocol": {
+      "warmups": 2,
+      "samples": 12,
+      "buildFirstInteractive": "每次清空 HTTP 缓存并禁用缓存后导航到 /{projectId}?mode=build；从导航开始计时，到表格至少渲染 10 行、出现首行 F01 的数据、且该单元格已由 React 管理为止。每次同时记录 Navigation Timing 与脚本传输量作对照。",
+      "server": "next start 启动生产构建；next.config 为 standalone 输出，next start 会打印兼容性警告但正常提供服务，与容器内 standalone 服务的差异未测量。",
+      "target": "单元格按屏幕位置选取：第 n 次运行取视口内第 n+1 个完整可见、且含行列标签的 F02 单元格（超出数量时回绕），实际选中的单元格记录在 targets。只有完整可见的单元格才能保证点击落在目标上。",
+      "datasetIntegrity": "测量前导出项目数据与生成数据逐格比对，不一致时以 replace 模式重新导入，并在 dataset.integrity 中记录比对结果。",
+      "cellEditOpen": "选中 F02 列的单元格后按 Enter，从 keydown 事件到编辑器获得焦点后的下一帧。包含向 WebSocket 服务申请单元格锁的往返。",
+      "cellTypingFeedback": "编辑器获得焦点后按下 x，从 keydown 事件到输入框的值出现该字符后的下一帧。纯本地反馈，不含保存。每次测量后按 Escape 退出编辑。进入编辑与输入反馈的每个样本都先重新加载页面。",
+      "consecutiveEditStability": "在同一页面上连续做 5 次“单击、Enter、输入 x、Escape”，每次之后检查页面能否在 10 秒内响应一次求值；失去响应即记录并关闭该标签。",
+      "percentile": "nearest-rank"
+    },
+    "metrics": {
+      "buildFirstInteractive": {
+        "unit": "ms",
+        "samples": [
+          324.7,
+          319.3,
+          313.7,
+          301.7,
+          334.9,
+          351,
+          340.4,
+          358.4,
+          324.3,
+          317.7,
+          335.7,
+          317.1
+        ],
+        "count": 12,
+        "min": 301.7,
+        "p50": 324.3,
+        "p95": 358.4,
+        "max": 358.4,
+        "navigationTimings": [
+          {
+            "responseEnd": 12,
+            "domContentLoaded": 28,
+            "load": 244,
+            "scriptTransferKB": 1373
+          },
+          {
+            "responseEnd": 7,
+            "domContentLoaded": 25,
+            "load": 235,
+            "scriptTransferKB": 1373
+          },
+          {
+            "responseEnd": 7,
+            "domContentLoaded": 24,
+            "load": 235,
+            "scriptTransferKB": 1373
+          },
+          {
+            "responseEnd": 6,
+            "domContentLoaded": 23,
+            "load": 234,
+            "scriptTransferKB": 1373
+          },
+          {
+            "responseEnd": 6,
+            "domContentLoaded": 26,
+            "load": 242,
+            "scriptTransferKB": 1373
+          },
+          {
+            "responseEnd": 6,
+            "domContentLoaded": 25,
+            "load": 253,
+            "scriptTransferKB": 1373
+          },
+          {
+            "responseEnd": 6,
+            "domContentLoaded": 23,
+            "load": 245,
+            "scriptTransferKB": 1373
+          },
+          {
+            "responseEnd": 8,
+            "domContentLoaded": 25,
+            "load": 254,
+            "scriptTransferKB": 1373
+          },
+          {
+            "responseEnd": 6,
+            "domContentLoaded": 14,
+            "load": 237,
+            "scriptTransferKB": 1373
+          },
+          {
+            "responseEnd": 11,
+            "domContentLoaded": 24,
+            "load": 233,
+            "scriptTransferKB": 1373
+          },
+          {
+            "responseEnd": 7,
+            "domContentLoaded": 24,
+            "load": 232,
+            "scriptTransferKB": 1373
+          },
+          {
+            "responseEnd": 6,
+            "domContentLoaded": 23,
+            "load": 230,
+            "scriptTransferKB": 1373
+          }
+        ]
+      },
+      "cellEditOpen": {
+        "unit": "ms",
+        "samples": [
+          33.1,
+          44.3,
+          32.4,
+          49.4,
+          34,
+          45.3,
+          30.7,
+          46.5,
+          34.2,
+          32.5,
+          36.9,
+          50.3
+        ],
+        "count": 12,
+        "min": 30.7,
+        "p50": 34.2,
+        "p95": 50.3,
+        "max": 50.3,
+        "targets": [
+          {
+            "run": 0,
+            "cell": "R002-F02"
+          },
+          {
+            "run": 1,
+            "cell": "R003-F02"
+          },
+          {
+            "run": 2,
+            "cell": "R004-F02"
+          },
+          {
+            "run": 3,
+            "cell": "R005-F02"
+          },
+          {
+            "run": 4,
+            "cell": "R006-F02"
+          },
+          {
+            "run": 5,
+            "cell": "R007-F02"
+          },
+          {
+            "run": 6,
+            "cell": "R008-F02"
+          },
+          {
+            "run": 7,
+            "cell": "R009-F02"
+          },
+          {
+            "run": 8,
+            "cell": "R010-F02"
+          },
+          {
+            "run": 9,
+            "cell": "R011-F02"
+          },
+          {
+            "run": 10,
+            "cell": "R012-F02"
+          },
+          {
+            "run": 11,
+            "cell": "R013-F02"
+          },
+          {
+            "run": 12,
+            "cell": "R014-F02"
+          },
+          {
+            "run": 13,
+            "cell": "R015-F02"
+          }
+        ]
+      },
+      "cellTypingFeedback": {
+        "unit": "ms",
+        "samples": [
+          10.5,
+          15.7,
+          9.3,
+          15.4,
+          11,
+          16,
+          10,
+          16.3,
+          9.7,
+          10,
+          9.7,
+          15.1
+        ],
+        "count": 12,
+        "min": 9.3,
+        "p50": 10.5,
+        "p95": 16.3,
+        "max": 16.3
+      },
+      "consecutiveEditStability": {
+        "cycles": 5,
+        "unresponsiveThresholdMs": 10000,
+        "results": [
+          {
+            "cycle": 0,
+            "durationMs": 1001,
+            "responsive": true,
+            "cell": "R003-F02"
+          },
+          {
+            "cycle": 1,
+            "durationMs": 994,
+            "responsive": true,
+            "cell": "R004-F02"
+          },
+          {
+            "cycle": 2,
+            "durationMs": 23032,
+            "responsive": false,
+            "error": "Runtime.evaluate: CDP timeout after 15000ms"
+          }
+        ],
+        "hung": true,
+        "hungAtCycle": 2
+      }
+    },
+    "failures": []
+  },
+  "commands": [
+    {
+      "command": "./node_modules/.bin/tsc --noEmit",
+      "purpose": "TypeScript 类型检查",
+      "exitCode": 0
+    },
+    {
+      "command": "./node_modules/.bin/biome check src server scripts --reporter=json --max-diagnostics=100000",
+      "purpose": "Biome 静态检查按规则计数（JSON 报告逐条统计）",
+      "exitCode": 1
+    },
+    {
+      "command": "npm run build",
+      "purpose": "Next.js 生产构建",
+      "exitCode": 0
+    },
+    {
+      "command": "tsx server/websocket-server.ts (WS_PORT=3001)",
+      "purpose": "性能测量用 WebSocket 服务"
+    },
+    {
+      "command": "next start -p 3100",
+      "purpose": "性能测量用生产服务"
+    }
+  ],
+  "timings": {
+    "buildDurationMs": 8257
+  }
+}

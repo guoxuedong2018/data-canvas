@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang='zh-CN'>
+<head>
+  <meta charset='UTF-8'>
+  <meta name='viewport' content='width=device-width, initial-scale=1.0'>
+  <title>Google 登录 原型</title>
+  <style>
+    :root { --ink: #0f172a; --muted: #64748b; --line: #e2e8f0; --accent: #0891b2; --bg: #f8fafc; --err: #b91c1c; --errbg: #fef2f2; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif; background: var(--bg); color: var(--ink); }
+    main { max-width: 1040px; margin: 32px auto; padding: 0 16px; }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    .lead { color: var(--muted); font-size: 14px; margin: 0 0 20px; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .tabs button { border: 1px solid var(--line); background: #fff; padding: 6px 12px; border-radius: 999px; font-size: 13px; cursor: pointer; color: var(--ink); }
+    .tabs button[aria-pressed='true'] { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .stage { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 24px; align-items: start; }
+    @media (max-width: 760px) { .stage { grid-template-columns: 1fr; } }
+    .dialog { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 24px; box-shadow: 0 10px 30px rgba(15, 23, 42, .08); }
+    .dialog h2 { font-size: 18px; margin: 0 0 16px; }
+    label { display: block; font-size: 13px; margin: 12px 0 6px; }
+    input { width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
+    .primary { width: 100%; margin-top: 16px; padding: 10px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font-size: 14px; cursor: pointer; }
+    .divider { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 12px; margin: 18px 0 14px; }
+    .divider::before, .divider::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+    .google { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px; border: 1px solid #dadce0; border-radius: 8px; background: #fff; font-size: 14px; cursor: pointer; color: #3c4043; }
+    .google[disabled] { opacity: .6; cursor: default; }
+    .g { width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(#ea4335 0 25%, #fbbc05 0 50%, #34a853 0 75%, #4285f4 0); }
+    .note { font-size: 12px; color: var(--muted); margin-top: 10px; }
+    .error { font-size: 13px; color: var(--err); background: var(--errbg); border: 1px solid #fecaca; border-radius: 8px; padding: 8px 10px; margin-top: 12px; }
+    .ok { font-size: 13px; color: #166534; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 8px 10px; margin-top: 12px; }
+    .switch { font-size: 13px; color: var(--muted); margin-top: 14px; text-align: center; }
+    .switch a { color: var(--accent); text-decoration: none; }
+    aside { font-size: 14px; line-height: 1.7; }
+    aside h3 { font-size: 15px; margin: 0 0 8px; }
+    aside ul { padding-left: 18px; margin: 0 0 16px; }
+    code { background: #eef2f7; padding: 1px 5px; border-radius: 4px; font-size: 12px; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Google 登录：登录对话框的变化</h1>
+    <p class='lead'>需求 DC_AUTH_GOOGLE_SIGN_IN 的交互原型。只有对话框下半部分是新增的，上半部分是现有的邮箱密码表单。用下面的按钮切换状态。</p>
+
+    <div class='tabs' role='group' aria-label='原型状态'>
+      <button data-state='default' aria-pressed='true'>默认</button>
+      <button data-state='loading' aria-pressed='false'>授权中</button>
+      <button data-state='created' aria-pressed='false'>首次登录，新建账号</button>
+      <button data-state='linked' aria-pressed='false'>关联到已有账号</button>
+      <button data-state='invalid' aria-pressed='false'>校验失败</button>
+      <button data-state='unreachable' aria-pressed='false'>连不上 Google</button>
+      <button data-state='disabled' aria-pressed='false'>未配置客户端 ID</button>
+    </div>
+
+    <div class='stage'>
+      <section class='dialog' aria-label='登录对话框'>
+        <h2>登录</h2>
+        <label for='email'>邮箱</label>
+        <input id='email' placeholder='you@example.com'>
+        <label for='pwd'>密码</label>
+        <input id='pwd' type='password' placeholder='输入密码'>
+        <button class='primary' type='button'>登录</button>
+
+        <div id='googleBlock'>
+          <div class='divider'>或</div>
+          <button id='googleBtn' class='google' type='button'><span class='g' aria-hidden='true'></span><span id='googleLabel'>使用 Google 登录</span></button>
+          <p class='note'>注册模式下同样显示这个按钮，不需要邮箱验证码。</p>
+        </div>
+
+        <div id='msg' hidden></div>
+        <p class='switch'>还没有账号？<a href='#'>注册</a> · <a href='#'>忘记密码</a></p>
+      </section>
+
+      <aside>
+        <h3 id='title'>默认</h3>
+        <ul id='points'></ul>
+        <h3>不变的部分</h3>
+        <ul>
+          <li>邮箱密码登录、注册、忘记密码照常可用。</li>
+          <li>登录成功之后的一切相同：令牌的保存方式、实时协作、API 调用。</li>
+          <li>Google 的脚本只在打开这个对话框时加载。</li>
+        </ul>
+      </aside>
+    </div>
+  </main>
+
+  <script>
+    const STATES = {
+      default: { title: '默认', label: '使用 Google 登录', points: ['打开对话框时，前端请求 <code>GET /api/auth/google</code> 拿到客户端 ID 与 nonce，再渲染按钮。', '点击后弹出 Google 的账号选择窗口。', '用户关闭窗口时，对话框保持原样，不显示错误。'] },
+      loading: { title: '授权中', label: '正在登录…', disabled: true, points: ['Google 返回凭证后，前端把它 POST 给 <code>/api/auth/google</code>。', '按钮禁用，避免重复提交。'] },
+      created: { title: '首次登录，新建账号', label: '使用 Google 登录', msg: ['ok', '欢迎，已用你的 Google 账号创建了 Data Canvas 账号。'], points: ['邮箱未注册：创建账号，昵称与头像来自 Google 资料，没有密码。', '以后想用密码登录，走“忘记密码”设置即可。', '邮箱在黑名单里时不创建账号，提示“该邮箱无法注册”。'] },
+      linked: { title: '关联到已有账号', label: '使用 Google 登录', msg: ['ok', '已登录。你的 Google 账号已关联到现有账号。'], points: ['Google 返回的已验证邮箱与现有账号相同，不区分大小写：关联，不新建。', '之后两种方式登录的是同一个账号，项目与权限都不变。', '以后按 Google 的用户标识识别，用户在 Google 换了邮箱也不受影响。'] },
+      invalid: { title: '校验失败', label: '使用 Google 登录', msg: ['error', 'Google 登录校验失败，请重试。'], points: ['签名、签发者、受众、有效期、邮箱已验证、nonce，任何一项不满足都是这个提示。', '不创建也不关联任何账号。', '重新打开对话框会拿到新的 nonce。'] },
+      unreachable: { title: '连不上 Google', label: '使用 Google 登录', disabled: true, msg: ['error', '暂时无法连接 Google，请稍后重试或使用邮箱密码登录。'], points: ['浏览器加载不到 Google 的脚本，或服务端取不到 Google 的公钥。', '邮箱密码登录不受影响。'] },
+      disabled: { title: '未配置客户端 ID', hideGoogle: true, points: ['没有设置 <code>GOOGLE_CLIENT_ID</code> 时接口返回 <code>enabled: false</code>。', '对话框与现在完全一样，不显示 Google 按钮。', '自部署的用户不配置也能正常使用。'] }
+    };
+    const $ = (id) => document.getElementById(id);
+    function render(name) {
+      const s = STATES[name];
+      $('title').textContent = s.title;
+      $('points').innerHTML = s.points.map((p) => '<li>' + p + '</li>').join('');
+      $('googleBlock').hidden = Boolean(s.hideGoogle);
+      $('googleLabel').textContent = s.label || '使用 Google 登录';
+      $('googleBtn').disabled = Boolean(s.disabled);
+      const msg = $('msg');
+      if (s.msg) { msg.hidden = false; msg.className = s.msg[0]; msg.textContent = s.msg[1]; } else { msg.hidden = true; }
+      document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.state === name)));
+    }
+    document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => render(b.dataset.state)));
+    render('default');
+  </script>
+</body>
+</html>

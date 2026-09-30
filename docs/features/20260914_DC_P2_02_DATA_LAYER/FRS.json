@@ -1,0 +1,204 @@
+{
+  "schemaVersion": "0.1.0",
+  "key": "DC_P2_02_DATA_LAYER",
+  "title": "数据层与领域内核：状态拆分、查询层、共享契约、字段类型内核",
+  "status": "ready",
+  "level": "standard",
+  "parentKey": "DATA_CANVAS_PHASE2_FRONTEND_REFACTOR",
+  "dependsOn": [
+    "DC_P2_01_QUALITY_GATES"
+  ],
+  "milestone": "M1 · 数据与实时骨架",
+  "owner": "xuedong guo",
+  "priority": "critical",
+  "goal": "建立 operations 核心作为服务端唯一写入者（版本号、角色与持久锁校验、提交后发布带 actor 的事件），以行级操作取代整项目 PATCH，内部 API 补齐 Zod 契约。客户端由 TanStack Query 承担服务端状态、zustand 切片承担客户端状态，删除 2978 行的单体 store，并用字段类型注册表统一 16 种字段的能力；除修正的缺陷外用户可见行为不变，对外 API 向后兼容。",
+  "nonGoals": [],
+  "scope": {
+    "include": [
+      "docs/features/20260914_DC_P2_02_DATA_LAYER/**",
+      "src/lib/operations/**",
+      "src/lib/contracts/**",
+      "src/lib/queries/**",
+      "src/lib/state/**",
+      "src/entities/**",
+      "src/lib/store.ts",
+      "src/lib/api.ts",
+      "src/lib/optimisticUpdateManager.ts",
+      "src/lib/useDebounce.ts",
+      "src/lib/serverEvents.ts",
+      "src/lib/projectCache.ts",
+      "src/lib/exportUtils.ts",
+      "src/lib/openapi/schemas/**",
+      "src/lib/openapi/services/**",
+      "src/app/api/projects/**",
+      "src/app/api/v1/projects/**",
+      "src/app/api/invite/**",
+      "src/app/ClientBody.tsx",
+      "src/app/page.tsx",
+      "src/app/[projectId]/**",
+      "src/app/share/**",
+      "src/app/admin/**",
+      "src/app/invite/**",
+      "src/components/**",
+      "src/hooks/**",
+      "src/types/**",
+      "tests/**",
+      "scripts/gates/**",
+      ".doveloop/verifications.json",
+      ".doveloop/baselines/**",
+      "docs/CHANGELOG.md",
+      "package.json",
+      "package-lock.json"
+    ],
+    "exclude": [
+      "src/lib/collaborationManager.ts",
+      "src/lib/offlineQueue.ts",
+      "src/hooks/useSyncFallback.ts",
+      "server/**",
+      "prisma/**",
+      "**/.env*",
+      "**/node_modules/**",
+      ".next/**",
+      "uploads/**",
+      "**/*.pem",
+      "**/*.key",
+      ".claude/**",
+      ".cursor/**",
+      ".vscode/**",
+      ".github/**"
+    ]
+  },
+  "acceptance": [
+    {
+      "id": "F1",
+      "statement": "01 的 7 条核心链路与视觉基线在交付 commit 上全部通过；除 DESIGN.md 列出的修正缺陷外，用户可见行为不变。",
+      "kind": "functional"
+    },
+    {
+      "id": "F2",
+      "statement": "单元格撤销与重做 10 步、乐观更新失败回滚、编辑权限判断的结果与旧实现一致，单测逐条覆盖。",
+      "kind": "functional"
+    },
+    {
+      "id": "F3",
+      "statement": "每个内部 API 调用的请求与响应经共享 Zod 契约校验；响应不符合契约时进入所在 feature 的错误边界，显示可重试的提示，不白屏。",
+      "kind": "functional"
+    },
+    {
+      "id": "F4",
+      "statement": "两人基于同一版本修改同一单元格时，后提交者收到冲突并看到当前值，不发生静默覆盖；不带期望版本的写入（API v1、离线回放）照常成功并使版本号加一。",
+      "kind": "functional"
+    },
+    {
+      "id": "F5",
+      "statement": "界面导入与历史回滚经 operations 核心执行：未变化的行保留行 id、单元格版本号、metadata 与工作流任务，值变化的单元格版本号加一；整项目 PATCH 只剩重命名等元数据字段，不再删除重建行与单元格。",
+      "kind": "functional"
+    },
+    {
+      "id": "T1",
+      "statement": "src/lib/store.ts 与 optimisticUpdateManager.ts 已删除；每个切片不超过 400 行；交付时仓库中没有兼容 facade 与旧导出；行数棘轮与分层边界基线相应下调。",
+      "kind": "technical"
+    },
+    {
+      "id": "T2",
+      "statement": "服务端数据只有 TanStack Query 缓存一个真值来源：TableViewV2 的本地行副本与乐观更新表取消，组件不订阅整个状态、不直接 fetch，分层边界门禁对此生效。",
+      "kind": "technical"
+    },
+    {
+      "id": "T3",
+      "statement": "字段类型注册表覆盖全部 16 种字段类型的解析、序列化、格式化、校验、比较、聚合、表格单元格与编辑器、画布组件和导出格式；Build、Review、Visualize、分享页与导出只经注册表取能力，不再有各自的类型分支；注册表有单测。",
+      "kind": "technical"
+    },
+    {
+      "id": "T4",
+      "statement": "内部写入路由与 API v1 服务的全部写入经 src/lib/operations：角色与持久锁在同一处校验且与现有界面规则一致，行与字段 id 由服务端生成，行排序不再写入小数，事务提交后发布带 actorId、opId 与 version 的事件；客户端据 opId 忽略自身回声，按事件精确更新缓存，不再整项目重载。",
+      "kind": "technical"
+    },
+    {
+      "id": "T5",
+      "statement": "内部 API 路由全部用 Zod 校验输入；cells/metadata 等写入校验项目成员与编辑角色，并确认行与字段属于该项目，跨项目写入被拒绝。",
+      "kind": "technical"
+    },
+    {
+      "id": "E1",
+      "statement": "编辑一个单元格触发的 React 提交只限所在行与列（React Profiler 统计）；300×60 项目的首屏可交互、进入编辑与输入反馈 p95 不超过 01 基线的 1.25 倍。",
+      "kind": "experience"
+    }
+  ],
+  "verification": [
+    {
+      "id": "typecheck",
+      "required": true,
+      "criteria": [
+        "T1"
+      ]
+    },
+    {
+      "id": "unit-tests",
+      "required": true,
+      "criteria": [
+        "F2",
+        "F3",
+        "T3"
+      ]
+    },
+    {
+      "id": "e2e-smoke",
+      "required": true,
+      "criteria": [
+        "F1",
+        "F4"
+      ]
+    },
+    {
+      "id": "visual-regression",
+      "required": true,
+      "criteria": [
+        "F1"
+      ]
+    },
+    {
+      "id": "api-contract",
+      "required": true,
+      "criteria": [
+        "F4",
+        "F5",
+        "T4",
+        "T5"
+      ]
+    },
+    {
+      "id": "arch-boundaries",
+      "required": true,
+      "criteria": [
+        "T1",
+        "T2"
+      ]
+    },
+    {
+      "id": "size-ratchet",
+      "required": true,
+      "criteria": [
+        "T1"
+      ]
+    },
+    {
+      "id": "biome-ratchet",
+      "required": true,
+      "criteria": [
+        "T1"
+      ]
+    },
+    {
+      "id": "perf-baseline",
+      "required": true,
+      "criteria": [
+        "E1"
+      ]
+    }
+  ],
+  "acceptanceEvidence": [],
+  "outcomeMetrics": [],
+  "createdAt": "2026-09-14T15:57:24.733Z",
+  "updatedAt": "2026-09-24T01:40:15.033Z"
+}

@@ -1,0 +1,203 @@
+{
+  "schemaVersion": "0.1.0",
+  "key": "DATA_CANVAS_PHASE2_FRONTEND_REFACTOR",
+  "title": "Data Canvas 二期前端重构",
+  "status": "draft",
+  "level": "composite",
+  "dependsOn": [],
+  "milestone": "Phase 2 · M0–M3",
+  "owner": "xuedong guo",
+  "priority": "critical",
+  "goal": "把 Data Canvas 升级为 agent 原生的数据画布：重复操作与非结构化数据处理交给建立在 deepseek-harness 上的 agent，人只定义规则和审查交付结果。前端在 Next.js 16 内原地治理，对外 API 保持向后兼容，WebSocket 协议在 03 内经版本协商平滑切换，由 8 个子需求按依赖顺序交付。",
+  "nonGoals": [
+    "本草稿不批准任何业务代码变更。",
+    "本次接入不启用强制 hook/CI，不部署 Data Canvas，不修改数据库结构或依赖。",
+    "不把已有 typecheck/build 结果当作本次重构的验收证据。"
+  ],
+  "scope": {
+    "include": [
+      "docs/features/20260903_DATA_CANVAS_PHASE2_FRONTEND_REFACTOR/**"
+    ],
+    "exclude": [
+      "**/.env*",
+      "**/node_modules/**",
+      ".next/**",
+      "uploads/**",
+      "**/*.pem",
+      "src/**",
+      "server/**",
+      "prisma/**",
+      ".github/**"
+    ]
+  },
+  "acceptance": [
+    {
+      "id": "P1",
+      "statement": "8 个有效子需求全部 delivered，每条的验收证据与其交付 commit 同 SHA 并有独立人工审阅；已取代的 DC_P2_05_AGENT_WORKSPACE_UI 与 DC_P2_07_ANALYSIS_AGENT 不计入。",
+      "kind": "functional"
+    },
+    {
+      "id": "P2",
+      "statement": "agent 原生纵切演示通过：一个 dsh 会话按项目规则从图片字段抽取结构化字段，协作者在表格中实时看到带署名的结果并直接修正，整次运行可一键撤销；本地开发拓扑与 docker compose 合部署拓扑各演示一次。",
+      "kind": "functional"
+    },
+    {
+      "id": "P3",
+      "statement": "结果指标表中每一项有基线、实测值与状态；未测项保持 unknown 或 not_started，不写 0。",
+      "kind": "technical"
+    },
+    {
+      "id": "P4",
+      "statement": "人与 agent 在同一项目里并行作业时，锁、历史与署名对两类 actor 一视同仁，agent 的运行状态与作用范围对协作者可见。",
+      "kind": "experience"
+    }
+  ],
+  "verification": [
+    {
+      "id": "phase2-program-audit",
+      "required": true,
+      "criteria": [
+        "P1",
+        "P3"
+      ]
+    }
+  ],
+  "acceptanceEvidence": [],
+  "outcomeMetrics": [
+    {
+      "key": "human_minutes_per_100_rows",
+      "name": "每百行人工分钟数（按任务类型）",
+      "baseline": "待测",
+      "target": "由 00 确认",
+      "unit": "minutes",
+      "dataSource": "00 人工基线与 07 真实项目试运行",
+      "measurementWindow": "00 基线，07 交付后 14 天",
+      "status": "unknown"
+    },
+    {
+      "key": "agent_write_correction_rate",
+      "name": "agent 写入的人工修正率",
+      "baseline": "待测",
+      "target": "由 00 确认",
+      "unit": "ratio",
+      "dataSource": "表格历史统计（05 T2 口径）",
+      "measurementWindow": "07 交付后 14 天",
+      "status": "unknown"
+    },
+    {
+      "key": "largest_source_file_lines",
+      "name": "最大源文件行数",
+      "baseline": 3005,
+      "target": 600,
+      "unit": "lines",
+      "dataSource": "size-ratchet",
+      "measurementWindow": "每次交付",
+      "status": "not_started"
+    },
+    {
+      "key": "store_ts_lines",
+      "name": "store.ts 行数",
+      "baseline": 2978,
+      "target": 200,
+      "unit": "lines",
+      "dataSource": "size-ratchet",
+      "measurementWindow": "02 交付",
+      "status": "not_started"
+    },
+    {
+      "key": "biome_errors",
+      "name": "Biome 错误数",
+      "baseline": 1239,
+      "target": 0,
+      "unit": "count",
+      "dataSource": "biome-ratchet",
+      "measurementWindow": "每次交付",
+      "status": "not_started"
+    },
+    {
+      "key": "e2e_core_flows",
+      "name": "核心链路 E2E 覆盖",
+      "baseline": 0,
+      "target": 7,
+      "unit": "flows",
+      "dataSource": "e2e-smoke",
+      "measurementWindow": "01 交付",
+      "status": "not_started"
+    },
+    {
+      "key": "realtime_entry_points",
+      "name": "在 src/lib/realtime 与 server 之外创建实时传输的文件（new WebSocket 或 new EventSource）",
+      "baseline": 3,
+      "target": 0,
+      "unit": "files",
+      "dataSource": "arch-boundaries",
+      "measurementWindow": "03 交付",
+      "recordedAt": "2026-09-19T00:00:00.000Z",
+      "status": "not_started"
+    },
+    {
+      "key": "largest_client_chunk_kb",
+      "name": "最大 client chunk",
+      "baseline": 3043,
+      "target": 800,
+      "unit": "KB",
+      "dataSource": "bundle-budget",
+      "measurementWindow": "01 交付",
+      "status": "not_started"
+    },
+    {
+      "key": "first_load_js_project_route",
+      "name": "/[projectId] First Load JS（gzip）",
+      "baseline": 1368,
+      "target": "基线 −40%",
+      "unit": "KB",
+      "dataSource": "00 engineering.json 的 manifest 去重求和算法，01 起由 bundle-budget 沿用",
+      "measurementWindow": "00 基线，01 交付",
+      "recordedAt": "2026-09-15T07:36:48.426Z",
+      "status": "not_started"
+    },
+    {
+      "key": "build_first_interactive_p95_ms",
+      "name": "Build 300×60 首屏可交互 p95",
+      "baseline": 358,
+      "target": "同机同口径不超过基线的 1.25 倍；节流条件下（4 倍 CPU 降速、Fast 4G）不超过 2000 ms",
+      "unit": "ms",
+      "dataSource": "perf-baseline，口径同 00 engineering.json；节流口径由 01 增加",
+      "measurementWindow": "00 基线，01 在 CI 机器上重采，02 交付",
+      "recordedAt": "2026-09-15T07:36:48.426Z",
+      "status": "not_started"
+    },
+    {
+      "key": "change_visible_p95_ms",
+      "name": "任一写入路径的变更到达协作者 p95",
+      "baseline": "待测",
+      "target": 500,
+      "unit": "ms",
+      "dataSource": "realtime-contract",
+      "measurementWindow": "03 交付",
+      "status": "unknown"
+    },
+    {
+      "key": "reconnect_convergence_p95_s",
+      "name": "重连收敛 p95",
+      "baseline": "待测",
+      "target": 5,
+      "unit": "s",
+      "dataSource": "realtime-contract",
+      "measurementWindow": "03 交付",
+      "status": "unknown"
+    },
+    {
+      "key": "analysis_nonempty_widget_ratio",
+      "name": "分析 skill 生成的有效 widget 占比",
+      "baseline": "待测",
+      "target": 0.9,
+      "unit": "ratio",
+      "dataSource": "analysis-eval",
+      "measurementWindow": "06 交付",
+      "status": "unknown"
+    }
+  ],
+  "createdAt": "2026-09-03T00:44:19.434Z",
+  "updatedAt": "2026-09-20T15:20:45.935Z"
+}

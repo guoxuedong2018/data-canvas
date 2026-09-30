@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang='zh-CN'>
+<head>
+  <meta charset='UTF-8'>
+  <meta name='viewport' content='width=device-width, initial-scale=1.0'>
+  <title>底座与门禁 原型</title>
+  <style>
+    :root { --ink: #0f172a; --muted: #64748b; --line: #e2e8f0; --bg: #f8fafc; --sk: #e9eef5; --ok: #166534; --bad: #b91c1c; --warn: #92400e; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif; background: var(--bg); color: var(--ink); }
+    main { max-width: 1040px; margin: 32px auto; padding: 0 16px 48px; }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    h2 { font-size: 16px; margin: 32px 0 6px; }
+    p.lead { color: var(--muted); font-size: 14px; margin: 0 0 16px; }
+    .bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; }
+    .bar button { border: 1px solid var(--line); background: #fff; padding: 6px 12px; border-radius: 999px; font-size: 13px; cursor: pointer; color: var(--ink); }
+    .bar button[aria-pressed='true'] { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .bar .sep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
+    .frame { background: #fff; border: 1px solid var(--line); border-radius: 10px; height: 360px; padding: 16px; overflow: hidden; position: relative; }
+    .note { font-size: 13px; color: var(--muted); margin-top: 8px; }
+    .sk { background: var(--sk); border-radius: 6px; animation: pulse 1.2s ease-in-out infinite; }
+    @keyframes pulse { 50% { opacity: .55; } }
+    .grid-table { display: grid; grid-template-columns: 48px repeat(5, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); height: 100%; }
+    .grid-table > div { background: #fff; padding: 8px; font-size: 12px; display: flex; align-items: center; }
+    .grid-table > div.h { background: #f1f5f9; font-weight: 600; }
+    .cards { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 100px; gap: 12px; height: 100%; }
+    .card { border: 1px solid var(--line); border-radius: 8px; padding: 10px; font-size: 12px; background: #fff; }
+    .card.wide { grid-column: span 2; }
+    .card.tall { grid-row: span 2; }
+    .card .sk { height: 100%; }
+    pre { background: #0b1220; color: #dbe4f0; padding: 16px; border-radius: 10px; font-size: 12.5px; line-height: 1.6; overflow-x: auto; margin: 0; }
+    .g { color: #86efac; } .r { color: #fca5a5; } .y { color: #fcd34d; } .d { color: #7c8aa0; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>底座与门禁：两处用户看得见的变化</h1>
+    <p class='lead'>需求 DC_P2_01_QUALITY_GATES 的原型。01 的大部分产出是测试与门禁，界面上只有一处变化：三个视图改为按需加载后的占位。另一处是开发者看到的门禁输出。</p>
+
+    <h2>一、视图按需加载时的占位（验收 F3）</h2>
+    <p class='lead'>占位与最终内容同尺寸、同网格，内容到达时不发生位移。点视图名切换，点右侧按钮在占位与已加载之间切换。</p>
+    <div class='bar' role='group' aria-label='视图'>
+      <button data-view='build' aria-pressed='true'>Build 表格</button>
+      <button data-view='review' aria-pressed='false'>Review 画布</button>
+      <button data-view='viz' aria-pressed='false'>Visualize 看板</button>
+      <span class='sep'></span>
+      <button id='toggle' aria-pressed='true'>显示占位</button>
+    </div>
+    <div class='frame' id='frame'></div>
+    <p class='note' id='viewNote'></p>
+
+    <h2>二、一条命令的门禁输出（验收 E1）</h2>
+    <p class='lead'>前面的失败不阻止后面的门禁运行，最后统一汇总。每条失败给出门禁、规则、文件、行号和单跑命令。</p>
+    <div class='bar' role='group' aria-label='门禁结果'>
+      <button data-run='pass' aria-pressed='true'>全部通过</button>
+      <button data-run='fail' aria-pressed='false'>两项失败</button>
+    </div>
+    <pre id='out'></pre>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const cells = (n, fn) => Array.from({ length: n }, (_, i) => fn(i)).join('');
+    const VIEWS = {
+      build: {
+        note: '表格骨架带表头与行号列。默认视图只加载表格，Review 与 Visualize 的代码此时还没有下载。',
+        skeleton: () => `<div class='grid-table'>` + cells(6, (i) => `<div class='h'>` + (i ? `<span class='sk' style='width:70%;height:12px'></span>` : '') + '</div>') + cells(36, (i) => '<div>' + (i % 6 ? `<span class='sk' style='width:` + (40 + (i * 13) % 50) + `%;height:12px'></span>` : '') + '</div>') + '</div>',
+        loaded: () => `<div class='grid-table'>` + ['#', '名称', '类别', '金额', '状态', '备注'].map((h) => `<div class='h'>` + h + '</div>').join('') + cells(36, (i) => '<div>' + (i % 6 === 0 ? (i / 6 + 1) : ['样例 ' + (i % 7), '分类 ' + (i % 3), String(120 + i * 3), i % 2 ? '已审' : '待审', ''][i % 6 - 1]) + '</div>') + '</div>'
+      },
+      review: {
+        note: '画布骨架沿用保存的布局网格。Markdown 渲染器在字段进入视口时再加载，卡片先显示纯文本。',
+        skeleton: () => `<div class='cards'><div class='card wide tall'><div class='sk'></div></div><div class='card'><div class='sk'></div></div><div class='card'><div class='sk'></div></div><div class='card wide'><div class='sk'></div></div><div class='card'><div class='sk'></div></div></div>`,
+        loaded: () => `<div class='cards'><div class='card wide tall'><b>商品图片</b><p>图片字段</p></div><div class='card'><b>品牌</b><p>样例品牌</p></div><div class='card'><b>净含量</b><p>500 g</p></div><div class='card wide'><b>说明</b><p>Markdown 字段，渲染器按需加载</p></div><div class='card'><b>状态</b><p>待审</p></div></div>`
+      },
+      viz: {
+        note: '看板骨架按看板保存的布局生成。recharts 只在进入这个视图时下载；鼠标移到视图按钮上就开始预取。',
+        skeleton: () => `<div class='cards'><div class='card'><div class='sk'></div></div><div class='card'><div class='sk'></div></div><div class='card'><div class='sk'></div></div><div class='card wide tall'><div class='sk'></div></div><div class='card tall'><div class='sk'></div></div></div>`,
+        loaded: () => `<div class='cards'><div class='card'><b>总行数</b><p>300</p></div><div class='card'><b>已审</b><p>148</p></div><div class='card'><b>待审</b><p>152</p></div><div class='card wide tall'><b>按类别的柱状图</b></div><div class='card tall'><b>状态占比</b></div></div>`
+      }
+    };
+    const RUNS = {
+      pass: [
+        `<span class='d'>$ npm run gates</span>`,
+        `<span class='g'>PASS</span> typecheck               18.2 s`,
+        `<span class='g'>PASS</span> base-hygiene             0.4 s`,
+        `<span class='g'>PASS</span> biome-ratchet            1.9 s   <span class='d'>各规则计数与基线持平</span>`,
+        `<span class='g'>PASS</span> size-ratchet             0.2 s`,
+        `<span class='g'>PASS</span> arch-boundaries          6.1 s   <span class='d'>基线内 16 处旧违规，没有新增</span>`,
+        `<span class='g'>PASS</span> unit-tests              14.7 s`,
+        `<span class='g'>PASS</span> production-build        11.3 s`,
+        `<span class='g'>PASS</span> bundle-budget            1.1 s   <span class='d'>首屏 chunk、First Load JS、dynamic import、按需 chunk 四项在预算内</span>`,
+        `<span class='g'>PASS</span> e2e-smoke              142.0 s   <span class='d'>7 条通过，1 条预期失败</span>`,
+        `<span class='g'>PASS</span> visual-regression       21.5 s`,
+        `<span class='g'>PASS</span> perf-baseline          131.8 s`,
+        `<span class='g'>PASS</span> program-audit-progress   0.6 s`,
+        '',
+        `<span class='g'>12 项全部通过</span>，总时长 5 分 50 秒`,
+        `<span class='d'>上面的耗时是示意值，实际数字在验收 E1 时记录。</span>`
+      ],
+      fail: [
+        `<span class='d'>$ npm run gates</span>`,
+        `<span class='g'>PASS</span> typecheck               18.4 s`,
+        `<span class='g'>PASS</span> base-hygiene             0.4 s`,
+        `<span class='r'>FAIL</span> biome-ratchet            2.0 s`,
+        '     lint/suspicious/noExplicitAny  基线 106，现在 107',
+        '     新增: src/components/TopBar.tsx:88:21',
+        '     单跑: node scripts/gates/biome-ratchet.mjs',
+        `<span class='g'>PASS</span> size-ratchet             0.2 s`,
+        `<span class='r'>FAIL</span> arch-boundaries          6.0 s`,
+        '     no-transport-in-ui  src/components/RowDetail.tsx:12 依赖 src/lib/collaborationManager.ts',
+        '     组件不直接依赖实时传输，请改用 src/lib 提供的入口',
+        '     单跑: node scripts/gates/arch-boundaries.mjs',
+        `<span class='g'>PASS</span> unit-tests              14.9 s`,
+        `<span class='d'>…其余门禁照常运行…</span>`,
+        '',
+        `<span class='r'>2 项失败</span>，10 项通过，总时长 5 分 52 秒。退出码 1`,
+        `<span class='y'>基线只能下调：不要用 --update 掩盖新增的问题。</span>`
+      ]
+    };
+    let view = 'build';
+    let placeholder = true;
+    function renderView() {
+      const v = VIEWS[view];
+      $('frame').innerHTML = placeholder ? v.skeleton() : v.loaded();
+      $('viewNote').textContent = v.note;
+      $('toggle').textContent = placeholder ? '显示占位' : '显示已加载';
+      $('toggle').setAttribute('aria-pressed', String(placeholder));
+      document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view)));
+    }
+    function renderRun(name) {
+      $('out').innerHTML = RUNS[name].map((line) => `<div>${line || '&nbsp;'}</div>`).join('');
+      document.querySelectorAll('[data-run]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.run === name)));
+    }
+    document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => { view = b.dataset.view; placeholder = true; renderView(); }));
+    $('toggle').addEventListener('click', () => { placeholder = !placeholder; renderView(); });
+    document.querySelectorAll('[data-run]').forEach((b) => b.addEventListener('click', () => renderRun(b.dataset.run)));
+    renderView();
+    renderRun('pass');
+  </script>
+</body>
+</html>

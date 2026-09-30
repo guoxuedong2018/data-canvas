@@ -1,0 +1,34 @@
+{
+  "limit": 600,
+  "giants": [
+    "src/lib/store.ts",
+    "src/components/CanvasView.tsx",
+    "src/components/FieldConfigPanel.tsx",
+    "src/components/visualize/WidgetConfigPanel.tsx",
+    "src/components/widgets/MarkdownWidget.tsx",
+    "src/lib/collaborationManager.ts"
+  ],
+  "files": {
+    "server/websocket-server.ts": 785,
+    "src/app/admin/page.tsx": 815,
+    "src/app/share/[token]/page.tsx": 817,
+    "src/components/BatchExecuteDialog.tsx": 796,
+    "src/components/CanvasContainer.tsx": 899,
+    "src/components/CanvasView.tsx": 3030,
+    "src/components/FieldConfigPanel.tsx": 1637,
+    "src/components/LayoutGeneratorSheet.tsx": 957,
+    "src/components/TableViewV2/index.tsx": 1151,
+    "src/components/python/AiChatPanel.tsx": 762,
+    "src/components/ui/select-core.tsx": 625,
+    "src/components/visualize/AggregationTableWidget.tsx": 753,
+    "src/components/visualize/TemplateLibraryDialog.tsx": 729,
+    "src/components/visualize/WidgetConfigPanel.tsx": 1672,
+    "src/components/widgets/MarkdownWidget.tsx": 1244,
+    "src/lib/api.ts": 888,
+    "src/lib/collaborationManager.ts": 1241,
+    "src/lib/dashboardTemplate.ts": 787,
+    "src/lib/openapi/services/dataImport.service.ts": 936,
+    "src/lib/store.ts": 2971
+  },
+  "updatedAt": "2026-09-26T14:23:23.406Z"
+}

@@ -1,0 +1,253 @@
+{
+  "relativeLimit": 1.25,
+  "throttledLimitMs": 2000,
+  "maxDispersion": 0.25,
+  "zeroZero": {
+    "buildFirstInteractive": 358.4,
+    "cellEditOpen": 50.3,
+    "cellTypingFeedback": 16.3
+  },
+  "profiles": {
+    "darwin-arm64-Apple M4-10c-32g-node24": {
+      "recordedAt": "2026-09-26T14:29:59.358Z",
+      "commit": "2fb7a812eda889295bd44d748b18552541a9fa63",
+      "protocol": {
+        "samples": 12,
+        "warmups": 2,
+        "runs": 3,
+        "viewport": "1440x900",
+        "dataset": "00 300x60, seed 20260915",
+        "percentile": "nearest-rank",
+        "throttle": {
+          "cpuRate": 4,
+          "latencyMs": 165,
+          "downloadBps": 1125000,
+          "uploadBps": 187500
+        }
+      },
+      "p95": {
+        "buildFirstInteractive": 167.2,
+        "cellEditOpen": 34.2,
+        "cellTypingFeedback": 16.1,
+        "throttledBuildFirstInteractive": 1659.7
+      },
+      "dispersion": {
+        "buildFirstInteractive": 0.049,
+        "cellEditOpen": 0.368,
+        "cellTypingFeedback": 0.031,
+        "throttledBuildFirstInteractive": 0.021
+      },
+      "relative": {
+        "buildFirstInteractive": "enforce",
+        "cellEditOpen": "report",
+        "cellTypingFeedback": "enforce"
+      },
+      "p95Runs": {
+        "buildFirstInteractive": [
+          169.8,
+          167.2,
+          161.6
+        ],
+        "cellEditOpen": [
+          34.2,
+          40,
+          27.4
+        ],
+        "cellTypingFeedback": [
+          15.8,
+          16.1,
+          16.3
+        ],
+        "throttledBuildFirstInteractive": [
+          1635.2,
+          1669.4,
+          1659.7
+        ]
+      },
+      "samples": {
+        "buildFirstInteractive": [
+          149.8,
+          150.1,
+          151.7,
+          152.1,
+          152.3,
+          152.4,
+          154.1,
+          154.3,
+          154.7,
+          157.8,
+          159.2,
+          161.6
+        ],
+        "cellEditOpen": [
+          20.9,
+          22.1,
+          22.5,
+          23.1,
+          23.1,
+          23.3,
+          23.4,
+          24.5,
+          25.2,
+          25.9,
+          26.9,
+          27.4
+        ],
+        "cellTypingFeedback": [
+          13.7,
+          15.2,
+          15.2,
+          15.2,
+          15.3,
+          15.5,
+          15.5,
+          15.6,
+          15.6,
+          15.6,
+          16,
+          16.3
+        ],
+        "throttledBuildFirstInteractive": [
+          1630.4,
+          1634.1,
+          1635,
+          1637.1,
+          1639.3,
+          1641.3,
+          1641.4,
+          1644.5,
+          1645.3,
+          1646.3,
+          1650.3,
+          1659.7
+        ]
+      }
+    },
+    "ci-linux-x64-2c-node24": {
+      "recordedAt": "2026-09-27T03:46:53.649Z",
+      "commit": "3e0fc9d89b9812336dec516ba6f3081980270d92",
+      "protocol": {
+        "samples": 12,
+        "warmups": 2,
+        "runs": 5,
+        "viewport": "1440x900",
+        "dataset": "00 300x60, seed 20260915",
+        "percentile": "nearest-rank",
+        "throttle": {
+          "cpuRate": 4,
+          "latencyMs": 165,
+          "downloadBps": 1125000,
+          "uploadBps": 187500
+        }
+      },
+      "p95": {
+        "buildFirstInteractive": 582.7,
+        "cellEditOpen": 39.8,
+        "cellTypingFeedback": 15.4,
+        "throttledBuildFirstInteractive": 2320.8
+      },
+      "dispersion": {
+        "buildFirstInteractive": 0.306,
+        "cellEditOpen": 0.284,
+        "cellTypingFeedback": 1.071,
+        "throttledBuildFirstInteractive": 0.244
+      },
+      "relative": {
+        "buildFirstInteractive": "report",
+        "cellEditOpen": "report",
+        "cellTypingFeedback": "report"
+      },
+      "p95Runs": {
+        "buildFirstInteractive": [
+          720.3,
+          582.7,
+          541.9,
+          585.4,
+          575.1
+        ],
+        "cellEditOpen": [
+          39.7,
+          50.6,
+          40.1,
+          39.3,
+          39.8
+        ],
+        "cellTypingFeedback": [
+          15.2,
+          15.4,
+          15.7,
+          31.3,
+          14.8
+        ],
+        "throttledBuildFirstInteractive": [
+          2847.4,
+          2346.7,
+          2320.8,
+          2281.2,
+          2280.8
+        ]
+      },
+      "samples": {
+        "buildFirstInteractive": [
+          483.7,
+          488.7,
+          489.6,
+          495.3,
+          496.1,
+          501.5,
+          507.5,
+          542.7,
+          544,
+          546.4,
+          548.7,
+          575.1
+        ],
+        "cellEditOpen": [
+          23.9,
+          25.1,
+          26.6,
+          26.9,
+          29.2,
+          30.7,
+          31.5,
+          33.2,
+          34,
+          34.9,
+          35,
+          39.8
+        ],
+        "cellTypingFeedback": [
+          13,
+          13.5,
+          13.7,
+          13.7,
+          13.8,
+          13.9,
+          14.2,
+          14.3,
+          14.5,
+          14.5,
+          14.6,
+          14.8
+        ],
+        "throttledBuildFirstInteractive": [
+          2198,
+          2199.8,
+          2204.9,
+          2222.7,
+          2223.1,
+          2225,
+          2228.1,
+          2230.1,
+          2231,
+          2249.9,
+          2259.7,
+          2280.8
+        ]
+      },
+      "absolute": "report",
+      "absoluteReason": "user decision 2026-09-27: GitHub 2-vCPU runners run app, WebSocket server, database and browser together, so the throttled first-interactive measures contention; the 2000 ms limit blocks on the reference profile"
+    }
+  },
+  "updatedAt": "2026-09-27T03:46:53.658Z"
+}
