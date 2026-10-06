@@ -50,6 +50,7 @@
 4. **D3 冲突时的界面。** 保存遇到版本冲突时，编辑器保持打开并换成最新值，提示里给出你刚才输入的内容和“用我的值覆盖”按钮。
 5. **scope 涉及服务端路由。** `src/app/api/projects/**` 与 API v1 服务进入范围；原合同排除了它们，但 00 的架构评审把 operations 核心定为 02 的交付物。
 6. **开工时补充的范围（2026-09-30 用户批准）。** `src/app/api/execute/**`：AI 与 Python 执行路由直接写单元格，改为经核心写入，所有单元格写入都递增版本、校验锁与权限；`playwright.config.ts`：给 api-contract 验证加 `api` 项目。工作流的 `jobProcessor.ts` 与 `workflowJobEnqueue.ts` 仍归 03，由 03 改调核心。
+7. **阶段 A 检查点的决定（2026-10-06 用户批准）。** scope 加入 `docs/TESTING.md`（门禁表补 api-contract 与新的边界规则）；API v1 的替换式导入按 D1 只允许 owner，editor 的 Key 返回 `FORBIDDEN`。
 
 ## Readiness Checklist
 

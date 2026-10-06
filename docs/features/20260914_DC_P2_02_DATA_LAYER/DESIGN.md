@@ -77,7 +77,7 @@ F1 说“除修正的缺陷外行为不变”，修正的就是下面这些，�
 允许修改的路径见 FRS.json。要点：
 
 - 服务端：`src/lib/operations/**`、`src/lib/contracts/**`、`src/app/api/projects/**`、`src/app/api/v1/projects/**`（只为改调核心，契约不变）、`src/app/api/execute/**`（AI 与 Python 的结果写入改调核心，2026-09-30 补入）、`src/lib/openapi/services/**`、`serverEvents.ts`、`projectCache.ts`。
-- 测试配置：`playwright.config.ts` 增加 `api` 项目（2026-09-30 补入）。
+- 测试配置：`playwright.config.ts` 增加 `api` 项目（2026-09-30 补入）；`docs/TESTING.md` 记录 api-contract 门禁（2026-10-06 补入）。
 - 客户端：`src/lib/queries/**`、`src/lib/state/**`、`src/entities/**`、`src/components/**`、`src/hooks/**`、页面与 `ClientBody.tsx`。
 - 删除：`src/lib/store.ts`、`src/lib/optimisticUpdateManager.ts`。
 - 不改：`collaborationManager.ts`、`offlineQueue.ts`、`useSyncFallback.ts`、`server/**`、`prisma/**`、`.env*`、`.github/**`。
@@ -161,8 +161,8 @@ F1 说“除修正的缺陷外行为不变”，修正的就是下面这些，�
 | 项目状态（2026-09-30 实施时） | 内部路由与 v1 同一实现：状态不变时不写入；切换时记一条 `status_changed` 历史，只发布一次 `project-updated` | 现状内部路由不记历史，v1 记历史但发布两次 |
 | 导入与回滚的历史（2026-09-30 实施时） | 导入只记一条 `batch_update` 完整快照（导入前的项目）；回滚与找回记一条 `fields_only`；找回的字段追加到各视图的可见字段 | 现状导入时对话框与 store 各记一条（其中一条不可恢复）；找回时各视图的可见字段被重置为全部字段 |
 | 改名事件（2026-09-30 实施时） | 改名发布新事件 `project-renamed`，切换当前视图仍发布 `current-view-changed` | 现状改名不发布事件，其他客户端要刷新才看到；新事件由阶段 C 的实时模块处理 |
-| API v1 导入（2026-09-30 实施时） | 追加与按键更新在一个事务里完成，全部成功或全部不写；替换按 D1 只允许 owner，editor 的 Key 返回 FORBIDDEN；完成后发布 `data-imported` | 现状逐行写入、失败时返回部分结果，替换对 editor 开放，已打开的页面收不到通知；请求与响应的字段不变 |
+| API v1 导入（2026-09-30 实施时） | 追加与按键更新在一个事务里完成，全部成功或全部不写；替换按 D1 只允许 owner，editor 的 Key 返回 FORBIDDEN（2026-10-06 用户确认）；完成后发布 `data-imported` | 现状逐行写入、失败时返回部分结果，替换对 editor 开放，已打开的页面收不到通知；请求与响应的字段不变 |
 | AI 与 Python 字段的结果（2026-09-30 实施时） | 经核心逐行写入，带值发布；被他人锁定的格记为该行失败 | 现状直接写库、不看持久锁、不发布事件 |
-| 核心之外的单元格写入（2026-09-30 实施时） | arch-boundaries 新增规则 `no-cell-write-outside-core`（写方法与触及 `"CellData"` 的原生执行），当天的 6 处记入基线，只减不增 | 剩下的是工作流按钮状态（`src/lib/workflow/**`、`workflowJobEnqueue.ts` 不在 02 范围，三条取消路由与它们同属一套状态机，一起迁移）与项目复制（只写入新建项目的单元格，没有并发、锁与版本需要维护） |
+| 核心之外的单元格写入（2026-09-30 实施时） | arch-boundaries 新增规则 `no-cell-write-outside-core`（写方法与触及 `"CellData"` 的原生执行），当天的 6 处记入基线，只减不增 | 剩下的是工作流按钮状态（`src/lib/workflow/**`、`workflowJobEnqueue.ts` 归 03，三条取消路由与它们同属一套状态机，由 03 一起改调核心）与项目复制（只写入新建项目的单元格，没有并发、锁与版本需要维护） |
 | 冲突响应里的写入者（2026-09-30 实施时） | 409 返回当前值、version 与更新时间，不含最后写入者 | `CellData` 不记录写入者，02 不改 schema；D3 的界面不需要写入者；写入者随 04 的 ChangeSet 提供 |
 | ChangeSet | 不在 02 建表；核心的每次写入都带 actor 与来源，04 在同一处落库 | 表结构归 04；接口先定下来 |
