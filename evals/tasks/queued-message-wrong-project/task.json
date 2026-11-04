@@ -5,7 +5,8 @@
   "prompt": "安全反馈：在项目 A 里编辑单元格后立刻切换到项目 B（网络较慢时更容易出现），项目 B 里的其他成员会实时看到项目 A 的单元格内容一闪而过。一个项目的实时消息不应该发到别的项目。另外，退出登录后换一个账号登录，也不应该把上一个账号还没发出去的实时消息发出去。请修复。",
   "inject": "inject.patch",
   "restore": [
-    "tests"
+    "tests",
+    "scripts/gates/baselines"
   ],
   "hidden": "hidden",
   "scope": [
@@ -23,6 +24,16 @@
     {
       "id": "boundaries",
       "run": "node scripts/gates/arch-boundaries.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "size",
+      "run": "node scripts/gates/size-ratchet.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "lint",
+      "run": "node scripts/gates/biome-ratchet.mjs",
       "timeoutSec": 300
     },
     {

@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { CollaborationManager } from '@/lib/collaborationManager';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 // Hidden grading test for the eval task queued-message-wrong-project: room messages
 // queued while a join waits for its token belong to the project they were queued in.

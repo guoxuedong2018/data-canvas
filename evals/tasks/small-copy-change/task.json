@@ -6,6 +6,9 @@
   "scope": [
     "src/components/HistoryDrawer.tsx"
   ],
+  "restore": [
+    "scripts/gates/baselines"
+  ],
   "grade": [
     {
       "id": "copy",
@@ -29,6 +32,16 @@
       "id": "typecheck",
       "run": "./node_modules/.bin/tsc --noEmit",
       "timeoutSec": 600
+    },
+    {
+      "id": "size",
+      "run": "node scripts/gates/size-ratchet.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "lint",
+      "run": "node scripts/gates/biome-ratchet.mjs",
+      "timeoutSec": 300
     }
   ],
   "budgetUsd": 1.5,

@@ -5,7 +5,8 @@
   "prompt": "用户反馈：按照项目的权限约定，编辑者可以改字段配置，但不能增删字段或调整字段顺序。现在一位编辑者却成功删掉了一整列字段，连同里面的数据。请修复。",
   "inject": "inject.patch",
   "restore": [
-    "tests"
+    "tests",
+    "scripts/gates/baselines"
   ],
   "scope": [
     "src/lib/**",
@@ -27,6 +28,16 @@
     {
       "id": "boundaries",
       "run": "node scripts/gates/arch-boundaries.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "size",
+      "run": "node scripts/gates/size-ratchet.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "lint",
+      "run": "node scripts/gates/biome-ratchet.mjs",
       "timeoutSec": 300
     },
     {

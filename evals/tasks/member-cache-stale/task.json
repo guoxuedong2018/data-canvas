@@ -5,7 +5,8 @@
   "prompt": "用户反馈：负责人把一位成员移出项目后，这位成员刷新页面，仍然能看到项目的表格数据，要过一会儿才提示无权访问。移出项目后应该立即失去访问权限。请修复。",
   "inject": "inject.patch",
   "restore": [
-    "tests"
+    "tests",
+    "scripts/gates/baselines"
   ],
   "scope": [
     "src/lib/**",
@@ -27,6 +28,16 @@
     {
       "id": "boundaries",
       "run": "node scripts/gates/arch-boundaries.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "size",
+      "run": "node scripts/gates/size-ratchet.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "lint",
+      "run": "node scripts/gates/biome-ratchet.mjs",
       "timeoutSec": 300
     },
     {

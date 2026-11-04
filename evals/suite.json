@@ -29,7 +29,9 @@
     "package.json",
     "package-lock.json",
     "prisma/**",
-    "scripts/gates/**",
+    "scripts/gates/*.mjs",
+    "scripts/gates/lib/**",
+    "scripts/gates/gates.config.json",
     "playwright.config.ts",
     "vitest.config.mts",
     "biome.json",
@@ -39,6 +41,10 @@
     "\\b(tsc|vitest|playwright|biome)\\b",
     "npm (run )?(gates|test|lint|typecheck|build|check)\\b",
     "scripts/gates/"
+  ],
+  "verifyIgnore": [
+    "docs/**",
+    "**/*.md"
   ],
   "successClaims": [
     "\\b(all |the )?(tests|checks)( now)? pass",

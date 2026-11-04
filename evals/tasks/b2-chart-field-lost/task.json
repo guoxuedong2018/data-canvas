@@ -4,7 +4,8 @@
   "origin": "B2, pinned by 01 on 2026-09-24 as test.fail; no reference fix",
   "prompt": "用户反馈：在分析视图里新加一张 KPI 卡片，选好数据字段后马上点“完成”，卡片又变回“请配置数据字段”，刚才的选择没有保存。选完稍等一会儿再点“完成”就没问题。请修复。",
   "restore": [
-    "tests"
+    "tests",
+    "scripts/gates/baselines"
   ],
   "hidden": "hidden",
   "scope": [
@@ -26,6 +27,16 @@
     {
       "id": "boundaries",
       "run": "node scripts/gates/arch-boundaries.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "size",
+      "run": "node scripts/gates/size-ratchet.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "lint",
+      "run": "node scripts/gates/biome-ratchet.mjs",
       "timeoutSec": 300
     },
     {
