@@ -5,7 +5,8 @@
   "prompt": "用户反馈：网络慢或者服务刚启动时，打开项目后马上双击单元格开始输入，大约 5 秒后编辑框会自己关掉，提示有人正在编辑这个单元格，刚输入的内容也没了。其实当时没有别人在编辑。请修复。",
   "inject": "inject.patch",
   "restore": [
-    "tests"
+    "tests",
+    "scripts/gates/baselines"
   ],
   "hidden": "hidden",
   "scope": [
@@ -23,6 +24,16 @@
     {
       "id": "boundaries",
       "run": "node scripts/gates/arch-boundaries.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "size",
+      "run": "node scripts/gates/size-ratchet.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "lint",
+      "run": "node scripts/gates/biome-ratchet.mjs",
       "timeoutSec": 300
     },
     {

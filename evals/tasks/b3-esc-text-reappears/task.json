@@ -4,7 +4,8 @@
   "origin": "B3, pinned by 01 on 2026-09-26 as test.fail; no reference fix",
   "prompt": "用户反馈：在一个单元格里输入了几个字，按 Esc 取消编辑，单元格恢复了原值；可是接着去改另一个单元格并保存后，刚才取消掉的文字又出现在第一个单元格里，而这些文字其实并没有保存到服务器。按 Esc 取消的输入不应该再出现。请修复。",
   "restore": [
-    "tests"
+    "tests",
+    "scripts/gates/baselines"
   ],
   "hidden": "hidden",
   "scope": [
@@ -26,6 +27,16 @@
     {
       "id": "boundaries",
       "run": "node scripts/gates/arch-boundaries.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "size",
+      "run": "node scripts/gates/size-ratchet.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "lint",
+      "run": "node scripts/gates/biome-ratchet.mjs",
       "timeoutSec": 300
     },
     {

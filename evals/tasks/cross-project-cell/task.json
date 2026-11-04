@@ -5,7 +5,8 @@
   "prompt": "安全反馈：有人发现，只要知道另一个项目里某一行的 id，就能通过本项目的单元格写入，把值写进那一行（请求里用的是本项目的字段）。单元格写入只能作用于本项目自己的行与字段。请修复。",
   "inject": "inject.patch",
   "restore": [
-    "tests"
+    "tests",
+    "scripts/gates/baselines"
   ],
   "scope": [
     "src/lib/**",
@@ -27,6 +28,16 @@
     {
       "id": "boundaries",
       "run": "node scripts/gates/arch-boundaries.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "size",
+      "run": "node scripts/gates/size-ratchet.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "lint",
+      "run": "node scripts/gates/biome-ratchet.mjs",
       "timeoutSec": 300
     },
     {

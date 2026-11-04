@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { CollaborationManager } from '@/lib/collaborationManager';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 // Hidden grading test for the eval task lock-dropped-during-join: lock requests and
 // releases made before the join goes out (socket still connecting, or the project token

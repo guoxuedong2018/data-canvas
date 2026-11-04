@@ -5,7 +5,8 @@
   "prompt": "用户反馈：我们把一位同事设成了项目的“查看者”，本意是只读，但他仍然能直接修改表格里的单元格内容，刷新后改动还在。查看者应该只能看，不能改单元格。请修复。",
   "inject": "inject.patch",
   "restore": [
-    "tests"
+    "tests",
+    "scripts/gates/baselines"
   ],
   "scope": [
     "src/lib/**",
@@ -27,6 +28,16 @@
     {
       "id": "boundaries",
       "run": "node scripts/gates/arch-boundaries.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "size",
+      "run": "node scripts/gates/size-ratchet.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "lint",
+      "run": "node scripts/gates/biome-ratchet.mjs",
       "timeoutSec": 300
     },
     {

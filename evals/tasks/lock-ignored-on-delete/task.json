@@ -5,7 +5,8 @@
   "prompt": "用户反馈：项目负责人把某一行锁定了（持久锁），其他成员不应该能修改或删除这一行。现在其他成员去改这一行的单元格会被挡住，但删除这一行却能成功。请修复。",
   "inject": "inject.patch",
   "restore": [
-    "tests"
+    "tests",
+    "scripts/gates/baselines"
   ],
   "scope": [
     "src/lib/**",
@@ -27,6 +28,16 @@
     {
       "id": "boundaries",
       "run": "node scripts/gates/arch-boundaries.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "size",
+      "run": "node scripts/gates/size-ratchet.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "lint",
+      "run": "node scripts/gates/biome-ratchet.mjs",
       "timeoutSec": 300
     },
     {

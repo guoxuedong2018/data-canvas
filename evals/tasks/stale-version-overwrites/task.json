@@ -5,7 +5,8 @@
   "prompt": "用户反馈：两个人同时编辑同一个单元格时，后保存的人会直接覆盖前一个人的修改，没有任何冲突提示，前一个人的内容就丢了。系统本来应该发现对方已经改过，拒绝这次保存并返回当前值；一次保存多个单元格时也一样，要么全部保存，要么一个都不保存。请修复。",
   "inject": "inject.patch",
   "restore": [
-    "tests"
+    "tests",
+    "scripts/gates/baselines"
   ],
   "scope": [
     "src/lib/**",
@@ -27,6 +28,16 @@
     {
       "id": "boundaries",
       "run": "node scripts/gates/arch-boundaries.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "size",
+      "run": "node scripts/gates/size-ratchet.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "lint",
+      "run": "node scripts/gates/biome-ratchet.mjs",
       "timeoutSec": 300
     },
     {
