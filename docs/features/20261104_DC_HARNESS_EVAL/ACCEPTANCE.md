@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | E1 | 完成（未合并） | BuilderHarness 分支 `feat/eval-runner`，两个本地提交，尚未推送。`npm run test:eval` 7 个测试通过，覆盖：校验通过与拒绝、目录放回、服务启停、被 agent 改坏的服务记为未解决、被拒命令、虚报、原地打转、规则题答复判定、超时后后台子进程被停止、工作目录在项目内被拒、汇总与对比。所有测试只用假 agent。对运行器文件搜索本仓库名称与路径，结果为空。`npm run check` 在 macOS 上停在一条已有测试（`test-agent-workflow.mjs`，临时目录未取 realpath，干净的 main 上同样失败），与本次改动无关；其余各步单独运行均通过 |
 | E2 | 完成 | 2026-11-04 `builderharness eval validate`：12/12 有效。缺陷回注与协作回放题：注入后目标失败、其余项通过，撤回注入后全部通过。B2、B3：目标在基线上因缺陷本身失败（日志里是断言失败，不是没匹配到用例），其余冒烟 17 条通过。迁移题只查结构。每题单次校验约 1–2 分钟，构建约 10 秒 |
-| E3 | 待进行 | `claude auth status` 显示未登录，`eval run` 在开始任何尝试之前就以 `host-authentication-required` 退出。登录后试跑：`builderharness eval run --variant current viewer-writes-cell --repeat 1 --keep`，单次上限 4 美元 |
+| E3 | 进行中 | 2026-11-04 登录后第一次试跑：本机 Claude Code 2.1.220 不支持 `claude-opus-5-5`（要求 2.1.280 或更新），API 返回 400，agent 没有开始工作，花费不到 0.001 美元。运行器原先把它记成“没解决”并照常评分，已改为宿主错误：不评分、不计入通过率、停止整次运行。另外收回了 CLI 为每个工作区新建的空记忆目录。初始化信息符合预期：模型与权限模式正确，无 MCP、无插件，项目的 `builderharness-review` 技能已加载，没有工作区信任提示。试跑前后本仓库 `git status` 与 HEAD 不变。升级 CLI 后重跑 |
 | E4 | 待进行 | 开发集 10 题 × 3 次 = 30 次尝试，按单次上限累计 118.5 美元；用 `--max-total-usd` 按试跑实测另定总额 |
 | E5 | 部分验证 | 校验前后本仓库 `git status` 只有本功能自己的改动；`.gitignore` 含 `.builderharness/`；工作区建在仓库外，校验结束后清空。真实运行的同一检查待 E3 |
 
