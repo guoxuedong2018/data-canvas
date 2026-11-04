@@ -3,7 +3,7 @@
 //
 //   node scripts/gates/size-ratchet.mjs [--update | --init]
 //
-// Every source file over the limit is listed in .doveloop/baselines/size.json with its
+// Every source file over the limit is listed in scripts/gates/baselines/size.json with its
 // line count and may only shrink; any other source file must stay within the limit.
 // The six giant files named by the program are always tracked, whatever their size.
 import { execFileSync } from 'node:child_process';

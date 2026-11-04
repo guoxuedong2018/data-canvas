@@ -80,10 +80,6 @@ APP-META/docker-config/backups/*.sql
 APP-META/docker-config/backups/
 APP-META/docker-config/backups/*.sql
 
-# DoveLoop CLI 的本地运行产物
-.doveloop/review/
-.doveloop/context/
-
 # 测试与门禁的产物
 /playwright-report/
 /test-results/

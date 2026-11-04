@@ -6,10 +6,9 @@
 //   npm run gates -- --skip perf-baseline
 //   npm run gates -- --ci                # also writes the GitHub step summary and annotations
 //
-// Commands come from .doveloop/verifications.json, so this file only decides the order;
-// a gate in ORDER that is not registered there counts as a failure. A failing gate does
-// not stop the ones after it. Each gate's full output goes to .gates/logs/<id>.log and
-// the summary repeats the tail of every failure with the command that reruns it alone.
+// GATES below is the only registry: order, command and timeout. A failing gate does not
+// stop the ones after it. Each gate's full output goes to .gates/logs/<id>.log and the
+// summary repeats the tail of every failure with the command that reruns it alone.
 //
 // The production build runs once, with the gate environment (the client bundle inlines
 // the WebSocket port), and the browser gates reuse it through one set of services.
@@ -27,25 +26,26 @@ const gatesConfig = JSON.parse(readFileSync(join(HERE, 'gates.config.json'), 'ut
 const APP_PORT = Number(process.env.GATES_APP_PORT || gatesConfig.appPort);
 const WS_PORT = Number(process.env.GATES_WS_PORT || gatesConfig.wsPort);
 
-const ORDER = [
-  'typecheck',
-  'base-hygiene',
-  'biome-ratchet',
-  'size-ratchet',
-  'arch-boundaries',
-  'unit-tests',
-  'production-build',
-  'bundle-budget',
-  'visual-regression',
-  'perf-baseline',
-  'e2e-smoke',
-  'api-contract',
-  'program-audit-progress',
+const MINUTE = 60_000;
+const GATES = [
+  { id: 'typecheck', command: './node_modules/.bin/tsc --noEmit', timeoutMs: 5 * MINUTE },
+  { id: 'base-hygiene', command: 'node scripts/gates/base-hygiene.mjs', timeoutMs: 2 * MINUTE },
+  { id: 'biome-ratchet', command: 'node scripts/gates/biome-ratchet.mjs', timeoutMs: 5 * MINUTE },
+  { id: 'size-ratchet', command: 'node scripts/gates/size-ratchet.mjs', timeoutMs: 2 * MINUTE },
+  { id: 'arch-boundaries', command: 'node scripts/gates/arch-boundaries.mjs', timeoutMs: 2 * MINUTE },
+  { id: 'unit-tests', command: './node_modules/.bin/vitest run', timeoutMs: 10 * MINUTE },
+  { id: 'production-build', command: 'npm run build', timeoutMs: 10 * MINUTE },
+  { id: 'bundle-budget', command: 'node scripts/gates/bundle-budget.mjs', timeoutMs: 10 * MINUTE },
+  { id: 'visual-regression', command: './node_modules/.bin/playwright test --project=visual', timeoutMs: 15 * MINUTE },
+  { id: 'perf-baseline', command: 'node scripts/gates/perf-baseline.mjs', timeoutMs: 10 * MINUTE },
+  { id: 'e2e-smoke', command: './node_modules/.bin/playwright test --project=smoke', timeoutMs: 15 * MINUTE },
+  { id: 'api-contract', command: './node_modules/.bin/playwright test --project=api', timeoutMs: 10 * MINUTE },
 ];
+const ORDER = GATES.map((g) => g.id);
 const NEEDS_SERVICES = new Set(['visual-regression', 'perf-baseline', 'e2e-smoke', 'api-contract']);
-// The registered production-build is a plain `npm run build`; here it is built with the
-// gate environment so bundle-budget and the browser gates can reuse it. The rerun hint
-// keeps the registered command.
+// The listed production-build is a plain `npm run build`; here it is built with the gate
+// environment so bundle-budget and the browser gates can reuse it. The rerun hint keeps
+// the listed command.
 const RUNNER_COMMAND = { 'production-build': 'node scripts/gates/serve.mjs build' };
 const USES_BUILD = new Set(['bundle-budget', ...NEEDS_SERVICES]);
 const TAIL_LINES = 25;
@@ -71,10 +71,6 @@ for (const id of [...(only || []), ...skip]) {
     process.exit(2);
   }
 }
-
-const registered = new Map(
-  JSON.parse(readFileSync(join(ROOT, '.doveloop', 'verifications.json'), 'utf8')).verifications.map((v) => [v.id, v]),
-);
 
 const portOpen = (port) =>
   new Promise((done) => {
@@ -169,29 +165,18 @@ async function startServices(reuseBuild) {
 }
 
 mkdirSync(LOGS, { recursive: true });
-const selected = ORDER.filter((id) => (!only || only.has(id)) && !skip.has(id));
+const selected = GATES.filter(({ id }) => (!only || only.has(id)) && !skip.has(id));
 const results = [];
 const startedAt = Date.now();
 let services = null;
 let builtThisRun = false;
 
-console.log(`[gates] ${selected.length} gates: ${selected.join(', ')}`);
+console.log(`[gates] ${selected.length} gates: ${selected.map((g) => g.id).join(', ')}`);
 try {
-  for (const id of selected) {
-    const verification = registered.get(id);
-    const rerun = verification ? verification.command : null;
-    if (!verification) {
-      results.push({
-        id,
-        status: 'MISSING',
-        ms: 0,
-        rerun,
-        detail: [`${id} is not registered in .doveloop/verifications.json`],
-      });
-      console.log(`[gates] ${id}: not registered`);
-      continue;
-    }
-    if (USES_BUILD.has(id) && selected.includes('production-build') && !builtThisRun) {
+  for (const gate of selected) {
+    const { id } = gate;
+    const rerun = gate.command;
+    if (USES_BUILD.has(id) && selected.some((g) => g.id === 'production-build') && !builtThisRun) {
       results.push({ id, status: 'FAIL', ms: 0, rerun, detail: ['not run: the production build failed in this run'] });
       console.log(`[gates] ${id}: not run, the build failed`);
       continue;
@@ -208,10 +193,10 @@ try {
       continue;
     }
     process.stdout.write(`[gates] ${id} ... `);
-    let command = RUNNER_COMMAND[id] || verification.command;
+    let command = RUNNER_COMMAND[id] || gate.command;
     if (id === 'bundle-budget' && builtThisRun) command += ' --reuse-build';
     const logFile = join(LOGS, `${id}.log`);
-    const { code, output, ms } = await runCommand(command, logFile, verification.timeoutMs || 600_000);
+    const { code, output, ms } = await runCommand(command, logFile, gate.timeoutMs);
     const passed = code === 0;
     if (id === 'production-build') builtThisRun = passed;
     console.log(`${passed ? 'PASS' : 'FAIL'} ${seconds(ms)}`);

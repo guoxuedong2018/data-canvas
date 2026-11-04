@@ -2,7 +2,7 @@
 
 DC_P2_00_DESIGN_BASELINE 验收 F6 的原型环境。它验证 00 的 FRS 包里 `topology.md` 第 3 节的合部署设计在 deepseek-harness 0.1.5-rc.2 上是否成立。这里的代码只用于验证，产品代码不引用本目录，DC_P2_04 会按结论重新实现正式版本。
 
-结果记录在同一个包的 `spike-report.md`。包目录是 `docs/features/20260914_DC_P2_00_DESIGN_BASELINE/`，也可以用 `doveloop feature path DC_P2_00_DESIGN_BASELINE` 按 key 定位。
+结果记录在同一个包的 `spike-report.md`。包目录是 `docs/features/20260914_DC_P2_00_DESIGN_BASELINE/`。
 
 ## 组成
 
