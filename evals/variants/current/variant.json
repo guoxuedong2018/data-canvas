@@ -1,0 +1,7 @@
+{
+  "note": "The harness as committed at the suite base: CLAUDE.md, .claude/skills/** and no hooks. Model and effort of everyday development.",
+  "host": "claude",
+  "model": "claude-opus-5-5",
+  "effort": null,
+  "appendSystemPrompt": null
+}

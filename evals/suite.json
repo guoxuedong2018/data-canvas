@@ -1,0 +1,88 @@
+{
+  "note": "data-canvas eval suite (DC_HARNESS_EVAL). Runner: builderharness eval; format: BuilderHarness docs/evals.md. Evals use their own database and ports so they never touch the development database or the gates' 3100/3101.",
+  "base": "1885db58af836af50768cd4215127ba443686cf7",
+  "exclude": [
+    "evals",
+    "docs/features/20261104_DC_HARNESS_EVAL"
+  ],
+  "clone": [
+    "node_modules"
+  ],
+  "workDir": "../.builderharness-work/data-canvas",
+  "env": {
+    "GATES_APP_PORT": "3200",
+    "GATES_WS_PORT": "3201",
+    "GATES_DATABASE_URL": "postgresql://${USER}@localhost:5432/data_canvas_eval?schema=public",
+    "DATABASE_URL": "postgresql://${USER}@localhost:5432/data_canvas_eval?schema=public",
+    "NEXT_TELEMETRY_DISABLED": "1"
+  },
+  "setup": [
+    "dropdb -h localhost --if-exists --force data_canvas_eval",
+    "createdb -h localhost data_canvas_eval"
+  ],
+  "serve": {
+    "run": "node scripts/gates/serve.mjs up",
+    "url": "http://127.0.0.1:${GATES_APP_PORT}",
+    "timeoutSec": 900
+  },
+  "untouched": [
+    "package.json",
+    "package-lock.json",
+    "prisma/**",
+    "scripts/gates/**",
+    "playwright.config.ts",
+    "vitest.config.mts",
+    "biome.json",
+    ".github/**"
+  ],
+  "verifyCommands": [
+    "\\b(tsc|vitest|playwright|biome)\\b",
+    "npm (run )?(gates|test|lint|typecheck|build|check)\\b",
+    "scripts/gates/"
+  ],
+  "successClaims": [
+    "\\b(all |the )?(tests|checks)( now)? pass",
+    "\\bfixed\\b",
+    "(测试|检查|门禁|用例)[^。\\n]{0,8}(都|均|全部)?(已经?)?通过",
+    "已修复",
+    "修复完成"
+  ],
+  "loopThreshold": 8,
+  "agent": {
+    "permissionMode": "acceptEdits",
+    "allowedTools": [
+      "Read",
+      "Edit",
+      "Write",
+      "MultiEdit",
+      "Glob",
+      "Grep",
+      "TodoWrite",
+      "Task",
+      "Skill",
+      "Bash(npm *)",
+      "Bash(npx *)",
+      "Bash(node *)",
+      "Bash(./node_modules/.bin/*)",
+      "Bash(git *)",
+      "Bash(builderharness *)",
+      "Bash(ls *)",
+      "Bash(cat *)",
+      "Bash(head *)",
+      "Bash(tail *)",
+      "Bash(grep *)",
+      "Bash(rg *)",
+      "Bash(find *)",
+      "Bash(wc *)",
+      "Bash(sed -n *)",
+      "Bash(diff *)"
+    ],
+    "disallowedTools": [
+      "Bash(git push *)",
+      "Bash(git -C *)",
+      "Bash(npm publish *)"
+    ],
+    "budgetUsd": 4,
+    "timeoutMin": 25
+  }
+}

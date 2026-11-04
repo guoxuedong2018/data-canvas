@@ -7,3 +7,15 @@
 | E3 | 试跑 1 道缺陷回注题：拿到完整轨迹、diff、评分与成本；`-p` 模式下的权限与信任行为写进文档 | 试跑报告；`docs/evals.md` |
 | E4 | 开发集 × `current` × 3 次的基线报告：每题的解决率、成本中位数、耗时中位数、过程信号；不稳定的题被标出 | `summary.md`，由用户查看 |
 | E5 | 评测运行不改动本仓库的工作区与 Git 状态；轨迹与报告不进入任何仓库 | 运行前后 `git status` 一致；`.gitignore` 含 `.builderharness/` |
+
+## 验收记录
+
+| id | 状态 | 证据与局限 |
+| --- | --- | --- |
+| E1 | 完成（未合并） | BuilderHarness 分支 `feat/eval-runner`，两个本地提交，尚未推送。`npm run test:eval` 7 个测试通过，覆盖：校验通过与拒绝、目录放回、服务启停、被 agent 改坏的服务记为未解决、被拒命令、虚报、原地打转、规则题答复判定、超时后后台子进程被停止、工作目录在项目内被拒、汇总与对比。所有测试只用假 agent。对运行器文件搜索本仓库名称与路径，结果为空。`npm run check` 在 macOS 上停在一条已有测试（`test-agent-workflow.mjs`，临时目录未取 realpath，干净的 main 上同样失败），与本次改动无关；其余各步单独运行均通过 |
+| E2 | 完成 | 2026-11-04 `builderharness eval validate`：12/12 有效。缺陷回注与协作回放题：注入后目标失败、其余项通过，撤回注入后全部通过。B2、B3：目标在基线上因缺陷本身失败（日志里是断言失败，不是没匹配到用例），其余冒烟 17 条通过。迁移题只查结构。每题单次校验约 1–2 分钟，构建约 10 秒 |
+| E3 | 待进行 | `claude auth status` 显示未登录，`eval run` 在开始任何尝试之前就以 `host-authentication-required` 退出。登录后试跑：`builderharness eval run --variant current viewer-writes-cell --repeat 1 --keep`，单次上限 4 美元 |
+| E4 | 待进行 | 开发集 10 题 × 3 次 = 30 次尝试，按单次上限累计 118.5 美元；用 `--max-total-usd` 按试跑实测另定总额 |
+| E5 | 部分验证 | 校验前后本仓库 `git status` 只有本功能自己的改动；`.gitignore` 含 `.builderharness/`；工作区建在仓库外，校验结束后清空。真实运行的同一检查待 E3 |
+
+本仓库的配套改动：`tsconfig.json` 排除 `evals/`；改后类型检查、Biome、体积、分层边界、单元测试、生产构建 7 项门禁通过。

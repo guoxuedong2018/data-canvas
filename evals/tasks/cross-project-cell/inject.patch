@@ -1,0 +1,39 @@
+diff --git a/src/lib/operations/cells.ts b/src/lib/operations/cells.ts
+index 1beeab1..088ce25 100644
+--- a/src/lib/operations/cells.ts
++++ b/src/lib/operations/cells.ts
+@@ -25,7 +25,7 @@ async function scopeCells<T extends CellRef>(projectId: string, refs: T[]): Prom
+     prisma.row.findMany({ where: { id: { in: rowIds } }, select: { id: true, projectId: true } }),
+     prisma.field.findMany({ where: { id: { in: fieldIds } }, select: { id: true, projectId: true } }),
+   ]);
+-  const foreign = [...rows, ...fields].filter((x) => x.projectId !== projectId);
++  const foreign = fields.filter((x) => x.projectId !== projectId);
+   if (foreign.length > 0) throw foreignReference(foreign.map((x) => x.id));
+   const rowSet = new Set(rows.map((r) => r.id));
+   const fieldSet = new Set(fields.map((f) => f.id));
+diff --git a/tests/api/cells.api.ts b/tests/api/cells.api.ts
+index 548ca29..cdfe958 100644
+--- a/tests/api/cells.api.ts
++++ b/tests/api/cells.api.ts
+@@ -105,21 +105,6 @@ test('查看者不能写；非成员不能写也不能读 metadata', async () =>
+   expect(stranger.status).toBe(403);
+ });
+ 
+-test('跨项目的行与字段被拒绝，数据不变', async () => {
+-  const foreignRow = other.rowIds[0];
+-  const cell = await p.owner.patch(cellPath(), { rowId: foreignRow, fieldId: p.fieldId, value: 'x' });
+-  expect(cell.status).toBe(403);
+-  expect(cell.body.code).toBe('foreign_reference');
+-  const meta = await p.owner.patch(`${cellPath()}/metadata`, {
+-    rowId: foreignRow,
+-    fieldId: other.fieldId,
+-    metadata: { highlights: [] },
+-  });
+-  expect(meta.status).toBe(403);
+-  const read = await p.owner.get(`${cellPath()}/metadata?rowId=${foreignRow}&fieldId=${other.fieldId}`);
+-  expect(read.status).toBe(403);
+-});
+-
+ test('持久锁挡住其他人的写入，锁的创建者仍可写', async () => {
+   const rowId = p.rowIds[0];
+   const lock = await p.owner.post(`/projects/${p.id}/locks`, { lockType: 'row', targetId: rowId });
