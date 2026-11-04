@@ -1,0 +1,66 @@
+diff --git a/src/lib/operations/cells.ts b/src/lib/operations/cells.ts
+index 1beeab1..0564e13 100644
+--- a/src/lib/operations/cells.ts
++++ b/src/lib/operations/cells.ts
+@@ -128,7 +128,7 @@ async function writeScopedCells(
+           }
+         } else {
+           const { count } = await tx.cellData.updateMany({
+-            where: { rowId: w.rowId, fieldId: w.fieldId, version: w.expectedVersion },
++            where: { rowId: w.rowId, fieldId: w.fieldId },
+             data: { value, version: { increment: 1 } },
+           });
+           if (count === 1) {
+diff --git a/tests/api/cells.api.ts b/tests/api/cells.api.ts
+index 548ca29..f5078ea 100644
+--- a/tests/api/cells.api.ts
++++ b/tests/api/cells.api.ts
+@@ -41,48 +41,6 @@ test('每次写入版本号加一；不带期望版本照常成功', async () =>
+   expect(second.body.cell.version).toBe(2);
+ });
+ 
+-test('期望版本一致时写入，过期时 409 并返回当前值，不覆盖', async () => {
+-  const rowId = p.rowIds[1];
+-  const created = await p.owner.patch(cellPath(), { rowId, fieldId: p.fieldId, value: 'base', expectedVersion: 0 });
+-  expect(created.body.cell.version).toBe(1);
+-  const mine = await p.editor.patch(cellPath(), { rowId, fieldId: p.fieldId, value: 'editor', expectedVersion: 1 });
+-  expect(mine.status).toBe(200);
+-  expect(mine.body.cell.version).toBe(2);
+-
+-  const stale = await p.owner.patch(cellPath(), { rowId, fieldId: p.fieldId, value: 'owner', expectedVersion: 1 });
+-  expect(stale.status).toBe(409);
+-  expect(stale.body.code).toBe('version_conflict');
+-  expect(stale.body.conflicts).toEqual([
+-    expect.objectContaining({ rowId, fieldId: p.fieldId, currentValue: 'editor', currentVersion: 2 }),
+-  ]);
+-  expect(await readValue(p.owner, p.id, rowId, p.fieldId)).toBe('editor');
+-
+-  const again = await p.owner.patch(cellPath(), { rowId, fieldId: p.fieldId, value: 'x', expectedVersion: 0 });
+-  expect(again.status, 'expectedVersion 0 on an existing cell').toBe(409);
+-});
+-
+-test('批量写入要么全部成功要么全部不写', async () => {
+-  const [a, b] = p.rowIds;
+-  const base = await p.owner.patch(`${cellPath()}/batch`, {
+-    updates: [
+-      { rowId: a, fieldId: p.fieldId, value: 'batch-a' },
+-      { rowId: b, fieldId: p.fieldId, value: 'batch-b' },
+-    ],
+-  });
+-  expect(base.status).toBe(200);
+-  const version = (rowId: string) => base.body.cells.find((c: { rowId: string }) => c.rowId === rowId).version;
+-
+-  const mixed = await p.owner.patch(`${cellPath()}/batch`, {
+-    updates: [
+-      { rowId: a, fieldId: p.fieldId, value: 'new-a', expectedVersion: version(a) },
+-      { rowId: b, fieldId: p.fieldId, value: 'new-b', expectedVersion: version(b) - 1 },
+-    ],
+-  });
+-  expect(mixed.status).toBe(409);
+-  expect(mixed.body.conflicts.map((c: { rowId: string }) => c.rowId)).toEqual([b]);
+-  expect(await readValue(p.owner, p.id, a, p.fieldId)).toBe('batch-a');
+-});
+-
+ test('数组值序列化为 JSON，不再变成 a,b', async () => {
+   const rowId = p.rowIds[2];
+   const res = await p.owner.patch(`${cellPath()}/batch`, {

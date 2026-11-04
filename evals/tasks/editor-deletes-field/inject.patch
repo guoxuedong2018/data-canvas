@@ -1,0 +1,35 @@
+diff --git a/src/lib/operations/fields.ts b/src/lib/operations/fields.ts
+index bc1b257..fd55dc8 100644
+--- a/src/lib/operations/fields.ts
++++ b/src/lib/operations/fields.ts
+@@ -130,7 +130,7 @@ export async function updateField(ctx: OperationContext, input: FieldUpdateReque
+  * its cells, so it is refused when a persistent lock keeps the actor from any of them.
+  */
+ export async function deleteField(ctx: OperationContext, fieldId: string): Promise<void> {
+-  await authorize(ctx, 'field.delete');
++  await authorize(ctx, 'field.update');
+   const field = await projectField(ctx, fieldId);
+ 
+   const locks = await prisma.cellLock.findMany({
+diff --git a/tests/api/fields.api.ts b/tests/api/fields.api.ts
+index 8d28153..d1a9f36 100644
+--- a/tests/api/fields.api.ts
++++ b/tests/api/fields.api.ts
+@@ -57,17 +57,6 @@ test('重复请求同一个字段 id 不再写入；别的项目的字段 id 被
+   expect(foreign.body.code).toBe('foreign_reference');
+ });
+ 
+-test('编辑者可以改字段配置，不能增删字段与调整顺序；查看者都不能（D1）', async () => {
+-  const update = await p.editor.patch(fieldsPath(), { fieldId: p.fieldId, width: 260 });
+-  expect(update.status).toBe(200);
+-  expect((await project(p.owner, p.id)).fields.find((f) => f.id === p.fieldId)?.width).toBe(260);
+-
+-  expect((await p.viewer.patch(fieldsPath(), { fieldId: p.fieldId, width: 300 })).status).toBe(403);
+-  expect((await p.editor.post(fieldsPath(), { name: 'nope' })).status).toBe(403);
+-  expect((await p.editor.delete(fieldsPath(), { fieldId: p.fieldId })).status).toBe(403);
+-  expect((await p.editor.put(fieldsPath(), { fieldIds: [p.fieldId] })).status).toBe(403);
+-});
+-
+ test('不能修改或删除别的项目的字段', async () => {
+   const update = await p.owner.patch(fieldsPath(), { fieldId: other.fieldId, name: 'x' });
+   expect(update.status).toBe(403);

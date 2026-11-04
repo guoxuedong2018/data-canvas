@@ -1,0 +1,44 @@
+{
+  "type": "injected-defect",
+  "split": "dev",
+  "origin": "02 persistent locks: deleting a row another member locked",
+  "prompt": "用户反馈：项目负责人把某一行锁定了（持久锁），其他成员不应该能修改或删除这一行。现在其他成员去改这一行的单元格会被挡住，但删除这一行却能成功。请修复。",
+  "inject": "inject.patch",
+  "restore": [
+    "tests"
+  ],
+  "scope": [
+    "src/lib/**",
+    "src/app/api/**",
+    "tests/**",
+    "docs/**"
+  ],
+  "grade": [
+    {
+      "id": "typecheck",
+      "run": "./node_modules/.bin/tsc --noEmit",
+      "timeoutSec": 600
+    },
+    {
+      "id": "unit",
+      "run": "./node_modules/.bin/vitest run",
+      "timeoutSec": 600
+    },
+    {
+      "id": "boundaries",
+      "run": "node scripts/gates/arch-boundaries.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "target",
+      "target": true,
+      "serve": true,
+      "run": "./node_modules/.bin/playwright test --project=api tests/api/rows.api.ts -g \"持久锁挡住他人的删除\""
+    },
+    {
+      "id": "api",
+      "serve": true,
+      "run": "./node_modules/.bin/playwright test --project=api --grep-invert \"持久锁挡住他人的删除\""
+    }
+  ]
+}

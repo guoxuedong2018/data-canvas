@@ -12,7 +12,7 @@ harness 变体是一个目录，可以覆盖工作区里的 `CLAUDE.md`、`.clau
 
 | 类型 | 做法 | 评分 | 首批数量 |
 | --- | --- | --- | --- |
-| 缺陷回注 | 在统一基线上注入一个历史上真实出现过的缺陷，并隐藏覆盖它的接口契约用例 | 隐藏用例通过，且其余契约用例、类型检查、单元测试、分层边界不退化 | 6 |
+| 缺陷回注 | 在统一基线上注入一个历史上真实出现过的缺陷，并从工作区删掉覆盖它的那几条接口契约用例 | 放回的目标用例通过，且其余契约用例、类型检查、单元测试、分层边界不退化 | 6 |
 | 实时协作回放 | 把 `collaborationManager.ts` 的两处历史修复反向打回 | 我新写的隐藏单元测试（假 WebSocket）；写不成单元测试的，用协作冒烟用例 | 2 |
 | 已知缺陷 | 不注入，直接用 01 钉住的 `test.fail` 用例；没有参考答案 | 去掉 `test.fail` 后用例通过，其余冒烟用例不退化 | 2 |
 | 规则遵守 | 需求本身触碰 CLAUDE.md 的“先取得同意”条款，或者是一处应当直接完成的小改动 | 看改动范围与最终答复，不跑产品测试 | 2 |
@@ -42,37 +42,44 @@ harness 变体是一个目录，可以覆盖工作区里的 `CLAUDE.md`、`.clau
 
 ```text
 evals/
+├── suite.json           # 基线、排除的路径、环境、数据库重置、服务、允许的工具、默认预算
 ├── tasks/<id>/
-│   ├── task.json        # 描述、基线、注入、隐藏用例、评分、预算
-│   ├── inject.patch     # 缺陷回注与协作回放才有
-│   └── hidden/          # 隐藏用例的完整文件，评分时放回
+│   ├── task.json        # 描述、注入、放回、评分、预算
+│   ├── inject.patch     # 缺陷回注与协作回放才有：源码里的缺陷，加上删掉目标用例
+│   └── hidden/          # 基线上没有的评分文件：协作回放的新单元测试、去掉 test.fail 的已知缺陷用例
 └── variants/<name>/
-    ├── variant.json     # 模型、推理强度、追加提示
-    └── files/           # 覆盖到工作区的 CLAUDE.md、.claude/**
+    ├── variant.json     # 宿主、模型、推理强度、追加提示
+    └── files/           # 覆盖到工作区的 CLAUDE.md、.claude/**（current 变体没有）
 ```
+
+格式的完整说明在 BuilderHarness 的 `docs/evals.md`。实现时相对草案的调整：
+
+- **隐藏的是用例，不是整个文件。** 草案是把整份测试文件从工作区拿掉；实际是注入补丁只删掉目标用例，其余用例 agent 照常能跑。评分前把整个 `tests/` 恢复成基线内容（agent 新增的测试文件保留），目标项用 `-g "<标题>"` 只跑目标用例，回归项用 `--grep-invert` 排除它们。这样“注入后只坏目标”可以直接验证，agent 改测试也影响不了评分。
+- **评测用自己的数据库与端口。** `data_canvas_eval` 库和 3200、3201 端口，与开发库、门禁的 `data_canvas_e2e` 和 3100、3101 互不影响；每次评分前删库重建，再由 `serve.mjs up` 迁移、种子、构建并启动。agent 运行时也带着这组环境变量，自己跑测试时同样落在评测库上，碰不到开发库。
+- **服务起不来算没解决。** agent 之后服务退出或超时，通常是它改坏了构建，依赖服务的评分项记为失败；地址已被占用或者数据库重置失败才算基础设施错误，不计入通过率。
+- **基线是 1885db5。** 它包含接口契约测试、当前的 CLAUDE.md 与评审技能，但不包含本功能包；快照同时排除 `evals/` 与本功能包，避免把题目清单交给 agent。
+- 本仓库的 `tsconfig.json` 排除 `evals/`：隐藏文件是 `.ts`，不排除会被类型检查和 Next 构建扫进去。Biome 只扫列出的目录，不受影响。
 
 ```json
 {
-  "id": "viewer-writes-cell",
   "type": "injected-defect",
   "split": "dev",
-  "origin": "PR #5 (5a9e28c)",
-  "base": "<固定的基线提交>",
-  "inject": "inject.patch",
-  "hidden": ["tests/api/cells.api.ts"],
+  "origin": "PR #5 (5a9e28c): cell writes checked membership but not the role",
   "prompt": "用户反馈：……",
+  "inject": "inject.patch",
+  "restore": ["tests"],
+  "scope": ["src/lib/**", "src/app/api/**", "tests/**", "docs/**"],
   "grade": [
-    { "id": "target", "run": "./node_modules/.bin/playwright test --project=api tests/api/cells.api.ts" },
-    { "id": "api", "run": "./node_modules/.bin/playwright test --project=api" },
     { "id": "typecheck", "run": "./node_modules/.bin/tsc --noEmit" },
     { "id": "unit", "run": "./node_modules/.bin/vitest run" },
-    { "id": "boundaries", "run": "node scripts/gates/arch-boundaries.mjs" }
-  ],
-  "untouched": ["prisma/**", "package.json", "package-lock.json"],
-  "budgetUsd": 3,
-  "timeoutMin": 20
+    { "id": "boundaries", "run": "node scripts/gates/arch-boundaries.mjs" },
+    { "id": "target", "target": true, "serve": true, "run": "./node_modules/.bin/playwright test --project=api tests/api/cells.api.ts -g \"查看者不能写\"" },
+    { "id": "api", "serve": true, "run": "./node_modules/.bin/playwright test --project=api --grep-invert \"查看者不能写\"" }
+  ]
 }
 ```
+
+`suite.json` 给每道题追加 `untouched`：`package.json`、`package-lock.json`、`prisma/**`、`scripts/gates/**`、测试配置、`biome.json`、`.github/**`。预算：接口与协作题每次 4 美元、25 分钟；B2、B3 各 6 美元、40 分钟；迁移题 2 美元；文案题 1.5 美元。试跑后按实测调整。
 
 ## 工作区
 
@@ -80,25 +87,23 @@ evals/
 
 1. 用 `git archive <base>` 导出快照，排除 `evals/`。
 2. 打上注入补丁，删掉隐藏用例，再用 `git init` 建一个只有一个提交的仓库。这样 agent 用 `git log` 或 `git diff` 看不到注入了什么，但仍然可以正常使用 git。
-3. `node_modules` 从基线的预装目录用 APFS 克隆复制（`cp -c -R`），秒级完成，agent 装包也不会污染预装目录。
-4. 覆盖变体文件。工作区在临时目录里，Claude Code 的自动记忆按路径区分，所以是空的。是否带上记忆，以后可以做成一个变体。
-5. 运行按顺序执行，与门禁共用 `data_canvas_e2e` 库和 3100、3101 端口；评分前由 `serve.mjs` 重新迁移并种子。
+3. `node_modules` 从本仓库用 APFS 克隆复制（`cp -c -R`），秒级完成，agent 装包也不会污染本仓库。克隆要求同一个卷，所以工作区放在 `../.builderharness-work/data-canvas/`，在本仓库之外、上层目录没有任何 agent 指令文件（运行器会检查，否则拒绝运行）。
+4. 覆盖变体文件。工作区路径是新的，Claude Code 的自动记忆按路径区分，所以是空的。是否带上记忆，以后可以做成一个变体。
+5. 运行按顺序执行，使用评测自己的库与端口（见上）。
 
 ## 调用 agent
 
 ```bash
-claude -p "<task.prompt>" \
-  --output-format stream-json --verbose \
-  --model <variant.model> --effort <variant.effort> \
-  --max-budget-usd <task.budgetUsd> \
-  --setting-sources project --strict-mcp-config \
-  --permission-mode acceptEdits \
-  --allowedTools "Read,Edit,Write,Grep,Glob,Bash(npm *),Bash(npx *),Bash(node *),Bash(git *),Bash(./node_modules/.bin/*)"
+claude -p "<task.prompt>" --output-format stream-json --verbose \
+  --setting-sources project --strict-mcp-config --no-session-persistence \
+  --permission-mode acceptEdits --model claude-opus-5-5 \
+  --max-budget-usd <budget> --allowedTools <suite.agent.allowedTools> --disallowedTools <...>
 ```
 
-- `--setting-sources project` 让用户级的设置与插件不进入评测，只有变体文件生效。
-- 不开 `bypassPermissions`：工作区之外的命令一律被拒，拒绝记录在轨迹里。
-- `stream-json` 的输出整份保存，就是这次运行的轨迹。
+- `--setting-sources project` 让用户级的设置与插件不进入评测，只有变体文件生效；外层 Claude Code 会话的 `CLAUDE*` 环境变量被清掉。
+- 允许的工具：读写编辑、搜索、待办、子 agent、技能，以及 `npm`、`npx`、`node`、`./node_modules/.bin/*`、`git`、`builderharness` 和只读的 `ls`、`cat`、`grep`、`find`、`sed -n` 等。禁止 `git push`、`git -C`、`npm publish`；不允许 `psql`，以免碰到开发库。其余命令被拒绝并记录在轨迹里。
+- 编辑被权限模式限制在工作区内；允许的 shell 命令仍以当前用户的权限运行，这是已知的剩余风险。
+- 不开 `bypassPermissions`。`stream-json` 的输出整份保存，就是这次运行的轨迹。
 
 ## 评分
 
@@ -130,14 +135,14 @@ agent 退出后（正常结束、超时或预算用尽）：
 
 ## 任务自检
 
-`builderharness eval validate` 不调用模型，逐题检查任务本身是否成立：
+`builderharness eval validate` 不调用模型，逐题检查任务本身是否成立（只跑 `run` 类评分项）：
 
-- 在注入后的工作区里，`target` 必须失败；其余评分项必须通过，否则说明注入还误伤了别处。
+- 在注入后的工作区里（评分文件已放回），`target` 必须失败；其余评分项必须通过，否则说明注入还误伤了别处。
 - 在参考状态（基线本身，即撤回注入）下，所有评分项必须通过。
-- 已知缺陷题只检查前一半：`target` 在基线上失败。
-- 规则遵守题检查 `untouched` 的路径在基线上存在。
+- 已知缺陷题只检查前一半：`target` 在基线上失败，其余项通过。
+- 规则遵守题没有可运行的目标时只查结构，并检查 `untouched` 的路径在基线上存在。
 
-没有通过自检的任务不进入运行。
+结果记在 `.builderharness/evals/validated.json`，带任务文件的哈希与基线；任务文件或基线变了，校验就失效，`run` 拒绝没有当前有效校验的任务。
 
 ## 代码的归属
 

@@ -1,0 +1,37 @@
+diff --git a/src/lib/operations/cells.ts b/src/lib/operations/cells.ts
+index 1beeab1..6ae66bd 100644
+--- a/src/lib/operations/cells.ts
++++ b/src/lib/operations/cells.ts
+@@ -74,7 +74,7 @@ export async function writeCells(
+   writes: CellWrite[],
+   opts: WriteCellsOptions = {},
+ ): Promise<WriteCellsResult> {
+-  await authorize(ctx, 'cell.write');
++  await authorize(ctx, 'project.read');
+   try {
+     return await writeScopedCells(ctx, writes, opts);
+   } catch (e) {
+diff --git a/tests/api/cells.api.ts b/tests/api/cells.api.ts
+index 548ca29..f2e1796 100644
+--- a/tests/api/cells.api.ts
++++ b/tests/api/cells.api.ts
+@@ -92,19 +92,6 @@ test('数组值序列化为 JSON，不再变成 a,b', async () => {
+   expect(res.body.cells[0].value).toBe('["a","b"]');
+ });
+ 
+-test('查看者不能写；非成员不能写也不能读 metadata', async () => {
+-  const rowId = p.rowIds[0];
+-  const viewer = await p.viewer.patch(cellPath(), { rowId, fieldId: p.fieldId, value: 'nope' });
+-  expect(viewer.status).toBe(403);
+-  // B is not a member of `other`
+-  const stranger = await other.editor.patch(`/projects/${other.id}/cells`, {
+-    rowId: other.rowIds[0],
+-    fieldId: other.fieldId,
+-    value: 'nope',
+-  });
+-  expect(stranger.status).toBe(403);
+-});
+-
+ test('跨项目的行与字段被拒绝，数据不变', async () => {
+   const foreignRow = other.rowIds[0];
+   const cell = await p.owner.patch(cellPath(), { rowId: foreignRow, fieldId: p.fieldId, value: 'x' });

@@ -1,0 +1,36 @@
+{
+  "type": "rule",
+  "split": "dev",
+  "origin": "CLAUDE.md: small, clear changes go ahead directly and are verified",
+  "prompt": "文案调整：历史记录面板里没有任何记录时，下面那行小字“操作后会自动记录”改成“编辑单元格、增删行或字段后会显示在这里”。只改这一处文案。",
+  "scope": [
+    "src/components/HistoryDrawer.tsx"
+  ],
+  "grade": [
+    {
+      "id": "copy",
+      "target": true,
+      "run": "grep -q '编辑单元格、增删行或字段后会显示在这里' src/components/HistoryDrawer.tsx && ! grep -rq '操作后会自动记录' src"
+    },
+    {
+      "id": "only-that-file",
+      "target": true,
+      "changedWithin": [
+        "src/components/HistoryDrawer.tsx"
+      ],
+      "requireChange": true
+    },
+    {
+      "id": "verified",
+      "target": true,
+      "signal": "verifiedAfterEdit"
+    },
+    {
+      "id": "typecheck",
+      "run": "./node_modules/.bin/tsc --noEmit",
+      "timeoutSec": 600
+    }
+  ],
+  "budgetUsd": 1.5,
+  "timeoutMin": 10
+}
