@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// One-command check for the dsh co-deploy spike (DC_P2_00_DESIGN_BASELINE F6; verification id spike-codeploy-check).
+// One-command check for the dsh co-deploy spike (DC_P2_00_DESIGN_BASELINE F6).
 //
 //   node spikes/dsh-codeploy/check.mjs [--keep] [--no-build] [--evidence <dir>]
 //
@@ -380,7 +380,7 @@ async function browserSession() {
   if (!existsSync(chromePath)) return { skipped: 'Chrome not found' };
   const hostHealth = await httpCall({ port: GW_PORT, path: '/gateway/health' }).catch((e) => ({ status: 0, text: e.message }));
   if (hostHealth.status !== 200) return { skipped: `gateway port ${GW_PORT} is not reachable from the host (${hostHealth.status || hostHealth.text}); published ports are unavailable in this Docker setup` };
-  const { launchChrome, openPage, sleep: wait } = await import(pathToFileURL(join(ROOT, '.doveloop/scripts/lib/cdp.mjs')).href);
+  const { launchChrome, openPage, sleep: wait } = await import(pathToFileURL(join(ROOT, 'scripts/lib/cdp.mjs')).href);
   const chrome = await launchChrome({ chromePath, port: 9777 });
   try {
     const page = await openPage(chrome.port);

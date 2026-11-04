@@ -6,11 +6,11 @@
     "scripts",
     "tests"
   ],
-  "total": 577,
+  "total": 576,
   "rules": {
     "lint/style/noUnusedTemplateLiteral": 23,
     "lint/complexity/noForEach": 104,
-    "lint/style/useTemplate": 51,
+    "lint/style/useTemplate": 50,
     "format": 6,
     "lint/suspicious/noAssignInExpressions": 23,
     "parse": 4,
@@ -92,7 +92,6 @@
     },
     "lint/style/useTemplate": {
       "scripts/debug-ws.ts": 4,
-      "scripts/gates/phase2-program-audit.mjs": 1,
       "src/app/api/ai/code-assist/route.ts": 1,
       "server/websocket-server.ts": 2,
       "src/app/api/execute/ai/route.ts": 1,
@@ -387,5 +386,5 @@
       "src/lib/log/console-logger.ts": 4
     }
   },
-  "updatedAt": "2026-09-30T03:16:56.698Z"
+  "updatedAt": "2026-11-04T01:21:28.489Z"
 }

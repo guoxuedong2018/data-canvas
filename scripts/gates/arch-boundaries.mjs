@@ -11,7 +11,7 @@
 // In all of src except the operations core (DC_P2_02):
 //   no-cell-write-outside-core  a CellData write method (x.cellData.create/update/upsert/delete...)
 //                               or a raw execute ($executeRaw, $executeRawUnsafe) touching "CellData"
-// Existing violations are listed in .doveloop/baselines/boundaries.json and may only
+// Existing violations are listed in scripts/gates/baselines/boundaries.json and may only
 // disappear; a new one fails the gate. A rule added later enters the baseline once, with
 // the violations it finds that day (--adopt); the rules tighten as 02 and 03 deliver.
 import { execFileSync } from 'node:child_process';

@@ -40,7 +40,7 @@
 | 7 | 客户端状态切片：会话、界面、撤销、筛选 | `src/lib/state/**` | F2、T1 |
 | 8 | 61 个消费文件迁移；删除 store.ts、optimisticUpdateManager.ts 与 TableViewV2 的本地行副本 | `src/components/**`、`src/app/**` | T1、T2 |
 | 9 | feature 级错误边界与 Suspense | `src/components/**` | F3 |
-| 10 | api-contract 验证与门禁收紧：分层边界新规则、行数与边界基线下调 | `tests/api/**`、`scripts/gates/**`、`.doveloop/baselines/**`、`.doveloop/verifications.json` | T1、T2、T4、T5 |
+| 10 | api-contract 验证与门禁收紧：分层边界新规则、行数与边界基线下调 | `tests/api/**`、`scripts/gates/**`（含基线） | T1、T2、T4、T5 |
 
 ## 需要显式批准的事项
 

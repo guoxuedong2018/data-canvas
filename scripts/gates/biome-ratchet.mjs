@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Biome ratchet (DC_P2_01_QUALITY_GATES, T1; verification id biome-ratchet).
 //
-//   node scripts/gates/biome-ratchet.mjs            check against .doveloop/baselines/biome.json
+//   node scripts/gates/biome-ratchet.mjs            check against scripts/gates/baselines/lint.json
 //   node scripts/gates/biome-ratchet.mjs --update   lower the baseline (never raises)
 //   node scripts/gates/biome-ratchet.mjs --init     write the first baseline (only when none exists)
 //
@@ -35,14 +35,14 @@ function measure() {
 }
 
 const { counts, byFile, total } = measure();
-const baseline = readBaseline('biome');
+const baseline = readBaseline('lint');
 
 if (flag('--init')) {
   if (baseline) {
     console.error('[biome-ratchet] a baseline already exists; use --update to lower it');
     process.exit(2);
   }
-  const file = writeBaseline('biome', { biomeVersion: '1.9.4', paths: PATHS, total, rules: counts, files: byFile });
+  const file = writeBaseline('lint', { biomeVersion: '1.9.4', paths: PATHS, total, rules: counts, files: byFile });
   console.log(
     `[biome-ratchet] baseline written: ${total} errors across ${Object.keys(counts).length} rules -> ${file}`,
   );
@@ -56,7 +56,7 @@ if (!baseline) {
 if (flag('--update')) {
   try {
     const rules = lowered(baseline.rules, counts);
-    writeBaseline('biome', { ...baseline, total, rules, files: byFile });
+    writeBaseline('lint', { ...baseline, total, rules, files: byFile });
     console.log(`[biome-ratchet] baseline lowered to ${total}`);
     process.exit(0);
   } catch (error) {

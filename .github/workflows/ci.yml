@@ -1,8 +1,6 @@
 # Gates for every pull request and every push to main (DC_P2_01_QUALITY_GATES, T6).
 # Everything runs through npm run gates, the same entry point as on a laptop; see
-# docs/TESTING.md. This workflow only builds and checks: it never deploys. The DoveLoop
-# scope review runs locally before delivery: its CLI is not published, so CI cannot
-# install it (user decision 2026-09-27).
+# docs/TESTING.md. This workflow only builds and checks: it never deploys.
 name: ci
 
 on:
@@ -90,7 +88,7 @@ jobs:
           name: linux-baselines
           path: |
             tests/visual/__screenshots__/linux/
-            .doveloop/baselines/perf.json
+            scripts/gates/baselines/perf.json
           if-no-files-found: error
 
       - name: Upload reports
