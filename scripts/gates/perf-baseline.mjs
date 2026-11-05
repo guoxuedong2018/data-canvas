@@ -3,7 +3,7 @@
 //
 //   node scripts/gates/perf-baseline.mjs [--record [--runs 5]] [--samples 12] [--warmups 2]
 //
-// Protocol copied from 00 (.doveloop/scripts/collect-engineering-baseline.mjs) so the
+// Protocol copied from 00's engineering-baseline collector (since removed) so the
 // numbers stay comparable: the seeded 300x60 project with 00's exact dataset, 1440x900,
 // warm-up runs discarded, a new tab per sample, nearest-rank p95. Three metrics:
 //   buildFirstInteractive  navigation start -> 10 rows rendered and R001-F01 managed by React
@@ -13,7 +13,7 @@
 //
 // Thresholds (ADR-12): same machine profile, each p95 within 1.25x of the recorded
 // baseline; throttled first interactive p95 at most 2000 ms. --record writes the
-// baseline for this machine profile into .doveloop/baselines/perf.json. With --runs N
+// baseline for this machine profile into scripts/gates/baselines/perf.json. With --runs N
 // the whole sampling runs N times and the baseline is the median p95; a metric whose
 // p95 spread across the runs ((max - min) / median) exceeds 25% is stored as
 // "report": its relative threshold is printed but does not fail. CI records with
