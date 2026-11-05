@@ -1,0 +1,28 @@
+diff --git a/src/lib/operations/members.ts b/src/lib/operations/members.ts
+index 3e929f7..237eaaf 100644
+--- a/src/lib/operations/members.ts
++++ b/src/lib/operations/members.ts
+@@ -78,7 +78,6 @@ export async function removeMember(ctx: OperationContext, memberId: string): Pro
+     if (remaining <= 1) await tx.project.update({ where: { id: ctx.projectId }, data: { isCollaborative: false } });
+   });
+   invalidateProjectCache(ctx.projectId);
+-  invalidateAccess(ctx.projectId, memberId);
+   publish(ctx, 'member-removed', { memberId });
+ }
+ 
+diff --git a/tests/api/project.api.ts b/tests/api/project.api.ts
+index 3a85c44..df1efc7 100644
+--- a/tests/api/project.api.ts
++++ b/tests/api/project.api.ts
+@@ -76,11 +76,3 @@ test('成员：owner 增删改；重复、未注册、非法角色被拒绝；
+   expect(removed.status).toBe(200);
+   expect((await other.owner.delete(`${members}?memberId=${other.editor.userId}`)).status).toBe(404);
+ });
+-
+-test('移除成员后立即失去读取权限（访问缓存随成员变更失效）', async () => {
+-  const rows = `/projects/${p.id}/rows`;
+-  expect((await p.viewer.get(rows)).status).toBe(200);
+-  const removed = await p.owner.delete(`${base()}/members?memberId=${p.viewer.userId}`);
+-  expect(removed.status).toBe(200);
+-  expect((await p.viewer.get(rows)).status).toBe(403);
+-});

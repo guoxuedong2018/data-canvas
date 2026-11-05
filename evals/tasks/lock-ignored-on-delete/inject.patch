@@ -1,0 +1,43 @@
+diff --git a/src/lib/operations/rows.ts b/src/lib/operations/rows.ts
+index ef0f2c1..d1e67f1 100644
+--- a/src/lib/operations/rows.ts
++++ b/src/lib/operations/rows.ts
+@@ -119,7 +119,7 @@ async function assertRowsUnlocked(ctx: OperationContext, rowIds: string[]): Prom
+     where: { projectId: ctx.projectId },
+     select: { lockType: true, targetId: true, createdBy: true },
+   });
+-  if (!locks.some((l) => l.createdBy !== ctx.actor.id)) return;
++  if (!locks.some((l) => l.createdBy === ctx.actor.id)) return;
+   const fields = await prisma.field.findMany({ where: { projectId: ctx.projectId }, select: { id: true } });
+   const blocked = rowIds.filter((rowId) => fields.some((f) => cellLockedFor(locks, rowId, f.id, ctx.actor.id)));
+   if (blocked.length > 0) throw new OperationError('locked', 'Row is locked', { rows: blocked });
+diff --git a/tests/api/rows.api.ts b/tests/api/rows.api.ts
+index 59ca067..889d064 100644
+--- a/tests/api/rows.api.ts
++++ b/tests/api/rows.api.ts
+@@ -126,25 +126,6 @@ test('删除由服务端记录历史，快照带原位置，可按原位置找
+   });
+ });
+ 
+-test('不能删除别的项目的行；持久锁挡住他人的删除', async () => {
+-  const foreign = await p.owner.delete(rowsPath(), { rowIds: [other.rowIds[0]] });
+-  expect(foreign.status).toBe(403);
+-  expect(foreign.body.code).toBe('foreign_reference');
+-  expect((await rowOrder(other.owner, other.id)).map((r) => r.id)).toContain(other.rowIds[0]);
+-
+-  const rowId = p.rowIds[2];
+-  const lock = await p.owner.post(`/projects/${p.id}/locks`, { lockType: 'row', targetId: rowId });
+-  expect(lock.status).toBeLessThan(300);
+-  try {
+-    const blocked = await p.editor.delete(rowsPath(), { rowIds: [rowId] });
+-    expect(blocked.status).toBe(423);
+-    expect(blocked.body.rows).toEqual([rowId]);
+-    expect((await rowOrder(p.owner, p.id)).map((r) => r.id)).toContain(rowId);
+-  } finally {
+-    await p.owner.delete(`/projects/${p.id}/locks/${lock.body.id}`);
+-  }
+-});
+-
+ test('非法输入返回 400', async () => {
+   const empty = await p.owner.delete(rowsPath(), { rowIds: [] });
+   expect(empty.status).toBe(400);

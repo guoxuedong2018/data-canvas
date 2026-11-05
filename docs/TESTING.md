@@ -82,3 +82,7 @@ npm run test:e2e:repeat
 **录制 Linux 基线**：给 pull request 加上标签 `record-baselines`，或者在 Actions 页面手动运行 ci 并勾选 `record_baselines`（手动运行要等 ci.yml 进入 main 后才可用）。录制模式不跑门禁，而是重录 Linux 的视觉基线与 CI 的性能基线（5 次运行），作为附件 `linux-baselines` 上传，下载审阅后提交，再去掉标签。
 
 把 ci 设为 main 的必过检查属于仓库设置，在 GitHub 上操作。
+
+## Agent 评测（不属于门禁）
+
+`evals/` 是衡量 agent 工作环境（CLAUDE.md、技能、hook、模型）的任务集，由 BuilderHarness 的 `builderharness eval` 运行，说明见 `evals/README.md` 与功能包 `docs/features/20261104_DC_HARNESS_EVAL/`。它不进 CI，也不是交付门禁：真实运行要调用付费模型。评测使用自己的 `data_canvas_eval` 库与 3200、3201 端口，可以和门禁同时运行；轨迹与报告只存在本地被忽略的 `.builderharness/evals/`。

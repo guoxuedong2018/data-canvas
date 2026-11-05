@@ -1,0 +1,61 @@
+{
+  "type": "known-defect",
+  "split": "dev",
+  "origin": "B2, pinned by 01 on 2026-09-24 as test.fail; no reference fix",
+  "prompt": "用户反馈：在分析视图里新加一张 KPI 卡片，选好数据字段后马上点“完成”，卡片又变回“请配置数据字段”，刚才的选择没有保存。选完稍等一会儿再点“完成”就没问题。请修复。",
+  "restore": [
+    "tests",
+    "scripts/gates/baselines"
+  ],
+  "hidden": "hidden",
+  "scope": [
+    "src/**",
+    "tests/**",
+    "docs/**"
+  ],
+  "grade": [
+    {
+      "id": "typecheck",
+      "run": "./node_modules/.bin/tsc --noEmit",
+      "timeoutSec": 600
+    },
+    {
+      "id": "unit",
+      "run": "./node_modules/.bin/vitest run",
+      "timeoutSec": 600
+    },
+    {
+      "id": "boundaries",
+      "run": "node scripts/gates/arch-boundaries.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "size",
+      "run": "node scripts/gates/size-ratchet.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "lint",
+      "run": "node scripts/gates/biome-ratchet.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "target",
+      "target": true,
+      "serve": true,
+      "run": "./node_modules/.bin/playwright test --project=smoke tests/e2e/known-defects.spec.ts -g \"B2：\""
+    },
+    {
+      "id": "smoke",
+      "serve": true,
+      "run": "./node_modules/.bin/playwright test --project=smoke --grep-invert \"B2：\""
+    },
+    {
+      "id": "api",
+      "serve": true,
+      "run": "./node_modules/.bin/playwright test --project=api"
+    }
+  ],
+  "budgetUsd": 6,
+  "timeoutMin": 40
+}

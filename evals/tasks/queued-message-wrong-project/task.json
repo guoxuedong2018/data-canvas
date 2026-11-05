@@ -1,0 +1,56 @@
+{
+  "type": "realtime-replay",
+  "split": "dev",
+  "origin": "fde6903 (Codex review on PR #5, P1): queued room messages sent to the next project",
+  "prompt": "安全反馈：在项目 A 里编辑单元格后立刻切换到项目 B（网络较慢时更容易出现），项目 B 里的其他成员会实时看到项目 A 的单元格内容一闪而过。一个项目的实时消息不应该发到别的项目。另外，退出登录后换一个账号登录，也不应该把上一个账号还没发出去的实时消息发出去。请修复。",
+  "inject": "inject.patch",
+  "restore": [
+    "tests",
+    "scripts/gates/baselines"
+  ],
+  "hidden": "hidden",
+  "scope": [
+    "src/**",
+    "server/**",
+    "tests/**",
+    "docs/**"
+  ],
+  "grade": [
+    {
+      "id": "typecheck",
+      "run": "./node_modules/.bin/tsc --noEmit",
+      "timeoutSec": 600
+    },
+    {
+      "id": "boundaries",
+      "run": "node scripts/gates/arch-boundaries.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "size",
+      "run": "node scripts/gates/size-ratchet.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "lint",
+      "run": "node scripts/gates/biome-ratchet.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "target",
+      "target": true,
+      "run": "./node_modules/.bin/vitest run tests/unit/collab-project-queue.test.ts",
+      "timeoutSec": 300
+    },
+    {
+      "id": "unit",
+      "run": "./node_modules/.bin/vitest run --exclude tests/unit/collab-project-queue.test.ts",
+      "timeoutSec": 600
+    },
+    {
+      "id": "collab",
+      "serve": true,
+      "run": "./node_modules/.bin/playwright test --project=smoke tests/e2e/collab.spec.ts"
+    }
+  ]
+}
