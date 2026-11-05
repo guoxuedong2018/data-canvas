@@ -1,6 +1,6 @@
 # 数据层与领域内核：operations 核心、共享契约、查询层与字段类型注册表
 
-> Status: ready，2026-09-24 用户批准（“全部按建议”）
+> Status: executing，2026-09-24 用户批准（“全部按建议”），2026-09-30 开工
 > Feature Key: `DC_P2_02_DATA_LAYER`
 > Parent: `DATA_CANVAS_PHASE2_FRONTEND_REFACTOR` · Milestone: M1 · 数据与实时骨架 · 依赖 `DC_P2_01_QUALITY_GATES`
 > 现状调研：2026-09-24，commit 1949886（PR #5 未合并）· 执行者: Claude
@@ -49,6 +49,8 @@
 3. **D2 导出改到服务端生成。** 导出由服务端用 exceljs 生成并下载，客户端不再打包 exceljs；导入仍由客户端解析文件（保留 `.xls` 支持）、服务端经核心执行。
 4. **D3 冲突时的界面。** 保存遇到版本冲突时，编辑器保持打开并换成最新值，提示里给出你刚才输入的内容和“用我的值覆盖”按钮。
 5. **scope 涉及服务端路由。** `src/app/api/projects/**` 与 API v1 服务进入范围；原合同排除了它们，但 00 的架构评审把 operations 核心定为 02 的交付物。
+6. **开工时补充的范围（2026-09-30 用户批准）。** `src/app/api/execute/**`：AI 与 Python 执行路由直接写单元格，改为经核心写入，所有单元格写入都递增版本、校验锁与权限；`playwright.config.ts`：给 api-contract 验证加 `api` 项目。工作流的 `jobProcessor.ts` 与 `workflowJobEnqueue.ts` 仍归 03，由 03 改调核心。
+7. **阶段 A 检查点的决定（2026-10-06 用户批准）。** scope 加入 `docs/TESTING.md`（门禁表补 api-contract 与新的边界规则）；API v1 的替换式导入按 D1 只允许 owner，editor 的 Key 返回 `FORBIDDEN`。
 
 ## Readiness Checklist
 
@@ -58,7 +60,7 @@
 - [x] STATE.md 覆盖需求状态、单元格写入状态与迁移检查点。
 - [x] ACCEPTANCE.md 逐条列出验收场景，全部为 Pending。
 - [x] 用户批准本需求与上一节的事项：2026-09-24，全部按推荐方案。
-- [ ] 01 已 delivered（依赖门）。
+- [x] 01 已 delivered（依赖门）：2026-09-30。
 
 ## File Navigation
 

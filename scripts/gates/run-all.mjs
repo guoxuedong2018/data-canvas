@@ -39,9 +39,10 @@ const ORDER = [
   'visual-regression',
   'perf-baseline',
   'e2e-smoke',
+  'api-contract',
   'program-audit-progress',
 ];
-const NEEDS_SERVICES = new Set(['visual-regression', 'perf-baseline', 'e2e-smoke']);
+const NEEDS_SERVICES = new Set(['visual-regression', 'perf-baseline', 'e2e-smoke', 'api-contract']);
 // The registered production-build is a plain `npm run build`; here it is built with the
 // gate environment so bundle-budget and the browser gates can reuse it. The rerun hint
 // keeps the registered command.

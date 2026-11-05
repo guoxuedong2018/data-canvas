@@ -3,8 +3,9 @@ import { filterRows } from '@/lib/filterRules';
  * OpenAPI Service — 数据导出
  *
  * 支持格式：csv / json / jsonl / xlsx
- * XLSX 使用 exceljs streaming writer 避免 OOM。
+ * XLSX 与 Build 视图的导出共用服务端的工作簿生成（operations/export.ts）。
  */
+import { writeXlsx } from '@/lib/operations';
 import { prisma } from '@/lib/prisma';
 import type { WidgetFilter } from '@/types/visualize';
 import { OpenApiError } from '../errors';
@@ -178,18 +179,12 @@ export async function exportToXlsx(opts: ExportOptions): Promise<Response> {
 
   const { fieldNames, exportRows } = data;
 
-  // Lazy import exceljs (server-side only)
-  const ExcelJS = (await import('exceljs')).default;
-  const workbook = new ExcelJS.Workbook();
-  const worksheet = workbook.addWorksheet('Export');
-
-  worksheet.columns = fieldNames.map((name) => ({ header: name, key: name, width: 20 }));
-  for (const row of exportRows) {
-    worksheet.addRow(row);
-  }
-
-  const buffer = await workbook.xlsx.writeBuffer();
-  return new Response(buffer as ArrayBuffer, {
+  // The same workbook writer as the Build view's export
+  const buffer = await writeXlsx(
+    { headers: fieldNames, rows: exportRows.map((row) => fieldNames.map((name) => String(row[name] ?? ''))) },
+    'Export',
+  );
+  return new Response(new Uint8Array(buffer), {
     headers: {
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       'Content-Disposition': `attachment; filename="export.xlsx"`,

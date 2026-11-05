@@ -1,4 +1,4 @@
-import { checkEditPermission, getAuthenticatedUserId } from '@/lib/auth';
+import { authorize, errorResponse, requestContext, writeCells } from '@/lib/operations';
 import { prisma } from '@/lib/prisma';
 import { type NextRequest, NextResponse } from 'next/server';
 
@@ -157,11 +157,6 @@ export async function POST(request: NextRequest) {
       return rateLimitResponse(rateLimitResult.retryAfter || 60);
     }
 
-    const userId = getAuthenticatedUserId(request);
-    if (!userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
     const body = await request.json();
     const { projectId, fieldId, rowIds, config, mode, stream = false } = body;
 
@@ -169,11 +164,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    // IDOR 防护：验证用户是否有编辑此项目的权限
-    const canEdit = await checkEditPermission(userId, projectId);
-    if (!canEdit) {
-      return NextResponse.json({ error: 'Access denied' }, { status: 403 });
-    }
+    // Results are written through the operations core: role, project, locks, versions and events
+    const ctx = requestContext(request, projectId, 'execute');
+    await authorize(ctx, 'cell.write');
 
     const pythonConfig = config as PythonCodeConfig;
 
@@ -289,8 +282,6 @@ export async function POST(request: NextRequest) {
             const decoder = new TextDecoder();
             let buffer = ''; // 用于处理跨 chunk 的数据
 
-            let cellsSaved = false; // 跟踪是否有 cell 被保存
-
             try {
               while (true) {
                 const { done, value } = await reader.read();
@@ -298,19 +289,6 @@ export async function POST(request: NextRequest) {
                   // 处理缓冲区中剩余的数据
                   if (buffer.trim()) {
                     controller.enqueue(encoder.encode(buffer));
-                  }
-
-                  // 如果有 cell 被保存，更新项目的 updatedAt 以使缓存失效
-                  if (cellsSaved) {
-                    try {
-                      await prisma.project.update({
-                        where: { id: projectId },
-                        data: { updatedAt: new Date() },
-                      });
-                      console.log('[Python API] Project updatedAt updated for cache invalidation');
-                    } catch (e) {
-                      console.error('[Python API] Failed to update project updatedAt:', e);
-                    }
                   }
 
                   controller.close();
@@ -338,37 +316,15 @@ export async function POST(request: NextRequest) {
                           output: event.data.output?.substring(0, 50),
                         });
                         try {
-                          const result = await prisma.cellData.upsert({
-                            where: {
-                              rowId_fieldId: {
-                                rowId: event.data.rowId,
-                                fieldId,
-                              },
-                            },
-                            update: { value: event.data.output },
-                            create: {
-                              rowId: event.data.rowId,
-                              fieldId,
-                              value: event.data.output,
-                            },
+                          await writeCells(ctx, [{ rowId: event.data.rowId, fieldId, value: event.data.output }], {
+                            announceValues: true,
                           });
-                          console.log('[Python API] Cell saved:', result.id);
-                          cellsSaved = true; // 标记有 cell 被保存
-                        } catch (dbError) {
-                          const err = dbError as { code?: string; message?: string };
-                          console.error('[Python API] Database update error:', {
-                            code: err.code,
-                            message: err.message,
+                        } catch (error) {
+                          console.error('[Python API] Saving the cell failed:', {
                             rowId: event.data.rowId,
                             fieldId,
+                            error: error instanceof Error ? error.message : error,
                           });
-                          // P2003: 外键约束失败（Field 或 Row 不存在）
-                          // P2025: 记录不存在
-                          if (err.code === 'P2003') {
-                            console.error(
-                              '[Python API] Foreign key constraint failed - Field or Row does not exist in database',
-                            );
-                          }
                         }
                       }
                     } catch {
@@ -418,23 +374,14 @@ export async function POST(request: NextRequest) {
 
       const results: ExecuteResult[] = data.results || [];
 
-      // 更新数据库
+      // 逐行写入：一格被锁定或已删除不影响其他行，该行标记为失败
       for (const result of results) {
-        if (result.success && result.output !== undefined) {
-          await prisma.cellData.upsert({
-            where: {
-              rowId_fieldId: {
-                rowId: result.rowId,
-                fieldId,
-              },
-            },
-            update: { value: result.output },
-            create: {
-              rowId: result.rowId,
-              fieldId,
-              value: result.output,
-            },
-          });
+        if (!result.success || result.output === undefined) continue;
+        try {
+          await writeCells(ctx, [{ rowId: result.rowId, fieldId, value: result.output }], { announceValues: true });
+        } catch (error) {
+          result.success = false;
+          result.error = error instanceof Error ? error.message : String(error);
         }
       }
 
@@ -443,11 +390,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: error instanceof Error ? error.message : 'Execution failed' }, { status: 500 });
     }
   } catch (error) {
-    console.error('Python execution error:', error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Internal server error' },
-      { status: 500 },
-    );
+    return errorResponse(error);
   }
 }
 

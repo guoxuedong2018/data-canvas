@@ -1,6 +1,11 @@
 // API Client for database operations
 
 import type { Workflow, WorkflowJobAccepted } from '@/types';
+import type { ImportRequest, ImportResponse, RestoreResponse } from './contracts/imports';
+import type { ProjectUpdateRequest } from './contracts/projects';
+import type { RowDeleteResponse, RowInsertResponse } from './contracts/rows';
+
+type NewRowCell = { fieldId: string; value: string };
 
 const BASE_URL = '/api';
 
@@ -76,7 +81,7 @@ async function refreshAccessToken(): Promise<boolean> {
 }
 
 // 通用请求函数（带自动刷新 Token）
-async function request<T>(path: string, options: RequestInit = {}, apiOptions: ApiOptions = {}): Promise<T> {
+export async function request<T>(path: string, options: RequestInit = {}, apiOptions: ApiOptions = {}): Promise<T> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string>),
@@ -88,10 +93,8 @@ async function request<T>(path: string, options: RequestInit = {}, apiOptions: A
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  let response = await fetch(`${BASE_URL}${path}`, {
-    ...options,
-    headers,
-  });
+  const send = () => fetch(`${BASE_URL}${path}`, { ...options, headers });
+  let response = await send();
 
   // Token 过期，尝试刷新
   if (response.status === 401 && token && !apiOptions.skipAuth) {
@@ -108,10 +111,7 @@ async function request<T>(path: string, options: RequestInit = {}, apiOptions: A
     if (refreshed) {
       // 用新 token 重试请求
       headers['Authorization'] = `Bearer ${tokenManager.getAccessToken()}`;
-      response = await fetch(`${BASE_URL}${path}`, {
-        ...options,
-        headers,
-      });
+      response = await send();
     } else {
       tokenManager.clear();
       // 使用自定义错误类型，便于 error.tsx 识别
@@ -132,7 +132,10 @@ async function request<T>(path: string, options: RequestInit = {}, apiOptions: A
     throw Object.assign(new Error(errorMsg), { status: response.status });
   }
 
-  return response.json();
+  // Workbooks and other files come back as a Blob
+  return (
+    /json/.test(response.headers.get('content-type') ?? 'json') ? response.json() : response.blob()
+  ) as Promise<T>;
 }
 
 // User API
@@ -271,13 +274,15 @@ export const projectApi = {
       { userId },
     ),
 
-  update: (projectId: string, data: any, userId: string) =>
-    request<any>(
-      `/projects/${projectId}`,
-      {
-        method: 'PATCH',
-        body: JSON.stringify(data),
-      },
+  /** Renames the project or changes its current view. */
+  update: (projectId: string, data: ProjectUpdateRequest, userId: string) =>
+    request<unknown>(`/projects/${projectId}`, { method: 'PATCH', body: JSON.stringify(data) }, { userId }),
+
+  /** Replaces the project's fields and rows with a parsed import; the server keeps the old state in history. */
+  importData: (projectId: string, data: ImportRequest, userId: string) =>
+    request<ImportResponse>(
+      `/projects/${projectId}/import`,
+      { method: 'POST', body: JSON.stringify(data) },
       { userId },
     ),
 
@@ -380,28 +385,19 @@ export const viewApi = {
 
 // Row API
 export const rowApi = {
-  add: (
-    projectId: string,
-    rowId: string,
-    cells: Array<{ fieldId: string; value: string }>,
-    userId: string,
-    afterRowId?: string,
-  ) =>
-    request<any>(
+  /** Inserts rows after `afterRowId`, else at the end. */
+  add: (projectId: string, rows: Array<{ id: string; cells: NewRowCell[] }>, userId: string, afterRowId?: string) =>
+    request<RowInsertResponse>(
       `/projects/${projectId}/rows`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ rowId, cells, afterRowId }),
-      },
+      { method: 'POST', body: JSON.stringify({ rows, afterRowId }) },
       { userId },
     ),
 
-  delete: (projectId: string, rowId: string, userId: string) =>
-    request<any>(
-      `/projects/${projectId}/rows?rowId=${rowId}`,
-      {
-        method: 'DELETE',
-      },
+  /** Deletes rows; the server records the history entry they can be recovered from. */
+  delete: (projectId: string, rowIds: string[], userId: string) =>
+    request<RowDeleteResponse>(
+      `/projects/${projectId}/rows`,
+      { method: 'DELETE', body: JSON.stringify({ rowIds }) },
       { userId },
     ),
 };
@@ -454,12 +450,11 @@ export const fieldApi = {
       { userId },
     ),
 
+  /** Deletes a field; the server records the history entry it can be recovered from. */
   delete: (projectId: string, fieldId: string, userId: string) =>
-    request<any>(
-      `/projects/${projectId}/fields?fieldId=${fieldId}`,
-      {
-        method: 'DELETE',
-      },
+    request<{ success: true }>(
+      `/projects/${projectId}/fields`,
+      { method: 'DELETE', body: JSON.stringify({ fieldId }) },
       { userId },
     ),
 
@@ -644,19 +639,9 @@ export const historyApi = {
       { userId },
     ),
 
-  // 获取单条历史记录的完整快照
-  getSnapshot: (projectId: string, historyId: string, userId: string) =>
-    request<any>(`/projects/${projectId}/history?historyId=${historyId}`, {}, { userId }),
-
-  create: (projectId: string, type: string, description: string, snapshot: any | null, userId: string) =>
-    request<any>(
-      `/projects/${projectId}/history`,
-      {
-        method: 'POST',
-        body: JSON.stringify({ actionType: type, actionLabel: description, snapshot }),
-      },
-      { userId },
-    ),
+  /** Rolls back to the entry, or recovers the rows or field it deleted, on the server. */
+  restore: (projectId: string, historyId: string, userId: string) =>
+    request<RestoreResponse>(`/projects/${projectId}/history/${historyId}/restore`, { method: 'POST' }, { userId }),
 };
 
 // Init API (for seeding test accounts)
