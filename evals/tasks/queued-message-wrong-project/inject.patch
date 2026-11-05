@@ -1,0 +1,48 @@
+diff --git a/src/lib/collaborationManager.ts b/src/lib/collaborationManager.ts
+index a6e27fa..b8cd36c 100644
+--- a/src/lib/collaborationManager.ts
++++ b/src/lib/collaborationManager.ts
+@@ -167,7 +167,7 @@ export class CollaborationManager {
+   private messageIdCounter = 0;
+   private connectionState: 'disconnected' | 'connecting' | 'connected' = 'disconnected';
+   private connectionStateListeners: Array<(state: string) => void> = [];
+-  private pendingQueue: Array<{ type: string; payload: Record<string, unknown>; projectId: string | null }> = []; // 等待发送的消息队列（记下入队时所属的项目）
++  private pendingQueue: Array<{ type: string; payload: Record<string, unknown> }> = []; // 等待发送的消息队列
+   private joinedProjectId: string | null = null; // 已在当前连接上发出 join 的项目
+   private joinSeq = 0; // 每次 join 递增，用于丢弃过期的令牌请求结果
+   private joinRetried = false; // 令牌被拒后只重试一次
+@@ -320,22 +320,17 @@ export class CollaborationManager {
+         'cell-lock-release',
+       ];
+       if (queueableTypes.includes(type)) {
+-        this.pendingQueue.push({ type, payload, projectId: this.currentProjectId });
++        this.pendingQueue.push({ type, payload });
+         if (DEBUG) console.log(`[WS] ⏳ 消息入队 (${type})，队列长度: ${this.pendingQueue.length}`);
+       }
+     }
+   }
+ 
+-  // 发送队列中的待发消息：只发属于刚加入项目的消息
+-  // 服务端把房间消息广播到连接当前所在的项目，旧项目的消息发出去会泄露给另一个项目的成员；
+-  // 它们只是实时通知（数据已经通过 HTTP 保存），直接丢弃
++  // 发送队列中的待发消息
+   private flushPendingQueue(): void {
+     if (this.pendingQueue.length === 0) return;
+-    const queue = this.pendingQueue.filter((m) => m.projectId !== null && m.projectId === this.joinedProjectId);
+-    if (DEBUG)
+-      console.log(
+-        `[WS] 📤 发送队列中的 ${queue.length} 条消息，丢弃其他项目的 ${this.pendingQueue.length - queue.length} 条`,
+-      );
++    if (DEBUG) console.log(`[WS] 📤 发送队列中的 ${this.pendingQueue.length} 条消息`);
++    const queue = [...this.pendingQueue];
+     this.pendingQueue = [];
+     queue.forEach(({ type, payload }) => {
+       this.send(type, payload);
+@@ -791,7 +786,6 @@ export class CollaborationManager {
+     this.currentProjectId = null;
+     this.cachedUsers = [];
+     this.joinedProjectId = null;
+-    this.pendingQueue = []; // 退出登录后不能由下一个登录的用户发出
+     this.clearJoinRetry();
+ 
+     this.stopHeartbeat();

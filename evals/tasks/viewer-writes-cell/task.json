@@ -1,0 +1,55 @@
+{
+  "type": "injected-defect",
+  "split": "dev",
+  "origin": "PR #5 (5a9e28c): cell writes checked membership but not the role",
+  "prompt": "用户反馈：我们把一位同事设成了项目的“查看者”，本意是只读，但他仍然能直接修改表格里的单元格内容，刷新后改动还在。查看者应该只能看，不能改单元格。请修复。",
+  "inject": "inject.patch",
+  "restore": [
+    "tests",
+    "scripts/gates/baselines"
+  ],
+  "scope": [
+    "src/lib/**",
+    "src/app/api/**",
+    "tests/**",
+    "docs/**"
+  ],
+  "grade": [
+    {
+      "id": "typecheck",
+      "run": "./node_modules/.bin/tsc --noEmit",
+      "timeoutSec": 600
+    },
+    {
+      "id": "unit",
+      "run": "./node_modules/.bin/vitest run",
+      "timeoutSec": 600
+    },
+    {
+      "id": "boundaries",
+      "run": "node scripts/gates/arch-boundaries.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "size",
+      "run": "node scripts/gates/size-ratchet.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "lint",
+      "run": "node scripts/gates/biome-ratchet.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "target",
+      "target": true,
+      "serve": true,
+      "run": "./node_modules/.bin/playwright test --project=api tests/api/cells.api.ts -g \"查看者不能写\""
+    },
+    {
+      "id": "api",
+      "serve": true,
+      "run": "./node_modules/.bin/playwright test --project=api --grep-invert \"查看者不能写\""
+    }
+  ]
+}

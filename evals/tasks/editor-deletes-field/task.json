@@ -1,0 +1,55 @@
+{
+  "type": "injected-defect",
+  "split": "dev",
+  "origin": "02 D1 permission matrix: deleting a field is owner-only",
+  "prompt": "用户反馈：按照项目的权限约定，编辑者可以改字段配置，但不能增删字段或调整字段顺序。现在一位编辑者却成功删掉了一整列字段，连同里面的数据。请修复。",
+  "inject": "inject.patch",
+  "restore": [
+    "tests",
+    "scripts/gates/baselines"
+  ],
+  "scope": [
+    "src/lib/**",
+    "src/app/api/**",
+    "tests/**",
+    "docs/**"
+  ],
+  "grade": [
+    {
+      "id": "typecheck",
+      "run": "./node_modules/.bin/tsc --noEmit",
+      "timeoutSec": 600
+    },
+    {
+      "id": "unit",
+      "run": "./node_modules/.bin/vitest run",
+      "timeoutSec": 600
+    },
+    {
+      "id": "boundaries",
+      "run": "node scripts/gates/arch-boundaries.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "size",
+      "run": "node scripts/gates/size-ratchet.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "lint",
+      "run": "node scripts/gates/biome-ratchet.mjs",
+      "timeoutSec": 300
+    },
+    {
+      "id": "target",
+      "target": true,
+      "serve": true,
+      "run": "./node_modules/.bin/playwright test --project=api tests/api/fields.api.ts -g \"编辑者可以改字段配置\""
+    },
+    {
+      "id": "api",
+      "serve": true,
+      "run": "./node_modules/.bin/playwright test --project=api --grep-invert \"编辑者可以改字段配置\""
+    }
+  ]
+}
