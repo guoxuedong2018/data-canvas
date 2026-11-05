@@ -57,6 +57,61 @@ export class Client {
     return { status: res.status(), type: res.headers()['content-type'] ?? '', body: await res.body() };
   }
 
+  /** A streamed POST (text/event-stream) read to its end: the status and the `data:` events. */
+  async stream(path: string, data?: unknown): Promise<{ status: number; events: Json[] }> {
+    const res = await this.request.fetch(`/api${path}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${this.token}` },
+      data,
+    });
+    const events = (await res.text())
+      .split('\n')
+      .filter((line) => line.startsWith('data: '))
+      .map((line) => JSON.parse(line.slice(6)));
+    return { status: res.status(), events };
+  }
+
+  /**
+   * Subscribes to a project's events (`GET /projects/:id/events`) and resolves once the
+   * subscription is live; `events` fills as they arrive, in order, until `close`. Uses
+   * fetch, because a request context reads a response only to its end.
+   */
+  async listen(baseURL: string, projectId: string): Promise<{ events: Json[]; close: () => Promise<void> }> {
+    const abort = new AbortController();
+    const res = await fetch(new URL(`/api/projects/${projectId}/events`, baseURL), {
+      headers: { Authorization: `Bearer ${this.token}` },
+      signal: abort.signal,
+    });
+    expect(res.status, 'subscribe to project events').toBe(200);
+    const reader = (res.body as ReadableStream<Uint8Array>).getReader();
+    const decoder = new TextDecoder();
+    const events: Json[] = [];
+    const reading = (async () => {
+      let buffer = '';
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) return;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop() ?? '';
+          for (const line of lines) if (line.startsWith('data: ')) events.push(JSON.parse(line.slice(6)));
+        }
+      } catch {
+        // closed by abort
+      }
+    })();
+    // The route subscribes before it sends `connected`
+    await expect.poll(() => events.some((e) => e.type === 'connected')).toBe(true);
+    return {
+      events,
+      close: async () => {
+        abort.abort();
+        await reading;
+      },
+    };
+  }
+
   get<T = Json>(path: string) {
     return this.send<T>('GET', path);
   }
