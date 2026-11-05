@@ -7,6 +7,7 @@ import { type Client, type TestProject, fileContext, makeProject } from './helpe
 // (DC_P2_02 T4). Each test key is created for this file and deleted afterwards.
 
 let ctx: APIRequestContext;
+let base: string;
 let p: TestProject;
 const keys: Array<{ owner: Client; id: string }> = [];
 let ownerKey: string;
@@ -21,6 +22,7 @@ async function createKey(client: Client): Promise<string> {
 }
 
 test.beforeAll(async ({ baseURL }) => {
+  base = baseURL as string;
   ctx = await fileContext(baseURL);
   p = await makeProject(ctx, 'v1', 0);
   ownerKey = await createKey(p.owner);
@@ -100,6 +102,22 @@ test('替换只有 owner（D1）；同名字段保留 id，其余字段与全部
   expect(after.rows.map((r) => r[after.fields.get('name') as string])).toEqual(['z']);
   const history = await p.owner.get(`/projects/${p.id}/history?limit=1`);
   expect(history.body.items[0].actionLabel).toBe('API 导入替换: 1 行');
+});
+
+test('一次导入只发布一次 data-imported 与 history-updated，都带执行者', async () => {
+  const listener = await p.owner.listen(base, p.id);
+  try {
+    expect((await importCsv(editorKey, 'name\ny\n', 'append')).status).toBe(201);
+    // A later event on the same stream: whatever the import published arrives before it
+    expect((await p.owner.patch(`/projects/${p.id}`, { name: `api-v1-fence-${Date.now()}` })).status).toBe(200);
+    await expect.poll(() => listener.events.some((e) => e.type === 'project-renamed')).toBe(true);
+
+    const published = listener.events.filter((e) => e.type === 'data-imported' || e.type === 'history-updated');
+    expect(published.map((e) => e.type).sort()).toEqual(['data-imported', 'history-updated']);
+    for (const e of published) expect(e.payload.actorId).toBe(p.editor.userId);
+  } finally {
+    await listener.close();
+  }
 });
 
 test('成员与状态经核心：已是成员的跳过，未注册的邮箱返回 USER_NOT_FOUND', async () => {
