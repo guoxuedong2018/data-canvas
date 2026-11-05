@@ -35,12 +35,12 @@
      提交后 publish(event with actorId, opId, version)
    ```
    - 单元格：`writeCells`（单格与批量同一实现）、`writeCellMetadata`。
-   - 行：`insertRows`、`deleteRows`、`reorderRows`。行序是整数；`insertAfter` 在相邻两行之间没有空位时，把之后的行整体后移，不再写入 `(a+b)/2` 这种小数（现状 `rows/route.ts` 328 行会把小数写进 Int 列，且 310 行查找 afterRowId 时不限定项目）。
+   - 行：`insertRows`、`deleteRows`（删除时服务端记录 `delete_row` 历史，快照形态与现有找回逻辑一致）。行序是整数；`insertAfter` 在相邻两行之间没有空位时，把之后的行整体后移，不再写入 `(a+b)/2` 这种小数（现状 `rows/route.ts` 328 行会把小数写进 Int 列，且 310 行查找 afterRowId 时不限定项目）。
    - 字段：`addField`、`updateField`、`deleteField`、`reorderFields`。字段 id 由服务端生成（现状由客户端生成 `row-${Date.now()}` 一类的 id）。
    - 视图、状态、成员：从现有路由与 v1 服务提升。
    - `importRows`（追加或替换）与 `restoreHistory`：按行比较，未变化的行原样保留（行 id、version、metadata、工作流任务都不动），变化的单元格 version 加一，新增与删除按行进行。历史快照由服务端生成，不再接受客户端拼好的快照（现状 `history/route.ts` 164–234 行存的是客户端快照）。
    - 事件在事务提交后发布，并带上 actorId、opId、version；发布失败只记日志，不回滚已提交的写入（补偿策略归 03）。
-3. **路由变薄**（`src/app/api/projects/**`）。每条内部写入路由只做三件事：用契约解析输入、调用核心、返回契约化的结果。`PATCH /api/projects/[id]` 只接受元数据（名称等），不再接受字段、行与视图；新增 `POST /api/projects/[id]/import`、`POST /api/projects/[id]/history/[entryId]/restore`、`GET /api/projects/[id]/export`。`cells/metadata` 经核心校验成员、角色与归属。
+3. **路由变薄**（`src/app/api/projects/**`）。每条内部写入路由只做三件事：用契约解析输入、调用核心、返回契约化的结果。`PATCH /api/projects/[id]` 只接受元数据（名称等），不再接受字段、行与视图；新增 `POST /api/projects/[id]/import`、`POST /api/projects/[id]/history/[entryId]/restore`、`POST /api/projects/[id]/export`。`cells/metadata` 经核心校验成员、角色与归属。
 4. **API v1 服务改调核心**，请求与响应不变。v1 写入的 version 从此真正递增，这与 v1 已公布的契约一致。
 
 **阶段 B：字段类型注册表（工作包 5）**
@@ -70,12 +70,14 @@ F1 说“除修正的缺陷外行为不变”，修正的就是下面这些，�
 | 批量写入把数组转成 `a,b` | `cells/batch/route.ts` 64 行 | 注册表统一序列化 |
 | 取行数时下载全部行 | store 2174 行 | 查询层按需取数 |
 | v1 状态变更发布两次 | `project.service.ts` 208–283 行 | 核心只发布一次 |
+| 回滚到被截断的快照会删掉快照之外的行 | store `rollbackToHistory` 与整项目 PATCH | 服务端拒绝回滚被截断的快照（2026-09-30 实施时发现） |
 
 ## Scope
 
 允许修改的路径见 FRS.json。要点：
 
-- 服务端：`src/lib/operations/**`、`src/lib/contracts/**`、`src/app/api/projects/**`、`src/app/api/v1/projects/**`（只为改调核心，契约不变）、`src/lib/openapi/services/**`、`serverEvents.ts`、`projectCache.ts`。
+- 服务端：`src/lib/operations/**`、`src/lib/contracts/**`、`src/app/api/projects/**`、`src/app/api/v1/projects/**`（只为改调核心，契约不变）、`src/app/api/execute/**`（AI 与 Python 的结果写入改调核心，2026-09-30 补入）、`src/lib/openapi/services/**`、`serverEvents.ts`、`projectCache.ts`。
+- 测试配置：`playwright.config.ts` 增加 `api` 项目（2026-09-30 补入）；`docs/TESTING.md` 记录 api-contract 门禁（2026-10-06 补入）。
 - 客户端：`src/lib/queries/**`、`src/lib/state/**`、`src/entities/**`、`src/components/**`、`src/hooks/**`、页面与 `ClientBody.tsx`。
 - 删除：`src/lib/store.ts`、`src/lib/optimisticUpdateManager.ts`。
 - 不改：`collaborationManager.ts`、`offlineQueue.ts`、`useSyncFallback.ts`、`server/**`、`prisma/**`、`.env*`、`.github/**`。
@@ -93,10 +95,12 @@ F1 说“除修正的缺陷外行为不变”，修正的就是下面这些，�
 | 接口 | 变化 |
 | --- | --- |
 | `PATCH /api/projects/[id]` | 只接受元数据；带字段、行或视图时返回 400 |
-| `PATCH /api/projects/[id]/cells` 与 `/cells/batch` | 请求可带 `expectedVersion`；冲突返回 409 与当前值、当前 version、最后写入者；响应带新 version |
+| `PATCH /api/projects/[id]/cells` 与 `/cells/batch` | 请求可带 `expectedVersion`；冲突返回 409 与当前值、当前 version、更新时间；响应带新 version |
+| `POST` 与 `DELETE /api/projects/[id]/rows` | 插入可一次多行（`{ rows, afterRowId }`），行 id 可由服务端生成，单行形式照旧；删除改为请求体 `{ rowIds }`，一次多行，历史由服务端记录 |
+| `/api/projects/[id]/fields` | 新增时 `fieldId` 可省略，由服务端生成；删除改为请求体 `{ fieldId }`，历史由服务端记录；重排返回排好的完整顺序，请求里漏掉的字段保持相对顺序排在后面 |
 | `POST /api/projects/[id]/import` | 新增。请求为客户端解析好的字段与行，模式为追加或替换；由核心按行比较执行 |
 | `POST /api/projects/[id]/history/[entryId]/restore` | 新增。回滚与找回由服务端按快照执行 |
-| `GET /api/projects/[id]/export` | 新增。服务端生成 xlsx |
+| `POST /api/projects/[id]/export` | 新增。服务端生成 xlsx；请求体可带 Build 视图筛选后剩下的行 id，所以用 POST（2026-09-30 实施时由 GET 改）；API v1 的 xlsx 与之共用工作簿生成，exceljs 不再进入浏览器 |
 | 其余内部写入路由 | 路径不变；输入经契约校验，非法输入返回 400 与字段路径 |
 | 事件 | 现有事件名不变，载荷增加 `actorId`、`opId`、`version` |
 | API v1 | 请求与响应不变 |
@@ -150,4 +154,15 @@ F1 说“除修正的缺陷外行为不变”，修正的就是下面这些，�
 | 事件在 02 的形态 | 现有事件名不变，只增加 actorId、opId、version | 信封与传输归 03；这些字段 03 的信封也需要，不是过渡代码 |
 | 兼容层 | 迁移期间允许存在，交付前必须删除，门禁检查 | 逐文件迁移才能每步可验证；不跨需求存活 |
 | 行序 | 整数，插入时重排 | 不改 schema；重排在一个事务里完成 |
+| 修改字段配置（2026-09-30 实施时） | editor 以上 | D1 只把增删字段与调整字段顺序给 owner；现状界面允许 editor 修改名称、类型、宽度、配置、布局与固定，保持不变 |
+| 行重排（2026-09-30 实施时） | 核心不提供 | 界面没有行拖拽入口，`store.reorderRows` 从未被调用；整项目 PATCH 不再接受行，它随之删除。以后需要时按插入的整数重排加一个操作 |
+| 删除行、删除字段与持久锁（2026-09-30 实施时） | 删除一行或一列等于写其中的每一格：任一格对执行者锁定即 423 | 与单元格写入同一条规则，不另立规则；因此他人的列锁会挡住删行，他人的行锁会挡住删字段 |
+| 视图、状态、成员的权限（2026-09-30 实施时） | 设置视图可见字段为 editor 以上；切换项目状态与管理成员为 owner 或系统管理员 | D1 未列出，沿用现有路由的规则；成员角色只接受 owner、editor、viewer（现状内部路由不校验角色） |
+| 项目状态（2026-09-30 实施时） | 内部路由与 v1 同一实现：状态不变时不写入；切换时记一条 `status_changed` 历史，只发布一次 `project-updated` | 现状内部路由不记历史，v1 记历史但发布两次 |
+| 导入与回滚的历史（2026-09-30 实施时） | 导入只记一条 `batch_update` 完整快照（导入前的项目）；回滚与找回记一条 `fields_only`；找回的字段追加到各视图的可见字段 | 现状导入时对话框与 store 各记一条（其中一条不可恢复）；找回时各视图的可见字段被重置为全部字段 |
+| 改名事件（2026-09-30 实施时） | 改名发布新事件 `project-renamed`，切换当前视图仍发布 `current-view-changed` | 现状改名不发布事件，其他客户端要刷新才看到；新事件由阶段 C 的实时模块处理 |
+| API v1 导入（2026-09-30 实施时） | 追加与按键更新在一个事务里完成，全部成功或全部不写；替换按 D1 只允许 owner，editor 的 Key 返回 FORBIDDEN（2026-10-06 用户确认）；完成后发布 `data-imported` | 现状逐行写入、失败时返回部分结果，替换对 editor 开放，已打开的页面收不到通知；请求与响应的字段不变 |
+| AI 与 Python 字段的结果（2026-09-30 实施时） | 经核心逐行写入，带值发布；被他人锁定的格记为该行失败 | 现状直接写库、不看持久锁、不发布事件 |
+| 核心之外的单元格写入（2026-09-30 实施时） | arch-boundaries 新增规则 `no-cell-write-outside-core`（写方法与触及 `"CellData"` 的原生执行），当天的 6 处记入基线，只减不增 | 剩下的是工作流按钮状态（`src/lib/workflow/**`、`workflowJobEnqueue.ts` 归 03，三条取消路由与它们同属一套状态机，由 03 一起改调核心）与项目复制（只写入新建项目的单元格，没有并发、锁与版本需要维护） |
+| 冲突响应里的写入者（2026-09-30 实施时） | 409 返回当前值、version 与更新时间，不含最后写入者 | `CellData` 不记录写入者，02 不改 schema；D3 的界面不需要写入者；写入者随 04 的 ChangeSet 提供 |
 | ChangeSet | 不在 02 建表；核心的每次写入都带 actor 与来源，04 在同一处落库 | 表结构归 04；接口先定下来 |

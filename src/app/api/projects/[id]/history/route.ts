@@ -1,13 +1,8 @@
-import { checkEditPermission, checkProjectAccess, getAuthenticatedUserId } from '@/lib/auth';
+import { checkProjectAccess, getAuthenticatedUserId } from '@/lib/auth';
 import prisma from '@/lib/prisma';
-import { projectEventBus } from '@/lib/serverEvents';
 import { type NextRequest, NextResponse } from 'next/server';
 
-// 快照大小阈值（字段数 * 行数）
-// v0.2.47: 提高阈值以支持更大数据集的完整回滚
-// 假设 50 字段 * 2000 行 = 100,000 单元格，每单元格平均 500 字节 ≈ 50MB
-// PostgreSQL 的 JSONB 字段支持最大 1GB，所以这个阈值是安全的
-const SNAPSHOT_SIZE_THRESHOLD = 100000; // 超过 100,000 个单元格时才截断
+// History entries are written by the operations core; this route only reads them.
 
 // 获取项目历史记录（不包含快照，按需加载）
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -158,99 +153,5 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     }
 
     return NextResponse.json({ error: `Failed to fetch history: ${message}` }, { status: 500 });
-  }
-}
-
-// 添加历史记录
-export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  try {
-    const { id: projectId } = await params;
-    const userId = getAuthenticatedUserId(request);
-
-    if (!userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    // IDOR 防护：验证用户是否有编辑此项目的权限
-    const canEdit = await checkEditPermission(userId, projectId);
-    if (!canEdit) {
-      return NextResponse.json({ error: 'Access denied' }, { status: 403 });
-    }
-
-    const body = await request.json();
-    const { actionType, actionLabel, snapshot } = body;
-
-    // B: 限制快照大小 - 超过阈值时只保存摘要
-    let snapshotData = snapshot;
-    const fieldsCount = snapshot?.fields?.length || 0;
-    const rowsCount = snapshot?.data?.length || 0;
-    const totalCells = fieldsCount * rowsCount;
-
-    if (totalCells > SNAPSHOT_SIZE_THRESHOLD) {
-      // 超过阈值：只保存字段定义和前 1000 行数据作为预览
-      // 相比之前的 50 行，这能覆盖大部分常见场景
-      const maxRows = 1000;
-      snapshotData = {
-        fields: snapshot.fields,
-        data: snapshot.data?.slice(0, maxRows) || [],
-        _truncated: true,
-        _originalRowCount: rowsCount,
-      };
-      console.log(
-        `History snapshot truncated: ${rowsCount} rows -> ${maxRows} rows (threshold: ${SNAPSHOT_SIZE_THRESHOLD} cells)`,
-      );
-    }
-
-    const entry = await prisma.historyEntry.create({
-      data: {
-        projectId,
-        userId,
-        actionType,
-        actionLabel,
-        snapshot: snapshotData,
-      },
-      include: {
-        user: { select: { id: true, name: true } },
-      },
-    });
-
-    // 清理旧历史记录，只保留最近100条
-    const oldEntries = await prisma.historyEntry.findMany({
-      where: { projectId },
-      orderBy: { timestamp: 'desc' },
-      skip: 100,
-      select: { id: true },
-    });
-
-    if (oldEntries.length > 0) {
-      await prisma.historyEntry.deleteMany({
-        where: {
-          id: { in: oldEntries.map((e) => e.id) },
-        },
-      });
-    }
-
-    // C: 修复 broadcast 位置 - 在 return 之前执行
-    projectEventBus.emit(projectId, 'history-updated', { id: entry.id });
-
-    return NextResponse.json(
-      {
-        id: entry.id,
-        timestamp: entry.timestamp.toISOString(),
-        actionType: entry.actionType,
-        actionLabel: entry.actionLabel,
-        userId: entry.userId,
-        userName: entry.user.name,
-        snapshotSummary: {
-          fieldsCount,
-          rowsCount,
-          truncated: totalCells > SNAPSHOT_SIZE_THRESHOLD,
-        },
-      },
-      { status: 201 },
-    );
-  } catch (error) {
-    console.error('Failed to add history:', error);
-    return NextResponse.json({ error: 'Failed to add history' }, { status: 500 });
   }
 }
