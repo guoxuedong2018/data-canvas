@@ -1,5 +1,5 @@
 // Shared helpers for the ratchet gates (DC_P2_01_QUALITY_GATES): a baseline file under
-// .doveloop/baselines that may only move in the good direction.
+// scripts/gates/baselines that may only move in the good direction.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 
 export function baselinePath(name) {
-  return join(ROOT, '.doveloop', 'baselines', `${name}.json`);
+  return join(ROOT, 'scripts', 'gates', 'baselines', `${name}.json`);
 }
 
 export function readBaseline(name) {

@@ -13,7 +13,7 @@
 //   3. none of the heavy libraries in DESIGN section 8's split table is in the
 //      /[projectId] first load (attributed through the source maps)
 //   4. no on-demand chunk (loaded by no route up front) is bigger than the ceiling in
-//      .doveloop/baselines/bundle.json; --init records it, --update may only lower it
+//      scripts/gates/baselines/bundle.json; --init records it, --update may only lower it
 // When check 1 or 2 fails, the largest modules of the offending chunks are listed from
 // the source maps that only the gate build emits (see next.config.js).
 import { spawnSync } from 'node:child_process';

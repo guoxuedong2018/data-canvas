@@ -25,7 +25,7 @@ npm run gates
 
 ## 门禁
 
-命令登记在 `.doveloop/verifications.json`，`npm run gates` 只决定顺序。
+门禁的顺序、命令与超时都登记在 `scripts/gates/run-all.mjs` 的 `GATES` 表里。
 
 | 门禁 | 检查什么 | 单跑 |
 | --- | --- | --- |
@@ -41,13 +41,12 @@ npm run gates
 | perf-baseline | 首屏可交互、打开编辑器、输入回显的 p95，节流口径下的首屏 | `node scripts/gates/perf-baseline.mjs` |
 | e2e-smoke | 7 条核心链路、按需加载过程（限速下的占位与布局位移）与已知缺陷的预期失败用例 | `npm run test:e2e` |
 | api-contract | 内部接口与 API v1 的契约：权限矩阵、跨项目引用、持久锁、版本冲突、导入与回滚、导出 | `npm run test:api` |
-| program-audit-progress | 各子需求的 FRS 与证据一致，指标没有用 0 冒充 | `node scripts/gates/phase2-program-audit.mjs --progress` |
 
 在 `npm run gates` 里，生产构建用门禁环境只做一次（客户端包内联了 WebSocket 端口），视觉回归、性能、冒烟与接口契约共用一套服务。视觉回归与性能在冒烟之前运行，因为冒烟会新建项目、改动侧边栏。单跑浏览器门禁时，Playwright 与性能脚本发现 3100 端口没有服务，会自己执行 `node scripts/gates/serve.mjs up`（迁移、种子、构建、启动）；已有服务时直接复用，这时数据可能已被上一次冒烟改过。
 
 ## 基线
 
-基线文件在 `.doveloop/baselines/`，与代码一起提交、一起审阅。
+基线文件在 `scripts/gates/baselines/`，与代码一起提交、一起审阅。
 
 - **棘轮**（biome、size、boundaries）：`--update` 只能把基线往好的方向改，变差的改动会被拒绝。修掉违规后运行一次 `--update` 并提交。
 - **性能**（`perf.json`）：按机器档案（平台、CPU 型号与核数、内存、Node 主版本、是否 CI）分别记录。三项指标的 p95 不超过同档案基线的 1.25 倍；节流口径（CPU 4 倍降速，9 Mbps 下行、1.5 Mbps 上行、165 ms 延迟）的首屏 p95 不超过 2000 ms。新机器第一次运行只检查绝对阈值，用 `--record --runs 3` 录入本机档案：整套采样跑 3 次，基线取 p95 的中位数（12 个样本的 nearest-rank p95 就是最慢的一个，单次运行波动大）。CI 用 `--runs 5`。某项指标各次 p95 的离散度（(最大 − 最小) / 中位数）超过 25% 时，它的相对阈值记为只报告（`REPORT`），绝对阈值照常拦截。有意的性能变化同样重录，并在提交说明里写明前后数值。
@@ -79,8 +78,6 @@ npm run test:e2e:repeat
 1. Postgres 16 服务、Node 24、`npm ci`、Chromium 与中文字体。
 2. `npm run gates -- --ci`，与本地同一个入口。CI 的机器档案带 `-ci` 后缀；GitHub 的机器型号会变，没有同档案基线时性能门禁只检查节流口径的绝对阈值。
 3. 失败时上传 Playwright 报告、trace 与 `.gates/` 日志，保留 14 天。
-
-DoveLoop 范围审查（检查改动是否落在所交付 FRS 的 scope 里）不在 CI 上运行：它的命令行工具没有公开发布，CI 无法安装。交付前在本机运行 `doveloop review`，交付哪个 FRS 由提交说明里的 `Delivers: <KEY>` 一行指定。
 
 **录制 Linux 基线**：给 pull request 加上标签 `record-baselines`，或者在 Actions 页面手动运行 ci 并勾选 `record_baselines`（手动运行要等 ci.yml 进入 main 后才可用）。录制模式不跑门禁，而是重录 Linux 的视觉基线与 CI 的性能基线（5 次运行），作为附件 `linux-baselines` 上传，下载审阅后提交，再去掉标签。
 

@@ -2,7 +2,7 @@
 
 ## State Machine
 
-需求的状态由云端记录，本地 FRS.json 里的 status 只是镜像。
+2026-11-04 起项目不再使用 DoveLoop，状态以本文件为准；FRS.json 里的 status 停在 executing，不再更新。
 
 ```mermaid
 stateDiagram-v2
@@ -13,11 +13,11 @@ stateDiagram-v2
   CheckpointA --> CheckpointB: 阶段 B 完成，注册表单测通过
   CheckpointB --> Reviewing: 阶段 C 完成，全部门禁通过，兼容层已删除
   Reviewing --> Executing: 人审发现问题
-  Reviewing --> Delivered: 证据绑定交付 commit，用户人审批准
+  Reviewing --> Delivered: PR 上全部门禁通过，用户审阅并合并
   Delivered --> [*]
 ```
 
-CheckpointA 与 CheckpointB 不是 DoveLoop 的状态，只是执行中的合并点，云端状态保持 executing。
+CheckpointA 与 CheckpointB 只是执行中的合并点。
 
 单元格写入：
 

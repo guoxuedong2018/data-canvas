@@ -107,7 +107,7 @@ async function createDemoLikeProject(
   }
 }
 
-/** mulberry32, identical to 00's .doveloop/scripts/lib/stats.mjs prng. */
+/** mulberry32, the same PRNG as 00's baseline scripts. */
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -159,7 +159,7 @@ async function main() {
 
     // --- performance project: 00's dataset, value for value ---------------------
     // Same field plan, value formats and PRNG sequence as 00's
-    // .doveloop/scripts/collect-engineering-baseline.mjs (datasetCsv), so the numbers
+    // engineering-baseline collector (datasetCsv), so the numbers
     // the performance gate measures stay comparable with 00's baseline.
     const perfFields = [
       ...Array.from({ length: 40 }, (_, i) => ({ type: 'text', componentType: 'input', index: i + 1 })),
