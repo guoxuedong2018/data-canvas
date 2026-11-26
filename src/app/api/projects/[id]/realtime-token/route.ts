@@ -8,9 +8,9 @@ import { type NextRequest, NextResponse } from 'next/server';
  * 认证: Authorization: Bearer <access token>
  * 返回: { token: string, expiresIn: number }  expiresIn 单位为秒
  *
- * 令牌只对该项目有效，用于两处无法直接校验成员关系的入口：
+ * 令牌只对该项目有效，用于实时连接的项目授权握手：
  * - SSE: /api/projects/[id]/events?token=...（EventSource 无法携带 header）
- * - WebSocket: join 消息的 projectToken 字段（WS 服务没有数据库访问）
+ * - WebSocket: join 消息的 projectToken 字段（服务端仍会检查当前成员关系）
  */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
