@@ -4,6 +4,8 @@
 > Feature Key: `DATA_CANVAS_PHASE2_FRONTEND_REFACTOR`
 > Level: composite · Milestone: Phase 2 · M0–M3
 > 标题是 2026-09-03 建立时的旧名。现在的范围是 agent 原生化加前端架构治理，以 Goal 为准。
+> 2026-11-06：DSH 已从 0.1.5-rc.2 演进到 0.2.2-rc.1。用户确认融合决策 D1 至 D8 后，子需求的拆分与顺序以 `../20261106_DC_DSH_FUSION/` 为准。
+> 2026-11-26：围绕“单人/多人协作构建一个 Project 下的数据”重新评估后，起草 `../20261126_DC_PI_AGENT_ARCHITECTURE/`（draft，待批准 P-D1~P-D7），拟以内嵌 `@earendil-works/pi-agent-core` + `@earendil-works/pi-ai` 替代 DSH 主运行时与每用户容器合部署（S6），并已完成 7/7 离线 Spike 验证。批准后路线以新包 P0–P6 为准。
 
 ## Problem
 
@@ -28,33 +30,40 @@ FRS.json 里的 nonGoals 还是 2026-09-03 Codex 起草时的三条旧内容。�
 
 ## Sub-Requirements
 
-| Key | 内容 | 里程碑 | 依赖 | 状态 |
+2026-11-06 起按融合包 `../20261106_DC_DSH_FUSION/` 的分阶段路线 S0 至 S7 推进（D3）。状态取自各包的 STATE.md；2026-11-04 退出 DoveLoop 后不再有云端状态。
+
+| 阶段 | Key | 内容 | 依赖 | 状态（2026-11-06） |
 | --- | --- | --- | --- | --- |
-| DC_P2_00_DESIGN_BASELINE | 设计与基线：工程与人工基线、目标架构、dsh 复用边界、拓扑与合部署 spike、工具目录、审查体验缺口、决策清单、验证计划 | M0 | 无 | reviewing |
-| DC_P2_01_QUALITY_GATES | 底座与门禁：测试、CI、棘轮、React 19、代码切分 | M0 | 00 | draft |
-| DC_P2_02_DATA_LAYER | 数据层与领域内核：状态拆分、查询层、共享契约、字段类型内核 | M1 | 01 | draft |
-| DC_P2_03_REALTIME_STREAM | 实时事件流：服务端权威、单一入口、actor 署名 | M1 | 02 | draft |
-| DC_P2_04_AGENT_RUNTIME | agent 运行时与工具层：dsh 插件包、作用域令牌、变更集、非结构化读取、合部署 compose 形态、执行器隔离 | M2 | 02、03 | draft |
-| DC_P2_05_RULES_AND_REVIEW | 规则定义入口，表格与画布的审查体验 | M2 | 03、04 | draft |
-| DC_P2_06_VISUALIZE_ENGINE | Visualize 引擎增强与看板分析 skill | M3 | 02、04 | draft |
-| DC_P2_07_DATA_SKILLS | 首批数据 skill：非结构化抽取、清洗与分类 | M3 | 04、05 | draft |
+| — | DC_P2_00_DESIGN_BASELINE | 设计与基线（基于 dsh 0.1.5-rc.2，保留为历史基线） | 无 | delivered |
+| — | DC_P2_01_QUALITY_GATES | 底座与门禁：测试、CI、棘轮、React 19、代码切分 | 00 | delivered |
+| S0 | DC_DSH_FUSION | 融合基线：D1 至 D8、DSH 再基线、本机 spike | 无 | draft |
+| S1 | DC_P2_02_DATA_LAYER 阶段 B | 字段类型注册表 | 02 阶段 A | 阶段 A 已合并，B 未开始 |
+| 前置 | DC_AUTH_HARDENING | 认证加固 | 无 | draft，待对照 main 重写 |
+| S2 | DC_P2_04_AGENT_CHANNEL | agent 写入通道：作用域令牌、ChangeSet、工具清单、插件包、MCP 出口（取代原 04 的大部分） | S0、S1、认证加固 | 未写包 |
+| S3 | DC_P2_02_DATA_LAYER 阶段 C、DC_P2_03_REALTIME_STREAM | 查询层与状态切片；实时事件流，信封带 actor 与 changeSetId | S2 | 未开始 |
+| S4 | DC_P2_05_RULES_AND_REVIEW | 审阅体验、规则存储与入口、远程规则 provider | S3 | 未写包 |
+| S5 | DC_P2_07_DATA_SKILLS | 首批数据 skill，人工基线与修正率的实测 | S4 | 未写包 |
+| S6 | DC_P2_08_AGENT_CODEPLOY | 合部署 agent 平面（取代原 04 的合部署部分） | S5，以及主机决策 | 未写包 |
+| S7 | DC_P2_06_VISUALIZE_ENGINE | Visualize 引擎增强与看板分析 skill | S2 的令牌与契约；S4 之后 | 未写包 |
 
 ```mermaid
 flowchart LR
   F00[00 设计与基线] --> F01[01 底座与门禁]
-  F01 --> F02[02 数据层]
-  F02 --> F03[03 实时事件流]
-  F02 --> F04[04 agent 运行时]
-  F03 --> F04
-  F03 --> F05[05 规则与审查]
-  F04 --> F05
-  F02 --> F06[06 Visualize 引擎]
-  F04 --> F06
-  F04 --> F07[07 首批数据 skill]
-  F05 --> F07
+  F01 --> F02A[02 阶段 A]
+  S0[S0 融合基线] --> S2
+  F02A --> S1[S1 02 阶段 B]
+  S1 --> S2[S2 agent 写入通道]
+  AH[认证加固] --> S2
+  S2 --> S3[S3 02 阶段 C 与 03]
+  S3 --> S4[S4 审阅与规则]
+  S4 --> S5[S5 首批数据 skill]
+  S5 --> S6[S6 合部署]
+  S4 --> S7[S7 Visualize]
 ```
 
-04 与 05 交付后，可以做第一次 agent 原生的纵切演示。
+S2 交付后，本机 DSH 已经能按规则批量写入并整次撤销；S4 交付后，可以做第一次完整的纵切演示。
+
+2026-09-15 至 11-04 的旧拆分（00 至 07 线性依赖，04 包含合部署）见 git 历史。
 
 已被取代、不计入的两条：DC_P2_05_AGENT_WORKSPACE_UI 由 05 取代，DC_P2_07_ANALYSIS_AGENT 由 07 取代，分析内容并入 06。两条都已登记 retirement_request，等用户在 Studio 确认。
 
@@ -76,6 +85,7 @@ flowchart LR
 | 2026-09-15 | 用户确定方向：agent 建立在 deepseek-harness 上；审查回到表格与画布；目标拓扑为合部署。对应 ADR-7、ADR-8、ADR-13，正式批准随 00 的审阅进行 |
 | 2026-09-19 | 用户批准按 DoveLoop 标准包重整：goal 缩短，包目录为 `docs/features/20260903_DATA_CANVAS_PHASE2_FRONTEND_REFACTOR/` |
 | 2026-09-20 | 用户批准全部 16 条 ADR，按内容评审后修订的推荐方案执行；批准 goal 的措辞变更：对外 API 保持向后兼容，WebSocket 协议在 03 内平滑切换 |
+| 2026-11-06 | 用户确认融合决策 D1 至 D8（“Accept all D1–D8”）：工具契约归 DC；首个交付形态为本机 DSH 加托管 DC，合部署推迟；02 在阶段 B 后暂停，先做 agent 写入通道；拆分与顺序按 `../20261106_DC_DSH_FUSION/`。ADR-7 被细化、ADR-13 的交付顺序被改写，见该包的 decisions.md |
 
 ## File Navigation
 
