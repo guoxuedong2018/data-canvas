@@ -7,8 +7,9 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { tokenManager } from '@/lib/api';
+import { request, tokenManager } from '@/lib/api';
 import { useAppStore } from '@/lib/store';
+import { useUnsavedDraft } from '@/lib/unsavedDrafts';
 import type { DashboardConfig, DashboardTabType, MultiTabDashboardConfig, Widget } from '@/types/visualize';
 import { DEFAULT_MULTI_TAB_CONFIG } from '@/types/visualize';
 import { BookTemplate, Check, Cloud, LayoutDashboard, Loader2, RotateCcw } from 'lucide-react';
@@ -51,7 +52,24 @@ export function VisualizeView() {
   // 自动保存相关
   const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
   const isInitializedRef = useRef(false);
-  const lastSavedConfigRef = useRef<string>('');
+  const lastSavedConfigRef = useRef(JSON.stringify(DEFAULT_MULTI_TAB_CONFIG));
+  const saveQueuesRef = useRef(new Map<string, { promise: Promise<unknown>; configJson: string }>());
+  const projectIdRef = useRef(currentProject?.id);
+  projectIdRef.current = currentProject?.id;
+  const latestConfigRef = useRef(multiTabConfig);
+  latestConfigRef.current = multiTabConfig;
+  const currentConfigJson = JSON.stringify(multiTabConfig);
+  const queuedSave = saveQueuesRef.current.get(currentProject?.id || '');
+  const clearDraft = useUnsavedDraft(
+    !isLoading &&
+      isInitializedRef.current &&
+      (currentConfigJson !== lastSavedConfigRef.current ||
+        Boolean(queuedSave && queuedSave.configJson !== currentConfigJson)),
+    () => {
+      if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+      void performSave(latestConfigRef.current);
+    },
+  );
 
   // 获取当前 Tab 的配置
   const getCurrentTabConfig = useCallback((): DashboardConfig => {
@@ -83,37 +101,34 @@ export function VisualizeView() {
 
       if (response.ok) {
         const data = await response.json();
+        let loadedConfig: MultiTabDashboardConfig = DEFAULT_MULTI_TAB_CONFIG;
         // 兼容旧格式（单 Tab）和新格式（多 Tab）
         if (data.config) {
           if (data.config.tabs) {
             // 新的多 Tab 格式
-            setMultiTabConfig(data.config);
+            loadedConfig = data.config;
             setActiveTab(data.config.activeTab || 'business');
           } else if (data.config.widgets) {
             // 旧格式，迁移到业务分析 Tab
-            setMultiTabConfig({
+            loadedConfig = {
               activeTab: 'business',
               tabs: [
                 { id: 'business', label: '业务分析', widgets: data.config.widgets, layout: data.config.layout },
                 { id: 'personnel', label: '人员分析', widgets: [], layout: [] },
               ],
-            });
+            };
             setActiveTab('business');
-          } else {
-            setMultiTabConfig(DEFAULT_MULTI_TAB_CONFIG);
           }
-        } else {
-          setMultiTabConfig(DEFAULT_MULTI_TAB_CONFIG);
         }
+        latestConfigRef.current = loadedConfig;
+        lastSavedConfigRef.current = JSON.stringify(loadedConfig);
+        setMultiTabConfig(loadedConfig);
       }
     } catch (error) {
       console.error('Failed to load dashboard config:', error);
     } finally {
       setIsLoading(false);
-      // 标记已初始化，记录初始配置用于比较
-      setTimeout(() => {
-        isInitializedRef.current = true;
-      }, 100);
+      isInitializedRef.current = true;
     }
   }, [currentProject?.id, currentUser?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -121,21 +136,6 @@ export function VisualizeView() {
   useEffect(() => {
     loadDashboardConfig();
   }, [loadDashboardConfig]);
-
-  // 处理配置变化（当前 Tab）
-  const handleConfigChange = useCallback(
-    (newConfig: DashboardConfig) => {
-      setMultiTabConfig((prev) => ({
-        ...prev,
-        tabs: prev.tabs.map((tab) =>
-          tab.id === activeTab
-            ? { ...tab, widgets: newConfig.widgets, layout: newConfig.layout, globalFilters: newConfig.globalFilters }
-            : tab,
-        ),
-      }));
-    },
-    [activeTab],
-  );
 
   // 处理多 Tab 配置变化（用于模板导入）
   const handleMultiTabConfigChange = useCallback((newConfig: MultiTabDashboardConfig) => {
@@ -156,33 +156,31 @@ export function VisualizeView() {
     async (configToSave: MultiTabDashboardConfig) => {
       if (!currentProject || !currentUser) return;
 
+      const projectId = currentProject.id;
       const configJson = JSON.stringify(configToSave);
-      // 如果配置没有变化，跳过保存
-      if (configJson === lastSavedConfigRef.current) return;
+      const previous = saveQueuesRef.current.get(projectId);
+      if ((!previous && configJson === lastSavedConfigRef.current) || previous?.configJson === configJson) return;
 
+      clearDraft();
       setSaveStatus('saving');
-      try {
-        const token = tokenManager.getAccessToken();
-        const response = await fetch(`/api/projects/${currentProject.id}/visualize`, {
+      const write = () =>
+        request(`/projects/${projectId}/visualize`, {
           method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          },
           body: JSON.stringify({
             config: configToSave,
           }),
         });
-
-        if (response.ok) {
-          lastSavedConfigRef.current = configJson;
-          setSaveStatus('saved');
-          // 3秒后恢复为 idle 状态
-          setTimeout(() => setSaveStatus('idle'), 3000);
-        } else {
-          throw new Error('保存失败');
-        }
+      const promise = previous ? previous.promise.catch(() => undefined).then(write) : write();
+      saveQueuesRef.current.set(projectId, { promise, configJson });
+      try {
+        await promise;
+        if (projectIdRef.current !== projectId || saveQueuesRef.current.get(projectId)?.promise !== promise) return;
+        lastSavedConfigRef.current = configJson;
+        setSaveStatus('saved');
+        // 3秒后恢复为 idle 状态
+        setTimeout(() => setSaveStatus('idle'), 3000);
       } catch (error) {
+        if (projectIdRef.current !== projectId || saveQueuesRef.current.get(projectId)?.promise !== promise) return;
         console.error('Failed to save dashboard config:', error);
         setSaveStatus('error');
         // 显示错误通知
@@ -192,9 +190,33 @@ export function VisualizeView() {
         } catch {}
         // 5秒后恢复为 idle 状态
         setTimeout(() => setSaveStatus('idle'), 5000);
+      } finally {
+        if (saveQueuesRef.current.get(projectId)?.promise === promise) saveQueuesRef.current.delete(projectId);
       }
     },
-    [currentProject, currentUser],
+    [currentProject, currentUser, clearDraft],
+  );
+
+  // The widget's navigation flush must issue its write before the route changes,
+  // rather than waiting for React state and the dashboard's second debounce.
+  const handleConfigChange = useCallback(
+    (newConfig: DashboardConfig, immediate = false) => {
+      const next = {
+        ...latestConfigRef.current,
+        tabs: latestConfigRef.current.tabs.map((tab) =>
+          tab.id === activeTab
+            ? { ...tab, widgets: newConfig.widgets, layout: newConfig.layout, globalFilters: newConfig.globalFilters }
+            : tab,
+        ),
+      };
+      latestConfigRef.current = next;
+      setMultiTabConfig(next);
+      if (immediate) {
+        if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+        void performSave(next);
+      }
+    },
+    [activeTab, performSave],
   );
 
   // 自动保存：监听配置变化

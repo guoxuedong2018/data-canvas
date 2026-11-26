@@ -8,6 +8,7 @@
  */
 
 import { notify } from '@/lib/notify';
+import { useUnsavedDraft } from '@/lib/unsavedDrafts';
 import { useDebouncedCallback } from '@/lib/useDebounce';
 import { cn } from '@/lib/utils';
 import type { DataRow, FieldDefinition } from '@/types';
@@ -37,8 +38,10 @@ const filterToNumberChars = (value: string): { filtered: string; hasInvalidChars
 
 export function NumberEditor({ row, column, onRowChange, onClose, onTyping, onTypingStop }: NumberEditorProps) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const initialValue = row[column.key];
-  const [localValue, setLocalValue] = useState(initialValue != null ? String(initialValue) : '');
+  const closedRef = useRef(false);
+  const initialValue = useRef(row[column.key] != null ? String(row[column.key]) : '').current;
+  const [localValue, setLocalValue] = useState(initialValue);
+  const clearDraft = useUnsavedDraft(!closedRef.current && localValue !== initialValue, () => handleClose(true));
   const [hasError, setHasError] = useState(false);
   const fieldId = column.key as string;
 
@@ -93,7 +96,6 @@ export function NumberEditor({ row, column, onRowChange, onClose, onTyping, onTy
 
     // 允许空值、负号、小数点（中间输入状态）
     if (inputValue === '' || inputValue === '-' || inputValue === '.' || inputValue === '-.') {
-      recordOptimisticUpdate(inputValue);
       debouncedRowChange({ ...getLatestRow(), [column.key]: inputValue });
       return;
     }
@@ -101,7 +103,6 @@ export function NumberEditor({ row, column, onRowChange, onClose, onTyping, onTy
     // 只有有效数字才更新
     if (isValid) {
       const numValue = Number.parseFloat(inputValue);
-      recordOptimisticUpdate(numValue);
       debouncedRowChange({ ...getLatestRow(), [column.key]: numValue });
     }
   };
@@ -109,18 +110,18 @@ export function NumberEditor({ row, column, onRowChange, onClose, onTyping, onTy
   // 关闭时提交最终值
   const handleClose = useCallback(
     (commit?: boolean) => {
+      if (closedRef.current) return;
+      closedRef.current = true;
+      clearDraft();
+      debouncedRowChange.cancel();
       onTypingStop?.();
       if (commit) {
-        debouncedRowChange.cancel?.();
         const currentValue = latestValueRef.current;
-        if (currentValue !== '') {
-          const finalValue =
-            currentValue === '-' || currentValue === '.' ? currentValue : Number.parseFloat(currentValue);
-          const valueToSave = isNaN(finalValue as number) ? currentValue : finalValue;
-          const latestRow = getLatestRow();
-          recordOptimisticUpdate(valueToSave);
-          onRowChange({ ...latestRow, [column.key]: valueToSave }, true);
-        }
+        const parsedValue = Number.parseFloat(currentValue);
+        const valueToSave = Number.isNaN(parsedValue) ? currentValue : parsedValue;
+        const latestRow = getLatestRow();
+        recordOptimisticUpdate(valueToSave);
+        onRowChange({ ...latestRow, [column.key]: valueToSave }, true);
       }
       onClose(commit);
     },
@@ -133,10 +134,15 @@ export function NumberEditor({ row, column, onRowChange, onClose, onTyping, onTy
       getLatestRow,
       latestValueRef,
       recordOptimisticUpdate,
+      clearDraft,
     ],
   );
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+    }
     if (e.key === 'Enter') {
       handleClose(true);
     } else if (e.key === 'Escape') {

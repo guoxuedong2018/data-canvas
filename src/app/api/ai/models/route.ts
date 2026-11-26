@@ -17,7 +17,7 @@ export interface AIConfig {
  *   AI_MODELS=id1:Label1:Description1,id2:Label2:Description2
  * 列表中第一个模型为默认模型
  */
-export function parseAIConfig(): AIConfig {
+function parseAIConfig(): AIConfig {
   const raw = process.env.AI_MODELS || '';
 
   const models: AIModelOption[] = raw

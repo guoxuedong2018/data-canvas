@@ -1,7 +1,10 @@
 'use client';
 
 import { OfflineIndicator } from '@/components/OfflineIndicator';
+import { hasPendingWrites } from '@/lib/api';
+import { offlineQueue } from '@/lib/offlineQueue';
 import { useAppStore } from '@/lib/store';
+import { flushUnsavedDrafts, hasUnsavedDrafts } from '@/lib/unsavedDrafts';
 import { useEffect } from 'react';
 
 export default function ClientBody({
@@ -10,7 +13,6 @@ export default function ClientBody({
   children: React.ReactNode;
 }) {
   const restoreSession = useAppStore((state) => state.restoreSession);
-  const currentProject = useAppStore((state) => state.currentProject);
 
   useEffect(() => {
     // This runs only on the client after hydration
@@ -23,8 +25,7 @@ export default function ClientBody({
   // 离开页面确认（刷新、关闭标签页、导航离开）
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      // 只有当用户已登录并且有项目数据时才提示
-      if (currentProject) {
+      if (hasPendingWrites() || offlineQueue.hasPendingEdits() || hasUnsavedDrafts()) {
         // 标准方式设置确认消息
         e.preventDefault();
         // Chrome 需要设置 returnValue（虽然自定义消息已被大多数浏览器忽略）
@@ -34,11 +35,14 @@ export default function ClientBody({
     };
 
     window.addEventListener('beforeunload', handleBeforeUnload);
+    // Commit local editors before Next handles same-document back/forward navigation.
+    window.addEventListener('popstate', flushUnsavedDrafts, { capture: true });
 
     return () => {
       window.removeEventListener('beforeunload', handleBeforeUnload);
+      window.removeEventListener('popstate', flushUnsavedDrafts, { capture: true });
     };
-  }, [currentProject]);
+  }, []);
 
   // 禁用触控板左右滑动导致的浏览器前进/后退
   useEffect(() => {
@@ -49,7 +53,7 @@ export default function ClientBody({
       if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && !e.shiftKey) {
         // 检查是否在可滚动元素内
         const target = e.target as HTMLElement;
-        const scrollableParent = findScrollableParent(target, 'horizontal');
+        const scrollableParent = findScrollableParent(target);
 
         if (scrollableParent) {
           const { scrollLeft, scrollWidth, clientWidth } = scrollableParent;
@@ -68,55 +72,25 @@ export default function ClientBody({
     };
 
     // 查找最近的可滚动父元素
-    const findScrollableParent = (
-      element: HTMLElement | null,
-      direction: 'horizontal' | 'vertical',
-    ): HTMLElement | null => {
-      while (element && element !== document.body) {
-        const style = window.getComputedStyle(element);
-        const overflowX = style.overflowX;
-        const overflowY = style.overflowY;
-
-        if (direction === 'horizontal') {
-          if ((overflowX === 'auto' || overflowX === 'scroll') && element.scrollWidth > element.clientWidth) {
-            return element;
-          }
-        } else {
-          if ((overflowY === 'auto' || overflowY === 'scroll') && element.scrollHeight > element.clientHeight) {
-            return element;
-          }
+    const findScrollableParent = (element: HTMLElement | null): HTMLElement | null => {
+      let parent = element;
+      while (parent && parent !== document.body) {
+        const { overflowX } = window.getComputedStyle(parent);
+        if ((overflowX === 'auto' || overflowX === 'scroll') && parent.scrollWidth > parent.clientWidth) {
+          return parent;
         }
-        element = element.parentElement;
+        parent = parent.parentElement;
       }
       return null;
     };
 
-    // 阻止 popstate 事件（浏览器前进/后退按钮）
-    const handlePopState = (e: PopStateEvent) => {
-      if (currentProject) {
-        // 将用户推回当前页面
-        const confirmLeave = window.confirm('您确定要离开当前页面吗？未保存的更改可能会丢失。');
-        if (!confirmLeave) {
-          // 阻止导航，重新推入当前状态
-          window.history.pushState(null, '', window.location.href);
-        }
-      }
-    };
-
-    // 初始化：推入一个状态，以便能够拦截后退
-    if (currentProject) {
-      window.history.pushState(null, '', window.location.href);
-    }
-
     // 使用 passive: false 以便能够 preventDefault
     document.addEventListener('wheel', handleWheel, { passive: false });
-    window.addEventListener('popstate', handlePopState);
 
     return () => {
       document.removeEventListener('wheel', handleWheel);
-      window.removeEventListener('popstate', handlePopState);
     };
-  }, [currentProject]);
+  }, []);
 
   return (
     <div className="antialiased">

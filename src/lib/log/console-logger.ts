@@ -1,5 +1,5 @@
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import path from 'node:path';
 
 /** 去除 ANSI 颜色/控制码，保留纯文本内容 */
 // eslint-disable-next-line no-control-regex
@@ -59,28 +59,39 @@ function cleanOldLogs(dir: string, maxDays: number): void {
  */
 export function patchStdioToFile(dir: string, maxDays?: number): void {
   if (patched) return;
-  patched = true;
 
   // 保留天数：优先使用参数，其次读取环境变量，最后默认 30 天
   const retainDays = maxDays ?? Number.parseInt(process.env.LOG_MAX_DAYS || '30', 10);
 
-  fs.mkdirSync(dir, { recursive: true });
+  // Logging is optional: an unavailable volume must not prevent the app starting.
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+  } catch {
+    return;
+  }
+  patched = true;
 
   // 启动时清理一次旧 console.log.* 归档文件
   cleanOldLogs(dir, retainDays);
 
   let currentDate = '';
   let stream: fs.WriteStream | null = null;
+  let fileLoggingDisabled = false;
 
   function getStream(): fs.WriteStream {
     // 使用本地时间，避免 UTC 时区导致东八区 00:00~08:00 的日志归档到前一天
     const now = new Date();
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    if (today === currentDate) return stream!;
+    if (today === currentDate && stream) return stream;
 
     // 日期变更：先创建新 stream，再关闭旧 stream，避免跨天瞬间并发写入触发 write after end 错误
     const filePath = path.join(dir, `console.log.${today}`);
     const newStream = fs.createWriteStream(filePath, { flags: 'a', encoding: 'utf8' });
+    // WriteStream errors arrive asynchronously, outside wrapWrite's try/catch.
+    // Fall back to the terminal after an I/O failure instead of crashing the process.
+    newStream.on('error', () => {
+      fileLoggingDisabled = true;
+    });
     const oldStream = stream;
     stream = newStream;
     currentDate = today;
@@ -109,6 +120,7 @@ export function patchStdioToFile(dir: string, maxDays?: number): void {
     return ((chunk: string | Uint8Array, ...rest: unknown[]) => {
       // 先调用原始 write，保持终端正常输出
       const result = (original as (...a: unknown[]) => boolean)(chunk, ...rest);
+      if (fileLoggingDisabled) return result;
       // 再写入文件（去除 ANSI 颜色码，过滤空行）
       try {
         const text = typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');

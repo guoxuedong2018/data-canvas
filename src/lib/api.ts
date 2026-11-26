@@ -80,8 +80,23 @@ async function refreshAccessToken(): Promise<boolean> {
   }
 }
 
+let pendingWrites = 0;
+
+// Only actual project writes need an unload warning; joining a realtime room does not.
+export const hasPendingWrites = () => pendingWrites > 0;
+
+export function request<T>(path: string, options: RequestInit = {}, apiOptions: ApiOptions = {}): Promise<T> {
+  const method = (options.method || 'GET').toUpperCase();
+  const isWrite =
+    path.startsWith('/projects') && !path.endsWith('/realtime-token') && !['GET', 'HEAD', 'OPTIONS'].includes(method);
+  if (isWrite) pendingWrites++;
+  return executeRequest<T>(path, options, apiOptions).finally(() => {
+    if (isWrite) pendingWrites--;
+  });
+}
+
 // 通用请求函数（带自动刷新 Token）
-export async function request<T>(path: string, options: RequestInit = {}, apiOptions: ApiOptions = {}): Promise<T> {
+async function executeRequest<T>(path: string, options: RequestInit, apiOptions: ApiOptions): Promise<T> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string>),
@@ -482,33 +497,17 @@ export const cellApi = {
   /**
    * 更新单元格
    */
-  update: async (
+  update: (
     projectId: string,
     rowId: string,
     fieldId: string,
     value: unknown,
     _userId: string, // 保留参数以兼容调用方，但不再使用
-  ): Promise<CellUpdateResponse> => {
-    const body: Record<string, unknown> = { rowId, fieldId, value };
-    const token = tokenManager.getAccessToken();
-
-    const response = await fetch(`/api/projects/${projectId}/cells`, {
+  ): Promise<CellUpdateResponse> =>
+    request<CellUpdateResponse>(`/projects/${projectId}/cells`, {
       method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify(body),
-    });
-
-    const data = (await response.json()) as CellUpdateResponse;
-
-    if (!response.ok) {
-      throw new Error((data as { error?: string }).error || 'Failed to update cell');
-    }
-
-    return data;
-  },
+      body: JSON.stringify({ rowId, fieldId, value }),
+    }),
 
   // 批量更新单元格
   batchUpdate: (
