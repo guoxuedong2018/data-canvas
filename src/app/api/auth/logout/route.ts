@@ -1,4 +1,5 @@
 import { revokeToken } from '@/lib/auth';
+import { clearFileSession } from '@/lib/storage/fileAccess';
 import { type NextRequest, NextResponse } from 'next/server';
 
 /**
@@ -26,7 +27,7 @@ export async function POST(request: NextRequest) {
       // body 可能为空，忽略
     }
 
-    return NextResponse.json({ success: true, message: 'Logged out successfully' });
+    return clearFileSession(NextResponse.json({ success: true, message: 'Logged out successfully' }), request);
   } catch (error) {
     console.error('Logout failed:', error);
     return NextResponse.json({ error: 'Logout failed' }, { status: 500 });
