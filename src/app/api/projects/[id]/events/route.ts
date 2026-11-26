@@ -57,28 +57,30 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         }
       };
 
-      // 成员被移除后重新校验；失去访问权（或无法确认）的连接立即关闭，
-      // 客户端重连时会在上面的成员校验处被拒绝
-      const closeIfAccessRevoked = async () => {
+      // 每条内容事件在发送前重新校验，串行发送保持事件顺序。
+      // 成员移除的数据库写入先于事件发布，旧连接不能再收到后续内容。
+      const canDeliver = async () => {
         const stillHasAccess = await checkProjectAccess(userId, projectId)
           .then((r) => r.hasAccess)
           .catch(() => false);
-        if (stillHasAccess || isClosed) return;
+        if (isClosed) return false;
+        if (stillHasAccess) return true;
         isClosed = true;
         cleanup();
         try {
           controller.close();
         } catch {}
+        return false;
       };
 
       // 初始握手
       send({ type: 'connected', payload: { projectId } });
 
+      let deliveries = Promise.resolve();
       unsubscribeFn = projectEventBus.subscribe(projectId, (evt) => {
-        send(evt);
-        if (evt.type === 'member-removed') {
-          void closeIfAccessRevoked();
-        }
+        deliveries = deliveries.then(async () => {
+          if (await canDeliver()) send(evt);
+        });
       });
 
       heartbeatInterval = setInterval(() => {
