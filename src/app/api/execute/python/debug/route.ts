@@ -1,9 +1,9 @@
 import { getAuthenticatedUserId } from '@/lib/auth';
+import { callPythonExecutor, pythonTimeout } from '@/lib/pythonExecutor';
 import { type NextRequest, NextResponse } from 'next/server';
 
-// 未配置 PYTHON_EXECUTOR_URL（或执行器不可达）时回退到内置 mock。
+// 仅未配置 PYTHON_EXECUTOR_URL 时回退到内置 mock。
 const PYTHON_EXECUTOR_CONFIGURED = Boolean(process.env.PYTHON_EXECUTOR_URL);
-const PYTHON_EXECUTOR_URL = process.env.PYTHON_EXECUTOR_URL || 'http://localhost:8000';
 
 interface DebugRequest {
   code: string;
@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
   }
 
   const { code, inputs = {}, timeout: rawTimeout = 30 } = body;
-  const timeout = Math.max(1, Math.min(Number(rawTimeout) || 30, 300));
+  const timeout = pythonTimeout(Number(rawTimeout));
   if (!code?.trim()) {
     return NextResponse.json({ error: 'code is required' }, { status: 400 });
   }
@@ -59,21 +59,7 @@ export async function POST(request: NextRequest) {
   const rowsData = [{ id: 'debug', data: inputs }];
 
   try {
-    const res = await fetch(`${PYTHON_EXECUTOR_URL}/execute`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code, inputVariables, rowsData, timeout, stream: false }),
-      signal: AbortSignal.timeout((timeout + 30) * 1000),
-    });
-
-    if (!res.ok) {
-      const text = await res.text();
-      return NextResponse.json({
-        success: false,
-        error: `Python 服务返回错误: ${text}`,
-        duration: Date.now() - startTime,
-      });
-    }
+    const res = await callPythonExecutor(code, inputVariables, rowsData, timeout, false);
 
     const data = (await res.json()) as {
       results: Array<{ rowId: string; success: boolean; output?: string; error?: string }>;
@@ -102,17 +88,6 @@ export async function POST(request: NextRequest) {
       duration: Date.now() - startTime,
     });
   } catch (err) {
-    // 执行器不可达（ECONNREFUSED 等）时回退到 mock，而非 500。
-    if (
-      err instanceof Error &&
-      (err.name === 'TypeError' || /ECONNREFUSED|fetch failed|timed out/i.test(err.message))
-    ) {
-      return NextResponse.json({
-        success: true,
-        outputs: buildMockOutputs(inputs),
-        duration: Date.now() - startTime,
-      });
-    }
     return NextResponse.json({
       success: false,
       error: err instanceof Error ? err.message : '执行失败',

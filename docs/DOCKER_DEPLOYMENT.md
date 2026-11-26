@@ -24,6 +24,7 @@ cd data-canvas-app
 
 # 2. 复制环境配置
 cp .env.example .env
+# 用 openssl rand -hex 32 生成随机值，填入 .env 的 JWT_SECRET；同时修改数据库密码
 
 # 3. 构建并启动（首次需要构建镜像）
 docker compose up -d --build
@@ -51,8 +52,9 @@ open http://localhost:3000
 | 服务 | 容器名 | 端口 | 说明 |
 |------|--------|------|------|
 | PostgreSQL | data-canvas-postgres | 5432 | 数据库 |
-| Next.js App | data-canvas-app | 3000 | 主应用（含 Python 运行时） |
+| Next.js App | data-canvas-app | 3000 | 主应用；真实 Python 执行使用独立执行器 |
 | WebSocket | data-canvas-ws | 3001 | 实时协作服务 |
+| Python Executor（可选 profile） | python-executor | 8000（仅容器网络） | 独立 Python 服务，不挂载 App 文件与上传卷 |
 
 ---
 
@@ -60,10 +62,9 @@ open http://localhost:3000
 
 ```
 data-canvas-app/
-├── docker/
-│   ├── Dockerfile.app      # 主应用镜像（构建时自动生成数据库 SQL）
-│   ├── Dockerfile.ws       # WebSocket 服务镜像
-│   └── entrypoint.sh       # 应用启动脚本（含数据库初始化逻辑）
+├── APP-META/docker-config/
+│   ├── Dockerfile          # app 与 ws 两个构建目标，Node 24
+│   └── entrypoint.sh       # app 启动时运行 Prisma 迁移
 │
 ├── prisma/
 │   ├── schema.prisma       # 数据库表结构定义（唯一源头）
@@ -93,10 +94,36 @@ data-canvas-app/
 ### 关键设计
 
 **数据库初始化流程**：
-1. Docker 构建 app 镜像时，自动从 `prisma/schema.prisma` 生成 SQL
-2. App 容器启动时检查数据库表是否存在
-3. 如果不存在，执行生成的 SQL 创建表并插入测试账号
-4. 这确保了 **修改 schema.prisma 后无需手动操作**
+1. 构建镜像时安装锁定依赖并生成 Prisma Client；app 使用 standalone 产物，附带静态资源。
+2. App 容器启动时运行 `prisma migrate deploy`，应用仓库里已提交的迁移。
+3. WebSocket 等到 app 健康后启动；两个服务使用相同的 `JWT_SECRET` 和数据库地址。
+4. 上传文件保存在 `uploads_data` 命名卷，重新创建容器后仍保留。
+
+客户端的 `NEXT_PUBLIC_WS_URL` 在构建时写入浏览器资源。更换地址后需重新构建 app；预构建镜像也要用目标地址的构建参数，单独改变运行环境变量不会生效。
+
+### 可选的独立 Python 执行器
+
+默认不启动 Python 服务，App 的 `PYTHON_EXECUTOR_URL` 为空时继续使用 mock。执行真实代码时，在 `.env` 填入：
+
+```bash
+PYTHON_EXECUTOR_URL=http://python-executor:8000
+PYTHON_EXECUTOR_TOKEN=<另一次 openssl rand -hex 32 生成的随机值>
+```
+
+随后运行：
+
+```bash
+# 源码部署：构建并等待服务健康
+docker compose --profile python up -d --build --wait
+
+# 生产部署：使用 CI 构建的三个镜像
+docker compose -f docker-compose.prod.yml --profile python pull
+docker compose -f docker-compose.prod.yml --profile python up -d --wait
+```
+
+执行器镜像只包含执行器源码和现有 Python 依赖；服务与用户代码均以非 root 运行，根文件系统只读，仅 `/tmp` 使用有大小限制的临时内存盘，移除 capabilities 并启用 `no-new-privileges`。执行器没有 App 的文件、上传卷、数据库地址、JWT 或模型密钥，仅接入 App 与执行器的专用网络，保留业务允许的外部 HTTP 请求。
+
+这提供了与 App 分开的文件和进程环境；共享服务令牌仍存在执行器服务进程中，HTTP 出口也未限制，因此不把它当作可运行任意恶意代码的完整沙箱。关闭真实执行时清空 App 的 `PYTHON_EXECUTOR_URL`，再停止 `python-executor`。
 
 ---
 
@@ -126,7 +153,7 @@ data-canvas-app/
 ```bash
 # 1. 配置环境变量
 cp .env.example .env
-# 编辑 .env 设置数据库密码、API Key 等
+# 编辑 .env 设置随机 JWT_SECRET、数据库密码、WebSocket 地址与可选 API Key
 
 # 2. 构建镜像
 docker compose build
@@ -156,13 +183,7 @@ docker compose --env-file .env.docker up -d
 
 ## 测试账号
 
-部署完成后，以下测试账号自动创建：
-
-| 账号 | 邮箱 | 密码 | 角色 |
-|------|------|------|------|
-| Alice | a@test.com | 123456 | 普通用户 |
-| Bob | b@test.com | 123456 | 普通用户 |
-| Charlie | c@test.com | 123456 | 普通用户 |
+容器启动只执行迁移，不自动创建公开密码的测试账号。部署后通过注册页面创建账号。
 
 ---
 
@@ -176,6 +197,9 @@ docker compose --env-file .env.docker up -d
 # 数据库（必须修改默认密码）
 POSTGRES_PASSWORD=<强密码>
 DATABASE_URL=postgresql://postgres:<强密码>@postgres:5432/data_canvas
+
+# app 与 websocket 共用的随机签名密钥（必须填写）
+JWT_SECRET=<openssl rand -hex 32 生成的随机值>
 
 # WebSocket（使用域名或公网 IP）
 NEXT_PUBLIC_WS_URL=wss://your-domain.com:3001
@@ -191,7 +215,7 @@ NODE_ENV=production
 ### 2. 使用生产配置启动
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+docker compose -f docker-compose.prod.yml up -d
 ```
 
 ### 3. 配置反向代理（推荐）
@@ -373,12 +397,14 @@ npx prisma generate
 npx tsc --noEmit
 
 # 2. 构建镜像
-docker build -f docker/Dockerfile.app -t ${REGISTRY}/data-canvas-app:${TAG} .
-docker build -f docker/Dockerfile.ws -t ${REGISTRY}/data-canvas-ws:${TAG} .
+docker build -f APP-META/docker-config/Dockerfile --target app --build-arg NEXT_PUBLIC_WS_URL=wss://your-domain.com/ws -t ${REGISTRY}/data-canvas/app:${TAG} .
+docker build -f APP-META/docker-config/Dockerfile --target ws -t ${REGISTRY}/data-canvas/ws:${TAG} .
+docker build -f server/python-executor/Dockerfile -t ${REGISTRY}/data-canvas/python-executor:${TAG} server/python-executor
 
 # 3. 推送镜像
-docker push ${REGISTRY}/data-canvas-app:${TAG}
-docker push ${REGISTRY}/data-canvas-ws:${TAG}
+docker push ${REGISTRY}/data-canvas/app:${TAG}
+docker push ${REGISTRY}/data-canvas/ws:${TAG}
+docker push ${REGISTRY}/data-canvas/python-executor:${TAG}
 
 # 4. 部署（SSH 到目标服务器）
 ssh deploy@server "cd /opt/data-canvas && docker compose pull && docker compose up -d"
