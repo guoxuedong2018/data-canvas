@@ -5,16 +5,19 @@ Python 代码沙箱执行器
 安全措施：
 1. 静态代码扫描：禁止危险模块导入
 2. 运行时沙箱：移除危险内置函数
-3. 资源限制：CPU/内存/输出大小限制
+3. 子进程隔离：独立环境、临时工作目录与输出大小限制
 4. 超时控制：默认 30 秒，最大 120 秒
 """
 
+import ast
+import os
 import re
 import json
+import signal
+import subprocess
 import sys
-import traceback
+import tempfile
 from typing import Dict, Any, Optional, Tuple
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
 
 # ============== 安全配置 ==============
 
@@ -68,15 +71,22 @@ MAX_CODE_LENGTH = 100000  # 100KB
 
 def check_dangerous_imports(code: str) -> Tuple[bool, Optional[str]]:
     """检查是否导入了危险模块"""
-    import_pattern = r'^\s*(?:from\s+(\S+)|import\s+(\S+))'
-    
-    for line in code.split('\n'):
-        match = re.match(import_pattern, line)
-        if match:
-            module_name = (match.group(1) or match.group(2)).split('.')[0].split(',')[0].strip()
-            if module_name in DANGEROUS_MODULES:
-                return False, f"禁止导入危险模块: {module_name}"
-    
+    try:
+        tree = ast.parse(code)
+    except SyntaxError as error:
+        return False, f"语法错误: {error.msg} (行 {error.lineno})"
+    for node in ast.walk(tree):
+        names = []
+        if isinstance(node, ast.Import):
+            names = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            if node.level and node.level > 0:
+                return False, "禁止使用相对导入"
+            names = [node.module or '']
+        for name in names:
+            module_name = name.split('.')[0]
+            if module_name not in ALLOWED_MODULES:
+                return False, f"禁止导入模块: {module_name}"
     return True, None
 
 
@@ -145,7 +155,7 @@ def create_safe_import(preloaded_modules: Dict[str, Any]):
         
         # 如果已预加载，直接返回
         if name in preloaded_modules:
-            return preloaded_modules[name]
+            return preloaded_modules[name if fromlist else module_name]
         
         # 尝试导入
         try:
@@ -192,6 +202,16 @@ def create_sandbox_globals() -> Dict[str, Any]:
     # 创建安全的 __import__
     safe_import = create_safe_import(preloaded_modules)
     
+    def _safe_getattr(obj, name, *default):
+        if isinstance(name, str) and name.startswith('__'):
+            raise AttributeError(f'禁止访问属性: {name}')
+        return getattr(obj, name, *default)
+
+    def _safe_hasattr(obj, name):
+        if isinstance(name, str) and name.startswith('__'):
+            return False
+        return hasattr(obj, name)
+
     # 安全的内置函数子集
     safe_builtins = {
         'True': True, 'False': False, 'None': None,
@@ -208,7 +228,7 @@ def create_sandbox_globals() -> Dict[str, Any]:
         'reversed': reversed, 'round': round, 'set': set,
         'slice': slice, 'sorted': sorted, 'str': str, 'sum': sum,
         'tuple': tuple, 'type': type, 'zip': zip,
-        'hasattr': hasattr, 'getattr': getattr,
+        'hasattr': _safe_hasattr, 'getattr': _safe_getattr,
         # 安全的 __import__（只允许白名单模块）
         '__import__': safe_import,
         # 异常类
@@ -224,54 +244,58 @@ def create_sandbox_globals() -> Dict[str, Any]:
     }
 
 
+def _execute(code: str, input_data: Dict[str, Any]) -> Dict[str, Any]:
+    """只在可终止的子进程内运行；定义与调用共用命名空间。"""
+    namespace = create_sandbox_globals()
+    exec(compile(code, '<user_code>', 'exec'), namespace, namespace)
+    main_func = namespace.get('main')
+    if not callable(main_func):
+        return {'success': False, 'error': 'main 函数未定义'}
+    result = main_func(input_data)
+    output = result.get('result', result) if isinstance(result, dict) else result
+    if not isinstance(output, str):
+        output = json.dumps(output, ensure_ascii=False, default=str)
+    if len(output) > MAX_OUTPUT_SIZE:
+        output = output[:MAX_OUTPUT_SIZE] + '... [输出被截断]'
+    return {'success': True, 'output': output}
+
+
 def execute_in_sandbox(code: str, input_data: Dict[str, Any], timeout: int) -> Dict[str, Any]:
-    """在沙箱中执行代码"""
-    
-    # 安全超时
+    """独立解释器、空工作目录及白名单环境；超时后杀死并回收进程。"""
     safe_timeout = min(max(timeout, 1), MAX_TIMEOUT)
-    
-    def _execute():
-        # 创建安全的执行环境
-        sandbox_globals = create_sandbox_globals()
-        sandbox_locals = {}
-        
-        # 编译并执行用户代码（定义 main 函数）
-        exec(compile(code, '<user_code>', 'exec'), sandbox_globals, sandbox_locals)
-        
-        # 检查 main 函数是否存在
-        if 'main' not in sandbox_locals:
-            return {'success': False, 'error': 'main 函数未定义'}
-        
-        main_func = sandbox_locals['main']
-        
-        # 执行 main 函数
-        result = main_func(input_data)
-        
-        # 处理返回值
-        if isinstance(result, dict):
-            output = result.get('result', json.dumps(result, ensure_ascii=False, default=str))
-        else:
-            output = str(result)
-        
-        # 限制输出大小
-        if len(output) > MAX_OUTPUT_SIZE:
-            output = output[:MAX_OUTPUT_SIZE] + '... [输出被截断]'
-        
-        return {'success': True, 'output': output}
-    
-    # 使用线程池实现超时
-    with ThreadPoolExecutor(max_workers=1) as executor:
-        future = executor.submit(_execute)
-        try:
-            return future.result(timeout=safe_timeout)
-        except FutureTimeoutError:
-            return {'success': False, 'error': f'执行超时 ({safe_timeout}秒)'}
-        except Exception as e:
-            error_msg = str(e)
-            # 简化错误信息
-            if len(error_msg) > 500:
-                error_msg = error_msg[:500] + '...'
-            return {'success': False, 'error': error_msg}
+    try:
+        with tempfile.TemporaryDirectory(prefix='dc-python-') as workdir:
+            process = subprocess.Popen(
+                [sys.executable, '-I', '-B', os.path.abspath(__file__), '--worker'],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                text=True,
+                encoding='utf-8',
+                cwd=workdir,
+                # Never inherit DATABASE_URL, API keys, executor tokens or PYTHONPATH.
+                env={'PATH': os.defpath, 'LANG': 'C.UTF-8'},
+                start_new_session=True,
+            )
+            try:
+                output, _ = process.communicate(
+                    json.dumps({'code': code, 'input': input_data}), timeout=safe_timeout
+                )
+            except subprocess.TimeoutExpired:
+                try:
+                    if os.name == 'posix':
+                        os.killpg(process.pid, signal.SIGKILL)
+                    else:
+                        process.kill()
+                except ProcessLookupError:
+                    pass  # The process exited between the deadline and the kill.
+                process.communicate()
+                return {'success': False, 'error': f'执行超时 ({safe_timeout}秒)'}
+            if process.returncode != 0:
+                return {'success': False, 'error': 'Python 执行进程异常退出'}
+            return json.loads(output)
+    except Exception as error:
+        return {'success': False, 'error': str(error)[:500]}
 
 
 def execute_python_code(
@@ -298,3 +322,16 @@ def execute_python_code(
     
     # 2. 沙箱执行
     return execute_in_sandbox(code, input_data, timeout)
+
+
+if __name__ == '__main__' and sys.argv[1:] == ['--worker']:
+    # User print() cannot corrupt the response protocol or fill an unbounded buffer.
+    response_stream = sys.stdout
+    sys.stdout = open(os.devnull, 'w')
+    try:
+        payload = json.load(sys.stdin)
+        response = _execute(payload['code'], payload['input'])
+    except BaseException as error:
+        response = {'success': False, 'error': str(error)[:500]}
+    response_stream.write(json.dumps(response, ensure_ascii=False))
+    response_stream.flush()

@@ -3,7 +3,7 @@
 Python Executor Service - FastAPI 轻量服务
 
 提供 HTTP API 接口执行 Python 代码，消除 Node.js 中的 child_process 依赖。
-与 App 容器共同运行，监听 localhost:8000。
+生产部署使用独立容器，仅通过专用网络向 App 提供 8000 端口服务。
 
 启动方式:
     uvicorn main:app --host 0.0.0.0 --port 8000
@@ -16,10 +16,11 @@ import os
 import json
 import asyncio
 from typing import List, Dict, Any, Optional
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import StreamingResponse, JSONResponse
+from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from executor import execute_python_code, validate_code
+from service_auth import executor_token_configured, verify_executor_token
 
 # ============== FastAPI 应用 ==============
 
@@ -87,20 +88,27 @@ def format_sse(event_type: str, data: Dict[str, Any]) -> str:
 
 # ============== API 端点 ==============
 
+def require_executor_token(authorization: Optional[str] = Header(default=None)):
+    if not executor_token_configured():
+        raise HTTPException(status_code=503, detail='PYTHON_EXECUTOR_TOKEN is not configured')
+    if not verify_executor_token(authorization):
+        raise HTTPException(status_code=401, detail='Invalid executor credentials')
+
+
 @app.get("/health")
 async def health_check():
     """健康检查"""
     return {"status": "ok", "service": "python-executor"}
 
 
-@app.post("/validate", response_model=ValidateResponse)
+@app.post("/validate", response_model=ValidateResponse, dependencies=[Depends(require_executor_token)])
 async def validate_python_code(request: ValidateRequest):
     """验证 Python 代码安全性"""
     valid, error = validate_code(request.code)
     return ValidateResponse(valid=valid, error=error)
 
 
-@app.post("/execute")
+@app.post("/execute", dependencies=[Depends(require_executor_token)])
 async def execute(request: ExecuteRequest):
     """
     执行 Python 代码
@@ -112,7 +120,7 @@ async def execute(request: ExecuteRequest):
     
     try:
         # 流式模式
-        if request.stream and len(request.rowsData) > 1:
+        if request.stream:
             return StreamingResponse(
                 stream_execute(request),
                 media_type="text/event-stream",
@@ -128,10 +136,8 @@ async def execute(request: ExecuteRequest):
             row_id = row.get('id', '')
             input_data = build_input_data(row.get('data', {}), request.inputVariables)
             
-            result = execute_python_code(
-                code=request.code,
-                input_data=input_data,
-                timeout=request.timeout
+            result = await asyncio.to_thread(
+                execute_python_code, request.code, input_data, request.timeout
             )
             
             results.append(ExecuteResult(
@@ -152,7 +158,7 @@ async def execute(request: ExecuteRequest):
         import traceback
         error_detail = traceback.format_exc()
         print(f"[ERROR] Execute failed: {error_detail}")
-        raise HTTPException(status_code=500, detail=f"执行失败: {str(e)}\n{error_detail}")
+        raise HTTPException(status_code=500, detail='Python 执行失败') from e
 
 
 async def stream_execute(request: ExecuteRequest):
@@ -247,7 +253,7 @@ if __name__ == "__main__":
     import uvicorn
     
     port = int(os.environ.get("PYTHON_EXECUTOR_PORT", "8000"))
-    host = os.environ.get("PYTHON_EXECUTOR_HOST", "0.0.0.0")
+    host = os.environ.get("PYTHON_EXECUTOR_HOST", "127.0.0.1")
     
     print(f"Starting Python Executor Service on {host}:{port}")
     uvicorn.run(app, host=host, port=port)

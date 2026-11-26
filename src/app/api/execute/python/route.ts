@@ -1,5 +1,6 @@
 import { authorize, errorResponse, requestContext, writeCells } from '@/lib/operations';
 import { prisma } from '@/lib/prisma';
+import { callPythonExecutor } from '@/lib/pythonExecutor';
 import { type NextRequest, NextResponse } from 'next/server';
 
 /**
@@ -20,15 +21,15 @@ import { type NextRequest, NextResponse } from 'next/server';
  *
  * 安全限制（由 Python 服务实现）:
  * - 禁止导入危险模块 (os, subprocess, sys.exit 等)
- * - 禁止文件系统操作 (open, read, write 等)
- * - 禁止网络操作 (socket, urllib, requests 等)
+ * - 限制内置函数和模块导入；允许配置代码调用 HTTP API
+ * - 子进程不继承 App 密钥；文件权限与网络出口需由部署隔离
  * - 禁止执行系统命令 (exec, eval, compile 等)
  * - 执行超时限制 (默认 30 秒，最大 120 秒)
  * - 输出大小限制 (最大 1MB)
  */
 
 // Python Executor 服务地址
-// 当 PYTHON_EXECUTOR_URL 未配置（或执行器不可达）时，本路由回退到内置 mock，
+// 仅当 PYTHON_EXECUTOR_URL 未配置时，本路由回退到内置 mock，
 // 返回确定性的「成功」结果，使本地无 Python 执行服务时也能跑通字段执行流程。
 const PYTHON_EXECUTOR_CONFIGURED = Boolean(process.env.PYTHON_EXECUTOR_URL);
 const PYTHON_EXECUTOR_URL = process.env.PYTHON_EXECUTOR_URL || 'http://localhost:8000';
@@ -134,44 +135,6 @@ async function checkPythonServiceHealth(): Promise<boolean> {
   }
 }
 
-/**
- * 调用 Python Executor 服务执行代码
- */
-async function callPythonExecutor(
-  code: string,
-  inputVariables: PythonCodeConfig['inputVariables'],
-  rowsData: Array<{ id: string; data: Record<string, string> }>,
-  timeout: number,
-  stream: boolean,
-): Promise<Response> {
-  const response = await fetch(`${PYTHON_EXECUTOR_URL}/execute`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      code,
-      inputVariables,
-      rowsData,
-      timeout,
-      stream,
-    }),
-  });
-
-  if (!response.ok) {
-    let errorDetail = '';
-    try {
-      const errorJson = await response.json();
-      errorDetail = errorJson.detail || JSON.stringify(errorJson);
-    } catch {
-      errorDetail = await response.text();
-    }
-    throw new Error(`Python 服务执行失败: ${errorDetail}`);
-  }
-
-  return response;
-}
-
 export async function POST(request: NextRequest) {
   try {
     // ============== 速率限制检查 ==============
@@ -198,9 +161,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Python code is required' }, { status: 400 });
     }
 
-    // 检查 Python 服务是否可用；未配置或不可达时回退到内置 mock（不再 503）。
-    const serviceAvailable = PYTHON_EXECUTOR_CONFIGURED && (await checkPythonServiceHealth());
-    const useMock = !serviceAvailable;
+    // 配置真实执行器后，连接、鉴权与超时失败都必须返回失败，不能把 mock 写入数据。
+    const useMock = !PYTHON_EXECUTOR_CONFIGURED;
     if (useMock) {
       console.warn('[Python API] Executor unavailable, using mock results.', {
         configured: PYTHON_EXECUTOR_CONFIGURED,
@@ -437,7 +399,7 @@ export async function GET() {
     name: 'Python Code Execution API',
     version: '2.0',
     description: '通过内置 Python 服务执行用户编写的代码（无 child_process 依赖）',
-    serviceStatus: serviceAvailable ? 'available' : 'mock',
+    serviceStatus: serviceAvailable ? 'available' : PYTHON_EXECUTOR_CONFIGURED ? 'unavailable' : 'mock',
     serviceUrl: PYTHON_EXECUTOR_CONFIGURED ? PYTHON_EXECUTOR_URL : null,
     functionFormat: {
       signature: 'def main(input: Dict[str, Any]) -> Dict[str, Any]',
@@ -456,9 +418,9 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
     
     return {"result": result}`,
     security: [
-      '代码在独立 Python 服务中沙箱执行',
+      '代码在可终止的独立 Python 子进程执行，不继承服务密钥',
       '禁止危险模块导入',
-      '禁止文件系统和网络操作',
+      '文件权限与网络出口隔离由部署环境提供',
       '支持配置超时时间（默认30秒）',
     ],
   });
