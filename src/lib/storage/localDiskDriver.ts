@@ -27,7 +27,8 @@ const PUBLIC_URL_PREFIX = '/api/files';
  * 形如：<prefix?>/20260620/1718000000000_a1b2c3.png
  */
 function generateKey(fileName: string, prefix?: string): string {
-  const ext = getExtension(fileName) || 'bin';
+  const candidate = getExtension(fileName);
+  const ext = /^[a-zA-Z0-9]{1,16}$/.test(candidate) ? candidate : 'bin';
   const timestamp = Date.now();
   const random = Math.random().toString(36).substring(2, 8);
   const date = new Date().toISOString().split('T')[0].replace(/-/g, '');
@@ -70,7 +71,19 @@ export class LocalDiskDriver implements StorageDriver {
  */
 export function resolveKeyPath(key: string): string | null {
   // 归一化并禁止穿越到上传根目录之外
-  const decoded = decodeURIComponent(key).replace(/^\/+/, '');
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(key);
+  } catch {
+    return null;
+  }
+  if (
+    !decoded ||
+    decoded.includes('\0') ||
+    decoded.split(/[\\/]/).some((part) => !part || part === '.' || part === '..')
+  ) {
+    return null;
+  }
   const absPath = path.normalize(path.join(UPLOAD_ROOT, decoded));
   const root = path.normalize(UPLOAD_ROOT + path.sep);
   if (absPath !== path.normalize(UPLOAD_ROOT) && !absPath.startsWith(root)) {

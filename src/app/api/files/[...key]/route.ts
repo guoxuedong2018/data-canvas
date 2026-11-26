@@ -9,11 +9,12 @@
 
 import { promises as fs } from 'fs';
 import { getLogger } from '@/lib/log/app-logger';
+import { canReadFile } from '@/lib/storage/fileAccess';
 import { resolveKeyPath } from '@/lib/storage/localDiskDriver';
 import { getMimeType } from '@/lib/storage/mimeTypes';
 import { type NextRequest, NextResponse } from 'next/server';
 
-export async function GET(_request: NextRequest, { params }: { params: Promise<{ key: string[] }> }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ key: string[] }> }) {
   try {
     const { key } = await params;
     const keyPath = (key || []).join('/');
@@ -25,6 +26,10 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     if (!absPath) {
       // 路径穿越等非法访问
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+
+    if (!(await canReadFile(request, keyPath))) {
+      return NextResponse.json({ error: 'Access denied' }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
     }
 
     let data: Buffer;
@@ -43,7 +48,10 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
       headers: {
         'Content-Type': contentType,
         'Content-Length': String(body.byteLength),
-        'Cache-Control': 'public, max-age=31536000, immutable',
+        'Cache-Control': 'private, no-store',
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "sandbox; default-src 'none'",
+        'Referrer-Policy': 'no-referrer',
       },
     });
   } catch (error) {
