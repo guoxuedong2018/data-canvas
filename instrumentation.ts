@@ -20,6 +20,14 @@ export async function register() {
   initLogger();
   getLogger().info('Logger initialized', { runtime: process.env.NEXT_RUNTIME });
 
+  // 从 Redis 载入存量令牌黑名单（未配置 REDIS_URL 时退回单机内存）
+  try {
+    const { initTokenBlacklist } = await import('./src/lib/tokenBlacklist');
+    await initTokenBlacklist();
+  } catch (err) {
+    getLogger().error('Failed to initialize token blacklist', err as Error);
+  }
+
   // 启动工作流队列 worker（进程内消费，广播经 projectEventBus → SSE 到达前端）。
   // 队列后端：设置 REDIS_URL 用 BullMQ，否则内存队列。
   try {

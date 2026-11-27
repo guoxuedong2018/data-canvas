@@ -550,10 +550,12 @@ npx prisma migrate deploy
 | 直接修改 `schema.prisma` 并 `db push` | 可能丢失列/表 | 先生成迁移文件并审查 |
 | 未备份直接执行迁移 | 无法回滚 | 始终先备份 |
 
-### 3. 初始化测试账号（可选）
+### 3. 初始化测试账号（仅限开发与测试环境，禁止用于生产库）
+
+> ⚠️ **安全警告**：`prisma/init-data.sql` 中的测试账号密码是公开的，**严禁在生产数据库执行**。生产环境请通过注册流程或管理员脚本创建独立凭据。
 
 ```bash
-# 方法1: 使用 psql 执行初始化 SQL
+# 仅用于本地开发 / 测试库：
 psql -h localhost -p 5432 -U postgres -d data_canvas -f prisma/init-data.sql
 
 ### 测试账号

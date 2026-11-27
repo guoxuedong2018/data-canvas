@@ -1,6 +1,6 @@
 import { getAuthenticatedUserId, hashPassword, isStrongPassword, isValidEmail } from '@/lib/auth';
 import prisma from '@/lib/prisma';
-import { verifyCode } from '@/lib/verificationCode';
+import { VerificationStoreUnavailableError, verifyCode } from '@/lib/verificationCode';
 import { type NextRequest, NextResponse } from 'next/server';
 
 // 获取所有用户（需要认证）
@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
     if (!verificationCode) {
       return NextResponse.json({ error: '请输入邮箱验证码' }, { status: 400 });
     }
-    const codeResult = verifyCode(email, verificationCode);
+    const codeResult = await verifyCode(email, verificationCode);
     if (codeResult !== true) {
       return NextResponse.json({ error: codeResult }, { status: 400 });
     }
@@ -96,6 +96,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(user, { status: 201 });
   } catch (error) {
+    if (error instanceof VerificationStoreUnavailableError) {
+      return NextResponse.json({ error: error.message }, { status: 503 });
+    }
     console.error('Failed to create user:', error);
     return NextResponse.json({ error: 'Failed to create user' }, { status: 500 });
   }
