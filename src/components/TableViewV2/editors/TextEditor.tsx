@@ -28,6 +28,7 @@ import {
   truncateToLimit,
 } from '@/lib/cellLimits';
 import { notify } from '@/lib/notify';
+import { useUnsavedDraft } from '@/lib/unsavedDrafts';
 import { useDebouncedCallback } from '@/lib/useDebounce';
 import type { DataRow, FieldDefinition } from '@/types';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -44,8 +45,10 @@ interface TextEditorProps extends RenderEditCellProps<DataRow> {
 export function TextEditor({ row, column, onRowChange, onClose, onTyping, onTypingStop }: TextEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const initialValue = row[column.key];
-  const [localValue, setLocalValue] = useState(initialValue != null ? String(initialValue) : '');
+  const closedRef = useRef(false);
+  const initialValue = useRef(row[column.key] != null ? String(row[column.key]) : '').current;
+  const [localValue, setLocalValue] = useState(initialValue);
+  const clearDraft = useUnsavedDraft(!closedRef.current && localValue !== initialValue, () => handleClose(true));
   const [position, setPosition] = useState<{ top: number; left: number; width: number } | null>(null);
   const rowId = row.id;
   const fieldId = column.key as string;
@@ -137,8 +140,7 @@ export function TextEditor({ row, column, onRowChange, onClose, onTyping, onTypi
     setLocalValue(newValue);
     // 触发 typing 广播
     onTyping?.();
-    // 立即记录乐观更新，防止外部数据覆盖
-    recordOptimisticUpdate(newValue);
+    // 草稿留在编辑器中，只有提交后才登记为待同步的乐观更新。
     // 防抖更新 - 使用 getLatestRow() 获取 store 中最新的 row 数据
     debouncedRowChange({ ...getLatestRow(), [column.key]: newValue });
     adjustSize(e.target);
@@ -165,8 +167,6 @@ export function TextEditor({ row, column, onRowChange, onClose, onTyping, onTypi
       // 同步更新 ref 和 state
       latestValueRef.current = finalValue;
       setLocalValue(finalValue);
-      // 立即记录乐观更新
-      recordOptimisticUpdate(finalValue);
       debouncedRowChange({ ...getLatestRow(), [column.key]: finalValue });
 
       // 提示用户
@@ -189,10 +189,12 @@ export function TextEditor({ row, column, onRowChange, onClose, onTyping, onTypi
   // 关闭时停止 typing 广播
   const handleClose = useCallback(
     (commit?: boolean) => {
+      if (closedRef.current) return;
+      closedRef.current = true;
+      clearDraft();
+      debouncedRowChange.cancel();
       onTypingStop?.();
       if (commit) {
-        // 取消待执行的防抖更新，直接提交最终值
-        debouncedRowChange.cancel?.();
         // 使用 ref 中的最新值
         const currentValue = latestValueRef.current;
         const latestRow = getLatestRow();
@@ -211,6 +213,7 @@ export function TextEditor({ row, column, onRowChange, onClose, onTyping, onTypi
       getLatestRow,
       latestValueRef,
       recordOptimisticUpdate,
+      clearDraft,
     ],
   );
 
@@ -229,6 +232,7 @@ export function TextEditor({ row, column, onRowChange, onClose, onTyping, onTypi
           latestValueRef.current.slice(0, selectionStart) + '\n' + latestValueRef.current.slice(selectionEnd);
         latestValueRef.current = newValue;
         setLocalValue(newValue);
+        debouncedRowChange.cancel();
         onRowChange({ ...getLatestRow(), [column.key]: newValue });
         // 移动光标到换行后
         requestAnimationFrame(() => {
@@ -250,6 +254,7 @@ export function TextEditor({ row, column, onRowChange, onClose, onTyping, onTypi
           latestValueRef.current.slice(0, selectionStart) + '\n' + latestValueRef.current.slice(selectionEnd);
         latestValueRef.current = newValue;
         setLocalValue(newValue);
+        debouncedRowChange.cancel();
         onRowChange({ ...getLatestRow(), [column.key]: newValue });
         // 移动光标到换行后
         requestAnimationFrame(() => {

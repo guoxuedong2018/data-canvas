@@ -13,6 +13,7 @@ import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { getAggregationLabel, isNumericAggregationValid } from '@/lib/aggregation';
 import { useAppStore } from '@/lib/store';
+import { useUnsavedDraft } from '@/lib/unsavedDrafts';
 import type {
   AggregationRule,
   AggregationRuleType,
@@ -63,7 +64,7 @@ const AGGREGATION_RULE_TYPES: { value: AggregationRuleType; label: string; hint:
 interface WidgetConfigPanelProps {
   widget: Widget | null;
   config: DashboardConfig;
-  onConfigChange: (config: DashboardConfig) => void;
+  onConfigChange: (config: DashboardConfig, immediate?: boolean) => void;
   onClose: () => void;
 }
 
@@ -74,29 +75,27 @@ export function WidgetConfigPanel({ widget, config, onConfigChange, onClose }: W
   const rows = useAppStore((state) => state.currentProject?.data || []);
   const members = useAppStore((state) => state.currentProject?.members || []);
 
-  // 本地编辑状态
   const [localTitle, setLocalTitle] = useState('');
   const [localConfig, setLocalConfig] = useState<WidgetConfig | null>(null);
-
-  // 用于跟踪是否已初始化（防止初始化时触发自动保存）
-  const isInitializedRef = useRef(false);
-  // 用于 debounce 自动保存的定时器
+  const savedWidget = config.widgets.find((w) => w.id === widget?.id);
+  const clearDraft = useUnsavedDraft(
+    Boolean(
+      savedWidget &&
+        localConfig &&
+        (savedWidget.title !== localTitle || JSON.stringify(savedWidget.config) !== JSON.stringify(localConfig)),
+    ),
+    () => {
+      if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+      performAutoSave(true);
+    },
+  );
   const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
-
-  // 同步 widget 到本地状态
   useEffect(() => {
     if (widget) {
       setLocalTitle(widget.title);
       setLocalConfig({ ...widget.config });
-      // 短暂延迟后标记为已初始化，避免初始化时触发保存
-      setTimeout(() => {
-        isInitializedRef.current = true;
-      }, 100);
-    } else {
-      isInitializedRef.current = false;
     }
 
-    // 清理定时器
     return () => {
       if (autoSaveTimerRef.current) {
         clearTimeout(autoSaveTimerRef.current);
@@ -104,26 +103,32 @@ export function WidgetConfigPanel({ widget, config, onConfigChange, onClose }: W
     };
   }, [widget]);
 
-  // 实时保存函数（使用 useCallback 避免重复创建）
-  const performAutoSave = useCallback(() => {
-    if (!widget || !localConfig || !isInitializedRef.current) return;
+  const performAutoSave = useCallback(
+    (immediate = false) => {
+      if (!widget || !localConfig) return;
+      if (
+        !savedWidget ||
+        (savedWidget.title === localTitle && JSON.stringify(savedWidget.config) === JSON.stringify(localConfig))
+      )
+        return;
 
-    const updatedWidgets = config.widgets.map((w) =>
-      w.id === widget.id ? { ...w, title: localTitle, config: localConfig } : w,
-    );
-    onConfigChange({ ...config, widgets: updatedWidgets });
-  }, [widget, localTitle, localConfig, config, onConfigChange]);
+      const updatedWidgets = config.widgets.map((w) =>
+        w.id === widget.id ? { ...w, title: localTitle, config: localConfig } : w,
+      );
+      if (immediate) onConfigChange({ ...config, widgets: updatedWidgets }, true);
+      else onConfigChange({ ...config, widgets: updatedWidgets });
+      clearDraft();
+    },
+    [widget, localTitle, localConfig, config, onConfigChange, savedWidget, clearDraft],
+  );
 
-  // 监听配置变化，自动保存（带 debounce）
   useEffect(() => {
-    if (!isInitializedRef.current || !widget || !localConfig) return;
+    if (!widget || !localConfig) return;
 
-    // 清除之前的定时器
     if (autoSaveTimerRef.current) {
       clearTimeout(autoSaveTimerRef.current);
     }
 
-    // 设置新的 debounce 定时器（300ms 后自动保存）
     autoSaveTimerRef.current = setTimeout(() => {
       performAutoSave();
     }, 300);
@@ -135,8 +140,6 @@ export function WidgetConfigPanel({ widget, config, onConfigChange, onClose }: W
     };
   }, [localTitle, localConfig, performAutoSave, widget]);
 
-  // 获取聚合表来源字段的选项值（用于 aggregation-table 配置）
-  // 优先使用字段配置的 options，这是规则匹配的基准
   const aggregationSourceFieldId = localConfig?.aggregationSourceFieldId;
   const aggregationSourceField = aggregationSourceFieldId
     ? fields.find((f) => f.id === aggregationSourceFieldId)
@@ -188,18 +191,10 @@ export function WidgetConfigPanel({ widget, config, onConfigChange, onClose }: W
     return null;
   }
 
-  // 更新 Widget 配置
-  const updateWidget = (updates: Partial<Widget>) => {
-    const updatedWidgets = config.widgets.map((w) => (w.id === widget.id ? { ...w, ...updates } : w));
-    onConfigChange({ ...config, widgets: updatedWidgets });
-  };
-
-  // 保存配置
   const handleSave = () => {
-    updateWidget({
-      title: localTitle,
-      config: localConfig,
-    });
+    if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+    performAutoSave();
+    clearDraft();
     onClose();
   };
 
@@ -1642,7 +1637,11 @@ export function WidgetConfigPanel({ widget, config, onConfigChange, onClose }: W
           <h3 className="font-medium text-gray-900 dark:text-gray-100">配置图表</h3>
           <p className="text-xs text-gray-500">{getWidgetTypeName()}</p>
         </div>
-        <button onClick={onClose} className="p-1 hover:bg-gray-100 dark:hover:bg-gray-800 rounded">
+        <button
+          onClick={handleSave}
+          aria-label="关闭图表配置"
+          className="p-1 hover:bg-gray-100 dark:hover:bg-gray-800 rounded"
+        >
           <X className="w-5 h-5 text-gray-500" />
         </button>
       </div>
@@ -1665,7 +1664,7 @@ export function WidgetConfigPanel({ widget, config, onConfigChange, onClose }: W
       {/* Footer */}
       <div className="px-4 py-3 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between">
         <span className="text-xs text-gray-400">配置已自动保存</span>
-        <Button onClick={onClose}>完成</Button>
+        <Button onClick={handleSave}>完成</Button>
       </div>
     </div>
   );

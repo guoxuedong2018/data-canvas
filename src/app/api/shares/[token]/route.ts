@@ -1,5 +1,6 @@
-import { getAuthenticatedUserId } from '@/lib/auth';
+import { checkProjectAccess, getAuthenticatedUserId } from '@/lib/auth';
 import prisma from '@/lib/prisma';
+import { shareFileUrls } from '@/lib/storage/fileAccess';
 import { type NextRequest, NextResponse } from 'next/server';
 
 // 获取公开分享数据（无需登录，但会检测登录态以提供个性化体验）
@@ -91,7 +92,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       },
     });
 
-    if (!row) {
+    if (!row || row.projectId !== share.projectId) {
       return NextResponse.json(
         {
           success: false,
@@ -109,7 +110,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const values: Record<string, unknown> = {};
     const metadata: Record<string, unknown> = {};
     row.cells.forEach((cell) => {
-      values[cell.fieldId] = cell.value;
+      values[cell.fieldId] = shareFileUrls(cell.value, token);
       // 存储 metadata，用于 Markdown 高亮等功能
       if (cell.metadata) {
         metadata[cell.fieldId] = cell.metadata;
@@ -191,10 +192,19 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   try {
     const { token } = await params;
+    const userId = getAuthenticatedUserId(request);
+    if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-    // 这里需要验证是否是创建者
-    // 简化处理：直接标记为不活跃
-    const share = await prisma.publicShare.update({
+    const existing = await prisma.publicShare.findUnique({ where: { token } });
+    if (!existing) return NextResponse.json({ error: 'Share not found' }, { status: 404 });
+    if (existing.createdBy !== userId) {
+      const { role } = await checkProjectAccess(userId, existing.projectId);
+      if (role !== 'owner' && role !== 'admin') {
+        return NextResponse.json({ error: 'Permission denied' }, { status: 403 });
+      }
+    }
+
+    await prisma.publicShare.update({
       where: { token },
       data: { isActive: false },
     });

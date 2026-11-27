@@ -1,4 +1,5 @@
 import { refreshAccessToken } from '@/lib/auth';
+import { fileSession } from '@/lib/storage/fileAccess';
 import { type NextRequest, NextResponse } from 'next/server';
 
 /**
@@ -21,9 +22,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: result.error }, { status: 401 });
     }
 
-    return NextResponse.json({
-      accessToken: result.accessToken,
-    });
+    return fileSession(
+      NextResponse.json({
+        accessToken: result.accessToken,
+      }),
+      request,
+      result.accessToken,
+    );
   } catch (error) {
     console.error('Token refresh failed:', error);
     return NextResponse.json({ error: 'Token refresh failed' }, { status: 500 });

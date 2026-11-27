@@ -6,8 +6,9 @@
  * 使本地无 Python 服务时也能跑通整条按钮工作流链路。
  */
 
+import { callPythonExecutor } from '@/lib/pythonExecutor';
+
 const PYTHON_EXECUTOR_CONFIGURED = Boolean(process.env.PYTHON_EXECUTOR_URL);
-const PYTHON_EXECUTOR_URL = process.env.PYTHON_EXECUTOR_URL || 'http://localhost:8000';
 
 export interface ExecRowResult {
   rowId: string;
@@ -52,24 +53,13 @@ export async function executePythonRow(params: ExecuteRowParams): Promise<ExecRo
     return buildMockResult(params);
   }
 
-  const timeout = Math.max(params.timeout, 1);
-  const response = await fetch(`${PYTHON_EXECUTOR_URL}/execute`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      code: params.code,
-      inputVariables: params.inputVariables,
-      rowsData: [{ id: params.rowId, data: params.data }],
-      timeout,
-      stream: false,
-    }),
-    signal: AbortSignal.timeout(timeout * 1000 + 5000),
-  });
-
-  if (!response.ok) {
-    const errText = await response.text().catch(() => '');
-    throw new Error(`Python executor error: ${errText || response.status}`);
-  }
+  const response = await callPythonExecutor(
+    params.code,
+    params.inputVariables,
+    [{ id: params.rowId, data: params.data }],
+    params.timeout,
+    false,
+  );
 
   const json = (await response.json()) as { results?: ExecRowResult[] };
   return json.results?.[0] ?? { rowId: params.rowId, success: false, error: 'No result returned' };

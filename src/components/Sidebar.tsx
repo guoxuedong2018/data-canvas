@@ -15,6 +15,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useAppStore } from '@/lib/store';
+import { flushUnsavedDrafts } from '@/lib/unsavedDrafts';
 import {
   BookOpen,
   Code2,
@@ -41,6 +42,10 @@ interface SidebarProps {
 
 export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) {
   const router = useRouter();
+  const navigate = (href: string) => {
+    flushUnsavedDrafts();
+    router.push(href);
+  };
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [newProjectName, setNewProjectName] = useState('');
   const [renameDialogOpen, setRenameDialogOpen] = useState(false);
@@ -55,27 +60,16 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
   const [duplicating, setDuplicating] = useState(false);
   const [openPopoverId, setOpenPopoverId] = useState<string | null>(null);
   const [hasViewedDocs, setHasViewedDocs] = useState(true); // 默认 true 避免闪烁
-  const {
-    projects,
-    currentProjectId,
-    createProject,
-    duplicateProject,
-    switchProject,
-    deleteProject,
-    renameProject,
-    currentUser,
-  } = useAppStore();
+  const { projects, currentProjectId, createProject, duplicateProject, deleteProject, renameProject, currentUser } =
+    useAppStore();
 
-  // 帮助文档链接
   const DOC_URL = '';
 
-  // 检查用户是否已查看过文档（用于新用户引导小蓝点）
   useEffect(() => {
     const viewed = localStorage.getItem('data_canvas_docs_viewed');
     setHasViewedDocs(viewed === 'true');
   }, []);
 
-  // 打开帮助文档
   const handleOpenDocs = () => {
     window.open(DOC_URL, '_blank');
     localStorage.setItem('data_canvas_docs_viewed', 'true');
@@ -118,7 +112,7 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
 
       // 跳转到新建的项目
       if (projectId) {
-        router.push(`/${projectId}`);
+        navigate(`/${projectId}`);
       }
     }
   };
@@ -155,7 +149,7 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
       setDuplicateDialogOpen(false);
       setProjectToDuplicate(null);
       if (newProjectId) {
-        router.push(`/${newProjectId}`);
+        navigate(`/${newProjectId}`);
       }
     } finally {
       setDuplicating(false);
@@ -175,9 +169,9 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
       setProjectToDelete(null);
       // 跳转到下一个项目或首页
       if (nextProjectId) {
-        router.push(`/${nextProjectId}`);
+        navigate(`/${nextProjectId}`);
       } else {
-        router.push('/');
+        navigate('/');
       }
     }
   };
@@ -252,7 +246,7 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
                             currentProjectId === project.id ? 'bg-gray-200' : 'hover:bg-gray-100'
                           }`}
                           onClick={() => {
-                            router.push(`/${project.id}`);
+                            navigate(`/${project.id}`);
                           }}
                         >
                           <FileText className="w-4 h-4 text-gray-400" />
@@ -277,7 +271,7 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
                       type="button"
                       className="flex-1 flex items-center px-3 py-2 text-left min-w-0"
                       onClick={() => {
-                        router.push(`/${project.id}`);
+                        navigate(`/${project.id}`);
                       }}
                     >
                       <FileText className="w-4 h-4 text-gray-400 mr-2 flex-shrink-0" />
@@ -367,7 +361,7 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
                     variant="ghost"
                     size="sm"
                     className={`${collapsed ? 'w-full' : 'w-full justify-start'} h-8 text-primary hover:text-primary hover:bg-primary/10`}
-                    onClick={() => router.push('/admin')}
+                    onClick={() => navigate('/admin')}
                   >
                     {collapsed ? (
                       <Shield className="h-4 w-4" />

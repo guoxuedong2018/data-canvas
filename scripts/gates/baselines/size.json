@@ -9,7 +9,6 @@
     "src/lib/collaborationManager.ts"
   ],
   "files": {
-    "server/websocket-server.ts": 785,
     "src/app/admin/page.tsx": 815,
     "src/app/share/[token]/page.tsx": 817,
     "src/components/BatchExecuteDialog.tsx": 796,
@@ -22,12 +21,12 @@
     "src/components/ui/select-core.tsx": 625,
     "src/components/visualize/AggregationTableWidget.tsx": 753,
     "src/components/visualize/TemplateLibraryDialog.tsx": 729,
-    "src/components/visualize/WidgetConfigPanel.tsx": 1672,
+    "src/components/visualize/WidgetConfigPanel.tsx": 1671,
     "src/components/widgets/MarkdownWidget.tsx": 1244,
-    "src/lib/api.ts": 873,
+    "src/lib/api.ts": 872,
     "src/lib/collaborationManager.ts": 1241,
     "src/lib/dashboardTemplate.ts": 787,
-    "src/lib/store.ts": 2595
+    "src/lib/store.ts": 2590
   },
-  "updatedAt": "2026-09-30T03:16:56.743Z"
+  "updatedAt": "2026-11-17T07:31:42.491Z"
 }

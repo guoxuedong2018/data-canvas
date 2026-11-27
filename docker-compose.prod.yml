@@ -11,8 +11,6 @@
 # - IMAGE_TAG: 镜像标签（默认 latest）
 # ==================================================
 
-version: '3.8'
-
 services:
   # ==================== 数据库 ====================
   postgres:
@@ -51,11 +49,17 @@ services:
     environment:
       - NODE_ENV=production
       - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-data_canvas}?schema=public
-      - NEXT_PUBLIC_WS_URL=${NEXT_PUBLIC_WS_URL:-wss://localhost/ws}
-      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY}
+      - JWT_SECRET=${JWT_SECRET:?请设置随机 JWT_SECRET，app 与 websocket 必须一致}
+      - MIGRATE_ON_START=true
+      - LOCAL_STORAGE_DIR=/app/uploads
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
       - DEEPSEEK_BASE_URL=${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
+      - PYTHON_EXECUTOR_URL=${PYTHON_EXECUTOR_URL:-}
+      - PYTHON_EXECUTOR_TOKEN=${PYTHON_EXECUTOR_TOKEN:-}
     ports:
       - "${APP_PORT:-3000}:3000"
+    volumes:
+      - uploads_data:/app/uploads
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
       interval: 30s
@@ -64,6 +68,7 @@ services:
       retries: 3
     networks:
       - data-canvas-network
+      - python-executor-network
     deploy:
       resources:
         limits:
@@ -75,9 +80,14 @@ services:
     image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_IMAGE_PREFIX:-data-canvas}/ws:${IMAGE_TAG:-latest}
     container_name: data-canvas-ws
     restart: always
+    depends_on:
+      app:
+        condition: service_healthy
     environment:
       - NODE_ENV=production
       - WS_PORT=3001
+      - JWT_SECRET=${JWT_SECRET:?请设置随机 JWT_SECRET，app 与 websocket 必须一致}
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-data_canvas}?schema=public
     ports:
       - "${WS_PORT:-3001}:3001"
     healthcheck:
@@ -94,13 +104,43 @@ services:
           cpus: '0.5'
           memory: 512M
 
+  python-executor:
+    profiles: ["python"]
+    user: "10001:10001"
+    image: ${DOCKER_REGISTRY:-ghcr.io}/${DOCKER_IMAGE_PREFIX:-data-canvas}/python-executor:${IMAGE_TAG:-latest}
+    restart: always
+    environment:
+      - PYTHON_EXECUTOR_TOKEN=${PYTHON_EXECUTOR_TOKEN:-}
+    expose:
+      - "8000"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m,mode=1777
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    mem_limit: 512m
+    cpus: 1.0
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    networks:
+      - python-executor-network
+
 # ==================== 数据卷 ====================
 volumes:
   postgres_data:
     name: data-canvas-postgres-data
+  uploads_data:
+    name: data-canvas-uploads-data
 
 # ==================== 网络 ====================
 networks:
   data-canvas-network:
     name: data-canvas-network
+    driver: bridge
+  python-executor-network:
     driver: bridge

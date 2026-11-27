@@ -26,7 +26,7 @@ export function TopBar() {
   return (
     <div className="h-14 border-b border-gray-200 bg-white flex items-center px-4">
       {/* Left: Breadcrumb - 固定宽度，防止Tab栏位置跳动 */}
-      <div className="w-72 flex items-center gap-2 text-sm min-w-0">
+      <div className="w-72 flex items-center gap-2 text-sm min-w-0 shrink">
         <Circle className="w-2.5 h-2.5 fill-current text-gray-400 flex-shrink-0" />
         <span className="text-gray-500 flex-shrink-0">Home</span>
         <ChevronRight className="w-4 h-4 text-gray-400 flex-shrink-0" />
@@ -40,8 +40,8 @@ export function TopBar() {
       </div>
 
       {/* Center: View Mode Tabs - 居中显示 */}
-      <div className="flex-1 flex justify-center">
-        <div className="flex gap-6">
+      <div className="flex-1 flex justify-center min-w-max">
+        <div className="flex gap-6 shrink-0">
           {viewModes.map((mode) => (
             <button
               key={mode.id}
@@ -58,8 +58,8 @@ export function TopBar() {
         </div>
       </div>
 
-      {/* Right: Actions - 固定宽度与左侧对称 */}
-      <div className="w-72 flex gap-2 items-center justify-end">
+      {/* Right: Actions - 按内容占宽，避免按钮溢出并遮挡视图标签 */}
+      <div className="flex gap-2 items-center justify-end shrink-0">
         {/* 快捷键提示 */}
         <KeyboardShortcutsHelp />
 

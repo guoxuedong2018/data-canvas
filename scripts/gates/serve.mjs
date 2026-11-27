@@ -41,6 +41,8 @@ export const childEnv = {
   JWT_SECRET,
   NODE_ENV: 'production',
   NEXT_TELEMETRY_DISABLED: '1',
+  // Override any local .env NEXT_PUBLIC_WS_URL so the gate bundle always talks to the gate WS port.
+  NEXT_PUBLIC_WS_URL: `ws://127.0.0.1:${WS_PORT}`,
   NEXT_PUBLIC_WS_PORT: String(WS_PORT),
   WS_PORT: String(WS_PORT),
   LOCAL_STORAGE_DIR: join(ROOT, '.next', 'gates-uploads'),
