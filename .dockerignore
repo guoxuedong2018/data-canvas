@@ -16,9 +16,17 @@ build
 coverage
 .nyc_output
 stress-test
+test-results
+playwright-report
+.gates
+.builderharness
 
 # 开发工具
 .git
+.agents
+.claude
+.codex
+.aws
 .gitignore
 .dockerignore
 *.md
@@ -34,6 +42,11 @@ stress-test
 .env
 .env.*
 !.env.example
+*.pem
+
+# 用户上传和本地数据库备份不进入构建上下文
+uploads
+APP-META/docker-config/backups
 
 # 日志
 logs

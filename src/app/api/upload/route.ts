@@ -12,6 +12,7 @@
 import { checkEditPermission, getAuthenticatedUserId } from '@/lib/auth';
 import { getLogger } from '@/lib/log/app-logger';
 import { getStorage } from '@/lib/storage';
+import { fileSession, personalFilePrefix } from '@/lib/storage/fileAccess';
 import { type NextRequest, NextResponse } from 'next/server';
 
 // 上传大小上限 200MB
@@ -25,15 +26,19 @@ export async function POST(request: NextRequest) {
     }
 
     const formData = await request.formData();
-    const file = formData.get('file') as File | null;
-    const projectId = formData.get('projectId') as string | null;
+    const file = formData.get('file');
+    const projectId = formData.get('projectId');
+
+    if (projectId !== null && (typeof projectId !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(projectId))) {
+      return NextResponse.json({ success: false, error: 'Invalid projectId' }, { status: 400 });
+    }
 
     // projectId 会成为存储 key 的前缀：只有对该项目有编辑权限的成员才能往它名下写文件
     if (projectId && !(await checkEditPermission(userId, projectId))) {
       return NextResponse.json({ success: false, error: 'Access denied' }, { status: 403 });
     }
 
-    if (!file) {
+    if (!(file instanceof File)) {
       return NextResponse.json({ success: false, error: '未提供文件' }, { status: 400 });
     }
 
@@ -48,17 +53,20 @@ export async function POST(request: NextRequest) {
       buffer,
       fileName: file.name,
       contentType: file.type,
-      prefix: projectId || undefined,
+      prefix: projectId || personalFilePrefix(userId),
     });
 
-    return NextResponse.json({
-      success: true,
-      url: stored.url,
-      key: stored.key,
-      name: stored.name,
-      size: stored.size,
-      type: stored.type,
-    });
+    return fileSession(
+      NextResponse.json({
+        success: true,
+        url: stored.url,
+        key: stored.key,
+        name: stored.name,
+        size: stored.size,
+        type: stored.type,
+      }),
+      request,
+    );
   } catch (error) {
     getLogger().error('[Upload] 上传失败:', error);
     return NextResponse.json(

@@ -3,6 +3,7 @@ import { ProjectUpdateRequest } from '@/lib/contracts/projects';
 import { errorResponse, parseBody, requestContext, updateProjectMeta } from '@/lib/operations';
 import prisma from '@/lib/prisma';
 import { getCachedProjectMeta, invalidateProjectCache, setCachedProjectMeta } from '@/lib/projectCache';
+import { fileSession } from '@/lib/storage/fileAccess';
 import type { FieldDefinition, HistoryEntry, ProjectMember, ViewConfig } from '@/types';
 import { type NextRequest, NextResponse } from 'next/server';
 
@@ -24,7 +25,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (!nocache) {
       const cached = getCachedProjectMeta(cacheKey);
       if (cached) {
-        return NextResponse.json(cached);
+        return fileSession(NextResponse.json(cached), request);
       }
     }
 
@@ -82,10 +83,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     // 缓存结果
     setCachedProjectMeta(cacheKey, result);
 
-    return NextResponse.json(result);
+    return fileSession(NextResponse.json(result), request);
   } catch (error) {
     console.error('Failed to fetch project:', error);
-    return NextResponse.json({ error: 'Failed to fetch project' }, { status: 500 });
+    return NextResponse.json({ error: '项目服务暂时不可用，请稍后重试' }, { status: 500 });
   }
 }
 

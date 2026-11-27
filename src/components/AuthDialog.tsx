@@ -82,6 +82,7 @@ export function AuthDialog({ open, onOpenChange, defaultMode = 'login', onSucces
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setPasswordError('');
 
     // 注册 / 重置模式下校验密码长度
     if (mode === 'register' || mode === 'reset') {
@@ -89,7 +90,6 @@ export function AuthDialog({ open, onOpenChange, defaultMode = 'login', onSucces
         setPasswordError('密码长度至少 8 位');
         return;
       }
-      setPasswordError('');
     }
 
     setLoading(true);
@@ -122,18 +122,12 @@ export function AuthDialog({ open, onOpenChange, defaultMode = 'login', onSucces
         }
       } else {
         const user = await loginUser(email, password);
-
-        if (user) {
-          collaborationManager.startSession(user.id, user.name, user.avatar);
-          onOpenChange(false);
-          resetForm();
-          onSuccess?.(user);
-        } else {
-          setPasswordError('邮箱或密码错误');
-        }
+        collaborationManager.startSession(user.id, user.name, user.avatar);
+        onOpenChange(false);
+        resetForm();
+        onSuccess?.(user);
       }
     } catch (error) {
-      console.error('Auth error:', error);
       const msg = error instanceof Error ? error.message : '操作失败，请重试';
       if (mode === 'register' || mode === 'reset') {
         // 验证码相关错误显示在验证码字段下方
@@ -145,9 +139,9 @@ export function AuthDialog({ open, onOpenChange, defaultMode = 'login', onSucces
       } else {
         setPasswordError(msg);
       }
+    } finally {
+      setLoading(false);
     }
-
-    setLoading(false);
   };
 
   const resetForm = () => {

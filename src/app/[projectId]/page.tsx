@@ -1,6 +1,7 @@
 'use client';
 
 import { EmptyProjectsGuide } from '@/components/EmptyProjectsGuide';
+import { ProjectLoadError } from '@/components/ProjectLoadError';
 import { Sidebar } from '@/components/Sidebar';
 import { TableView } from '@/components/TableView';
 import { TopBar } from '@/components/TopBar';
@@ -23,6 +24,7 @@ export default function ProjectPage() {
     currentProject,
     projects,
     currentProjectId,
+    projectLoadError,
     switchProject,
     restoreSession,
     currentUser,
@@ -329,9 +331,15 @@ export default function ProjectPage() {
 
         {/* View Content */}
         <div className="flex-1 overflow-hidden flex w-full max-w-full">
-          {viewMode === 'build' && <TableView />}
-          {viewMode === 'review' && <CanvasView />}
-          {viewMode === 'visualize' && <VisualizeView />}
+          {projectLoadError ? (
+            <ProjectLoadError />
+          ) : (
+            <>
+              {viewMode === 'build' && <TableView />}
+              {viewMode === 'review' && <CanvasView />}
+              {viewMode === 'visualize' && <VisualizeView />}
+            </>
+          )}
         </div>
       </div>
     </div>

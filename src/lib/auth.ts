@@ -3,6 +3,7 @@
  * 提供 JWT token 生成/验证、密码加密、权限校验等功能
  */
 
+import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import jwt, { type Algorithm } from 'jsonwebtoken';
 import { prisma } from './prisma';
@@ -94,6 +95,7 @@ export function generateAccessToken(userId: string): string {
     expiresIn: JWT_CONFIG.accessTokenExpiry as jwt.SignOptions['expiresIn'],
     issuer: JWT_CONFIG.issuer,
     audience: JWT_CONFIG.audience,
+    jwtid: randomUUID(),
   });
 }
 
@@ -107,6 +109,7 @@ export function generateRefreshToken(userId: string): string {
     expiresIn: JWT_CONFIG.refreshTokenExpiry as jwt.SignOptions['expiresIn'],
     issuer: JWT_CONFIG.issuer,
     audience: JWT_CONFIG.audience,
+    jwtid: randomUUID(),
   });
 }
 

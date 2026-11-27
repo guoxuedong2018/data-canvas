@@ -11,19 +11,15 @@ import {
   signIn,
 } from './fixtures';
 
-// Known product defects, asserted as the correct behaviour and marked as expected to
-// fail. When a defect is fixed the test starts passing, Playwright reports an
-// unexpected pass, and the gate fails until the marker is removed. Each one has a
-// control test below that exercises the same controls without the defect's trigger,
-// so a broken selector cannot masquerade as the known failure.
+// Regression coverage for previously recorded product defects. The control tests
+// exercise the same controls without the defect's original trigger.
 //
 // Several tests below share the defects project. They sit in one group that runs in
 // order: a project update from one (B2 adds a chart) reloads the rows under another
 // (the table tests), which on 2026-09-26 turned B3 into a flaky A1 failure.
 
-test.describe('已知缺陷（预期失败）', () => {
+test.describe('已知缺陷回归', () => {
   test('B1：1440×900 下分析标签不被“支持”按钮遮挡，可以直接点击', async ({ page }) => {
-    test.fail(true, 'found 2026-09-24 by 01: the support button overlaps the 分析 tab and intercepts pointer events');
     await signIn(page);
     await openProject(page, flowProject('viz'));
     await page.getByRole('button', { name: '分析', exact: true }).click({ timeout: 5_000 });
@@ -73,10 +69,6 @@ test.describe('defects 项目（按顺序运行）', () => {
   test.describe.configure({ mode: 'default' });
 
   test('B2：改完图表字段立即点“完成”，改动也会保留', async ({ page }) => {
-    test.fail(
-      true,
-      'found 2026-09-24 by 01: WidgetConfigPanel loses a change when 完成 is clicked within its 300 ms autosave debounce',
-    );
     await openAnalysis(page, 'defects');
     await addWidget(page, 'KPI 卡片');
     await choose(page, '选择字段', '金额');
@@ -88,10 +80,6 @@ test.describe('defects 项目（按顺序运行）', () => {
   // refreshes the rows and the cancelled text comes back in the first cell. It is
   // never saved, so the page now disagrees with the server and with other users.
   test('B3：按 Esc 取消的输入，不会在保存别的单元格后重新出现', async ({ page }) => {
-    test.fail(
-      true,
-      'found 2026-09-26 by 01: TextEditor records every keystroke as an optimistic update and keeps it when the edit is cancelled; the next rows update within 5 s overlays the cancelled text (mergeExternalData)',
-    );
     await cancelThenSaveAnother(page, 'x');
   });
 

@@ -18,6 +18,7 @@ import {
   viewApi,
 } from './api';
 import { collaborationManager } from './collaborationManager';
+import { flushUnsavedDrafts } from './unsavedDrafts';
 
 // ============= 项目列表排序工具函数 =============
 
@@ -218,6 +219,7 @@ interface AppState {
   projects: Project[];
   currentProjectId: string | null;
   currentProject: Project | null;
+  projectLoadError: string | null;
   viewMode: ViewMode;
   importDialogOpen: boolean;
   selectedRowId: string | null;
@@ -268,7 +270,7 @@ interface AppState {
   // 用户认证
   setCurrentUser: (user: User | null) => void;
   registerUser: (email: string, name: string, password: string, verificationCode?: string) => Promise<User>;
-  loginUser: (email: string, password: string) => Promise<User | null>;
+  loginUser: (email: string, password: string) => Promise<User>;
   updateUserProfile: (name: string) => Promise<void>;
   logout: () => void;
   restoreSession: () => Promise<void>;
@@ -370,6 +372,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   projects: [],
   currentProjectId: null,
   currentProject: null,
+  projectLoadError: null,
   viewMode: 'build',
   importDialogOpen: false,
   selectedRowId: null,
@@ -443,7 +446,10 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   // ========== 基础操作 ==========
 
-  setViewMode: (mode) => set({ viewMode: mode }),
+  setViewMode: (mode) => {
+    if (get().viewMode !== mode) flushUnsavedDrafts();
+    set({ viewMode: mode });
+  },
 
   setImportDialogOpen: (open) => set({ importDialogOpen: open }),
 
@@ -473,8 +479,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     const state = get();
     if (!state.currentUser) return;
 
-    // 防止重复点击：如果目标项目已经是当前项目，直接返回
-    if (state.currentProjectId === projectId) {
+    // 已加载或正在加载时不重复请求；失败后允许用户手动重试。
+    if (state.currentProjectId === projectId && !state.projectLoadError) {
       return;
     }
 
@@ -483,6 +489,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       return;
     }
 
+    flushUnsavedDrafts();
     // 3秒超时：如果数据加载过慢，先让 PageLoading 消失，显示 TableView 的骨架屏
     let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
@@ -495,6 +502,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         isLoading: true,
         hasLoadedProject: false,
         currentProjectId: projectId,
+        projectLoadError: null,
         // 仅保留名称用于 TopBar 显示，其他数据待 API 返回后填充
         currentProject: cachedProject
           ? {
@@ -532,6 +540,8 @@ export const useAppStore = create<AppState>((set, get) => ({
           headers: { Authorization: `Bearer ${tokenManager.getAccessToken()}` },
         }),
       ]);
+
+      if (get().currentProjectId !== projectId) return;
 
       // 数据返回，清除超时
       if (timeoutId) {
@@ -583,13 +593,14 @@ export const useAppStore = create<AppState>((set, get) => ({
       if (timeoutId) {
         clearTimeout(timeoutId);
       }
-      console.error('Failed to switch project:', error);
-      // 出错时重置状态，允许用户重试
+      if (get().currentProjectId !== projectId) return;
+      // 保留选择的 ID，避免路由 effect 立即重新加载同一个失败的项目。
+      // 错误由页面呈现，用户可在服务恢复后手动重试。
       set({
         isLoading: false,
         hasLoadedProject: true,
         currentProject: null,
-        currentProjectId: null,
+        projectLoadError: error instanceof Error ? error.message : '项目加载失败，请稍后重试',
       });
     }
   },
@@ -614,19 +625,15 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   loginUser: async (email, password) => {
-    try {
-      const user = await userApi.login(email, password);
-      set({ currentUser: user });
-      saveUserSession(user);
+    // Let the dialog display the API error; a service failure is not a bad password.
+    const user = await userApi.login(email, password);
+    set({ currentUser: user });
+    saveUserSession(user);
 
-      // 登录后加载项目
-      await get().loadProjects();
+    // 登录后加载项目
+    await get().loadProjects();
 
-      return user;
-    } catch (error) {
-      console.error('Failed to login:', error);
-      return null;
-    }
+    return user;
   },
 
   updateUserProfile: async (name) => {
@@ -644,6 +651,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       projects: [],
       currentProject: null,
       currentProjectId: null,
+      projectLoadError: null,
     });
     saveUserSession(null);
   },
@@ -939,9 +947,6 @@ export const useAppStore = create<AppState>((set, get) => ({
       };
     });
 
-    // 通过 WebSocket 广播添加字段给其他用户
-    collaborationManager.broadcastProjectUpdate('add-field', { fieldId: field.id, field });
-
     // 异步保存到数据库（使用专用 API）
     try {
       await fieldApi.add(
@@ -958,6 +963,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         },
         userId,
       );
+      collaborationManager.broadcastProjectUpdate('add-field', { fieldId: field.id, field });
       // 添加字段不保存历史快照（非危险操作，不会丢失数据）
       try {
         const { notify } = await import('./notify');
@@ -1022,15 +1028,11 @@ export const useAppStore = create<AppState>((set, get) => ({
       };
     });
 
-    // 通过 WebSocket 广播更新字段给其他用户
-    collaborationManager.broadcastProjectUpdate('update-field', { fieldId, updates });
-
     // 异步保存到数据库（使用专用 API）
     fieldApi
       .update(projectId, fieldId, updates, userId)
       .then(() => {
-        // 字段配置修改不再保存历史快照（非危险操作）
-        // 只记录日志便于调试
+        collaborationManager.broadcastProjectUpdate('update-field', { fieldId, updates });
         console.debug('Field updated:', fieldId, Object.keys(updates));
       })
       .catch(async (error) => {
@@ -1118,31 +1120,31 @@ export const useAppStore = create<AppState>((set, get) => ({
       };
     });
 
-    // 通过 WebSocket 广播删除字段给其他用户
-    collaborationManager.broadcastProjectUpdate('delete-field', { fieldId });
-
     // 服务端删除并记录可找回的历史快照
-    fieldApi.delete(projectId, fieldId, userId).catch(async (error) => {
-      console.error('Failed to delete field:', error);
-      // 回滚到之前的状态
-      set((s) => {
-        if (!s.currentProject || s.currentProject.id !== projectId) return s;
-        const rolledBackProject = {
-          ...s.currentProject,
-          fields: previousFields,
-          data: previousData,
-          views: previousViews,
-        };
-        return {
-          currentProject: rolledBackProject,
-          projects: s.projects.map((p) => (p.id === projectId ? rolledBackProject : p)),
-        };
+    fieldApi
+      .delete(projectId, fieldId, userId)
+      .then(() => collaborationManager.broadcastProjectUpdate('delete-field', { fieldId }))
+      .catch(async (error) => {
+        console.error('Failed to delete field:', error);
+        // 回滚到之前的状态
+        set((s) => {
+          if (!s.currentProject || s.currentProject.id !== projectId) return s;
+          const rolledBackProject = {
+            ...s.currentProject,
+            fields: previousFields,
+            data: previousData,
+            views: previousViews,
+          };
+          return {
+            currentProject: rolledBackProject,
+            projects: s.projects.map((p) => (p.id === projectId ? rolledBackProject : p)),
+          };
+        });
+        try {
+          const { notify } = await import('./notify');
+          notify.error('删除字段失败，已恢复');
+        } catch {}
       });
-      try {
-        const { notify } = await import('./notify');
-        notify.error('删除字段失败，已恢复');
-      } catch {}
-    });
 
     try {
       const { notify } = await import('./notify');
@@ -1245,14 +1247,16 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     // 异步保存到数据库（使用轻量级 API，只更新视图配置）
     if (userId) {
-      viewApi.updateVisibleFields(projectId, viewId, updatedVisibleFields, userId).catch(console.error);
+      viewApi
+        .updateVisibleFields(projectId, viewId, updatedVisibleFields, userId)
+        .then(() =>
+          collaborationManager.broadcastProjectUpdate('update-view', {
+            viewId,
+            visibleFields: updatedVisibleFields,
+          }),
+        )
+        .catch(console.error);
     }
-
-    // 广播视图变更通知其他用户（跨用户 WebSocket）
-    collaborationManager.broadcastProjectUpdate('update-view', {
-      viewId,
-      visibleFields: updatedVisibleFields,
-    });
   },
 
   setFieldsVisibility: (fieldIds) => {
@@ -1295,14 +1299,16 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     // 异步保存到数据库（使用轻量级 API，只更新视图配置）
     if (userId) {
-      viewApi.updateVisibleFields(projectId, viewId, fieldIds, userId).catch(console.error);
+      viewApi
+        .updateVisibleFields(projectId, viewId, fieldIds, userId)
+        .then(() =>
+          collaborationManager.broadcastProjectUpdate('update-view', {
+            viewId,
+            visibleFields: fieldIds,
+          }),
+        )
+        .catch(console.error);
     }
-
-    // 广播视图变更通知其他用户（跨用户 WebSocket）
-    collaborationManager.broadcastProjectUpdate('update-view', {
-      viewId,
-      visibleFields: fieldIds,
-    });
   },
 
   // 增量更新视图配置（用于接收其他用户的同步消息，不触发广播和API保存）
@@ -1644,9 +1650,6 @@ export const useAppStore = create<AppState>((set, get) => ({
       };
     });
 
-    // 通过 WebSocket 广播添加行给其他用户
-    collaborationManager.broadcastRowUpdate('add', { rowId: newRow.id });
-
     // 异步保存到数据库（使用专用 API，更快）
     const cells = fields.map((field) => ({
       fieldId: field.id,
@@ -1655,6 +1658,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     try {
       await rowApi.add(projectId, [{ id: newRow.id, cells }], userId);
+      collaborationManager.broadcastRowUpdate('add', { rowId: newRow.id });
     } catch (error) {
       console.error('Failed to add row:', error);
       // 回滚本地状态
@@ -1722,11 +1726,6 @@ export const useAppStore = create<AppState>((set, get) => ({
       };
     });
 
-    // 通过 WebSocket 广播添加行给其他用户
-    newRows.forEach((row) => {
-      collaborationManager.broadcastRowUpdate('add', { rowId: row.id });
-    });
-
     // 异步保存到数据库
     try {
       const cells = fields.map((field) => ({ fieldId: field.id, value: '' }));
@@ -1735,6 +1734,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         newRows.map((row) => ({ id: row.id, cells })),
         userId,
       );
+      for (const row of newRows) collaborationManager.broadcastRowUpdate('add', { rowId: row.id });
     } catch (error) {
       console.error('Failed to add rows:', error);
       // 回滚本地状态
@@ -1798,9 +1798,6 @@ export const useAppStore = create<AppState>((set, get) => ({
       };
     });
 
-    // 通过 WebSocket 广播添加行给其他用户
-    collaborationManager.broadcastRowUpdate('add', { rowId: newRow.id });
-
     // 异步保存到数据库（传递 afterRowId 指定插入位置）
     const cells = fields.map((field) => ({
       fieldId: field.id,
@@ -1809,6 +1806,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     try {
       await rowApi.add(projectId, [{ id: newRow.id, cells }], userId, afterRowId);
+      collaborationManager.broadcastRowUpdate('add', { rowId: newRow.id });
     } catch (error) {
       console.error('Failed to add row after:', error);
       // 回滚本地状态
@@ -1864,12 +1862,10 @@ export const useAppStore = create<AppState>((set, get) => ({
       };
     });
 
-    // 通过 WebSocket 广播删除行给其他用户
-    collaborationManager.broadcastRowUpdate('delete', { rowId });
-
     // 服务端删除并记录可找回的历史快照
     try {
       await rowApi.delete(projectId, [rowId], userId);
+      collaborationManager.broadcastRowUpdate('delete', { rowId });
     } catch (error) {
       console.error('Failed to delete row:', error);
       // 回滚本地状态
@@ -1928,14 +1924,10 @@ export const useAppStore = create<AppState>((set, get) => ({
       };
     });
 
-    // 通过 WebSocket 广播删除行给其他用户
-    for (const rowId of rowIds) {
-      collaborationManager.broadcastRowUpdate('delete', { rowId });
-    }
-
     // 服务端删除并记录可找回的历史快照
     try {
       await rowApi.delete(projectId, rowIds, userId);
+      for (const rowId of rowIds) collaborationManager.broadcastRowUpdate('delete', { rowId });
 
       // 通知用户
       try {

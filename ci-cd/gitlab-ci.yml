@@ -23,11 +23,12 @@ variables:
   # 镜像名称
   APP_IMAGE: ${CI_REGISTRY}/data-canvas/app
   WS_IMAGE: ${CI_REGISTRY}/data-canvas/ws
+  PYTHON_IMAGE: ${CI_REGISTRY}/data-canvas/python-executor
 
 # ==================== 代码检查 ====================
 lint:
   stage: lint
-  image: node:20-alpine
+  image: node:24-alpine
   cache:
     key: ${CI_COMMIT_REF_SLUG}
     paths:
@@ -51,7 +52,7 @@ build-app:
   before_script:
     - docker login -u ${CI_REGISTRY_USER} -p ${CI_REGISTRY_PASSWORD} ${CI_REGISTRY}
   script:
-    - docker build -f docker/Dockerfile.app -t ${APP_IMAGE}:${IMAGE_TAG} .
+    - docker build -f APP-META/docker-config/Dockerfile --target app --build-arg NEXT_PUBLIC_WS_URL=${NEXT_PUBLIC_WS_URL:-ws://localhost:3001} -t ${APP_IMAGE}:${IMAGE_TAG} .
     - docker push ${APP_IMAGE}:${IMAGE_TAG}
     # 为 main 分支打 latest 标签
     - |
@@ -72,12 +73,32 @@ build-ws:
   before_script:
     - docker login -u ${CI_REGISTRY_USER} -p ${CI_REGISTRY_PASSWORD} ${CI_REGISTRY}
   script:
-    - docker build -f docker/Dockerfile.ws -t ${WS_IMAGE}:${IMAGE_TAG} .
+    - docker build -f APP-META/docker-config/Dockerfile --target ws -t ${WS_IMAGE}:${IMAGE_TAG} .
     - docker push ${WS_IMAGE}:${IMAGE_TAG}
     - |
       if [ "$CI_COMMIT_BRANCH" == "main" ]; then
         docker tag ${WS_IMAGE}:${IMAGE_TAG} ${WS_IMAGE}:latest
         docker push ${WS_IMAGE}:latest
+      fi
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_TAG
+
+# ==================== 独立 Python 执行器镜像（运行时按 profile 启用） ====================
+build-python:
+  stage: build
+  image: docker:24
+  services:
+    - docker:24-dind
+  before_script:
+    - docker login -u ${CI_REGISTRY_USER} -p ${CI_REGISTRY_PASSWORD} ${CI_REGISTRY}
+  script:
+    - docker build -f server/python-executor/Dockerfile -t ${PYTHON_IMAGE}:${IMAGE_TAG} server/python-executor
+    - docker push ${PYTHON_IMAGE}:${IMAGE_TAG}
+    - |
+      if [ "$CI_COMMIT_BRANCH" == "main" ]; then
+        docker tag ${PYTHON_IMAGE}:${IMAGE_TAG} ${PYTHON_IMAGE}:latest
+        docker push ${PYTHON_IMAGE}:latest
       fi
   rules:
     - if: $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_BRANCH == "develop"
