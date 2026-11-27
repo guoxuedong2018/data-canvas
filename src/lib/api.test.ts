@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { cellApi, hasPendingWrites, request, tokenManager } from './api';
+import { cellApi, hasPendingWrites, request, tokenManager, userApi } from './api';
 
 afterEach(() => {
   localStorage.clear();
@@ -71,4 +71,29 @@ test('网络失败后清理正在保存状态', async () => {
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('网络已断开')));
   await expect(cellApi.update('p1', 'r1', 'f1', '新值', 'u1')).rejects.toThrow('网络已断开');
   expect(hasPendingWrites()).toBe(false);
+});
+
+test('logout 立即清空本地令牌并使用 keepalive 通知服务端，无令牌时不发请求', async () => {
+  const fetchMock = vi.fn(async () => {
+    expect(tokenManager.getAccessToken()).toBeNull();
+    expect(tokenManager.getRefreshToken()).toBeNull();
+    return json({ success: true });
+  });
+  vi.stubGlobal('fetch', fetchMock);
+
+  // 无令牌时不发请求
+  await userApi.logout();
+  expect(fetchMock).not.toHaveBeenCalled();
+
+  tokenManager.setTokens('acc-1', 'ref-1');
+  await userApi.logout();
+  expect(fetchMock).toHaveBeenCalledWith(
+    '/api/auth/logout',
+    expect.objectContaining({
+      method: 'POST',
+      keepalive: true,
+      headers: expect.objectContaining({ Authorization: 'Bearer acc-1' }),
+      body: JSON.stringify({ refreshToken: 'ref-1' }),
+    }),
+  );
 });

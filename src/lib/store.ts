@@ -646,6 +646,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   logout: () => {
+    void userApi.logout();
     set({
       currentUser: null,
       projects: [],
