@@ -19,6 +19,8 @@ stateDiagram-v2
 
 CheckpointA 与 CheckpointB 只是执行中的合并点。
 
+2026-11-06 用户确认融合决策 D3（`../20261106_DC_DSH_FUSION/decisions.md`），并由 2026-11-26 新包 `../20261126_DC_PI_AGENT_ARCHITECTURE/decisions.md`（P-D5）继承：阶段 B 完成并合并后，02 停在 CheckpointB。之后先做内嵌 Pi Agent 写入通道（P2），阶段 C 再与 03 连着做（P3）。CheckpointB 不存在兼容层，所以暂停不留过渡实现。暂停期间核心之外不新增 CellData 写入、客户端不新增自行广播的约束照常由门禁检查。
+
 单元格写入：
 
 ```mermaid
