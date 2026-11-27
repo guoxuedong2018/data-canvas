@@ -54,20 +54,32 @@ function buildMockResults(rowsData: Array<{ id: string; data: Record<string, str
   };
 }
 
-/** 构造 mock 的流式 SSE 响应（row_complete + complete），与真实执行器协议一致。 */
+/**
+ * 构造 mock 的流式 SSE 响应（row_complete + complete），事件字段与真实执行器
+ * （server/python-executor/main.py）一致，含 completed / failed 计数。
+ */
 function buildMockStreamResponse(rowsData: Array<{ id: string; data: Record<string, string> }>): Response {
   const encoder = new TextEncoder();
   const { results } = buildMockResults(rowsData);
+  const total = results.length;
   const stream = new ReadableStream({
     start(controller) {
       results.forEach((r, idx) => {
         const event = {
           type: 'row_complete',
-          data: { rowId: r.rowId, output: r.output, processed: idx + 1, total: results.length },
+          data: {
+            rowId: r.rowId,
+            index: idx,
+            output: r.output,
+            completed: idx + 1,
+            failed: 0,
+            processed: idx + 1,
+            total,
+          },
         };
         controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n`));
       });
-      const complete = { type: 'complete', data: { total: results.length } };
+      const complete = { type: 'complete', data: { completed: total, failed: 0, total } };
       controller.enqueue(encoder.encode(`data: ${JSON.stringify(complete)}\n`));
       controller.close();
     },
@@ -85,6 +97,18 @@ interface PythonCodeConfig {
     fieldId: string;
   }>;
   timeout?: number;
+}
+
+/** One `data:` line of the executor's stream (server/python-executor/main.py). */
+interface StreamEvent {
+  type: string;
+  data?: {
+    rowId?: string;
+    output?: string;
+    completed?: number;
+    failed?: number;
+    [key: string]: unknown;
+  };
 }
 
 // 执行结果
@@ -281,6 +305,42 @@ export async function POST(request: NextRequest) {
           async start(controller) {
             const decoder = new TextDecoder();
             let buffer = ''; // 用于处理跨 chunk 的数据
+            // Rows the executor finished but the core refused to save (locked by someone else,
+            // deleted): each goes out as row_error, and the running completed/failed counts of
+            // the events after it are corrected by the number refused so far
+            let refused = 0;
+
+            /** Saves a row_complete's output before the line reaches the client. */
+            const relay = async (line: string): Promise<string> => {
+              if (!line.startsWith('data: ')) return line;
+              let event: StreamEvent;
+              try {
+                event = JSON.parse(line.slice(6));
+              } catch {
+                return line; // JSON 解析错误，原样转发
+              }
+              let changed = false;
+              if (event.type === 'row_complete' && event.data?.output !== undefined) {
+                const { rowId, output, ...rest } = event.data;
+                const value = String(output);
+                console.log('[Python API] Saving cell:', { rowId, fieldId, output: value.substring(0, 50) });
+                try {
+                  await writeCells(ctx, [{ rowId: rowId as string, fieldId, value }], { announceValues: true });
+                } catch (error) {
+                  const message = error instanceof Error ? error.message : String(error);
+                  console.error('[Python API] Saving the cell failed:', { rowId, fieldId, error: message });
+                  refused++;
+                  event = { type: 'row_error', data: { rowId, ...rest, error: message } };
+                  changed = true;
+                }
+              }
+              if (refused > 0 && typeof event.data?.completed === 'number') {
+                event.data.completed -= refused;
+                event.data.failed = (event.data.failed ?? 0) + refused;
+                changed = true;
+              }
+              return changed ? `data: ${JSON.stringify(event)}` : line;
+            };
 
             try {
               while (true) {
@@ -303,37 +363,9 @@ export async function POST(request: NextRequest) {
                 // 保留最后一个可能不完整的行
                 buffer = lines.pop() || '';
 
+                // 行完成事件先写库，再把完整行转发给客户端
                 for (const line of lines) {
-                  if (line.startsWith('data: ')) {
-                    try {
-                      const event = JSON.parse(line.slice(6));
-
-                      // 如果是行完成事件，先更新数据库
-                      if (event.type === 'row_complete' && event.data.output !== undefined) {
-                        console.log('[Python API] Saving cell:', {
-                          rowId: event.data.rowId,
-                          fieldId,
-                          output: event.data.output?.substring(0, 50),
-                        });
-                        try {
-                          await writeCells(ctx, [{ rowId: event.data.rowId, fieldId, value: event.data.output }], {
-                            announceValues: true,
-                          });
-                        } catch (error) {
-                          console.error('[Python API] Saving the cell failed:', {
-                            rowId: event.data.rowId,
-                            fieldId,
-                            error: error instanceof Error ? error.message : error,
-                          });
-                        }
-                      }
-                    } catch {
-                      // JSON 解析错误，忽略
-                    }
-                  }
-
-                  // 转发完整行给客户端
-                  controller.enqueue(encoder.encode(line + '\n'));
+                  controller.enqueue(encoder.encode(`${await relay(line)}\n`));
                 }
               }
             } catch (error) {

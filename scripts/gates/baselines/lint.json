@@ -6,11 +6,11 @@
     "scripts",
     "tests"
   ],
-  "total": 576,
+  "total": 575,
   "rules": {
     "lint/style/noUnusedTemplateLiteral": 23,
     "lint/complexity/noForEach": 104,
-    "lint/style/useTemplate": 50,
+    "lint/style/useTemplate": 49,
     "format": 6,
     "lint/suspicious/noAssignInExpressions": 23,
     "parse": 4,
@@ -95,7 +95,6 @@
       "src/app/api/ai/code-assist/route.ts": 1,
       "server/websocket-server.ts": 2,
       "src/app/api/execute/ai/route.ts": 1,
-      "src/app/api/execute/python/route.ts": 1,
       "src/components/BatchExecuteDialog.tsx": 1,
       "src/components/InviteUserDialog.tsx": 1,
       "src/components/LockRegionPanel.tsx": 8,
@@ -386,5 +385,5 @@
       "src/lib/log/console-logger.ts": 4
     }
   },
-  "updatedAt": "2026-11-04T01:21:28.489Z"
+  "updatedAt": "2026-11-05T16:16:47.440Z"
 }
