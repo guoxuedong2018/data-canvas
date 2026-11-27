@@ -1,3 +1,4 @@
+import { normalizeFieldType as canonicalNormalizeFieldType } from '@/entities/field-types';
 import { extendZodWithOpenApi } from '@asteasolutions/zod-to-openapi';
 /**
  * OpenAPI Schemas — 通用（响应信封、错误、分页）
@@ -79,20 +80,9 @@ export const FieldTypeSchema = z
     ].join('\n'),
   });
 
-/** OpenAPI 入参类型 → 平台 canonical FieldType */
+/** OpenAPI 入参类型 → 平台 canonical FieldType（唯一来源：src/entities/field-types） */
 export function normalizeFieldType(input: string | undefined): string {
-  if (!input) return 'text';
-  switch (input) {
-    case 'select':
-      return 'single-select';
-    case 'multi_select':
-    case 'multiselect':
-      return 'multi-select';
-    case 'file':
-      return 'attachment';
-    default:
-      return input;
-  }
+  return canonicalNormalizeFieldType(input);
 }
 
 export const FieldDefinitionSchema = z

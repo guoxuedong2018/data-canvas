@@ -23,6 +23,8 @@
  * - AND/OR 优先级：先按 AND 分组，再用 OR 连接各组
  */
 
+import { getFieldTypeSpec } from '@/entities/field-types';
+import { multiSelectFieldType } from '@/entities/field-types/multi-select';
 import type { DataRow, FieldDefinition } from '@/types';
 import type { WidgetFilter } from '@/types/visualize';
 
@@ -30,30 +32,22 @@ export type FilterInputType = 'select' | 'input' | 'number';
 
 /**
  * 决定筛选值的输入控件类型
- * 规则：
- * 1. 数字类型 -> number
- * 2. 选项类型 -> select
- * 3. 文本类型：
- *    - 如果所有值的最大长度 <= 30 且 唯一值数量 <= 100 -> select
- *    - 否则 -> input
- * 4. 其他 -> input
+ * 由字段类型注册表给出基础输入类型；文本字段若值短且唯一值 <= 100 则升格为 select。
  */
 export function getFilterInputType(field: FieldDefinition, rows: DataRow[]): FilterInputType {
   if (!field) return 'input';
 
-  if (field.type === 'number') return 'number';
-  if (field.type === 'single-select' || field.type === 'multi-select' || field.type === 'assignee') return 'select';
+  const spec = getFieldTypeSpec(field.type);
+  if (spec.filterInputType !== 'input') return spec.filterInputType;
 
-  if (field.type === 'text') {
+  if (spec.type === 'text') {
     const uniqueValues = new Set<string>();
     let isShort = true;
 
-    // 检查数据特征
     for (const row of rows) {
       const val = row[field.id];
       if (typeof val === 'string' && val) {
         uniqueValues.add(val);
-        // 长度超过30个字符（汉字或字母都算1个长度）
         if (val.length > 30) {
           isShort = false;
           break;
@@ -61,7 +55,6 @@ export function getFilterInputType(field: FieldDefinition, rows: DataRow[]): Fil
       }
     }
 
-    // 如果值都比较短，且枚举数量可控，则使用下拉选择
     if (isShort && uniqueValues.size <= 100) {
       return 'select';
     }
@@ -116,22 +109,7 @@ export function evaluateFilter(row: Record<string, unknown>, filter: WidgetFilte
     filter.operator === 'array_count_gte' ||
     filter.operator === 'array_count_lte'
   ) {
-    let arrayLength = 0;
-
-    if (Array.isArray(value)) {
-      arrayLength = value.length;
-    } else if (typeof value === 'string' && value) {
-      // 尝试解析 JSON 数组或逗号分隔的字符串
-      try {
-        const parsed = JSON.parse(value);
-        arrayLength = Array.isArray(parsed) ? parsed.length : 1;
-      } catch {
-        // 不是 JSON，尝试按逗号分隔
-        arrayLength = value.includes(',') ? value.split(',').filter((v) => v.trim()).length : 1;
-      }
-    } else if (value) {
-      arrayLength = 1;
-    }
+    const arrayLength = multiSelectFieldType.parse(value).length;
 
     const targetCount = Number(filterValue) || 0;
     switch (filter.operator) {

@@ -1,3 +1,4 @@
+import { getDefaultComponentType, normalizeFieldType } from '@/entities/field-types';
 import type { FieldAddRequest, FieldUpdateRequest } from '@/lib/contracts/fields';
 import { cellLockedFor } from '@/lib/contracts/permissions';
 import prisma from '@/lib/prisma';
@@ -73,13 +74,14 @@ export async function addField(
         orderBy: { order: 'desc' },
         select: { order: true },
       });
+      const normalizedType = normalizeFieldType(input.type);
       const { id } = await tx.field.create({
         data: {
           ...(input.fieldId ? { id: input.fieldId } : {}),
           project: { connect: { id: ctx.projectId } },
           name: input.name,
-          type: input.type ?? 'text',
-          componentType: input.componentType ?? 'input',
+          type: normalizedType,
+          componentType: input.componentType ?? getDefaultComponentType(normalizedType),
           width: input.width || 200,
           config: (input.config ?? undefined) as Prisma.InputJsonValue | undefined,
           layoutX: input.layout?.x ?? 0,
