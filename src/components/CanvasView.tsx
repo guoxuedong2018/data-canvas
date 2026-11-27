@@ -16,23 +16,9 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { AssigneeWidget } from '@/components/widgets/AssigneeWidget';
-import { AttachmentWidget } from '@/components/widgets/AttachmentWidget';
-import { AudioWidget } from '@/components/widgets/AudioWidget';
-import { HtmlWidget } from '@/components/widgets/HtmlWidget';
-import { IframeWidget } from '@/components/widgets/IframeWidget';
-import { ImageGalleryWidget } from '@/components/widgets/ImageGalleryWidget';
-import { ImageWidget } from '@/components/widgets/ImageWidget';
-import { JsonWidget } from '@/components/widgets/JsonWidget';
-import { MarkdownWidget } from '@/components/widgets/MarkdownWidget';
-import { MultiSelectWidget } from '@/components/widgets/MultiSelectWidget';
-import { NumberWidget } from '@/components/widgets/NumberWidget';
-import { ReadonlyTextWidget } from '@/components/widgets/ReadonlyTextWidget';
-import { SelectWidget } from '@/components/widgets/SelectWidget';
-import { TextWidget } from '@/components/widgets/TextWidget';
-import { UrlWidget } from '@/components/widgets/UrlWidget';
-import { VideoWidget } from '@/components/widgets/VideoWidget';
 import { WidgetLockWrapper } from '@/components/widgets/WidgetLockWrapper';
+import { getFieldTypeSpec, getRecommendedCanvasSize } from '@/entities/field-types';
+import { renderCanvasFieldWidget } from '@/entities/field-types/canvas';
 import { publicShareApi, tokenManager } from '@/lib/api';
 import { collaborationManager } from '@/lib/collaborationManager';
 import { evaluateFilter } from '@/lib/filterRules';
@@ -1555,39 +1541,11 @@ export function CanvasView() {
     });
   }, []);
 
-  // 根据字段类型获取推荐尺寸
-  const getRecommendedSize = useCallback((field: FieldDefinition): { w: number; h: number } => {
-    switch (field.componentType) {
-      case 'image-viewer':
-        return { w: 8, h: 6 }; // 图片需要较大展示区域
-      case 'image-gallery':
-        return { w: 12, h: 6 }; // 多图需要更宽的展示区域
-      case 'video-player':
-        return { w: 12, h: 6 }; // 视频需要更宽
-      case 'audio-player':
-        return { w: 8, h: 4 }; // 音频播放器（带波形图）
-      case 'iframe-embed':
-        return { w: 6, h: 24 }; // iframe 需要最大空间
-      case 'html-viewer':
-        return { w: 8, h: 24 }; // HTML 渲染需要较宽区域
-      case 'attachment-uploader':
-        return { w: 8, h: 8 }; // 文件附件区域
-      case 'markdown-editor':
-        return { w: 6, h: 12 }; // markdown 宽度优先
-      case 'textarea':
-        return { w: 8, h: 4 }; // 多行文本中等
-      case 'json-editor':
-        return { w: 6, h: 12 }; // JSON 编辑器需要宽度
-      case 'input':
-        return { w: 4, h: 2 }; // input单行输入框文本紧凑
-      case 'number-input':
-      case 'select':
-      case 'multi-select':
-      case 'assignee-select':
-      default:
-        return { w: 8, h: 3 }; // 单行输入/选择类紧凑
-    }
-  }, []);
+  // 根据字段类型注册表获取推荐尺寸
+  const getRecommendedSize = useCallback(
+    (field: FieldDefinition): { w: number; h: number } => getRecommendedCanvasSize(field),
+    [],
+  );
 
   // 智能布局算法：根据字段类型自适应排列
   const calculateSmartLayout = useCallback(
@@ -2146,158 +2104,31 @@ export function CanvasView() {
     // 是否禁用编辑（不可编辑就禁用，包括 viewer 角色和被他人锁定的情况）
     const isDisabled = !canEdit;
 
-    // 渲染具体 Widget
-    const widgetContent = (() => {
-      switch (field.componentType) {
-        case 'image-viewer':
-          return <ImageWidget fieldName={field.name} value={value} onChange={handleChange} />;
-
-        case 'image-gallery':
-          return <ImageGalleryWidget fieldName={field.name} value={value} onChange={handleChange} />;
-
-        case 'video-player':
-          return <VideoWidget fieldName={field.name} value={value} onChange={handleChange} />;
-
-        case 'audio-player':
-          return (
-            <AudioWidget
-              fieldName={field.name}
-              value={value}
-              onChange={handleChange}
-              autoPlay={widgetSettings.audioAutoPlay}
-              onAutoPlayChange={(autoPlay) => saveWidgetSettings({ ...widgetSettings, audioAutoPlay: autoPlay })}
-            />
-          );
-
-        case 'iframe-embed':
-          return <IframeWidget fieldName={field.name} value={value} onChange={handleChange} />;
-
-        case 'html-viewer':
-          return <HtmlWidget fieldName={field.name} value={value} onChange={handleChange} disabled={isDisabled} />;
-
-        case 'attachment-uploader':
-          return (
-            <AttachmentWidget
-              fieldName={field.name}
-              value={value}
-              onChange={handleChange}
-              multiple={true}
-              disabled={isDisabled}
-              projectId={currentProject?.id}
-            />
-          );
-
-        case 'markdown-editor': {
-          // 高亮数据存储在 row 的 `${fieldId}__highlights` 字段中
-          const highlightsFieldKey = `${field.id}__highlights`;
-          const highlightsJson = selectedRow ? String(selectedRow[highlightsFieldKey] || '') : '';
-          return (
-            <MarkdownWidget
-              key={`${activeRowId}-${field.id}`} // 切换行时重新挂载组件
-              fieldName={field.name}
-              value={value}
-              onChange={handleChange}
-              highlightsJson={highlightsJson}
-              onHighlightsChange={(newHighlightsJson) => {
-                // 将高亮数据保存到数据库 metadata 字段，利用 WebSocket 同步
-                try {
-                  const highlights = newHighlightsJson ? JSON.parse(newHighlightsJson) : [];
-                  updateCellMetadata(activeRowId, field.id, { highlights });
-                } catch (e) {
-                  console.error('Failed to parse highlights:', e);
-                }
-              }}
-              disabled={isDisabled}
-            />
-          );
+    // 通过字段类型注册表渲染具体 Widget
+    const highlightsJson = selectedRow ? String(selectedRow[`${field.id}__highlights`] || '') : '';
+    const widgetContent = renderCanvasFieldWidget({
+      field,
+      value,
+      onChange: handleChange,
+      disabled: isDisabled,
+      widgetKey: `${activeRowId}-${field.id}`,
+      options: field.config?.options || [],
+      highlightsJson,
+      onHighlightsChange: (newHighlightsJson) => {
+        try {
+          const highlights = newHighlightsJson ? JSON.parse(newHighlightsJson) : [];
+          updateCellMetadata(activeRowId, field.id, { highlights });
+        } catch (e) {
+          console.error('Failed to parse highlights:', e);
         }
-
-        case 'json-editor':
-          return <JsonWidget fieldName={field.name} value={value} onChange={handleChange} disabled={isDisabled} />;
-
-        case 'number-input':
-          return <NumberWidget fieldName={field.name} value={value} onChange={handleChange} disabled={isDisabled} />;
-
-        case 'select':
-          return (
-            <SelectWidget
-              fieldName={field.name}
-              value={value}
-              onChange={handleChange}
-              options={field.config?.options || []}
-              disabled={isDisabled}
-            />
-          );
-
-        case 'multi-select':
-          return (
-            <MultiSelectWidget
-              fieldName={field.name}
-              value={value}
-              onChange={handleChange}
-              options={field.config?.options || []}
-              disabled={isDisabled}
-            />
-          );
-
-        case 'assignee-select':
-          return <AssigneeWidget fieldName={field.name} value={value} onChange={handleChange} disabled={isDisabled} />;
-
-        case 'input':
-          // 根据字段类型决定渲染组件
-          // url 类型使用 UrlWidget
-          if (field.type === 'url') {
-            return <UrlWidget fieldName={field.name} value={value} onChange={handleChange} disabled={isDisabled} />;
-          }
-          // text 类型使用多行文本组件（支持换行显示）
-          // 其他类型使用单行文本组件
-          return (
-            <TextWidget
-              key={`${activeRowId}-${field.id}`}
-              fieldName={field.name}
-              value={value}
-              onChange={handleChange}
-              isTextarea={field.type === 'text'}
-              disabled={isDisabled}
-            />
-          );
-
-        case 'textarea':
-          // 多行输入框 - 可编辑
-          // url 类型使用 UrlWidget（无论 componentType 是什么）
-          if (field.type === 'url') {
-            return <UrlWidget fieldName={field.name} value={value} onChange={handleChange} disabled={isDisabled} />;
-          }
-          return (
-            <TextWidget
-              key={`${activeRowId}-${field.id}`}
-              fieldName={field.name}
-              value={value}
-              onChange={handleChange}
-              isTextarea={true}
-              disabled={isDisabled}
-            />
-          );
-
-        default:
-          // 默认：只读多行文本展示
-          return <ReadonlyTextWidget fieldName={field.name} value={value} />;
-      }
-    })();
+      },
+      audioAutoPlay: widgetSettings.audioAutoPlay,
+      onAutoPlayChange: (autoPlay) => saveWidgetSettings({ ...widgetSettings, audioAutoPlay: autoPlay }),
+      projectId: currentProject?.id,
+    });
 
     // 判断是否是可编辑的组件类型
-    const isEditableWidget =
-      field.componentType &&
-      [
-        'input',
-        'textarea',
-        'markdown-editor',
-        'json-editor',
-        'number-input',
-        'select',
-        'multi-select',
-        'assignee-select',
-      ].includes(field.componentType);
+    const isEditableWidget = getFieldTypeSpec(field.type).isEditableInCanvas;
 
     // 使用锁包装器包装可编辑的 Widget
     const wrappedContent = isEditableWidget ? (

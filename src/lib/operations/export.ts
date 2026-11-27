@@ -1,3 +1,4 @@
+import { formatCellForExport } from '@/entities/field-types';
 import prisma from '@/lib/prisma';
 import { authorize } from './authorize';
 import type { OperationContext } from './context';
@@ -35,10 +36,7 @@ export async function readExportTable(ctx: OperationContext, rowIds?: string[]):
     headers: fields.map((f) => f.name),
     rows: rows.map((row) => {
       const values = new Map(row.cells.map((c) => [c.fieldId, c.value]));
-      return fields.map((f) => {
-        const value = values.get(f.id) ?? '';
-        return f.type === 'assignee' ? (memberName.get(value) ?? value) : value;
-      });
+      return fields.map((f) => formatCellForExport(f.type, values.get(f.id) ?? '', { memberNames: memberName }));
     }),
   };
 }

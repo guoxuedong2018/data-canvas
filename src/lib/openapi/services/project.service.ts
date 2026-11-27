@@ -6,11 +6,11 @@
  * - Key 持有者不隐式加入 owners
  * - 每个工号必须已在千机建档（先登录一次）
  */
+import { getDefaultComponentType, normalizeFieldType } from '@/entities/field-types';
 import { apiKeyContext, setProjectStatus as setStatus } from '@/lib/operations';
 import { prisma } from '@/lib/prisma';
 import type { Prisma } from '@prisma/client';
 import { OpenApiError } from '../errors';
-import { normalizeFieldType } from '../schemas/common';
 import { viaCore } from './core';
 
 export async function createProject(opts: {
@@ -52,12 +52,16 @@ export async function createProject(opts: {
 
     if (fields.length > 0) {
       await tx.field.createMany({
-        data: fields.map((f, i) => ({
-          name: f.name,
-          type: normalizeFieldType(f.type),
-          order: i,
-          projectId: proj.id,
-        })),
+        data: fields.map((f, i) => {
+          const type = normalizeFieldType(f.type);
+          return {
+            name: f.name,
+            type,
+            componentType: getDefaultComponentType(type),
+            order: i,
+            projectId: proj.id,
+          };
+        }),
       });
     }
 

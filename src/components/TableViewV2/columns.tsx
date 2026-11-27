@@ -4,122 +4,14 @@
  * 核心转换逻辑：FieldDefinition → Column<DataRow>
  */
 
-import type { DataRow, FieldDefinition, FieldType } from '@/types';
+import { getFieldTypeSpec } from '@/entities/field-types';
+import { getTableFieldBinding } from '@/entities/field-types/table';
+import type { DataRow, FieldDefinition } from '@/types';
 import type { Column } from 'react-data-grid';
 import type { ExtendedColumn } from './types';
 
-// ============= 渲染器和编辑器导入 =============
-
-import { AssigneeCell } from './cells/AssigneeCell';
-import { AttachmentCell } from './cells/AttachmentCell';
-import { ButtonCell } from './cells/ButtonCell';
 import { FieldHeader } from './cells/FieldHeader';
-import { MediaCell } from './cells/MediaCell';
-import { MultiSelectCell } from './cells/MultiSelectCell';
-import { NumberCell } from './cells/NumberCell';
-import { SelectCell } from './cells/SelectCell';
-import { TextCell } from './cells/TextCell';
-import { UrlCell } from './cells/UrlCell';
-
-import { AssigneeEditor } from './editors/AssigneeEditor';
-import { NumberEditor } from './editors/NumberEditor';
-import { SelectEditor } from './editors/SelectEditor';
-import { TagsEditor } from './editors/TagsEditor';
-import { TextEditor } from './editors/TextEditor';
-import { withCellLock } from './editors/withCellLock';
-
-// 协作高亮包装器
 import { CollaborativeCellWrapper } from './hooks';
-
-// ============= 带锁的编辑器 =============
-const LockedTextEditor = withCellLock(TextEditor);
-const LockedSelectEditor = withCellLock(SelectEditor);
-const LockedTagsEditor = withCellLock(TagsEditor);
-const LockedNumberEditor = withCellLock(NumberEditor);
-const LockedAssigneeEditor = withCellLock(AssigneeEditor);
-
-// ============= 渲染器映射 =============
-
-/**
- * 根据字段类型获取单元格渲染器
- */
-function getCellRenderer(field: FieldDefinition) {
-  const type = field.type;
-
-  switch (type) {
-    case 'text':
-    case 'markdown':
-    case 'json':
-      return TextCell;
-
-    case 'url':
-      return UrlCell;
-
-    case 'image':
-    case 'video':
-    case 'iframe':
-      return MediaCell;
-
-    case 'single-select':
-      return SelectCell;
-
-    case 'multi-select':
-      return MultiSelectCell;
-
-    case 'number':
-      return NumberCell;
-
-    case 'assignee':
-      return AssigneeCell;
-
-    case 'attachment':
-      return AttachmentCell; // Popover 式上传/管理
-
-    case 'button':
-      return ButtonCell; // 触发工作流执行
-
-    default:
-      return TextCell;
-  }
-}
-
-/**
- * 根据字段类型获取编辑器（带锁版本）
- */
-function getEditor(field: FieldDefinition) {
-  const type = field.type;
-
-  // iframe / attachment / button 类型不走 editor 机制
-  // （iframe 只读；attachment 用 Popover 自管理；button 触发工作流，非可编辑值）
-  if (type === 'iframe' || type === 'attachment' || type === 'button') {
-    return undefined;
-  }
-
-  switch (type) {
-    case 'text':
-    case 'markdown':
-    case 'json':
-    case 'url':
-    case 'image': // 图片类型可编辑 URL
-    case 'video': // 视频类型可编辑 URL
-      return LockedTextEditor;
-
-    case 'single-select':
-      return LockedSelectEditor;
-
-    case 'multi-select':
-      return LockedTagsEditor;
-
-    case 'number':
-      return LockedNumberEditor;
-
-    case 'assignee':
-      return LockedAssigneeEditor;
-
-    default:
-      return LockedTextEditor;
-  }
-}
 
 // ============= 核心映射函数 =============
 
@@ -134,8 +26,8 @@ export function fieldToColumn(
     onBatchExecute?: (fieldId: string) => void;
   },
 ): ExtendedColumn {
-  const CellRenderer = getCellRenderer(field);
-  const Editor = getEditor(field);
+  const spec = getFieldTypeSpec(field.type);
+  const { Cell: CellRenderer, Editor } = getTableFieldBinding(field.type);
 
   return {
     key: field.id,
@@ -162,15 +54,11 @@ export function fieldToColumn(
 
     // 单元格渲染器（包含协作高亮）
     renderCell: (props) => {
-      const cellContent =
-        field.type === 'single-select' ||
-        field.type === 'multi-select' ||
-        field.type === 'assignee' ||
-        field.type === 'attachment' ? (
-          <CellRenderer {...props} field={field} onCellUpdate={options?.onCellUpdate} />
-        ) : (
-          <CellRenderer {...props} field={field} />
-        );
+      const cellContent = spec.needsCellUpdateCallback ? (
+        <CellRenderer {...props} field={field} onCellUpdate={options?.onCellUpdate} />
+      ) : (
+        <CellRenderer {...props} field={field} />
+      );
 
       // 使用协作高亮包装器
       return (

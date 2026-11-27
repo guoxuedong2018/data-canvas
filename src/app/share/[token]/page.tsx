@@ -4,27 +4,13 @@ import { AuthDialog } from '@/components/AuthDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { renderCanvasFieldWidget } from '@/entities/field-types/canvas';
 import { type PublicShareView, publicShareApi } from '@/lib/api';
 import { useAppStore } from '@/lib/store';
 import { AlertCircle, ArrowRight, Clock, Eye, FileText, Link2, LogIn, UserPlus } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import GridLayout, { type Layout } from 'react-grid-layout';
-
-import { AssigneeWidget } from '@/components/widgets/AssigneeWidget';
-import { AudioWidget } from '@/components/widgets/AudioWidget';
-import { IframeWidget } from '@/components/widgets/IframeWidget';
-import { ImageGalleryWidget } from '@/components/widgets/ImageGalleryWidget';
-import { ImageWidget } from '@/components/widgets/ImageWidget';
-import { JsonWidget } from '@/components/widgets/JsonWidget';
-// 复用现有 Widget 组件
-import { MarkdownWidget } from '@/components/widgets/MarkdownWidget';
-import { MultiSelectWidget } from '@/components/widgets/MultiSelectWidget';
-import { NumberWidget } from '@/components/widgets/NumberWidget';
-import { SelectWidget } from '@/components/widgets/SelectWidget';
-import { TextWidget } from '@/components/widgets/TextWidget';
-import { UrlWidget } from '@/components/widgets/UrlWidget';
-import { VideoWidget } from '@/components/widgets/VideoWidget';
 
 import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
@@ -48,76 +34,19 @@ function ReadonlyFieldCard({
 }) {
   const displayValue = value === null || value === undefined ? '' : String(value);
 
-  // 根据字段类型渲染不同的 Widget 组件（只读模式）
-  const renderWidget = () => {
-    const config = (field.config as Record<string, unknown>) || {};
-    // 转换 options 为纯字符串数组（Widget 组件期望 string[]）
-    const rawOptions = (config.options as Array<{ value: string; label: string; color?: string } | string>) || [];
-    const options = rawOptions.map((o) => (typeof o === 'string' ? o : o.value));
+  const config = (field.config as Record<string, unknown>) || {};
+  const rawOptions = (config.options as Array<{ value: string; label: string; color?: string } | string>) || [];
+  const options = rawOptions.map((o) => (typeof o === 'string' ? o : o.value));
 
-    switch (field.componentType) {
-      case 'image-viewer':
-        return <ImageWidget fieldName={field.name} value={displayValue} onChange={noop} />;
-
-      case 'image-gallery':
-        return <ImageGalleryWidget fieldName={field.name} value={displayValue} onChange={noop} />;
-
-      case 'video-player':
-        return <VideoWidget fieldName={field.name} value={displayValue} onChange={noop} />;
-
-      case 'audio-player':
-        return <AudioWidget fieldName={field.name} value={displayValue} onChange={noop} />;
-
-      case 'select':
-        return <SelectWidget fieldName={field.name} value={displayValue} onChange={noop} options={options} disabled />;
-
-      case 'multi-select':
-        return (
-          <MultiSelectWidget fieldName={field.name} value={displayValue} onChange={noop} options={options} disabled />
-        );
-
-      case 'assignee-select':
-        return <AssigneeWidget fieldName={field.name} value={displayValue} onChange={noop} disabled />;
-
-      case 'markdown-editor':
-        return (
-          <MarkdownWidget
-            fieldName={field.name}
-            value={displayValue}
-            onChange={noop}
-            highlightsJson={highlightsJson}
-            disabled
-          />
-        );
-
-      case 'json-editor':
-        return <JsonWidget fieldName={field.name} value={displayValue} onChange={noop} disabled />;
-
-      case 'number-input':
-        return <NumberWidget fieldName={field.name} value={displayValue} onChange={noop} disabled />;
-
-      case 'iframe-embed':
-        return <IframeWidget fieldName={field.name} value={displayValue} onChange={noop} />;
-
-      case 'input':
-        if (field.type === 'url') {
-          return <UrlWidget fieldName={field.name} value={displayValue} onChange={noop} disabled />;
-        }
-        return <TextWidget fieldName={field.name} value={displayValue} onChange={noop} isTextarea={false} disabled />;
-
-      case 'textarea':
-        if (field.type === 'url') {
-          return <UrlWidget fieldName={field.name} value={displayValue} onChange={noop} disabled />;
-        }
-        return <TextWidget fieldName={field.name} value={displayValue} onChange={noop} isTextarea disabled />;
-
-      default:
-        // 默认：只读文本展示
-        return <TextWidget fieldName={field.name} value={displayValue} onChange={noop} isTextarea disabled />;
-    }
-  };
-
-  return renderWidget();
+  return renderCanvasFieldWidget({
+    field,
+    value: displayValue,
+    onChange: noop,
+    disabled: true,
+    readOnly: true,
+    options,
+    highlightsJson,
+  });
 }
 
 // 只读容器组件（支持嵌套）

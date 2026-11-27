@@ -11,6 +11,7 @@ import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { ButtonFieldConfigEditor } from '@/components/workflow/ButtonFieldConfigEditor';
+import { getDefaultComponentType, migrateFieldValue } from '@/entities/field-types';
 import { tokenManager } from '@/lib/api';
 import { notify } from '@/lib/notify';
 import { useAppStore } from '@/lib/store';
@@ -18,7 +19,6 @@ import { generateUniqueFieldName } from '@/lib/utils';
 import type {
   AIModelConfig,
   ButtonFieldConfig,
-  ComponentType,
   FieldDefinition,
   FieldToolType,
   FieldType,
@@ -161,34 +161,6 @@ function OptionsEditor({ options, onChange }: OptionsEditorProps) {
       <p className="text-[10px] text-gray-500">支持粘贴多行文本，自动拆分为多个选项</p>
     </div>
   );
-}
-
-/**
- * 解析 URL 字段的 JSON 格式值，提取原始 URL
- * 支持格式：纯 URL 字符串 或 {"text":"...", "url":"..."}
- */
-function extractUrlFromLinkValue(value: unknown): string {
-  if (value === null || value === undefined) return '';
-
-  const strValue = String(value);
-  if (!strValue) return '';
-
-  // 尝试解析 JSON 格式
-  if (strValue.startsWith('{') && strValue.endsWith('}')) {
-    try {
-      const parsed = JSON.parse(strValue);
-      if (typeof parsed.url === 'string') {
-        return parsed.url;
-      }
-      if (typeof parsed.text === 'string') {
-        return parsed.text;
-      }
-    } catch {
-      // JSON 解析失败，返回原始字符串
-    }
-  }
-
-  return strValue;
 }
 
 /**
@@ -758,28 +730,8 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
     }
   };
 
-  // 获取组件类型
-  const getComponentType = (fieldType: FieldType): ComponentType => {
-    const typeMap: Record<FieldType, ComponentType> = {
-      text: 'textarea',
-      markdown: 'markdown-editor',
-      url: 'input',
-      image: 'image-viewer',
-      images: 'image-gallery',
-      video: 'video-player',
-      audio: 'audio-player',
-      iframe: 'iframe-embed',
-      html: 'html-viewer',
-      number: 'number-input',
-      'single-select': 'select',
-      'multi-select': 'multi-select',
-      assignee: 'assignee-select',
-      json: 'json-editor',
-      attachment: 'attachment-uploader',
-      button: 'button-trigger',
-    };
-    return typeMap[fieldType] || 'input';
-  };
+  // 获取组件类型（由字段类型注册表统一提供）
+  const getComponentType = (fieldType: FieldType) => getDefaultComponentType(fieldType);
 
   // 新建字段
   const handleCreate = async () => {
@@ -899,25 +851,19 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
         config.buttonConfig = buttonConfig ?? undefined;
       }
 
-      // 如果从 URL 类型改为其他类型，需要转换 JSON 格式的链接数据
-      if (field.type === 'url' && typeValue !== 'url' && currentProject?.data) {
+      // 字段类型变更时，经由字段类型注册表迁移单元格值
+      if (field.type !== typeValue && currentProject?.data) {
         const cellUpdates: Array<{ rowId: string; fieldId: string; value: unknown }> = [];
 
         for (const row of currentProject.data) {
           const cellValue = row[fieldId];
-          if (cellValue && typeof cellValue === 'string' && cellValue.startsWith('{')) {
-            const extractedUrl = extractUrlFromLinkValue(cellValue);
-            if (extractedUrl !== cellValue) {
-              cellUpdates.push({
-                rowId: row.id,
-                fieldId,
-                value: extractedUrl,
-              });
-            }
+          if (cellValue === null || cellValue === undefined || cellValue === '') continue;
+          const migrated = migrateFieldValue(field.type, typeValue, cellValue);
+          if (migrated !== cellValue) {
+            cellUpdates.push({ rowId: row.id, fieldId, value: migrated });
           }
         }
 
-        // 批量更新单元格数据
         if (cellUpdates.length > 0) {
           await batchUpdateCells(cellUpdates);
         }

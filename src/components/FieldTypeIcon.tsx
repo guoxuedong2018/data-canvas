@@ -7,6 +7,7 @@
  * 用于 FieldConfigPanel、AddFieldDialog、TableView 表头等
  */
 
+import { getFieldTypesByCategory } from '@/entities/field-types';
 import type { FieldType } from '@/types';
 import {
   Braces,
@@ -99,39 +100,23 @@ interface FieldTypeOption {
   label: string;
 }
 
-/**
- * 展示类字段类型
- */
-export const displayFieldTypes: FieldTypeOption[] = [
-  { value: 'text', label: 'Text' },
-  { value: 'url', label: 'URL' },
-  { value: 'image', label: 'Image' },
-  { value: 'images', label: 'Image Gallery' },
-  { value: 'video', label: 'Video' },
-  { value: 'audio', label: 'Audio' },
-  { value: 'iframe', label: 'iFrame' },
-  { value: 'html', label: 'HTML' },
-];
+/** 展示类字段类型（由字段类型注册表派生） */
+export const displayFieldTypes: FieldTypeOption[] = getFieldTypesByCategory('display').map((s) => ({
+  value: s.type,
+  label: s.label,
+}));
 
-/**
- * 输入类字段类型
- */
-export const inputFieldTypes: FieldTypeOption[] = [
-  { value: 'markdown', label: 'Markdown' },
-  { value: 'json', label: 'JSON' },
-  { value: 'single-select', label: 'Single Select' },
-  { value: 'multi-select', label: 'Multi Select' },
-  { value: 'number', label: 'Number' },
-  { value: 'attachment', label: 'Attachment' },
-  { value: 'assignee', label: 'Assignee' },
-];
+/** 输入类字段类型（由字段类型注册表派生） */
+export const inputFieldTypes: FieldTypeOption[] = getFieldTypesByCategory('input').map((s) => ({
+  value: s.type,
+  label: s.label,
+}));
 
-/**
- * 动作类字段类型（触发工作流等）
- */
-export const actionFieldTypes: FieldTypeOption[] = [{ value: 'button', label: 'Button（工作流）' }];
+/** 动作类字段类型（由字段类型注册表派生） */
+export const actionFieldTypes: FieldTypeOption[] = getFieldTypesByCategory('action').map((s) => ({
+  value: s.type,
+  label: s.label,
+}));
 
-/**
- * 所有字段类型
- */
+/** 所有字段类型 */
 export const allFieldTypes: FieldTypeOption[] = [...displayFieldTypes, ...inputFieldTypes, ...actionFieldTypes];
