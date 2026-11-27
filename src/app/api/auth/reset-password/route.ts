@@ -2,7 +2,7 @@ import { hashPassword, isStrongPassword, isValidEmail } from '@/lib/auth';
 import { getLogger } from '@/lib/log/app-logger';
 import prisma from '@/lib/prisma';
 import { checkRateLimit, rateLimitResponse } from '@/lib/rateLimit';
-import { verifyCode } from '@/lib/verificationCode';
+import { VerificationStoreUnavailableError, verifyCode } from '@/lib/verificationCode';
 import { type NextRequest, NextResponse } from 'next/server';
 
 /**
@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Verification code check
-    const codeResult = verifyCode(email, verificationCode);
+    const codeResult = await verifyCode(email, verificationCode);
     if (codeResult !== true) {
       return NextResponse.json({ error: codeResult }, { status: 400 });
     }
@@ -59,6 +59,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ message: '密码重置成功，请使用新密码登录' });
   } catch (error) {
+    if (error instanceof VerificationStoreUnavailableError) {
+      return NextResponse.json({ error: error.message }, { status: 503 });
+    }
     getLogger().error('Reset password failed:', error);
     return NextResponse.json({ error: '密码重置失败' }, { status: 500 });
   }

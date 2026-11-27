@@ -91,7 +91,7 @@ docker run -d --name data-canvas-postgres \
 npx prisma migrate deploy
 npx prisma generate
 
-# 5. Seed test accounts
+# 5. Seed test accounts (development/testing ONLY — never run on production!)
 psql -d data_canvas < prisma/init-data.sql
 
 # 6. Start dev servers (Next.js + WebSocket)
@@ -499,7 +499,7 @@ docker run -d --name data-canvas-postgres \
 npx prisma migrate deploy
 npx prisma generate
 
-# 5. 导入测试账号
+# 5. 导入测试账号（仅限开发/测试库，禁止在生产数据库执行）
 psql -d data_canvas < prisma/init-data.sql
 
 # 6. 启动开发服务器

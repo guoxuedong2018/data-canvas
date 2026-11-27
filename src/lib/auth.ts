@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import jwt, { type Algorithm } from 'jsonwebtoken';
 import { prisma } from './prisma';
+import { isTokenRevoked, revokeValidatedToken } from './tokenBlacklist';
 
 // ============== JWT 安全配置 ==============
 
@@ -32,22 +33,6 @@ const JWT_CONFIG = {
 // 密码加密轮数
 const BCRYPT_ROUNDS = 12;
 
-// Token 黑名单（简单内存实现，生产环境应使用 Redis）
-const tokenBlacklist = new Set<string>();
-
-// 定期清理过期的黑名单 token（避免内存泄漏）
-if (typeof setInterval !== 'undefined') {
-  setInterval(
-    () => {
-      // 简单实现：每小时清空（依赖 token 过期机制）
-      if (tokenBlacklist.size > 10000) {
-        tokenBlacklist.clear();
-      }
-    },
-    60 * 60 * 1000,
-  );
-}
-
 // ============== 密码处理 ==============
 
 /**
@@ -58,12 +43,11 @@ export async function hashPassword(password: string): Promise<string> {
 }
 
 /**
- * 验证密码
+ * 验证密码（仅接受 bcrypt 哈希，不再允许明文比较）
  */
 export async function verifyPassword(password: string, hashedPassword: string): Promise<boolean> {
-  // 兼容旧版明文密码（迁移期间）
-  if (!hashedPassword.startsWith('$2')) {
-    return password === hashedPassword;
+  if (!hashedPassword || !hashedPassword.startsWith('$2')) {
+    return false;
   }
   return bcrypt.compare(password, hashedPassword);
 }
@@ -137,7 +121,7 @@ export function generateTokenPair(userId: string): { accessToken: string; refres
 export function verifyToken(token: string): TokenPayload | null {
   try {
     // 检查黑名单
-    if (tokenBlacklist.has(token)) {
+    if (isTokenRevoked(token)) {
       return null;
     }
 
@@ -219,10 +203,22 @@ export function verifyRealtimeToken(token: string, projectId: string): RealtimeT
 }
 
 /**
- * 吊销 Token（加入黑名单）
+ * 吊销 Token（校验签名与有效期后加入黑名单；非法字符串直接忽略）
  */
-export function revokeToken(token: string): void {
-  tokenBlacklist.add(token);
+export async function revokeToken(token: string): Promise<boolean> {
+  if (!token || typeof token !== 'string') return false;
+  try {
+    const decoded = jwt.verify(token, getJwtSecret(), {
+      algorithms: [JWT_CONFIG.algorithm],
+      issuer: JWT_CONFIG.issuer,
+      audience: JWT_CONFIG.audience,
+    }) as InternalTokenPayload;
+    if (typeof decoded.exp !== 'number') return false;
+    await revokeValidatedToken(token, decoded.exp);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**

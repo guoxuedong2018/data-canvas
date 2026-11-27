@@ -245,21 +245,21 @@ export const userApi = {
   },
 
   logout: async () => {
+    const accessToken = tokenManager.getAccessToken();
+    const refreshToken = tokenManager.getRefreshToken();
+    tokenManager.clear();
+    if (!accessToken && !refreshToken) return;
     try {
-      // 通知服务端吊销 token
-      const refreshToken = tokenManager.getRefreshToken();
       await fetch(`${BASE_URL}/auth/logout`, {
         method: 'POST',
+        keepalive: true,
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${tokenManager.getAccessToken()}`,
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         },
-        body: JSON.stringify({ refreshToken }),
+        body: JSON.stringify(refreshToken ? { refreshToken } : {}),
       });
-    } catch {
-      // 忽略错误
-    }
-    tokenManager.clear();
+    } catch {}
   },
 };
 

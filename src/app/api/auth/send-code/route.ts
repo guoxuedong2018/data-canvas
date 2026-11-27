@@ -3,7 +3,7 @@ import { sendVerificationEmail } from '@/lib/emailService';
 import { getLogger } from '@/lib/log/app-logger';
 import prisma from '@/lib/prisma';
 import { checkRateLimit } from '@/lib/rateLimit';
-import { createVerificationCode } from '@/lib/verificationCode';
+import { VerificationStoreUnavailableError, createVerificationCode } from '@/lib/verificationCode';
 import { type NextRequest, NextResponse } from 'next/server';
 
 /**
@@ -55,7 +55,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Generate code (includes cooldown check)
-    const codeResult = createVerificationCode(email);
+    const codeResult = await createVerificationCode(email);
     if ('error' in codeResult) {
       return NextResponse.json({ error: codeResult.error, retryAfter: codeResult.retryAfter }, { status: 429 });
     }
@@ -68,6 +68,9 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, cooldown: codeResult.cooldown });
   } catch (error) {
+    if (error instanceof VerificationStoreUnavailableError) {
+      return NextResponse.json({ error: error.message }, { status: 503 });
+    }
     const errMsg = error instanceof Error ? error.message : String(error);
     getLogger().error('[send-code] Error:', errMsg, error);
     return NextResponse.json({ error: `发送验证码失败: ${errMsg}` }, { status: 500 });

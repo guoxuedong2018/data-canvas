@@ -1,52 +1,138 @@
 /**
  * Verification code management module.
  *
- * In-memory store with generate / verify / cooldown / auto-cleanup. Suitable for a
- * single-instance open-source deployment (no Redis / external infra required). For a
- * multi-instance deployment this should be swapped for a shared store (Redis, etc.).
+ * Uses cryptographically secure randomInt. Supports in-memory storage for single-instance
+ * deployments and atomic Lua-backed Redis storage when REDIS_URL is configured.
  */
+import { createHash, randomInt } from 'node:crypto';
+import { getAuthRedis, isRedisConfigured } from './redis';
 
 interface CodeEntry {
   code: string;
-  expiresAt: number; // expiry timestamp (ms)
-  attempts: number; // number of verification attempts so far
-  createdAt: number; // creation timestamp (ms)
+  expiresAt: number;
+  attempts: number;
+  createdAt: number;
 }
 
-// In-memory store: email -> CodeEntry
-const codeStore = new Map<string, CodeEntry>();
+export class VerificationStoreUnavailableError extends Error {
+  constructor(message = '验证码服务暂时不可用，请稍后重试') {
+    super(message);
+    this.name = 'VerificationStoreUnavailableError';
+  }
+}
 
-// Config
+const g = globalThis as typeof globalThis & {
+  __dcVcodeStore?: Map<string, CodeEntry>;
+  __dcVcodeCleanup?: boolean;
+};
+
+function memoryStore(): Map<string, CodeEntry> {
+  if (!g.__dcVcodeStore) g.__dcVcodeStore = new Map();
+  if (!g.__dcVcodeCleanup && typeof setInterval !== 'undefined') {
+    g.__dcVcodeCleanup = true;
+    const timer = setInterval(
+      () => {
+        const now = Date.now();
+        for (const [email, entry] of memoryStore().entries()) {
+          if (now > entry.expiresAt) memoryStore().delete(email);
+        }
+      },
+      10 * 60 * 1000,
+    );
+    timer.unref?.();
+  }
+  return g.__dcVcodeStore;
+}
+
 const CODE_EXPIRY_MS = 5 * 60 * 1000; // 5 minutes
-const CODE_COOLDOWN_MS = 60 * 1000; // 60 second cooldown between sends
-const MAX_ATTEMPTS = 5; // max verification attempts
+const CODE_EXPIRY_SEC = 300;
+const CODE_COOLDOWN_MS = 60 * 1000; // 60 seconds
+const MAX_ATTEMPTS = 5;
 
-/**
- * Generate a 6-digit numeric verification code.
- */
+const CREATE_LUA = `
+local createdAt = tonumber(redis.call('HGET', KEYS[1], 'createdAt'))
+local now = tonumber(ARGV[1])
+local cooldown = tonumber(ARGV[2])
+if createdAt and (now - createdAt) < cooldown then
+  return {0, math.ceil((cooldown - (now - createdAt)) / 1000)}
+end
+redis.call('HSET', KEYS[1], 'code', ARGV[3], 'attempts', '0', 'createdAt', ARGV[1])
+redis.call('EXPIRE', KEYS[1], tonumber(ARGV[4]))
+return {1, 60}
+`;
+
+const VERIFY_LUA = `
+if redis.call('EXISTS', KEYS[1]) == 0 then
+  return {'missing'}
+end
+local attempts = tonumber(redis.call('HGET', KEYS[1], 'attempts') or '0')
+local maxAttempts = tonumber(ARGV[2])
+if attempts >= maxAttempts then
+  redis.call('DEL', KEYS[1])
+  return {'exceeded'}
+end
+local stored = redis.call('HGET', KEYS[1], 'code')
+if stored ~= ARGV[1] then
+  attempts = redis.call('HINCRBY', KEYS[1], 'attempts', 1)
+  return {'mismatch', tostring(maxAttempts - attempts)}
+end
+redis.call('DEL', KEYS[1])
+return {'ok'}
+`;
+
+function normalizeEmail(email: string): string {
+  return email.toLowerCase().trim();
+}
+
+function redisKey(email: string): string {
+  const hash = createHash('sha256').update(normalizeEmail(email)).digest('hex').slice(0, 32);
+  return `dc:auth:vcode:${hash}`;
+}
+
 function generateCode(): string {
-  return Math.floor(100000 + Math.random() * 900000).toString();
+  return String(randomInt(100000, 1000000));
 }
 
 /**
  * Create a verification code for the given email.
- * @returns { code, cooldown } on success, or { error, retryAfter } if still in cooldown.
  */
-export function createVerificationCode(
+export async function createVerificationCode(
   email: string,
-): { code: string; cooldown: number } | { error: string; retryAfter: number } {
-  const normalizedEmail = email.toLowerCase().trim();
-  const existing = codeStore.get(normalizedEmail);
+): Promise<{ code: string; cooldown: number } | { error: string; retryAfter: number }> {
+  const normalizedEmail = normalizeEmail(email);
   const now = Date.now();
+  const code = generateCode();
 
-  // Cooldown check
+  if (isRedisConfigured()) {
+    const redis = await getAuthRedis();
+    if (!redis) throw new VerificationStoreUnavailableError();
+    try {
+      const res = (await redis.eval(
+        CREATE_LUA,
+        1,
+        redisKey(normalizedEmail),
+        String(now),
+        String(CODE_COOLDOWN_MS),
+        code,
+        String(CODE_EXPIRY_SEC),
+      )) as [number, number];
+      if (res[0] === 0) {
+        return { error: '发送过于频繁，请稍后重试', retryAfter: Number(res[1]) || 60 };
+      }
+      return { code, cooldown: 60 };
+    } catch {
+      throw new VerificationStoreUnavailableError();
+    }
+  }
+
+  const store = memoryStore();
+  const existing = store.get(normalizedEmail);
   if (existing && now - existing.createdAt < CODE_COOLDOWN_MS) {
     const retryAfter = Math.ceil((CODE_COOLDOWN_MS - (now - existing.createdAt)) / 1000);
     return { error: '发送过于频繁，请稍后重试', retryAfter };
   }
 
-  const code = generateCode();
-  codeStore.set(normalizedEmail, {
+  store.set(normalizedEmail, {
     code,
     expiresAt: now + CODE_EXPIRY_MS,
     attempts: 0,
@@ -60,55 +146,63 @@ export function createVerificationCode(
  * Verify a code for the given email.
  * @returns true if valid, otherwise an error message string.
  */
-export function verifyCode(email: string, code: string): true | string {
-  const normalizedEmail = email.toLowerCase().trim();
-  const entry = codeStore.get(normalizedEmail);
+export async function verifyCode(email: string, code: string): Promise<true | string> {
+  const normalizedEmail = normalizeEmail(email);
+  const trimmed = code.trim();
 
+  if (isRedisConfigured()) {
+    const redis = await getAuthRedis();
+    if (!redis) throw new VerificationStoreUnavailableError();
+    try {
+      const res = (await redis.eval(VERIFY_LUA, 1, redisKey(normalizedEmail), trimmed, String(MAX_ATTEMPTS))) as [
+        string,
+        string?,
+      ];
+      if (res[0] === 'ok') return true;
+      if (res[0] === 'missing') return '验证码不存在或已过期，请重新获取';
+      if (res[0] === 'exceeded') return '验证码错误次数过多，请重新获取';
+      return `验证码错误，还可尝试 ${res[1] ?? '0'} 次`;
+    } catch {
+      throw new VerificationStoreUnavailableError();
+    }
+  }
+
+  const store = memoryStore();
+  const entry = store.get(normalizedEmail);
   if (!entry) {
     return '验证码不存在或已过期，请重新获取';
   }
-
-  // Expiry check
   if (Date.now() > entry.expiresAt) {
-    codeStore.delete(normalizedEmail);
+    store.delete(normalizedEmail);
     return '验证码已过期，请重新获取';
   }
-
-  // Attempt-count check
   if (entry.attempts >= MAX_ATTEMPTS) {
-    codeStore.delete(normalizedEmail);
+    store.delete(normalizedEmail);
     return '验证码错误次数过多，请重新获取';
   }
-
-  // Code match
-  if (entry.code !== code.trim()) {
+  if (entry.code !== trimmed) {
     entry.attempts++;
     return `验证码错误，还可尝试 ${MAX_ATTEMPTS - entry.attempts} 次`;
   }
 
-  // Valid — delete (single use)
-  codeStore.delete(normalizedEmail);
+  store.delete(normalizedEmail);
   return true;
 }
 
 /**
  * Delete the verification code for the given email.
  */
-export function deleteCode(email: string): void {
-  codeStore.delete(email.toLowerCase().trim());
-}
-
-// Periodically clean up expired codes (every 10 minutes).
-if (typeof setInterval !== 'undefined') {
-  setInterval(
-    () => {
-      const now = Date.now();
-      for (const [email, entry] of codeStore.entries()) {
-        if (now > entry.expiresAt) {
-          codeStore.delete(email);
-        }
-      }
-    },
-    10 * 60 * 1000,
-  );
+export async function deleteCode(email: string): Promise<void> {
+  const normalizedEmail = normalizeEmail(email);
+  if (isRedisConfigured()) {
+    const redis = await getAuthRedis();
+    if (!redis) throw new VerificationStoreUnavailableError();
+    try {
+      await redis.del(redisKey(normalizedEmail));
+      return;
+    } catch {
+      throw new VerificationStoreUnavailableError();
+    }
+  }
+  memoryStore().delete(normalizedEmail);
 }
