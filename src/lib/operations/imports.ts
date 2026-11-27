@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { ContentField, ContentRow, type ImportRequest, type RestoreResponse } from '@/lib/contracts/imports';
+import { cellLockedFor } from '@/lib/contracts/permissions';
 import prisma from '@/lib/prisma';
 import { invalidateProjectCache } from '@/lib/projectCache';
 import type { Prisma } from '@prisma/client';
@@ -15,7 +16,7 @@ import {
   writeCellValues,
 } from './content';
 import type { OperationContext } from './context';
-import { foreignReference, invalid, notFound } from './errors';
+import { OperationError, foreignReference, invalid, notFound } from './errors';
 import { updateViews } from './fields';
 import { fullSnapshot, recordHistory, recordHistoryEntry } from './history';
 import { lockProject } from './projectLock';
@@ -38,7 +39,8 @@ export interface ImportOptions {
  * Replaces the project's fields and rows with an import (parsed by the client, or by the
  * API v1 service). The project as it was is kept as a `full_snapshot` history entry, from
  * which the import can be rolled back. Rows and fields whose ids the import keeps are
- * updated in place.
+ * updated in place. Only owners may replace, and an owner's import overrides persistent
+ * locks, so no lock is checked here (DESIGN: imports and persistent locks).
  */
 export async function importProject(
   ctx: OperationContext,
@@ -70,6 +72,36 @@ export async function importProject(
   };
 }
 
+/**
+ * Refuses the import when a persistent lock keeps the actor from a cell whose value it
+ * changes (a missing cell counts as empty). Cells the import leaves as they are, such as
+ * the key columns of matched rows, are not checked.
+ */
+async function assertUpdatesUnlocked(tx: Tx, ctx: OperationContext, updates: CellValue[]): Promise<void> {
+  if (updates.length === 0) return;
+  const locks = await tx.cellLock.findMany({
+    where: { projectId: ctx.projectId },
+    select: { lockType: true, targetId: true, createdBy: true },
+  });
+  if (!locks.some((l) => l.createdBy !== ctx.actor.id)) return;
+  const covered = updates.filter((c) => cellLockedFor(locks, c.rowId, c.fieldId, ctx.actor.id));
+  if (covered.length === 0) return;
+  const current = await tx.cellData.findMany({
+    where: {
+      rowId: { in: [...new Set(covered.map((c) => c.rowId))] },
+      fieldId: { in: [...new Set(covered.map((c) => c.fieldId))] },
+    },
+    select: { rowId: true, fieldId: true, value: true },
+  });
+  const before = new Map(current.map((c) => [`${c.rowId}:${c.fieldId}`, c.value]));
+  const blocked = covered.filter((c) => (before.get(`${c.rowId}:${c.fieldId}`) ?? '') !== c.value);
+  if (blocked.length > 0) {
+    throw new OperationError('locked', 'Cell is locked', {
+      cells: blocked.map(({ rowId, fieldId }) => ({ rowId, fieldId })),
+    });
+  }
+}
+
 export interface MergeInput {
   mode: 'append' | 'upsert';
   /** Column names in file order; a column matches the project field of the same name. */
@@ -86,13 +118,14 @@ export interface MergeInput {
 /**
  * Appends rows, or updates the rows they match and appends the rest (upsert), in one
  * transaction. The project as it was is kept as a history entry. Updated cells whose
- * value changes get version + 1.
+ * value changes get version + 1. An owner's import overrides persistent locks; anyone
+ * else's is refused whole when it would change a cell someone else has locked.
  */
 export async function mergeRows(
   ctx: OperationContext,
   input: MergeInput,
 ): Promise<{ inserted: number; updated: number; fieldsCreated: string[]; historyEntryId: string }> {
-  await authorize(ctx, 'import.append');
+  const role = await authorize(ctx, 'import.append');
   const { projectId } = ctx;
 
   const { result, history } = await prisma.$transaction(async (tx) => {
@@ -153,6 +186,7 @@ export async function mergeRows(
         inserts.push(row);
       }
     }
+    if (role !== 'owner') await assertUpdatesUnlocked(tx, ctx, updates);
     await writeCellValues(tx, updates);
 
     const last = await tx.row.findFirst({ where: { projectId }, orderBy: { order: 'desc' }, select: { order: true } });

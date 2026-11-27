@@ -4,6 +4,24 @@
 
 ---
 
+## [0.4.64] - 2026-11-06
+
+### 🐛 修复：Python 字段流式执行把没保存的行报成成功；API v1 导入让页面刷新两次；按键更新导入不看持久锁
+
+**问题**：
+1. 0.4.63 起，Python 字段的结果经 operations 核心写入，被他人锁定的格会被拒绝。非流式执行把这样的行记为失败；流式执行（批量执行对话框）只记了日志，仍把执行器的 `row_complete` 转发出去。界面因此显示输出值、把该行算作成功，但值没有保存，刷新后消失。
+2. API v1 导入在核心里已经发布了 `data-imported` 与 `history-updated`，路由又发了一遍。已打开的页面对一次导入整项目重载两次、历史刷新两次，大项目上明显变慢。
+3. 0.4.63 让单元格写入、删行、删字段遵守持久锁，但导入没有：editor 的 API Key 用按键更新可以改写被 owner 锁定的单元格。
+
+**修复**：
+1. 流式执行中写入被拒绝的行改为 `row_error` 转发，带上拒绝原因（例如 `Cell is locked`），之后各事件与 `complete` 里的成功、失败计数随之修正。内置 mock 的流式事件补齐与真实执行器相同的 `completed`、`failed` 计数。
+2. API v1 导入路由不再自己发布事件，只由核心发布一次，事件带 `actorId` 与 `opId`。
+3. 按键更新导入只要改动了被他人锁定的格，整次导入就被拒绝：API v1 返回 `CONFLICT`，`details.cells` 列出被锁定的格。只匹配、不改动的格不受影响。owner（含系统管理员）的导入，包括替换与按键更新，会越过他人的锁。
+
+**受影响文件**：`src/app/api/execute/python/route.ts`、`src/app/api/v1/projects/[id]/data/import/route.ts`、`src/lib/operations/imports.ts`
+
+---
+
 ## [0.4.63] - 2026-09-30
 
 ### ♻️ 数据层：服务端的写入统一经过 operations 核心（DC_P2_02 阶段 A）

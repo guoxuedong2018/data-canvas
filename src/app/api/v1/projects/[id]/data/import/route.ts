@@ -11,8 +11,6 @@ import {
 } from '@/lib/openapi/services/idempotency.service';
 import { withOpenApiRoute } from '@/lib/openapi/withOpenApiRoute';
 import { prisma } from '@/lib/prisma';
-import { invalidateProjectCache } from '@/lib/projectCache';
-import { projectEventBus } from '@/lib/serverEvents';
 /**
  * POST /api/v1/projects/:id/data/import — 数据导入（CSV / JSON / JSONL / XLSX）
  *
@@ -124,7 +122,7 @@ export const POST = async (req: NextRequest, rc: { params: Promise<Record<string
         });
         businessSucceeded = true;
 
-        const { historyEntryId, ...publicResult } = result;
+        const { historyEntryId: _, ...publicResult } = result;
         const responseBody = { success: true, data: publicResult };
 
         // 落库幂等记录
@@ -152,15 +150,8 @@ export const POST = async (req: NextRequest, rc: { params: Promise<Record<string
           }
         }
 
-        invalidateProjectCache(params.id);
-        projectEventBus.emit(params.id, 'data-imported', {
-          mode: importMode,
-          rowCount: publicResult.imported,
-        });
-        if (historyEntryId) {
-          projectEventBus.emit(params.id, 'history-updated', { id: historyEntryId });
-        }
-
+        // The operations core has already invalidated the cache and published data-imported
+        // and history-updated once the import committed
         return NextResponse.json(responseBody, { status: 201 });
       } catch (err) {
         if (!businessSucceeded && idempotencyKey && apiKeyId && reservationId) {
