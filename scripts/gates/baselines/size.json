@@ -10,11 +10,11 @@
   ],
   "files": {
     "src/app/admin/page.tsx": 815,
-    "src/app/share/[token]/page.tsx": 817,
+    "src/app/share/[token]/page.tsx": 746,
     "src/components/BatchExecuteDialog.tsx": 796,
     "src/components/CanvasContainer.tsx": 899,
-    "src/components/CanvasView.tsx": 3030,
-    "src/components/FieldConfigPanel.tsx": 1637,
+    "src/components/CanvasView.tsx": 2861,
+    "src/components/FieldConfigPanel.tsx": 1583,
     "src/components/LayoutGeneratorSheet.tsx": 957,
     "src/components/TableViewV2/index.tsx": 1151,
     "src/components/python/AiChatPanel.tsx": 762,
@@ -26,7 +26,7 @@
     "src/lib/api.ts": 872,
     "src/lib/collaborationManager.ts": 1241,
     "src/lib/dashboardTemplate.ts": 787,
-    "src/lib/store.ts": 2590
+    "src/lib/store.ts": 2588
   },
-  "updatedAt": "2026-11-17T07:31:42.491Z"
+  "updatedAt": "2026-11-27T14:54:37.845Z"
 }
