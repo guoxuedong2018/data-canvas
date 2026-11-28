@@ -132,15 +132,14 @@ export async function GET(request: NextRequest) {
       });
       const formattedProjects = projects.map((project) => formatProjectLite(project));
       return NextResponse.json(formattedProjects);
-    } else {
-      const projects = await prisma.project.findMany({
-        where: whereClause,
-        include: projectFullArgs.include,
-        orderBy: { createdAt: 'desc' },
-      });
-      const formattedProjects = projects.map((project) => formatProject(project));
-      return NextResponse.json(formattedProjects);
     }
+    const projects = await prisma.project.findMany({
+      where: whereClause,
+      include: projectFullArgs.include,
+      orderBy: { createdAt: 'desc' },
+    });
+    const formattedProjects = projects.map((project) => formatProject(project));
+    return NextResponse.json(formattedProjects);
   } catch (error) {
     console.error('Failed to fetch projects:', error);
     return NextResponse.json({ error: 'Failed to fetch projects' }, { status: 500 });

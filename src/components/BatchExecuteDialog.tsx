@@ -35,7 +35,7 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
   const applyCellChanges = useAppStore((state) => state.applyCellChanges);
   const setPendingCells = useAppStore((state) => state.setPendingCells);
   const setFieldExecutionProgress = useAppStore((state) => state.setFieldExecutionProgress);
-  const clearFieldExecutionProgress = useAppStore((state) => state.clearFieldExecutionProgress);
+  const _clearFieldExecutionProgress = useAppStore((state) => state.clearFieldExecutionProgress);
   const markCellExecuting = useAppStore((state) => state.markCellExecuting);
   const markCellComplete = useAppStore((state) => state.markCellComplete);
   const clearExecutionState = useAppStore((state) => state.clearExecutionState);
@@ -517,7 +517,7 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
   };
 
   // 后台执行批量任务
-  const executeInBackground = async (targetRowIds: string[], targetField: FieldDefinition) => {
+  const executeInBackground = async (targetRowIds: string[], _targetField: FieldDefinition) => {
     try {
       let result;
 
@@ -648,7 +648,7 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
               </div>
               <div className="w-full h-2 bg-muted rounded-full overflow-hidden">
                 <div
-                  className="h-full bg-purple-500 transition-all duration-300"
+                  className="h-full bg-purple-500 transition-[width] duration-300"
                   style={{ width: `${progress.percent}%` }}
                 />
               </div>
@@ -682,7 +682,7 @@ export function BatchExecuteDialog({ open, onOpenChange, field }: BatchExecuteDi
                       <div className="text-muted-foreground">第 {idx + 1} 行</div>
                       {result.output && (
                         <div className="mt-1 p-2 bg-muted rounded text-xs whitespace-pre-wrap break-words">
-                          {result.output.length > 200 ? result.output.slice(0, 200) + '...' : result.output}
+                          {result.output.length > 200 ? `${result.output.slice(0, 200)}...` : result.output}
                         </div>
                       )}
                       {result.error && <div className="mt-1 text-red-500 text-xs">{result.error}</div>}

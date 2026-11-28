@@ -73,7 +73,7 @@ export function LockRegionPanel({ fields, rows }: LockRegionPanelProps) {
 
   const getRowName = (rowId: string) => {
     const rowIndex = rows.findIndex((r) => r.id === rowId);
-    return rowIndex >= 0 ? '第 ' + (rowIndex + 1) + ' 行' : rowId;
+    return rowIndex >= 0 ? `第 ${rowIndex + 1} 行` : rowId;
   };
 
   const getColumnName = (fieldId: string) => {
@@ -92,18 +92,18 @@ export function LockRegionPanel({ fields, rows }: LockRegionPanelProps) {
         .filter((i) => i >= 0)
         .sort((a, b) => a - b);
 
-      if (rowIndices.length === 0) return group.locks.length + ' 行';
+      if (rowIndices.length === 0) return `${group.locks.length} 行`;
 
       const isConsecutive = rowIndices.every((val, i, arr) => i === 0 || val === arr[i - 1] + 1);
 
       if (isConsecutive && rowIndices.length > 2) {
-        return '第 ' + (rowIndices[0] + 1) + ' - ' + (rowIndices[rowIndices.length - 1] + 1) + ' 行';
+        return `第 ${rowIndices[0] + 1} - ${rowIndices[rowIndices.length - 1] + 1} 行`;
       }
 
-      return group.locks.length + ' 行';
+      return `${group.locks.length} 行`;
     }
 
-    return group.locks.length + ' 列';
+    return `${group.locks.length} 列`;
   };
 
   const handleUnlockGroup = async (group: LockGroup) => {
@@ -117,7 +117,7 @@ export function LockRegionPanel({ fields, rows }: LockRegionPanelProps) {
         const lockIds = group.locks.map((l) => l.id);
         const success = await batchRemoveCellLocks(lockIds);
         if (success) {
-          notify.success('已解锁 ' + group.locks.length + (group.lockType === 'row' ? ' 行' : ' 列'));
+          notify.success(`已解锁 ${group.locks.length}${group.lockType === 'row' ? ' 行' : ' 列'}`);
         } else {
           notify.error('解锁失败');
         }
@@ -185,7 +185,7 @@ export function LockRegionPanel({ fields, rows }: LockRegionPanelProps) {
                   <div className="mt-2 space-y-2 max-h-[300px] overflow-y-auto">
                     {rowLockGroups.map((group) => (
                       <div
-                        key={'row-group-' + group.batchId}
+                        key={`row-group-${group.batchId}`}
                         className="flex items-center justify-between p-3 bg-orange-50 border border-orange-200 rounded-md"
                       >
                         <div className="flex-1 min-w-0">
@@ -229,7 +229,7 @@ export function LockRegionPanel({ fields, rows }: LockRegionPanelProps) {
                   <div className="mt-2 space-y-2 max-h-[300px] overflow-y-auto">
                     {columnLockGroups.map((group) => (
                       <div
-                        key={'col-group-' + group.batchId}
+                        key={`col-group-${group.batchId}`}
                         className="flex items-center justify-between p-3 bg-blue-50 border border-blue-200 rounded-md"
                       >
                         <div className="flex-1 min-w-0">

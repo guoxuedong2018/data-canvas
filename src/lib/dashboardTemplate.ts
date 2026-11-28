@@ -370,7 +370,7 @@ function analyzeWidgets(
         partial.push(result);
       } else {
         result.status = 'failed';
-        result.failureReason = `所有必需字段均未匹配`;
+        result.failureReason = '所有必需字段均未匹配';
         failed.push(result);
       }
     }
@@ -729,7 +729,7 @@ export async function fetchTemplate(id: string): Promise<DashboardTemplate> {
  * 发布模板
  */
 export async function publishTemplate(
-  userId: string,
+  _userId: string,
   data: {
     name: string;
     description?: string;

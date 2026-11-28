@@ -405,7 +405,7 @@ class OfflineQueueManager {
     }
 
     // 添加 BOM 以支持中文在 Excel 中正确显示
-    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;

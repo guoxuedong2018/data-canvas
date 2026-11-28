@@ -120,7 +120,7 @@ export function ContainerConfigPanel({ widget, config, onConfigChange, onClose }
           <Box className="w-5 h-5 text-purple-500" />
           <span className="font-semibold">容器配置</span>
         </div>
-        <Button variant="ghost" size="icon" onClick={onClose}>
+        <Button variant="ghost" size="icon" aria-label="关闭容器配置" onClick={onClose}>
           <X className="w-5 h-5" />
         </Button>
       </div>

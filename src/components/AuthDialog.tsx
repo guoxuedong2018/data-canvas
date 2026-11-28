@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { userApi } from '@/lib/api';
-import { collaborationManager } from '@/lib/collaborationManager';
+import { realtimeClient } from '@/lib/realtimeClient';
 import { useAppStore } from '@/lib/store';
 import type { User } from '@/types';
 import { VisuallyHidden } from '@radix-ui/react-visually-hidden';
@@ -55,10 +55,10 @@ export function AuthDialog({ open, onOpenChange, defaultMode = 'login', onSucces
   // 验证码倒计时
   useEffect(() => {
     if (codeCooldown <= 0) return;
-    const timer = setInterval(() => {
+    const timer = setTimeout(() => {
       setCodeCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
-    return () => clearInterval(timer);
+    return () => clearTimeout(timer);
   }, [codeCooldown]);
 
   // 发送验证码
@@ -113,7 +113,7 @@ export function AuthDialog({ open, onOpenChange, defaultMode = 'login', onSucces
         );
 
         if (user) {
-          collaborationManager.startSession(user.id, user.name, user.avatar);
+          realtimeClient.startSession(user.id, user.name, user.avatar);
           onOpenChange(false);
           resetForm();
           onSuccess?.(user);
@@ -122,7 +122,7 @@ export function AuthDialog({ open, onOpenChange, defaultMode = 'login', onSucces
         }
       } else {
         const user = await loginUser(email, password);
-        collaborationManager.startSession(user.id, user.name, user.avatar);
+        realtimeClient.startSession(user.id, user.name, user.avatar);
         onOpenChange(false);
         resetForm();
         onSuccess?.(user);
@@ -318,7 +318,7 @@ export function AuthDialog({ open, onOpenChange, defaultMode = 'login', onSucces
                 <div className="flex items-center gap-2 mt-2">
                   <div className="flex-1 h-1 rounded-full bg-slate-100 overflow-hidden">
                     <div
-                      className={`h-full transition-all duration-300 ${
+                      className={`h-full transition-[background-color,box-shadow] duration-300 ${
                         password.length >= 8
                           ? 'w-full bg-emerald-500'
                           : password.length >= 4
@@ -380,7 +380,7 @@ export function AuthDialog({ open, onOpenChange, defaultMode = 'login', onSucces
             {/* 提交按钮 */}
             <Button
               type="submit"
-              className="w-full h-11 bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 shadow-lg shadow-cyan-500/25 transition-all duration-200"
+              className="w-full h-11 bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 shadow-lg shadow-cyan-500/25 transition-[background-color,box-shadow] duration-200"
               disabled={loading}
             >
               {loading ? (

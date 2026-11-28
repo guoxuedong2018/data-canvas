@@ -33,6 +33,7 @@ const GATES = [
   { id: 'biome-ratchet', command: 'node scripts/gates/biome-ratchet.mjs', timeoutMs: 5 * MINUTE },
   { id: 'size-ratchet', command: 'node scripts/gates/size-ratchet.mjs', timeoutMs: 2 * MINUTE },
   { id: 'arch-boundaries', command: 'node scripts/gates/arch-boundaries.mjs', timeoutMs: 2 * MINUTE },
+  { id: 'ui-quality', command: 'node scripts/gates/ui-quality.mjs', timeoutMs: 2 * MINUTE },
   { id: 'unit-tests', command: './node_modules/.bin/vitest run', timeoutMs: 10 * MINUTE },
   { id: 'production-build', command: 'npm run build', timeoutMs: 10 * MINUTE },
   { id: 'bundle-budget', command: 'node scripts/gates/bundle-budget.mjs', timeoutMs: 10 * MINUTE },

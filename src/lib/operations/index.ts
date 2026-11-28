@@ -16,9 +16,18 @@ export { OperationError, forbidden, foreignReference, invalid, notFound, unautho
 export { recordHistory } from './history';
 export { importProject, mergeRows, restoreHistory } from './imports';
 export { addMembers, changeMemberRole, removeMember } from './members';
+export { duplicateProject } from './duplicate';
 export { setProjectStatus, updateProjectMeta } from './projects';
 export { errorResponse, parseBody, requestContext, requireUser } from './http';
 export { toDataRow, toFieldDefinition } from './records';
 export { deleteRows, insertRows } from './rows';
 export { serializeCellValue } from './values';
 export { updateViewFields } from './views';
+export {
+  markWorkflowButtonsQueuedTx,
+  resetQueuedWorkflowButtons,
+  resetQueuedWorkflowButtonsTx,
+  resetWorkflowButtonsToIdle,
+  setWorkflowButtonStatus,
+  writeWorkflowJobOutputs,
+} from './workflows';

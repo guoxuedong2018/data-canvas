@@ -11,6 +11,7 @@
 'use client';
 
 import { tokenManager } from './api';
+import type { ParsedWorkbookSheet } from './spreadsheetParser';
 
 export interface UploadResult {
   success: boolean;
@@ -103,4 +104,30 @@ export async function uploadBlob(
   const fileName = options?.fileName || `paste_${Date.now()}.${ext}`;
   const file = new File([blob], fileName, { type: blob.type });
   return uploadFile(file, options);
+}
+
+/**
+ * 上传本地 Excel (.xlsx) 到服务端解析为工作表结构，避免将重型表格解析库打入浏览器包。
+ */
+export async function parseSpreadsheetFile(file: File): Promise<ParsedWorkbookSheet[]> {
+  const formData = new FormData();
+  formData.append('file', file);
+  const headers: Record<string, string> = {};
+  const token = tokenManager.getAccessToken();
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  const response = await fetch('/api/upload/parse-xlsx', {
+    method: 'POST',
+    headers,
+    body: formData,
+  });
+  const payload = (await response.json().catch(() => ({}))) as {
+    sheets?: ParsedWorkbookSheet[];
+    error?: string;
+  };
+  if (!response.ok || !Array.isArray(payload.sheets)) {
+    throw new Error(payload.error || '读取 Excel 文件失败，请确保文件格式正确');
+  }
+  return payload.sheets;
 }

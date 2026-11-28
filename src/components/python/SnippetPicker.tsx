@@ -12,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { requestConfirm } from '@/lib/confirmDialog';
 import { Code2 } from 'lucide-react';
 import { type CodeSnippet, type SnippetScene, getSnippetsByScene, groupSnippetsByCategory } from './qianjiCodeSnippets';
 
@@ -41,7 +42,14 @@ export function SnippetPicker({ scene, currentCode, emptyCode = '', onPick, clas
         if (!snippet) return;
         const trimmed = currentCode.trim();
         if (trimmed && trimmed !== emptyCode.trim()) {
-          if (!confirm(`将替换当前代码为「${snippet.label}」示例，确认吗？`)) return;
+          requestConfirm({
+            title: '替换当前代码',
+            description: `将替换当前代码为「${snippet.label}」示例，确认吗？`,
+            confirmText: '替换',
+          }).then((ok) => {
+            if (ok) onPick(snippet);
+          });
+          return;
         }
         onPick(snippet);
       }}

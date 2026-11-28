@@ -24,7 +24,7 @@ export function CustomerServiceFloat() {
       <Popover>
         <PopoverTrigger asChild>
           <Button
-            className="h-10 px-4 bg-white hover:bg-gray-50 text-gray-700 border shadow-lg rounded-full flex items-center gap-2 transition-all hover:shadow-xl"
+            className="h-10 px-4 bg-white hover:bg-gray-50 text-gray-700 border shadow-lg rounded-full flex items-center gap-2 transition-[background-color,box-shadow] hover:shadow-xl"
             variant="outline"
           >
             <Headphones className="w-4 h-4" />

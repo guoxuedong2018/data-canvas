@@ -200,7 +200,7 @@ export async function POST(request: NextRequest) {
             const isTimeout =
               e instanceof Error && (e.message?.includes('timed out') || e.message?.includes('timeout'));
             const errMsg = isTimeout ? 'AI 响应超时，请重试（当前问题较复杂，可尝试简化需求描述）' : 'AI 服务调用失败';
-            await writer.write(encoder.encode(sseFrame({ error: errMsg }) + 'data: [DONE]\n\n'));
+            await writer.write(encoder.encode(`${sseFrame({ error: errMsg })}data: [DONE]\n\n`));
           }
           await writer.close();
         } catch {}

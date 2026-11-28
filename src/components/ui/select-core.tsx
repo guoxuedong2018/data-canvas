@@ -11,7 +11,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { Check, ChevronDown, Search, X } from 'lucide-react';
+import { Check, Search, X } from 'lucide-react';
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 
@@ -78,16 +78,14 @@ export function getOptionColor(
 /** 解析多选值为数组 */
 export function parseMultiSelectValue(val: unknown): string[] {
   if (Array.isArray(val)) {
-    // 数组直接处理，过滤空值
     return val.map((v) => String(v ?? '').trim()).filter(Boolean);
-  } else if (typeof val === 'string' && val.trim()) {
+  }
+  if (typeof val === 'string' && val.trim()) {
     try {
       const parsed = JSON.parse(val);
       if (Array.isArray(parsed)) {
-        // JSON 数组，过滤空值
         return parsed.map((v) => String(v ?? '').trim()).filter(Boolean);
       }
-      // JSON 解析成功但不是数组（可能是字符串、数字等），作为单个值处理
       if (parsed != null && parsed !== '') {
         const strVal = String(parsed).trim();
         return strVal ? [strVal] : [];
@@ -95,13 +93,12 @@ export function parseMultiSelectValue(val: unknown): string[] {
     } catch {
       // 非 JSON，按逗号分隔处理
     }
-    // 逗号分隔格式，过滤空值
     return val
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
-  } else if (val != null && val !== '') {
-    // 其他非空值转字符串
+  }
+  if (val != null && val !== '') {
     const strVal = String(val).trim();
     return strVal ? [strVal] : [];
   }

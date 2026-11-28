@@ -11,20 +11,13 @@ import {
   buildModelGroups,
   convertToLayoutSourceFields,
   generateCanvasLayoutExport,
-  getAllCategories,
   getCategoryColor,
   getCategoryDisplayName,
-} from '@/lib/layoutGenerator';
+} from '@/lib/layout';
 import { notify } from '@/lib/notify';
 import { cn } from '@/lib/utils';
 import type { FieldDefinition } from '@/types';
-import type {
-  CanvasLayoutExport,
-  FieldCategory,
-  FieldCategoryMap,
-  LayoutMode,
-  LayoutSourceField,
-} from '@/types/layout';
+import type { CanvasLayoutExport, FieldCategory, FieldCategoryMap, LayoutMode } from '@/types/layout';
 import { LAYOUT_MODES } from '@/types/layout';
 import {
   ArrowRightLeft,
@@ -264,7 +257,7 @@ export function LayoutGeneratorSheet({
   }, [layoutExport, categoryMap, layoutMode, onApplyLayout, onSaveCategoryMap, onSaveLayoutMode, onOpenChange]);
 
   // 渲染字段列表项
-  const renderFieldItem = (field: FieldDefinition, category: FieldCategory) => {
+  const renderFieldItem = (field: FieldDefinition, _category: FieldCategory) => {
     const isSelected = selectedFieldIds.has(field.id);
     const isConfigOpen = configFieldId === field.id;
 
@@ -401,7 +394,7 @@ export function LayoutGeneratorSheet({
             key={mode.id}
             onClick={() => handleLayoutModeChange(mode.id)}
             className={cn(
-              'p-3 rounded-lg border text-left text-sm transition-all',
+              'p-3 rounded-lg border text-left text-sm transition-colors',
               layoutMode === mode.id
                 ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20 ring-2 ring-blue-500/20'
                 : 'border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800',
@@ -421,7 +414,7 @@ export function LayoutGeneratorSheet({
 
   // 渲染模型字段选择内容（仅当 requiresModelGrouping 时的 Step 1）
   const renderModelFieldSelectionContent = () => {
-    const modelFields = fieldsByCategory['model'];
+    const modelFields = fieldsByCategory.model;
     const nonModelFields = fields.filter((f) => categoryMap[f.id] !== 'model');
 
     return (
@@ -845,7 +838,7 @@ export function LayoutGeneratorSheet({
   );
 
   // 判断是否可以进入下一步
-  const canProceedToStep2 = !requiresModelGrouping || fieldsByCategory['model'].length > 0;
+  const canProceedToStep2 = !requiresModelGrouping || fieldsByCategory.model.length > 0;
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>

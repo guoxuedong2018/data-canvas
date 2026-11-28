@@ -25,7 +25,7 @@ export const POST = async (req: NextRequest, rc: { params: Promise<Record<string
     auth: 'apiKey',
     body: CreateProjectBodySchema,
     response: z.unknown(),
-    handler: async ({ userId, apiKeyId, body }) => {
+    handler: async ({ apiKeyId, body }) => {
       const { name, owners, fields } = body as z.infer<typeof CreateProjectBodySchema>;
 
       // 幂等检查

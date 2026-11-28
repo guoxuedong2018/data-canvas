@@ -13,33 +13,13 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { ButtonFieldConfigEditor } from '@/components/workflow/ButtonFieldConfigEditor';
 import { getDefaultComponentType, migrateFieldValue } from '@/entities/field-types';
 import { tokenManager } from '@/lib/api';
+import { requestConfirm } from '@/lib/confirmDialog';
 import { notify } from '@/lib/notify';
 import { useAppStore } from '@/lib/store';
 import { generateUniqueFieldName } from '@/lib/utils';
-import type {
-  AIModelConfig,
-  ButtonFieldConfig,
-  FieldDefinition,
-  FieldToolType,
-  FieldType,
-  PythonCodeConfig,
-} from '@/types';
-import {
-  AlertCircle,
-  Check,
-  CheckCircle2,
-  Copy,
-  GripHorizontal,
-  Info,
-  Maximize2,
-  Minimize2,
-  Play,
-  Plus,
-  Sparkles,
-  Trash2,
-  X,
-} from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import type { AIModelConfig, ButtonFieldConfig, FieldDefinition, FieldToolType, FieldType } from '@/types';
+import { AlertCircle, Check, CheckCircle2, Copy, Info, Maximize2, Play, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 // ============= 组件定义 =============
@@ -67,23 +47,14 @@ const aiModelOptions = [
   { value: 'deepseek-coder', label: 'DeepSeek Coder', description: '代码生成模型' },
 ];
 
-// displayFieldTypes 和 inputFieldTypes 从 @/components/FieldTypeIcon 导入
-
-interface OptionsEditorProps {
-  options: string[];
-  onChange: (options: string[]) => void;
-}
-
-function OptionsEditor({ options, onChange }: OptionsEditorProps) {
+function OptionsEditor({ options, onChange }: { options: string[]; onChange: (options: string[]) => void }) {
   const [inputValue, setInputValue] = useState('');
   const [isComposing, setIsComposing] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const addOption = (value: string) => {
     const trimmed = value.trim();
-    if (trimmed && !options.includes(trimmed)) {
-      onChange([...options, trimmed]);
-    }
+    if (trimmed && !options.includes(trimmed)) onChange([...options, trimmed]);
     setInputValue('');
     inputRef.current?.focus();
   };
@@ -103,18 +74,12 @@ function OptionsEditor({ options, onChange }: OptionsEditorProps) {
         .split(/\r?\n/)
         .map((item) => item.trim())
         .filter((item) => item && !options.includes(item));
-      if (newOptions.length) {
-        onChange([...options, ...newOptions]);
-      }
+      if (newOptions.length) onChange([...options, ...newOptions]);
       setInputValue('');
     }
   };
 
-  const removeOption = (index: number) => {
-    const newOptions = [...options];
-    newOptions.splice(index, 1);
-    onChange(newOptions);
-  };
+  const removeOption = (index: number) => onChange(options.filter((_, i) => i !== index));
 
   return (
     <div className="space-y-2">
@@ -128,7 +93,12 @@ function OptionsEditor({ options, onChange }: OptionsEditorProps) {
               className="pl-2 pr-1 py-1 flex items-center gap-1 text-xs"
             >
               <span>{option}</span>
-              <button type="button" onClick={() => removeOption(index)} className="hover:bg-gray-300 rounded p-0.5">
+              <button
+                type="button"
+                aria-label={`移除选项 ${option}`}
+                onClick={() => removeOption(index)}
+                className="hover:bg-gray-300 rounded p-0.5"
+              >
                 <X className="w-3 h-3" />
               </button>
             </Badge>
@@ -184,8 +154,7 @@ function hasJsonLinkValues(data: Array<Record<string, unknown>>, fieldId: string
 }
 
 export function FieldConfigPanel({ fieldId, onClose, onDuplicate, onCreate }: FieldConfigPanelProps) {
-  const { currentProject, currentUser, updateFieldDefinition, deleteField, addField, batchUpdateCells, isOwner } =
-    useAppStore();
+  const { currentProject, updateFieldDefinition, deleteField, addField, batchUpdateCells, isOwner } = useAppStore();
 
   // 判断是否为新建模式
   const isCreateMode = !fieldId;
@@ -255,14 +224,10 @@ export function FieldConfigPanel({ fieldId, onClose, onDuplicate, onCreate }: Fi
       const missingValues = existingValues.filter((v) => !currentOptions.has(v));
 
       if (missingValues.length > 0) {
-        const typeLabel = newType === 'multi-select' ? '多选' : '单选';
         const message = `检测到该列数据中有 ${missingValues.length} 个值不在当前选项列表中：\n\n${missingValues.slice(0, 10).join('、')}${missingValues.length > 10 ? `...等 ${missingValues.length} 个` : ''}\n\n是否自动添加到选项列表？`;
-
-        if (window.confirm(message)) {
-          // 合并现有选项和数据中的值
-          const mergedOptions = [...new Set([...optionsValue, ...missingValues])];
-          setOptionsValue(mergedOptions);
-        }
+        requestConfirm({ title: '同步列数据到选项', description: message, confirmText: '自动添加' }).then((ok) => {
+          if (ok) setOptionsValue([...new Set([...optionsValue, ...missingValues])]);
+        });
       }
     }
   };
@@ -303,7 +268,7 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
 
   // Python 语法高亮 (One Light 亮色主题) - 使用 token 化方式避免嵌套问题
   const highlightPythonCode = (code: string) => {
-    const configuredVars = pythonInputVars.map((v) => v.name).filter(Boolean);
+    const _configuredVars = pythonInputVars.map((v) => v.name).filter(Boolean);
 
     // 定义 token 类型和对应的样式
     const tokens: Array<{ start: number; end: number; className: string }> = [];
@@ -434,7 +399,7 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
     const getMatch = textBeforeCursor.match(/input\.get\s*\(\s*["']([^"']*)$/);
     if (getMatch && pythonInputVars.length > 0) {
       const typed = getMatch[1].toLowerCase();
-      const matches = pythonInputVars.map((v) => v.name).filter((name) => name && name.toLowerCase().startsWith(typed));
+      const matches = pythonInputVars.map((v) => v.name).filter((name) => name?.toLowerCase().startsWith(typed));
 
       if (matches.length > 0) {
         // 计算位置
@@ -493,7 +458,7 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
   };
 
   // 同步滚动（全屏编辑器）
-  const syncFullscreenScroll = () => {
+  const _syncFullscreenScroll = () => {
     if (fullscreenCodeEditorRef.current && fullscreenHighlightRef.current) {
       fullscreenHighlightRef.current.scrollTop = fullscreenCodeEditorRef.current.scrollTop;
       fullscreenHighlightRef.current.scrollLeft = fullscreenCodeEditorRef.current.scrollLeft;
@@ -936,10 +901,12 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
 
   const handleDelete = () => {
     if (!field || !fieldId) return;
-    if (window.confirm(`确定要删除字段 "${field.name}" 吗？`)) {
+    const desc = `确定要删除字段 "${field.name}" 吗？`;
+    requestConfirm({ title: '删除字段', description: desc, confirmText: '删除', destructive: true }).then((ok) => {
+      if (!ok) return;
       deleteField(fieldId);
       onClose();
-    }
+    });
   };
 
   // 编辑模式下检查是否有变化
@@ -1280,7 +1247,7 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
                     }}
                     // Security: HTML is safe - generated from highlightPythonCode() which escapes all user input via escapeHtml()
                     // eslint-disable-next-line react/no-danger
-                    dangerouslySetInnerHTML={{ __html: highlightPythonCode(pythonCode) + '\n' }}
+                    dangerouslySetInnerHTML={{ __html: `${highlightPythonCode(pythonCode)}\n` }}
                   />
 
                   {/* 代码输入区（透明） */}
@@ -1290,7 +1257,7 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
                     onChange={handleCodeChange}
                     onScroll={syncScroll}
                     onKeyDown={(e) => {
-                      // 自动补全导航
+                      if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                       if (showAutocomplete) {
                         if (e.key === 'ArrowDown') {
                           e.preventDefault();
@@ -1318,7 +1285,7 @@ def main(input: Dict[str, Any]) -> Dict[str, Any]:
                         e.preventDefault();
                         const start = e.currentTarget.selectionStart;
                         const end = e.currentTarget.selectionEnd;
-                        const newValue = pythonCode.substring(0, start) + '    ' + pythonCode.substring(end);
+                        const newValue = `${pythonCode.substring(0, start)}    ${pythonCode.substring(end)}`;
                         setPythonCode(newValue);
                         setTimeout(() => {
                           if (codeEditorRef.current) {

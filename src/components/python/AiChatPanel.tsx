@@ -7,6 +7,7 @@ import rehypeHighlight from 'rehype-highlight';
 import remarkGfm from 'remark-gfm';
 import 'highlight.js/styles/github.css';
 import { useAiChat } from '@/hooks/useAiChat';
+import { useIntervalTick } from '@/hooks/useProjectRealtimeSync';
 import { toSafeIdentifier, uniqueIdentifier } from '@/lib/ai/identifier';
 import type { AiContextPayload, AiOutputContract, AiScene } from '@/lib/ai/types';
 
@@ -338,12 +339,7 @@ export function AiChatPanel({
   const [headerExpanded, setHeaderExpanded] = useState(false);
 
   // 实时刷新计时显示（1s tick）
-  const [, setNowTick] = useState(0);
-  useEffect(() => {
-    if (!isLoading) return;
-    const t = setInterval(() => setNowTick((n) => n + 1), 1000);
-    return () => clearInterval(t);
-  }, [isLoading]);
+  useIntervalTick(isLoading, 1000);
 
   const aiMessagesEndRef = useRef<HTMLDivElement>(null);
   const aiInputRef = useRef<HTMLTextAreaElement>(null);
@@ -679,7 +675,7 @@ export function AiChatPanel({
               value={input}
               onChange={handleInputChange}
               onKeyDown={(e) => {
-                // Backspace：若光标前紧跟完整 {{字段名}}，整体删除
+                if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                 if (e.key === 'Backspace' && !mentionActive) {
                   const ta = e.currentTarget;
                   const cursor = ta.selectionStart ?? 0;

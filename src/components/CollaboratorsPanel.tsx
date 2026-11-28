@@ -12,10 +12,12 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { collaborationManager } from '@/lib/collaborationManager';
+import { requestConfirm } from '@/lib/confirmDialog';
+import { notify } from '@/lib/notify';
+import { realtimeClient } from '@/lib/realtimeClient';
 import { useAppStore } from '@/lib/store';
-import type { ActiveUser, ProjectMember } from '@/types';
-import { ChevronDown, Crown, Edit3, Eye, UserMinus, UserPlus, Users } from 'lucide-react';
+import type { ActiveUser } from '@/types';
+import { ChevronDown, Crown, Edit3, Eye, UserMinus, Users } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 export function CollaboratorsPanel() {
@@ -24,7 +26,7 @@ export function CollaboratorsPanel() {
 
   useEffect(() => {
     // 订阅活跃用户变化
-    const unsubscribe = collaborationManager.subscribe((users) => {
+    const unsubscribe = realtimeClient.subscribeUsers((users) => {
       setActiveUsers(users);
     });
 
@@ -79,12 +81,18 @@ export function CollaboratorsPanel() {
   const handleRoleChange = async (memberId: string, newRole: 'owner' | 'editor' | 'viewer') => {
     const success = await updateMemberRole(memberId, newRole);
     if (!success) {
-      alert('更新角色失败');
+      notify.error('更新角色失败');
     }
   };
 
   const handleRemoveMember = async (memberId: string, memberName: string) => {
-    if (!confirm(`确定要将 ${memberName} 移出项目吗？`)) {
+    const confirmed = await requestConfirm({
+      title: '移除协作者',
+      description: `确定要将 ${memberName} 移出项目吗？`,
+      confirmText: '移出',
+      destructive: true,
+    });
+    if (!confirmed) {
       return;
     }
     const success = await removeProjectMember(memberId);
@@ -92,7 +100,7 @@ export function CollaboratorsPanel() {
       // 重新加载项目列表以更新成员信息
       loadProjects();
     } else {
-      alert('移除成员失败');
+      notify.error('移除成员失败');
     }
   };
 

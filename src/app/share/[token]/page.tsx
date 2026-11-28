@@ -3,7 +3,7 @@
 import { AuthDialog } from '@/components/AuthDialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { renderCanvasFieldWidget } from '@/entities/field-types/canvas';
 import { type PublicShareView, publicShareApi } from '@/lib/api';
 import { useAppStore } from '@/lib/store';
@@ -487,31 +487,30 @@ export default function PublicSharePage({ params }: { params: Promise<{ token: s
         allContainers: containers,
         standaloneFields: standalone,
       };
-    } else {
-      // 无强制布局，简单纵向排列
-      const fieldLayout: Layout[] = fields.map((f, idx) => ({
-        i: f.id,
-        x: f.layoutX ?? (idx % 3) * 8,
-        y: f.layoutY ?? Math.floor(idx / 3) * 4,
-        w: f.layoutW ?? 8,
-        h: f.layoutH ?? 4,
-        static: true,
-      }));
-
-      return {
-        layout: fieldLayout,
-        topLevelContainers: [],
-        allContainers: [],
-        standaloneFields: fields,
-      };
     }
+    // 无强制布局，简单纵向排列
+    const fieldLayout: Layout[] = fields.map((f, idx) => ({
+      i: f.id,
+      x: f.layoutX ?? (idx % 3) * 8,
+      y: f.layoutY ?? Math.floor(idx / 3) * 4,
+      w: f.layoutW ?? 8,
+      h: f.layoutH ?? 4,
+      static: true,
+    }));
+
+    return {
+      layout: fieldLayout,
+      topLevelContainers: [],
+      allContainers: [],
+      standaloneFields: fields,
+    };
   }, [shareData]);
 
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4" />
           <p className="text-gray-500">加载中...</p>
         </div>
       </div>

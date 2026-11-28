@@ -30,7 +30,7 @@ export function LineWidget({ widget, onDrillDown, externalFilters }: LineWidgetP
     return computeAggregation(rows, fields, configWithFilters);
   }, [rows, fields, widget.config, externalFilters]);
 
-  const handleDotClick = (entry: any, event: any) => {
+  const handleDotClick = (entry: any, _event: any) => {
     if (!onDrillDown || !entry) return;
 
     // entry might be the payload itself or contain payload
@@ -60,7 +60,7 @@ export function LineWidget({ widget, onDrillDown, externalFilters }: LineWidgetP
   }
 
   const chartData = data.values.map((v) => ({
-    name: v.label.length > 10 ? v.label.slice(0, 10) + '...' : v.label,
+    name: v.label.length > 10 ? `${v.label.slice(0, 10)}...` : v.label,
     fullName: v.label,
     value: v.value,
   }));
@@ -75,7 +75,7 @@ export function LineWidget({ widget, onDrillDown, externalFilters }: LineWidgetP
           <Tooltip
             formatter={(value: number) => [value, '数值']}
             labelFormatter={(label, payload) => {
-              if (payload && payload[0]) {
+              if (payload?.[0]) {
                 return payload[0].payload.fullName;
               }
               return label;

@@ -1,0 +1,7 @@
+{
+  "note": "BuilderHarness v2 full integration: upgraded AGENTS.md + CLAUDE.md, 6-skill orthogonal matrix (.claude/skills + .agents/skills), docs/DECISIONS.md anchor, AST ui-quality gate, and verify-before-stop Stop hook.",
+  "host": "claude",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "appendSystemPrompt": null
+}

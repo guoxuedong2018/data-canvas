@@ -162,7 +162,6 @@ function AttachmentPopover({
     files: uploadingFiles,
     isDragging,
     isUploading,
-    addFiles,
     removeFile,
     openFileDialog,
     handlePaste,
@@ -349,7 +348,12 @@ function MiniUploadingCard({ file, onRemove }: { file: FileState; onRemove: () =
           )}
           {file.status === 'error' && <p className="text-[10px] text-red-500 mt-0.5">{file.error}</p>}
         </div>
-        <button className="p-0.5 rounded hover:bg-blue-100 text-blue-400" onClick={onRemove}>
+        <button
+          type="button"
+          aria-label={`移除 ${file.name}`}
+          className="p-0.5 rounded hover:bg-blue-100 text-blue-400"
+          onClick={onRemove}
+        >
           <X className="w-3 h-3" />
         </button>
       </div>
