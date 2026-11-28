@@ -12,7 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { collaborationManager } from '@/lib/collaborationManager';
+import { realtimeClient } from '@/lib/realtimeClient';
 import { useAppStore } from '@/lib/store';
 import { LogOut, Settings, User as UserIcon } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -26,7 +26,7 @@ export function UserMenu() {
 
   const handleLogout = () => {
     // 结束协作会话
-    collaborationManager.endSession();
+    realtimeClient.endSession();
     // 退出登录
     logout();
     // 跳转到首页

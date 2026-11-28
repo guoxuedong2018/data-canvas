@@ -85,14 +85,14 @@ export function LandingPage() {
           }}
         />
         <div className="absolute inset-0 overflow-hidden">
-          {[...Array(10)].map((_, i) => (
+          {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((slot) => (
             <div
-              key={i}
+              key={`particle-${slot}`}
               className="absolute w-1 h-1 bg-cyan-400/50 rounded-full animate-particle-flow"
               style={{
-                left: `${5 + i * 9}%`,
-                animationDelay: `${i * 0.4}s`,
-                animationDuration: `${3.5 + (i % 4) * 0.6}s`,
+                left: `${5 + slot * 9}%`,
+                animationDelay: `${slot * 0.4}s`,
+                animationDuration: `${3.5 + (slot % 4) * 0.6}s`,
               }}
             />
           ))}
@@ -274,7 +274,7 @@ export function LandingPage() {
               <div className="absolute -right-4 top-8 flex flex-col gap-1.5">
                 {['bg-blue-500', 'bg-emerald-500', 'bg-violet-500'].map((bg, i) => (
                   <div
-                    key={i}
+                    key={bg}
                     className={`w-7 h-7 ${bg} rounded-full border-2 border-[#0a0a0f] flex items-center justify-center text-[10px] font-semibold shadow-lg`}
                   >
                     {String.fromCharCode(65 + i)}

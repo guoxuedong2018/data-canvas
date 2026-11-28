@@ -7,12 +7,12 @@ import { TableView } from '@/components/TableView';
 import { TopBar } from '@/components/TopBar';
 import { PageLoading } from '@/components/ui/LoadingSpinner';
 import { CanvasView, VisualizeView } from '@/components/views/LazyViews';
-import { collaborationManager } from '@/lib/collaborationManager';
-import { useUrlParams } from '@/lib/hooks/useUrlParams';
+import { useProjectRealtimeSync } from '@/hooks/useProjectRealtimeSync';
+import { useUrlParams } from '@/hooks/useUrlParams';
 import { openProjectEventStream } from '@/lib/projectEvents';
 import { useAppStore } from '@/lib/store';
 import { useParams, useRouter } from 'next/navigation';
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export default function ProjectPage() {
   const params = useParams();
@@ -110,98 +110,21 @@ export default function ProjectPage() {
     }
   }, [isProjectLoaded, projectIdFromUrl, projects, currentProjectId, switchProject, router]);
 
-  // 如果用户已登录，恢复协作会话
-  useEffect(() => {
-    if (currentUser) {
-      collaborationManager.startSession(
-        currentUser.id,
-        currentUser.name,
-        currentUser.avatar,
-        currentProjectId || undefined,
-      );
-    }
-    return () => {
-      collaborationManager.endSession();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentUser]); // 仅在用户变化时重新启动会话
-
-  // 切换项目时更新协作会话
-  useEffect(() => {
-    if (currentUser && currentProjectId) {
-      collaborationManager.switchProject(currentProjectId);
-      // 加载项目的单元格锁定列表
-      loadCellLocks();
-    }
-  }, [currentUser, currentProjectId, loadCellLocks]);
-
-  // 订阅 WebSocket 消息以同步数据
-  useEffect(() => {
-    if (!currentUser || !currentProjectId) return;
-
-    const unsubscribe = collaborationManager.onMessage((type, payload) => {
-      if (type === 'cell-update') {
-        const { rowId, fieldId, value } = payload as { rowId: string; fieldId: string; value: unknown };
-        if (rowId && fieldId) {
-          applyCellChanges([{ rowId, fieldId, value }]);
-        }
-      } else if (type === 'row-update') {
-        const { action, rowId } = payload as { action: string; rowId?: string };
-        if (action === 'delete' && rowId) {
-          applyRowDelete?.(rowId);
-        } else if (action === 'add' && rowId) {
-          applyRowAdd?.(rowId);
-        } else {
-          reloadCurrentProject?.();
-          loadHistory?.();
-        }
-      } else if (type === 'project-update') {
-        // 检查是否为视图配置变更（增量更新，避免全量重载）
-        const { action, viewId, visibleFields, fieldIds } = payload as {
-          action?: string;
-          viewId?: string;
-          visibleFields?: string[];
-          fieldIds?: string[];
-        };
-        if (action === 'update-view' && viewId && Array.isArray(visibleFields)) {
-          applyViewConfigChange(viewId, { visibleFields });
-        } else if (action === 'reorder-fields' && Array.isArray(fieldIds)) {
-          // 字段重排序：增量更新，避免全量重载导致闪回
-          applyFieldsReorder(fieldIds);
-        } else {
-          // 其他项目更新（字段增删等）仍需全量重载
-          reloadCurrentProject?.();
-        }
-      } else if (type === 'lock-added') {
-        // 单元格锁定事件 - 增量添加锁
-        const lock = payload as unknown as import('@/types').CellLock;
-        if (lock?.id) {
-          applyCellLockAdd(lock);
-        }
-      } else if (type === 'lock-removed') {
-        // 单元格解锁事件 - 增量删除锁
-        const { lockId } = payload as { lockId: string };
-        if (lockId) {
-          applyCellLockRemove(lockId);
-        }
-      }
-    });
-
-    return () => {
-      unsubscribe();
-    };
-  }, [
+  useProjectRealtimeSync({
     currentUser,
     currentProjectId,
+    loadCellLocks,
     applyCellChanges,
     applyRowDelete,
     applyRowAdd,
     reloadCurrentProject,
     loadHistory,
     applyViewConfigChange,
+    applyFieldsReorder,
     applyCellLockAdd,
     applyCellLockRemove,
-  ]);
+    reloadHistoryOnRowReorder: true,
+  });
 
   // 订阅服务端事件（SSE）
   useEffect(() => {

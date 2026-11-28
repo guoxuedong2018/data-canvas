@@ -291,7 +291,7 @@ export class CollaborationManager {
         // WebSocket 错误通常会触发 onclose，不需要重复打印
         this.isConnecting = false;
       };
-    } catch (e) {
+    } catch (_e) {
       console.warn('WebSocket: Failed to create connection');
       this.isConnecting = false;
       this.setConnectionState('disconnected');
@@ -398,7 +398,7 @@ export class CollaborationManager {
       // 无权限（401/403）不重试；应用服务暂时不可用（如发布中）时退避重试
       const status = (error as { status?: number })?.status;
       if (status !== 401 && status !== 403 && seq === this.joinSeq) {
-        const delay = Math.min(2000 * Math.pow(2, this.joinFetchFailures++), 30000);
+        const delay = Math.min(2000 * 2 ** this.joinFetchFailures++, 30000);
         this.joinRetryTimer = setTimeout(() => {
           this.joinRetryTimer = null;
           void this.sendJoin();
@@ -675,7 +675,7 @@ export class CollaborationManager {
 
     this.reconnectAttempts++;
     // 指数退避：2s, 4s, 8s, 16s, 最大30s
-    const delay = Math.min(RECONNECT_DELAY * Math.pow(2, this.reconnectAttempts - 1), 30000);
+    const delay = Math.min(RECONNECT_DELAY * 2 ** (this.reconnectAttempts - 1), 30000);
     if (this.reconnectAttempts <= 3) {
       // 只在前几次重连时打印日志，避免日志刷屏
       console.log(
@@ -707,7 +707,7 @@ export class CollaborationManager {
     // 如果连接已就绪且项目变化了，立即发送 join
     if (this.ws && this.ws.readyState === WebSocket.OPEN && projectId) {
       if (projectChanged || !hadProject) {
-        if (DEBUG) console.log(`[WS] 📤 立即发送 join (连接已就绪)`);
+        if (DEBUG) console.log('[WS] 📤 立即发送 join (连接已就绪)');
         this.joinedProjectId = null;
         this.joinRetried = false;
         void this.sendJoin();
@@ -747,10 +747,10 @@ export class CollaborationManager {
     if (this.currentProjectId === projectId) {
       // 如果用户列表为空，可能之前 join 失败了，重新发送
       if (this.cachedUsers.length === 0 && this.ws?.readyState === WebSocket.OPEN) {
-        if (DEBUG) console.log(`[WS] ⚠️ 同项目但无用户列表，重新发送 join`);
+        if (DEBUG) console.log('[WS] ⚠️ 同项目但无用户列表，重新发送 join');
         void this.sendJoin();
       } else {
-        if (DEBUG) console.log(`[WS] ℹ️ 已在该项目，跳过`);
+        if (DEBUG) console.log('[WS] ℹ️ 已在该项目，跳过');
       }
       return;
     }
@@ -770,7 +770,7 @@ export class CollaborationManager {
       void this.sendJoin();
     } else {
       // WebSocket 还未连接：连接建立后 onopen 会为当前项目发送 join，这里只需触发重连
-      if (DEBUG) console.log(`[WS] ⏳ WebSocket 未就绪，连接后再 join，尝试重连`);
+      if (DEBUG) console.log('[WS] ⏳ WebSocket 未就绪，连接后再 join，尝试重连');
       // 如果没在连接中，触发连接
       if (!this.isConnecting && (!this.ws || this.ws.readyState === WebSocket.CLOSED)) {
         this.connect();

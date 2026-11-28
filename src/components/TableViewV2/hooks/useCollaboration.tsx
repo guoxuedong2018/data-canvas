@@ -10,7 +10,7 @@
 
 'use client';
 
-import { collaborationManager } from '@/lib/collaborationManager';
+import { realtimeClient } from '@/lib/realtimeClient';
 import { useAppStore } from '@/lib/store';
 import type { ActiveUser } from '@/types';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
@@ -57,16 +57,16 @@ export function CollaborationProvider({ children, projectId }: CollaborationProv
     if (!projectId || !currentUserId) return;
 
     // 确保会话已启动并切换到当前项目
-    collaborationManager.startSession(currentUserId, currentUserName, currentUser?.avatar, projectId);
+    realtimeClient.startSession(currentUserId, currentUserName, currentUser?.avatar, projectId);
 
     // 订阅活跃用户变化
-    const unsubscribe = collaborationManager.subscribe((users) => {
+    const unsubscribe = realtimeClient.subscribeUsers((users) => {
       // 过滤掉当前用户
       setActiveUsers(users.filter((u) => u.userId !== currentUserId));
     });
 
     // 订阅锁状态变化
-    const unsubscribeLock = collaborationManager.onMessage((type, payload) => {
+    const unsubscribeLock = realtimeClient.onMessage((type, payload) => {
       if (type === 'cell-lock-acquired') {
         const { lock } = payload as { lock: CellLockInfo & { rowId: string; fieldId: string } };
         if (lock) {
@@ -104,23 +104,23 @@ export function CollaborationProvider({ children, projectId }: CollaborationProv
 
   // 广播单元格聚焦
   const broadcastCellFocus = useCallback((rowId: string, fieldId: string) => {
-    collaborationManager.updateCurrentCell(rowId, fieldId);
+    realtimeClient.updateCurrentCell(rowId, fieldId);
   }, []);
 
   // 广播单元格离开
   const broadcastCellBlur = useCallback(() => {
-    collaborationManager.updateCurrentCell(null, null);
+    realtimeClient.updateCurrentCell(null, null);
   }, []);
 
   // 请求单元格编辑锁
   const requestLock = useCallback(async (rowId: string, fieldId: string) => {
-    const result = await collaborationManager.requestCellLock(rowId, fieldId);
+    const result = await realtimeClient.requestCellLock(rowId, fieldId);
     return result;
   }, []);
 
   // 释放单元格编辑锁
   const releaseLock = useCallback((rowId: string, fieldId: string) => {
-    collaborationManager.releaseCellLock(rowId, fieldId);
+    realtimeClient.releaseCellLock(rowId, fieldId);
     // 同时清除本地缓存
     setLockedCells((prev) => {
       const next = new Map(prev);

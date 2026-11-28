@@ -17,7 +17,7 @@ interface NumberWidgetProps {
 // 验证是否为有效的数字输入（包括中间输入状态）
 const isValidNumberInput = (value: string): boolean => {
   if (value === '' || value === '-' || value === '.' || value === '-.') return true;
-  return /^-?\d*\.?\d*$/.test(value) && !isNaN(Number.parseFloat(value));
+  return /^-?\d*\.?\d*$/.test(value) && !Number.isNaN(Number.parseFloat(value));
 };
 
 export function NumberWidget({ fieldName, value, onChange, disabled = false }: NumberWidgetProps) {
@@ -39,7 +39,7 @@ export function NumberWidget({ fieldName, value, onChange, disabled = false }: N
       return;
     }
     const num = Number.parseFloat(editValue);
-    if (!isNaN(num) || editValue === '') {
+    if (!Number.isNaN(num) || editValue === '') {
       onChange(editValue === '' ? '' : String(num));
     }
     setHasError(false);
@@ -53,6 +53,7 @@ export function NumberWidget({ fieldName, value, onChange, disabled = false }: N
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (e.key === 'Enter') {
       handleSave();
     } else if (e.key === 'Escape') {

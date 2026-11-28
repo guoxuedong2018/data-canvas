@@ -37,19 +37,9 @@ export function MultiSelectCell({ row, column, field, onCellUpdate }: MultiSelec
   // 订阅 cellLocks 数组确保锁定状态变化时重新渲染
   const cellLocks = useAppStore((state) => state.cellLocks);
   const canEditCell = useAppStore((state) => state.canEditCell);
-  const isCellLocked = useAppStore((state) => state.isCellLocked);
 
   // 使用 useMemo 依赖 cellLocks 确保锁定状态更新时重新计算
-  const { isLocked, canEdit, isDisabled } = useMemo(() => {
-    const locked = isCellLocked(rowId, fieldId);
-    const edit = canEditCell(rowId, fieldId);
-    return {
-      isLocked: locked,
-      canEdit: edit,
-      // 不可编辑就禁用（包括 viewer 角色和被他人锁定的情况）
-      isDisabled: !edit,
-    };
-  }, [cellLocks, rowId, fieldId, isCellLocked, canEditCell]);
+  const isDisabled = useMemo(() => !canEditCell(rowId, fieldId), [cellLocks, rowId, fieldId, canEditCell]);
 
   // 获取有效值：优先使用 pending 值，否则使用外部值
   const effectiveValue = useMemo(() => {
@@ -161,6 +151,7 @@ export function MultiSelectCell({ row, column, field, onCellUpdate }: MultiSelec
         <PopoverTrigger asChild>
           <button
             type="button"
+            aria-label="编辑多选选项"
             className={`ml-1 p-1 rounded flex-shrink-0 focus:outline-none ${isDisabled ? 'opacity-40 cursor-not-allowed' : 'hover:bg-gray-200'}`}
             onClick={(e) => {
               e.stopPropagation();

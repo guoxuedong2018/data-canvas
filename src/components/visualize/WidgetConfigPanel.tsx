@@ -33,32 +33,22 @@ const AGGREGATION_RULE_TYPES: { value: AggregationRuleType; label: string; hint:
     value: 'prefix',
     label: '前缀匹配',
     hint: '匹配以指定文本开头的所有值',
-    example: '前缀 "需求" 匹配 "需求满足度-主需遗失"、"需求-其他" 等',
+    example: '前缀 "需求" 匹配 "需求-其他" 等',
   },
   {
     value: 'suffix',
     label: '后缀匹配',
     hint: '匹配以指定文本结尾的所有值',
-    example: '后缀 "-错误" 匹配 "逻辑-错误"、"事实-错误" 等',
+    example: '后缀 "-错误" 匹配 "逻辑-错误" 等',
   },
   {
     value: 'contains',
     label: '包含匹配',
     hint: '匹配包含指定文本的所有值',
-    example: '包含 "满足度" 匹配 "需求满足度-高"、"体验满足度" 等',
+    example: '包含 "满足度" 匹配 "需求满足度" 等',
   },
-  {
-    value: 'regex',
-    label: '正则匹配',
-    hint: '使用正则表达式灵活匹配',
-    example: '正则 "^问题.*错误$" 匹配以"问题"开头且以"错误"结尾的值',
-  },
-  {
-    value: 'range',
-    label: '数值范围',
-    hint: '匹配数值在指定范围内的值',
-    example: '范围 80~100 匹配 "85"、"90"、"100" 等',
-  },
+  { value: 'regex', label: '正则匹配', hint: '使用正则表达式灵活匹配', example: '正则 "^问题.*错误$" 匹配对应值' },
+  { value: 'range', label: '数值范围', hint: '匹配数值在指定范围内的值', example: '范围 80~100 匹配 "85"、"90" 等' },
 ];
 
 interface WidgetConfigPanelProps {
@@ -150,7 +140,7 @@ export function WidgetConfigPanel({ widget, config, onConfigChange, onClose }: W
       return [...aggregationSourceField.config.options].sort((a: string, b: string) => {
         const na = Number.parseFloat(a);
         const nb = Number.parseFloat(b);
-        if (!isNaN(na) && !isNaN(nb)) return nb - na;
+        if (!Number.isNaN(na) && !Number.isNaN(nb)) return nb - na;
         return a.localeCompare(b);
       });
     }
@@ -182,7 +172,7 @@ export function WidgetConfigPanel({ widget, config, onConfigChange, onClose }: W
     return Array.from(allValuesSet).sort((a, b) => {
       const na = Number.parseFloat(a);
       const nb = Number.parseFloat(b);
-      if (!isNaN(na) && !isNaN(nb)) return nb - na;
+      if (!Number.isNaN(na) && !Number.isNaN(nb)) return nb - na;
       return a.localeCompare(b);
     });
   }, [aggregationSourceFieldId, rows]);
@@ -658,6 +648,8 @@ export function WidgetConfigPanel({ widget, config, onConfigChange, onClose }: W
             {comparisonColumns.map((col, index) => (
               <div key={index} className="bg-gray-50 dark:bg-gray-800 p-3 rounded-md space-y-2 relative group">
                 <button
+                  type="button"
+                  aria-label="移除对比列"
                   onClick={() => removeComparisonColumn(index)}
                   className="absolute top-2 right-2 p-1 text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
                 >
@@ -1059,6 +1051,8 @@ export function WidgetConfigPanel({ widget, config, onConfigChange, onClose }: W
                 return (
                   <div key={index} className="bg-blue-50 dark:bg-blue-900/20 p-3 rounded-md space-y-2 relative group">
                     <button
+                      type="button"
+                      aria-label="移除聚合规则"
                       onClick={() => removeAggregationRule(index)}
                       className="absolute top-2 right-2 p-1 text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
                     >
@@ -1287,7 +1281,7 @@ export function WidgetConfigPanel({ widget, config, onConfigChange, onClose }: W
                           (() => {
                             const matchedValues = sourceFieldValues.filter((v: string) => {
                               const num = Number.parseFloat(v);
-                              if (isNaN(num)) return false;
+                              if (Number.isNaN(num)) return false;
                               if (rule.range?.min !== undefined && num < rule.range.min) return false;
                               if (rule.range?.max !== undefined && num > rule.range.max) return false;
                               return true;
@@ -1346,6 +1340,8 @@ export function WidgetConfigPanel({ widget, config, onConfigChange, onClose }: W
             {aggregationColumns.map((col, index) => (
               <div key={index} className="bg-gray-50 dark:bg-gray-800 p-3 rounded-md space-y-2 relative group">
                 <button
+                  type="button"
+                  aria-label="移除对比列"
                   onClick={() => removeAggregationColumn(index)}
                   className="absolute top-2 right-2 p-1 text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
                 >
@@ -1418,6 +1414,8 @@ export function WidgetConfigPanel({ widget, config, onConfigChange, onClose }: W
             {summaryMetrics.map((metric, index) => (
               <div key={index} className="bg-amber-50 dark:bg-amber-900/20 p-3 rounded-md space-y-2 relative group">
                 <button
+                  type="button"
+                  aria-label="移除汇总指标"
                   onClick={() => removeSummaryMetric(index)}
                   className="absolute top-2 right-2 p-1 text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
                 >

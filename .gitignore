@@ -50,15 +50,14 @@ next-env.d.ts
 /src/generated/prisma
 dev.db
 prisma/dev.db
-/stress-test
 node_modules
+spikes/**/node_modules
 
 # Docker 构建时生成的数据库 SQL
 prisma/generated-schema.sql
 
 # 安全自检查审计报告
 security-audit-report.md
-security-audit.ts
 /docs/SECURITY_IMPACT_ASSESSMENT.md
 
 # 测试文件夹
@@ -68,13 +67,6 @@ security-audit.ts
 # debug 文件夹
 /src/app/debug
 .vscode/settings.json
-# 忽略数据库备份（避免大文件被推送到远程）
-APP-META/docker-config/backups/
-APP-META/docker-config/backups/*.sql
-
-# 忽略数据库备份（避免大文件被推送到远程）
-APP-META/docker-config/backups/
-APP-META/docker-config/backups/*.sql
 
 # 忽略数据库备份（避免大文件被推送到远程）
 APP-META/docker-config/backups/
@@ -88,5 +80,6 @@ APP-META/docker-config/backups/*.sql
 # npm run gates: per-gate logs and the last summary
 /.gates/
 
-# BuilderHarness local state: eval traces and reports contain this repository's code
+# Agent local worktrees & BuilderHarness local state
+.claude/worktrees/
 .builderharness/

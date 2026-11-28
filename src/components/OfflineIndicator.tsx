@@ -6,8 +6,8 @@
 
 'use client';
 
-import { collaborationManager } from '@/lib/collaborationManager';
 import { type FailedEdit, offlineQueue } from '@/lib/offlineQueue';
+import { realtimeClient } from '@/lib/realtimeClient';
 import { useAppStore } from '@/lib/store';
 import { AlertTriangle, Download, Trash2, X } from 'lucide-react';
 import { usePathname } from 'next/navigation';
@@ -52,8 +52,8 @@ export function OfflineIndicator() {
     });
 
     // 监听 WebSocket 连接状态
-    const unsubConnection = collaborationManager.onConnectionStateChange((state) => {
-      const prevState = connectionState;
+    const unsubConnection = realtimeClient.onConnectionStateChange((state) => {
+      const _prevState = connectionState;
       setConnectionState(state);
 
       // 记录断连状态
@@ -145,7 +145,12 @@ export function OfflineIndicator() {
         <div className="absolute bottom-full right-0 mb-2 w-80 bg-white rounded-lg shadow-xl border border-gray-200 overflow-hidden">
           <div className="flex items-center justify-between px-3 py-2 bg-red-50 border-b border-red-100">
             <span className="text-sm font-medium text-red-700">同步失败记录 ({failedCount})</span>
-            <button onClick={() => setShowFailedPanel(false)} className="p-1 hover:bg-red-100 rounded">
+            <button
+              type="button"
+              aria-label="关闭同步失败面板"
+              onClick={() => setShowFailedPanel(false)}
+              className="p-1 hover:bg-red-100 rounded"
+            >
               <X className="w-4 h-4 text-red-600" />
             </button>
           </div>

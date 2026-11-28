@@ -19,7 +19,7 @@
 import { getLogger } from '@/lib/log/app-logger';
 import nodemailer from 'nodemailer';
 
-const APP_NAME = process.env.APP_NAME || 'Data Canvas';
+const APP_NAME = process.env.APP_NAME || 'DataCanvas';
 
 /**
  * Whether real SMTP is configured. When false, the mock transport is used.
@@ -99,11 +99,7 @@ function buildSubject(code: string): string {
  */
 function mockSend(to: string, code: string): boolean {
   getLogger().info(
-    `[EmailService][MOCK] SMTP not configured — verification email NOT sent.\n` +
-      `  to:      ${to}\n` +
-      `  subject: ${buildSubject(code)}\n` +
-      `  code:    ${code}\n` +
-      `  (Set SMTP_HOST / SMTP_USER / SMTP_PASS to enable real delivery.)`,
+    `[EmailService][MOCK] SMTP not configured — verification email NOT sent.\n  to:      ${to}\n  subject: ${buildSubject(code)}\n  code:    ${code}\n  (Set SMTP_HOST / SMTP_USER / SMTP_PASS to enable real delivery.)`,
   );
   return true;
 }

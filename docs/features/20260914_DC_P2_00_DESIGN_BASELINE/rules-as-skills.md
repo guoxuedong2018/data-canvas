@@ -1,7 +1,8 @@
 # 规则即 skill
 
 > 归属：DC_P2_00_DESIGN_BASELINE · 验收项 F7
-> dsh 接口依据：dsh-v0.1.5-rc.2 的 docs/subsystems/skills.md 与 packages/skill/skill-filesystem/README.md。实现归属 04（存储、API、远程 provider）与 05（规则编辑入口）。
+> **替代说明（2026-11-26）**：本文中 `ProjectRule` / `ProjectRuleVersion` 数据模型与 Markdown frontmatter 规则结构继续有效；但第 2 节、第 5 节基于外部 DeepSeek Harness (`dsh`) `SkillProvider` 远程插件轮询的接入机制，已由 [`../20261126_DC_PI_AGENT_ARCHITECTURE/`](../20261126_DC_PI_AGENT_ARCHITECTURE/DESIGN.md) 的内嵌 `pi-agent-core` + `dc_load_rule` 按需工具方案替代。
+> 历史 dsh 接口依据：dsh-v0.1.5-rc.2 的 docs/subsystems/skills.md 与 packages/skill/skill-filesystem/README.md。实现归属 04（存储、API）与 05（规则编辑入口）。
 
 ## 1. 定位
 

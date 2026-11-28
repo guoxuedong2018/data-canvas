@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { requestConfirm } from '@/lib/confirmDialog';
 import {
   type CustomFieldMapping,
   TEMPLATE_CATEGORIES,
@@ -28,6 +29,7 @@ import {
   reanalyzeWithCustomMapping,
   recordTemplateUse,
 } from '@/lib/dashboardTemplate';
+import { notify } from '@/lib/notify';
 import { useAppStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import type { FieldDefinition } from '@/types';
@@ -45,7 +47,7 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 interface TemplateLibraryDialogProps {
   open: boolean;
@@ -167,7 +169,7 @@ export function TemplateLibraryDialog({
       loadTemplates();
     } catch (error) {
       console.error('Failed to publish template:', error);
-      alert('发布失败，请重试');
+      notify.error('发布失败，请重试');
     } finally {
       setIsPublishing(false);
     }
@@ -232,28 +234,13 @@ export function TemplateLibraryDialog({
       // 记录使用（失败不影响主流程）
       recordTemplateUse(selectedTemplate.id).catch(() => {});
 
-      // 重置加载状态
       setIsApplying(false);
-
-      // 显示成功通知
-      try {
-        const { notify } = await import('@/lib/notify');
-        notify.success(`模板 "${selectedTemplate.name}" 已应用`);
-      } catch {
-        // notify 模块不可用时忽略
-      }
-
+      notify.success(`模板 "${selectedTemplate.name}" 已应用`);
       onOpenChange(false);
     } catch (error) {
       console.error('Failed to apply template:', error);
       setIsApplying(false);
-      // 显示错误通知
-      try {
-        const { notify } = await import('@/lib/notify');
-        notify.error('应用模板失败，请重试');
-      } catch {
-        // notify 模块不可用时忽略
-      }
+      notify.error('应用模板失败，请重试');
     }
   };
 
@@ -261,14 +248,20 @@ export function TemplateLibraryDialog({
 
   const handleDeleteTemplate = async (templateId: string) => {
     if (!currentUser) return;
-    if (!confirm('确定要删除这个模板吗？')) return;
+    const confirmed = await requestConfirm({
+      title: '删除模板',
+      description: '确定要删除这个模板吗？',
+      confirmText: '删除',
+      destructive: true,
+    });
+    if (!confirmed) return;
 
     try {
       await deleteTemplate(templateId, currentUser.id);
       loadTemplates();
     } catch (error) {
       console.error('Failed to delete template:', error);
-      alert('删除失败');
+      notify.error('删除失败');
     }
   };
 
@@ -634,6 +627,7 @@ function TemplateCard({
           <Button
             variant="ghost"
             size="icon"
+            aria-label={`删除模板 ${template.name}`}
             className="h-8 w-8 opacity-0 group-hover:opacity-100 shrink-0"
             onClick={(e) => {
               e.stopPropagation();
@@ -717,7 +711,7 @@ function ModeOption({
     <button
       type="button"
       className={cn(
-        'flex flex-col items-start p-3 rounded-lg border-2 transition-all text-left',
+        'flex flex-col items-start p-3 rounded-lg border-2 transition-colors text-left',
         isSelected ? 'border-primary bg-primary/5' : 'border-muted hover:border-muted-foreground/20',
       )}
       onClick={() => onSelect(mode)}

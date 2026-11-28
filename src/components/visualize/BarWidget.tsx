@@ -58,7 +58,7 @@ export function BarWidget({ widget, onDrillDown, externalFilters }: BarWidgetPro
   }
 
   const chartData = data.values.map((v) => ({
-    name: v.label.length > 10 ? v.label.slice(0, 10) + '...' : v.label,
+    name: v.label.length > 10 ? `${v.label.slice(0, 10)}...` : v.label,
     fullName: v.label,
     value: v.value,
     color: v.color,
@@ -74,7 +74,7 @@ export function BarWidget({ widget, onDrillDown, externalFilters }: BarWidgetPro
           <Tooltip
             formatter={(value: number) => [value, '数值']}
             labelFormatter={(label, payload) => {
-              if (payload && payload[0]) {
+              if (payload?.[0]) {
                 return payload[0].payload.fullName;
               }
               return label;

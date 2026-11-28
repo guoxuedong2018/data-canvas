@@ -273,11 +273,10 @@ export default function AdminPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* 顶部导航 */}
       <header className="border-b bg-card sticky top-0 z-10">
         <div className="container mx-auto px-4 py-4 flex items-center justify-between">
           <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" onClick={() => router.push('/')}>
+            <Button variant="ghost" size="icon" aria-label="返回首页" onClick={() => router.push('/')}>
               <ArrowLeft className="h-4 w-4" />
             </Button>
             <div className="flex items-center gap-2">
@@ -312,13 +311,11 @@ export default function AdminPage() {
             </TabsTrigger>
           </TabsList>
 
-          {/* ===== 概览 Tab ===== */}
           <TabsContent value="overview" className="space-y-6">
-            {/* 统计卡片 */}
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
               <div
                 onClick={() => setUserDialogOpen(true)}
-                className="cursor-pointer transition-all hover:scale-[1.02] hover:shadow-md"
+                className="cursor-pointer transition-[transform,box-shadow] hover:scale-[1.02] hover:shadow-md"
                 title="点击查看用户明细"
               >
                 <StatCard
@@ -690,7 +687,7 @@ export default function AdminPage() {
                             </div>
                             <div className="h-2 bg-muted rounded-full overflow-hidden">
                               <div
-                                className="h-full bg-primary rounded-full transition-all"
+                                className="h-full bg-primary rounded-full transition-[width]"
                                 style={{ width: `${percentage}%` }}
                               />
                             </div>
@@ -720,7 +717,6 @@ export default function AdminPage() {
             <DialogDescription>所有注册用户及其活跃度统计</DialogDescription>
           </DialogHeader>
 
-          {/* 搜索框 */}
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
@@ -731,6 +727,8 @@ export default function AdminPage() {
             />
             {userSearchQuery && (
               <button
+                type="button"
+                aria-label="清空搜索"
                 onClick={() => setUserSearchQuery('')}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
               >

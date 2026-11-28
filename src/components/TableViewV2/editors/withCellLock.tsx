@@ -13,10 +13,11 @@
 'use client';
 
 import { notify } from '@/lib/notify';
+import { realtimeClient } from '@/lib/realtimeClient';
 import { useAppStore } from '@/lib/store';
 import { useTypingIndicator } from '@/lib/useTypingIndicator';
 import type { DataRow } from '@/types';
-import { type ComponentType, forwardRef, useCallback, useEffect, useRef, useState } from 'react';
+import { type ComponentType, useCallback, useEffect, useRef, useState } from 'react';
 import type { RenderEditCellProps } from 'react-data-grid';
 import { useCollaboration } from '../hooks/useCollaboration';
 
@@ -95,11 +96,11 @@ export function withCellLock<P extends WithCellLockProps>(WrappedEditor: Compone
     const canEditCell = useAppStore((state) => state.canEditCell);
     const cellLocks = useAppStore((state) => state.cellLocks);
 
-    const { requestLock, releaseLock, currentUserId } = useCollaboration();
+    const { requestLock, releaseLock } = useCollaboration();
     const [lockState, setLockState] = useState<'pending' | 'acquired' | 'denied' | 'persistent-locked'>('pending');
     const [lockHolder, setLockHolder] = useState<string | null>(null);
     const [lockReason, setLockReason] = useState<string | undefined>(undefined);
-    const renewTimerRef = useRef<NodeJS.Timeout | null>(null);
+    const stopRenewalRef = useRef<(() => void) | null>(null);
     const lockStateRef = useRef(lockState);
 
     // 同步 ref
@@ -155,14 +156,7 @@ export function withCellLock<P extends WithCellLockProps>(WrappedEditor: Compone
 
           if (result.success) {
             setLockState('acquired');
-            // 设置锁续期定时器（每 20 秒续期一次，锁超时为 30 秒）
-            renewTimerRef.current = setInterval(async () => {
-              try {
-                await requestLock(rowId, fieldId); // 续期
-              } catch (e) {
-                console.warn('[CellLock] 锁续期失败', e);
-              }
-            }, 20000);
+            stopRenewalRef.current = realtimeClient.startCellLockRenewal(requestLock, rowId, fieldId);
           } else {
             setLockState('denied');
             setLockHolder(result.holder?.name || '其他用户');
@@ -181,26 +175,19 @@ export function withCellLock<P extends WithCellLockProps>(WrappedEditor: Compone
 
       return () => {
         mounted = false;
-        // 清理超时定时器
         if (timeoutId) {
           clearTimeout(timeoutId);
         }
-        // 清理续期定时器
-        if (renewTimerRef.current) {
-          clearInterval(renewTimerRef.current);
-          renewTimerRef.current = null;
-        }
+        stopRenewalRef.current?.();
+        stopRenewalRef.current = null;
       };
     }, [rowId, fieldId, requestLock, canEditCell, cellLocks]);
 
     // 组件卸载时释放锁
     useEffect(() => {
       return () => {
-        // 清理续期定时器
-        if (renewTimerRef.current) {
-          clearInterval(renewTimerRef.current);
-          renewTimerRef.current = null;
-        }
+        stopRenewalRef.current?.();
+        stopRenewalRef.current = null;
         if (lockState === 'acquired') {
           releaseLock(rowId, fieldId);
         }

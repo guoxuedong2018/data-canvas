@@ -21,7 +21,7 @@ function toNumber(value: unknown): number {
   if (typeof value === 'number') return value;
   if (typeof value === 'string') {
     const parsed = Number.parseFloat(value);
-    return isNaN(parsed) ? 0 : parsed;
+    return Number.isNaN(parsed) ? 0 : parsed;
   }
   return 0;
 }
@@ -120,7 +120,7 @@ const DEFAULT_COLORS = [
 /**
  * 主聚合计算函数
  */
-export function computeAggregation(rows: DataRow[], fields: FieldDefinition[], config: WidgetConfig): AggregatedData {
+export function computeAggregation(rows: DataRow[], _fields: FieldDefinition[], config: WidgetConfig): AggregatedData {
   // 1. 应用过滤条件
   const filteredRows = applyFilters(rows, config);
 

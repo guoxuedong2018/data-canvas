@@ -7,7 +7,7 @@ import { withOpenApiRoute } from '@/lib/openapi/withOpenApiRoute';
  *
  * 鉴权：Web 登录态（JWT/Cookie），不能用 API Key 调用。
  */
-import { NextRequest, NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { z } from 'zod';
 
 // 导入 schemas 以确保 OpenAPI registry 注册

@@ -1,6 +1,4 @@
 'use client';
-
-import { Button } from '@/components/ui/button';
 import { useAppStore } from '@/lib/store';
 import { ArrowRight, Plus, Table2, Upload } from 'lucide-react';
 
@@ -63,7 +61,7 @@ export function EmptyTableGuide() {
           <div className="grid grid-cols-2 gap-3">
             <button
               onClick={handleImport}
-              className="group flex flex-col items-center gap-2 p-4 rounded-lg border border-gray-200 hover:border-blue-300 hover:bg-blue-50/50 transition-all cursor-pointer"
+              className="group flex flex-col items-center gap-2 p-4 rounded-lg border border-gray-200 hover:border-blue-300 hover:bg-blue-50/50 transition-colors cursor-pointer"
             >
               <div className="w-10 h-10 rounded-lg bg-blue-50 group-hover:bg-blue-100 flex items-center justify-center transition-colors">
                 <Upload className="w-5 h-5 text-blue-500" />
@@ -76,7 +74,7 @@ export function EmptyTableGuide() {
 
             <button
               onClick={handleAddRow}
-              className="group flex flex-col items-center gap-2 p-4 rounded-lg border border-gray-200 hover:border-green-300 hover:bg-green-50/50 transition-all cursor-pointer"
+              className="group flex flex-col items-center gap-2 p-4 rounded-lg border border-gray-200 hover:border-green-300 hover:bg-green-50/50 transition-colors cursor-pointer"
             >
               <div className="w-10 h-10 rounded-lg bg-green-50 group-hover:bg-green-100 flex items-center justify-center transition-colors">
                 <Plus className="w-5 h-5 text-green-500" />

@@ -15,7 +15,7 @@ import { filterRows } from '@/lib/filterRules';
 import { notify } from '@/lib/notify';
 import { useAppStore } from '@/lib/store';
 import { Download, FileSpreadsheet, Loader2 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 
 interface ExportDataDialogProps {
   disabled?: boolean;

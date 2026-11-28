@@ -28,10 +28,10 @@ export function generateSpec() {
   return generator.generateDocument({
     openapi: '3.1.0',
     info: {
-      title: 'Data Canvas Open API',
+      title: 'DataCanvas Open API',
       version: '1.0.0',
       description: `
-Data Canvas Open API
+DataCanvas Open API
 
 **认证**：所有业务端点需在 Header 中携带 \`Authorization: Bearer qj_<key>\`。
 API Key 在「设置 → API Keys」页面自助生成。
@@ -43,7 +43,7 @@ API Key 在「设置 → API Keys」页面自助生成。
 **错误格式**：所有错误响应均遵循统一信封 \`{ success: false, error: { code, message, doc_url } }\`。
       `.trim(),
       contact: {
-        name: 'Data Canvas',
+        name: 'DataCanvas',
       },
     },
     servers: [

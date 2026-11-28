@@ -152,7 +152,7 @@ function isBackendInitialField(field: FieldDefinition): boolean {
 export function TableView() {
   // Store state
   const currentProject = useAppStore((state) => state.currentProject);
-  const currentUser = useAppStore((state) => state.currentUser);
+  const _currentUser = useAppStore((state) => state.currentUser);
   const isLoading = useAppStore((state) => state.isLoading);
   const isLoadingMore = useAppStore((state) => state.rowsPagination?.isLoadingMore);
   const hasLoadedProject = useAppStore((state) => state.hasLoadedProject);
@@ -162,13 +162,13 @@ export function TableView() {
   const addRowAfter = useAppStore((state) => state.addRowAfter);
   const deleteRows = useAppStore((state) => state.deleteRows);
   const reorderFields = useAppStore((state) => state.reorderFields);
-  const addField = useAppStore((state) => state.addField);
+  const _addField = useAppStore((state) => state.addField);
   const toggleFieldVisibility = useAppStore((state) => state.toggleFieldVisibility);
   const setFieldsVisibility = useAppStore((state) => state.setFieldsVisibility);
   const filterState = useAppStore((state) => state.filterState);
   const setFilterState = useAppStore((state) => state.setFilterState);
   const setSelectedRow = useAppStore((state) => state.setSelectedRow);
-  const setSelectedField = useAppStore((state) => state.setSelectedField);
+  const _setSelectedField = useAppStore((state) => state.setSelectedField);
   const setViewMode = useAppStore((state) => state.setViewMode);
   const undoCellChange = useAppStore((state) => state.undoCellChange);
   const redoCellChange = useAppStore((state) => state.redoCellChange);
@@ -278,7 +278,7 @@ export function TableView() {
   );
 
   // 添加新行
-  const handleAddRow = useCallback(() => {
+  const _handleAddRow = useCallback(() => {
     addRow();
   }, [addRow]);
 

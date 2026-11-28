@@ -317,84 +317,17 @@ docker compose up -d --build
 
 ## CI/CD 配置
 
-项目在 `ci-cd/` 目录提供多种 CI/CD 平台的配置模板。
+质量门禁工作流已配置在 `.github/workflows/ci.yml`（Node 24 + PostgreSQL 16 + `npm run gates -- --ci`），详情见 [`docs/TESTING.md`](./TESTING.md)。
 
-### 配置文件位置
+### 核心镜像构建与发布命令
 
-```
-ci-cd/
-├── README.md           # 快速指南
-├── github-actions.yml  # GitHub Actions 配置
-├── gitlab-ci.yml       # GitLab CI 配置
-└── Jenkinsfile         # Jenkins Pipeline 配置
-```
-
-### GitHub Actions（推荐）
-
-已在 `.github/workflows/ci-cd.yml` 配置好，推送代码即可触发。
-
-**流程**：
-```
-Push/PR → Lint检查 → 构建镜像 → 推送到 GHCR
-```
-
-**配置仓库 Secrets**（Settings → Secrets）：
-- `GITHUB_TOKEN`: 自动提供，无需配置
-- 如使用私有仓库，需配置 `CR_PAT`
-
-### GitLab CI
-
-**步骤 1**: 复制配置文件
-```bash
-cp ci-cd/gitlab-ci.yml .gitlab-ci.yml
-```
-
-**步骤 2**: 配置 CI/CD 变量（Settings → CI/CD → Variables）
-
-| 变量名 | 说明 | 示例 |
-|--------|------|------|
-| `CI_REGISTRY` | 镜像仓库地址 | `registry.company.com` |
-| `CI_REGISTRY_USER` | 仓库用户名 | `deploy-user` |
-| `CI_REGISTRY_PASSWORD` | 仓库密码 | `***` |
-| `DEPLOY_SSH_KEY` | 部署服务器私钥（可选） | SSH 私钥内容 |
-| `DEPLOY_HOST` | 部署服务器地址（可选） | `10.0.0.100` |
-
-**步骤 3**: 推送代码触发流水线
-```bash
-git add .gitlab-ci.yml
-git commit -m "chore: add GitLab CI"
-git push
-```
-
-### Jenkins
-
-**步骤 1**: 复制配置文件
-```bash
-cp ci-cd/Jenkinsfile Jenkinsfile
-```
-
-**步骤 2**: 在 Jenkins 配置凭据（Manage Jenkins → Credentials）
-
-| 凭据 ID | 类型 | 说明 |
-|---------|------|------|
-| `docker-registry-credentials` | Username/Password | Docker 仓库账号 |
-| `deploy-ssh-key` | SSH Private Key | 部署服务器私钥 |
-
-**步骤 3**: 创建 Pipeline 项目
-1. 新建 Item → Pipeline
-2. Pipeline → Definition: Pipeline script from SCM
-3. SCM: Git，填入仓库地址
-4. Script Path: `Jenkinsfile`
-
-### 核心构建命令
-
-无论使用哪个 CI 平台，核心构建步骤相同：
+在任意持续交付平台构建生产镜像时，先确保通过门禁，再按目标阶段构建：
 
 ```bash
-# 1. 代码检查
-npm ci --legacy-peer-deps
+# 1. 依赖安装与门禁检查
+npm ci
 npx prisma generate
-npx tsc --noEmit
+npm run gates -- --ci
 
 # 2. 构建镜像
 docker build -f APP-META/docker-config/Dockerfile --target app --build-arg NEXT_PUBLIC_WS_URL=wss://your-domain.com/ws -t ${REGISTRY}/data-canvas/app:${TAG} .

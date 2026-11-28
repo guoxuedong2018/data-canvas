@@ -21,7 +21,7 @@ class ProjectEventBus {
     for (const l of set) {
       try {
         l({ type, payload });
-      } catch (e) {
+      } catch (_e) {
         // ignore
       }
     }

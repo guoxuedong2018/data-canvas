@@ -1,4 +1,4 @@
-import { createHash } from 'crypto';
+import { createHash } from 'node:crypto';
 import { checkProjectAccess, verifyToken } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
 /**

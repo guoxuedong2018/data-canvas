@@ -49,7 +49,7 @@ function ProgressRing({ progress, size = 20 }: { progress: number; size?: number
           strokeDasharray={circumference}
           strokeDashoffset={offset}
           strokeLinecap="round"
-          className="text-purple-500 transition-all duration-300"
+          className="text-purple-500 transition-[stroke-dashoffset] duration-300"
         />
       </svg>
       <span className="absolute text-[8px] font-medium text-purple-600">{Math.round(progress)}</span>
@@ -64,7 +64,7 @@ interface FieldHeaderProps extends RenderHeaderCellProps<DataRow> {
   onBatchExecute?: (fieldId: string) => void;
 }
 
-export function FieldHeader({ column, field, onOpenConfig, onBatchExecute }: FieldHeaderProps) {
+export function FieldHeader({ column, field, onOpenConfig: _onOpenConfig, onBatchExecute }: FieldHeaderProps) {
   const [isConfigOpen, setIsConfigOpen] = useState(false);
   const addField = useAppStore((state) => state.addField);
   const currentProject = useAppStore((state) => state.currentProject);

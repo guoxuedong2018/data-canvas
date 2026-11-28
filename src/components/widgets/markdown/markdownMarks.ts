@@ -102,7 +102,7 @@ export function remarkInjectMarks(marks: TextMark[]) {
             (mark) => mark.startOffset <= segStart && mark.endOffset >= segEnd,
           );
 
-          if (coveringMark && coveringMark.style) {
+          if (coveringMark?.style) {
             const markStyle = coveringMark.style;
             const style =
               coveringMark.type === 'textColor'

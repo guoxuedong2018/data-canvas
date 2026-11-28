@@ -1,4 +1,4 @@
-import { createHash } from 'crypto';
+import { createHash } from 'node:crypto';
 import { DEFAULT_MAX_IMPORT_ROWS } from '@/lib/constants/import';
 import { getLogger } from '@/lib/log/app-logger';
 import { OpenApiError } from '@/lib/openapi/errors';

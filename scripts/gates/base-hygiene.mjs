@@ -1,17 +1,8 @@
 #!/usr/bin/env node
-// Base hygiene gate (DC_P2_01_QUALITY_GATES, T8; verification id base-hygiene).
-//
-//   node scripts/gates/base-hygiene.mjs [--json]
-//
-// Checks that the same.new scaffold leftovers and the dead lint setup stay gone:
-// no third-party JSX runtime, no unpinned remote script in the root layout,
-// Biome as the only linter, and a .gitignore that does not swallow package.json
-// or the workflows directory. The build-output check is skipped when there is no
-// build to look at; `npm run gates` always builds before running this gate.
-import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { verifySkillsParity } from './sync-skills.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const json = process.argv.includes('--json');
@@ -52,6 +43,7 @@ const banned = [
   '@types/better-sqlite3',
   '@prisma/driver-adapter-utils',
   '@svgr/webpack',
+  'xlsx',
 ];
 const stillDeclared = banned.filter((name) => name in deps);
 check(
@@ -76,6 +68,33 @@ check(
   ),
   '仓库里仍有 ESLint 配置，两套 linter 并存是负债',
 );
+const foreignLockfiles = ['bun.lock', 'bun.lockb', 'yarn.lock', 'pnpm-lock.yaml'].filter((f) =>
+  existsSync(join(ROOT, f)),
+);
+check(
+  'single-lockfile',
+  '只保留 package-lock.json 唯一锁文件',
+  existsSync(join(ROOT, 'package-lock.json')) && foreignLockfiles.length === 0,
+  `检测到多余锁文件或缺失 package-lock.json：${foreignLockfiles.join(', ')}`,
+);
+check(
+  'no-netlify-scaffold',
+  '脚手架遗留的 netlify.toml 已移除',
+  !existsSync(join(ROOT, 'netlify.toml')),
+  '仓库根目录仍存在脚手架遗留的 netlify.toml',
+);
+const missingScriptFiles = [];
+for (const [scriptName, cmd] of Object.entries(pkg.scripts || {})) {
+  for (const match of String(cmd).matchAll(/(?:^|\s)(?:\.\/)?(scripts\/[^\s"']+\.(?:mjs|js|ts|sh))\b/g)) {
+    if (!existsSync(join(ROOT, match[1]))) missingScriptFiles.push(`${scriptName} -> ${match[1]}`);
+  }
+}
+check(
+  'script-targets-exist',
+  'package.json scripts 引用的本地脚本均存在',
+  missingScriptFiles.length === 0,
+  `悬空脚本引用：${missingScriptFiles.join(', ')}`,
+);
 
 // --- .gitignore --------------------------------------------------------------
 const gitignore = (read('.gitignore') || '').split('\n').map((l) => l.trim());
@@ -86,6 +105,21 @@ check(
   '第 71 行那条裸 package.json 规则会让子目录里新建的清单无法提交',
 );
 check('gitignore-workflows', '.gitignore 不忽略 /.github', !gitignore.includes('/.github'), 'CI 工作流必须能被提交');
+
+// --- multi-host skills & decision anchors ------------------------------------
+const skillsParity = verifySkillsParity(ROOT);
+check(
+  'skills-parity',
+  '.claude/skills 与 .agents/skills 保持无软链字节级同步',
+  skillsParity.ok,
+  `${skillsParity.problems.join('；')}（可执行 npm run skills:sync 同步）`,
+);
+check(
+  'decisions-anchor',
+  '跨需求决策日志 docs/DECISIONS.md 与规格模板 docs/templates/ 完整存在',
+  existsSync(join(ROOT, 'docs/DECISIONS.md')) && existsSync(join(ROOT, 'docs/templates/DESIGN.md')),
+  '缺少 docs/DECISIONS.md 或 docs/templates/DESIGN.md',
+);
 
 // --- build output ------------------------------------------------------------
 const buildDir = join(ROOT, '.next');
@@ -119,6 +153,6 @@ if (json) {
   for (const r of results)
     console.log(`${r.ok ? 'PASS' : 'FAIL'} [${r.id}] ${r.title}${r.ok ? '' : `\n     ${r.detail}`}`);
   console.log(`\n${results.length - failed.length}/${results.length} checks passed.`);
-  if (failed.length) console.log(`单跑：node scripts/gates/base-hygiene.mjs`);
+  if (failed.length) console.log('单跑：node scripts/gates/base-hygiene.mjs');
 }
 process.exit(failed.length === 0 ? 0 : 1);

@@ -95,6 +95,7 @@ export function ImagePreviewModal({ images, currentIndex, onClose, onNavigate }:
           <Button
             variant="secondary"
             size="icon"
+            aria-label="上一张图片"
             className="absolute left-4 top-1/2 -translate-y-1/2 h-12 w-12 rounded-full bg-white/20 hover:bg-white/30 text-white"
             onClick={(e) => {
               e.stopPropagation();
@@ -106,6 +107,7 @@ export function ImagePreviewModal({ images, currentIndex, onClose, onNavigate }:
           <Button
             variant="secondary"
             size="icon"
+            aria-label="下一张图片"
             className="absolute right-4 top-1/2 -translate-y-1/2 h-12 w-12 rounded-full bg-white/20 hover:bg-white/30 text-white"
             onClick={(e) => {
               e.stopPropagation();

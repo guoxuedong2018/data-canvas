@@ -3,7 +3,7 @@
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { notify } from '@/lib/notify';
-import { useAppStore } from '@/lib/store';
+import { cellUndoStack, useAppStore } from '@/lib/store';
 import { Redo2, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -16,6 +16,7 @@ interface UndoRedoButtonsProps {
  * 支持 Build 和 Review 视图的单元格编辑撤回
  */
 export function UndoRedoButtons({ className }: UndoRedoButtonsProps) {
+  const currentUserId = useAppStore((state) => state.currentUser?.id);
   const undoCellChange = useAppStore((state) => state.undoCellChange);
   const redoCellChange = useAppStore((state) => state.redoCellChange);
   const canUndoCell = useAppStore((state) => state.canUndoCell);
@@ -25,18 +26,15 @@ export function UndoRedoButtons({ className }: UndoRedoButtonsProps) {
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
 
-  // 定期检查撤回/重做状态
+  // 订阅撤销/重做栈变化（零轮询实时响应）
   useEffect(() => {
-    const checkState = () => {
+    const syncState = () => {
       setCanUndo(canUndoCell());
       setCanRedo(canRedoCell());
     };
-
-    checkState();
-    // 每 500ms 检查一次状态
-    const interval = setInterval(checkState, 500);
-    return () => clearInterval(interval);
-  }, [canUndoCell, canRedoCell]);
+    syncState();
+    return cellUndoStack.subscribe(syncState);
+  }, [currentUserId, canUndoCell, canRedoCell]);
 
   const handleUndo = useCallback(async () => {
     const success = await undoCellChange();

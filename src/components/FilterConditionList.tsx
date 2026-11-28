@@ -180,6 +180,8 @@ export function FilterConditionList({
           <div key={filter.id || index} className="bg-gray-50 dark:bg-gray-800 p-3 rounded-md space-y-2 relative group">
             {/* 删除按钮 */}
             <button
+              type="button"
+              aria-label="删除筛选条件"
               onClick={() => removeFilter(index)}
               className="absolute top-2 right-2 p-1 text-gray-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
             >

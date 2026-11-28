@@ -34,7 +34,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       return NextResponse.json({ error: 'Missing required query parameter: since' }, { status: 400 });
     }
     const since = new Date(sinceParam);
-    if (isNaN(since.getTime())) {
+    if (Number.isNaN(since.getTime())) {
       return NextResponse.json({ error: 'Invalid since timestamp' }, { status: 400 });
     }
 

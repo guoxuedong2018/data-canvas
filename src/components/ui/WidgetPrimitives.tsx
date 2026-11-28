@@ -149,7 +149,14 @@ interface WidgetHeaderProps {
  * </div>
  * ```
  */
-export function WidgetHeader({ fieldName, icon, extra, actions, toolbar, noBorder = false }: WidgetHeaderProps) {
+export function WidgetHeader({
+  fieldName,
+  icon,
+  extra,
+  actions,
+  toolbar,
+  noBorder: _noBorder = false,
+}: WidgetHeaderProps) {
   const hasToolbar = toolbar !== undefined && toolbar !== null && toolbar !== false;
   return (
     <div className="flex-shrink-0">

@@ -171,7 +171,7 @@ export async function POST(request: NextRequest) {
                     data: {
                       rowId: row.id,
                       index: rowIndex,
-                      output: output.length > 200 ? output.slice(0, 200) + '...' : output,
+                      output: output.length > 200 ? `${output.slice(0, 200)}...` : output,
                       duration,
                       processed: processedCount,
                       total: project.rows.length,

@@ -1,5 +1,6 @@
 import { checkProjectAccess, getAuthenticatedUserId } from '@/lib/auth';
 import { getLogger } from '@/lib/log/app-logger';
+import { resetQueuedWorkflowButtonsTx } from '@/lib/operations';
 import prisma from '@/lib/prisma';
 import { broadcastViaWS, projectEventBus } from '@/lib/serverEvents';
 import { type NextRequest, NextResponse } from 'next/server';
@@ -63,11 +64,10 @@ export async function POST(request: NextRequest, { params }: Params) {
         data: { status: 'cancelled', error: 'Cancelled by user (batch)', completedAt: new Date() },
       });
 
-      // 同批 buttonFieldId 必相同，用单次 updateMany 收口
       const buttonFieldId = cancelled[0].buttonFieldId;
-      await tx.cellData.updateMany({
-        where: { fieldId: buttonFieldId, rowId: { in: cancelled.map((c) => c.rowId) }, value: 'queued' },
-        data: { value: 'idle' },
+      await resetQueuedWorkflowButtonsTx(tx, {
+        buttonFieldId,
+        rowIds: cancelled.map((c) => c.rowId),
       });
 
       await tx.project.update({ where: { id: projectId }, data: { updatedAt: new Date() } });

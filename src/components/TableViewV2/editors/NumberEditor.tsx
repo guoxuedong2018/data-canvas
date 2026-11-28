@@ -26,7 +26,7 @@ interface NumberEditorProps extends RenderEditCellProps<DataRow> {
 const isValidNumberInput = (value: string): boolean => {
   if (value === '' || value === '-' || value === '.' || value === '-.') return true;
   // 只允许数字、小数点、负号
-  return /^-?\d*\.?\d*$/.test(value) && !isNaN(Number.parseFloat(value));
+  return /^-?\d*\.?\d*$/.test(value) && !Number.isNaN(Number.parseFloat(value));
 };
 
 // 过滤非法字符，只保留数字相关字符（阻挡中文等）
@@ -139,6 +139,7 @@ export function NumberEditor({ row, column, onRowChange, onClose, onTyping, onTy
   );
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (e.key === 'Enter' || e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();

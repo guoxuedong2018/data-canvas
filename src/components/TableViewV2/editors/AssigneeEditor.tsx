@@ -7,8 +7,8 @@
 
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useAppStore } from '@/lib/store';
-import type { DataRow, FieldDefinition, User } from '@/types';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import type { DataRow, FieldDefinition } from '@/types';
+import { useEffect, useRef, useState } from 'react';
 import type { RenderEditCellProps } from 'react-data-grid';
 import { createPortal } from 'react-dom';
 import { useEditorBase } from './useEditorBase';
