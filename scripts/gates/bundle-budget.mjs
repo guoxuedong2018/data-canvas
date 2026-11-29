@@ -31,7 +31,6 @@ const FIRST_LOAD_LIMIT = 820 * KB;
 // pinyin-pro, the Markdown stack, the canvas layout library and the charts.
 const ON_DEMAND_ONLY = [
   { group: 'exceljs', re: /^exceljs$/ },
-  { group: 'xlsx', re: /^xlsx$/ },
   { group: 'code editor (@codemirror, @lezer, @uiw)', re: /^@(codemirror|lezer|uiw)\// },
   { group: 'pinyin-pro', re: /^pinyin-pro$/ },
   {

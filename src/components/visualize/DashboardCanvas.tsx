@@ -5,10 +5,10 @@
 
 'use client';
 
-import type { DEFAULT_LAYOUT_SIZE, DashboardConfig, LayoutItem, Widget, WidgetFilter } from '@/types/visualize';
+import type { DashboardConfig, LayoutItem, Widget, WidgetFilter } from '@/types/visualize';
 import { DEFAULT_LAYOUT_SIZE as layoutDefaults } from '@/types/visualize';
 import { Copy, GripVertical, Settings, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import GridLayout, { type Layout } from 'react-grid-layout';
 import { WidgetRenderer } from './WidgetRenderer';
 

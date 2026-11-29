@@ -75,7 +75,9 @@ export function EmptyProjectsGuide() {
                 placeholder="输入项目名称..."
                 value={newProjectName}
                 onChange={(e) => setNewProjectName(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleCreateProject()}
+                onKeyDown={(e) => {
+                  if (!e.nativeEvent.isComposing && e.keyCode !== 229 && e.key === 'Enter') handleCreateProject();
+                }}
                 disabled={isCreating}
                 className="flex-1"
               />

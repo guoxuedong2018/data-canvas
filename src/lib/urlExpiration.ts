@@ -101,7 +101,7 @@ export function checkUrlExpiration(url: string): UrlExpirationResult {
         isExpired: false,
         expireTime,
         reason: 'signature_expired',
-        message: `资源链接即将过期`,
+        message: '资源链接即将过期',
       };
     }
 

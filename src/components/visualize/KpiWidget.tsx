@@ -7,7 +7,6 @@
 import { applyFilters, computeAggregation, formatNumber } from '@/lib/aggregation';
 import { useAppStore } from '@/lib/store';
 import type { Widget, WidgetFilter } from '@/types/visualize';
-import { Minus, TrendingDown, TrendingUp } from 'lucide-react';
 import { useMemo } from 'react';
 
 interface KpiWidgetProps {

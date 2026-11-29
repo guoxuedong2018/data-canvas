@@ -1,5 +1,6 @@
 import { checkEditPermission, getAuthenticatedUserId } from '@/lib/auth';
 import { getLogger } from '@/lib/log/app-logger';
+import { resetQueuedWorkflowButtons } from '@/lib/operations';
 import prisma from '@/lib/prisma';
 import { broadcastViaWS } from '@/lib/serverEvents';
 import { type NextRequest, NextResponse } from 'next/server';
@@ -46,11 +47,7 @@ export async function POST(request: NextRequest, { params }: Params) {
       return NextResponse.json({ error: 'Job is already running, cannot cancel' }, { status: 409 });
     }
 
-    // 只有取消成功才重置按钮状态（条件写入，避免覆盖 worker 已写入的 running）
-    await prisma.cellData.updateMany({
-      where: { rowId, fieldId: buttonFieldId, value: 'queued' },
-      data: { value: 'idle' },
-    });
+    await resetQueuedWorkflowButtons({ buttonFieldId, rowIds: [rowId] });
 
     await prisma.project
       .update({

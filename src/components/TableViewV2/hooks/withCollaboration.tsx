@@ -9,7 +9,7 @@
 'use client';
 
 import { useAppStore } from '@/lib/store';
-import type { ActiveUser, DataRow } from '@/types';
+import type { DataRow } from '@/types';
 import { useMemo } from 'react';
 import type { RenderCellProps } from 'react-data-grid';
 import { useCollaboratorAt } from './useCollaboration';

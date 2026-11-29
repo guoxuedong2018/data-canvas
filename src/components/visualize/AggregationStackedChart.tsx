@@ -59,7 +59,7 @@ export function AggregationStackedChart({ aggregatedRows, columns, onSegmentClic
   const chartData = useMemo(() => {
     return aggregatedRows.map((aggRow) => {
       const dataPoint: Record<string, string | number> = {
-        name: aggRow.label.length > 10 ? aggRow.label.slice(0, 10) + '...' : aggRow.label,
+        name: aggRow.label.length > 10 ? `${aggRow.label.slice(0, 10)}...` : aggRow.label,
         fullName: aggRow.label,
       };
 

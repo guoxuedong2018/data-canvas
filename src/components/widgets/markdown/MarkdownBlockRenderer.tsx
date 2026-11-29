@@ -514,7 +514,7 @@ export function MarkdownBlockRenderer({
       // 修复单行代码块
       processedContent = processedContent.replace(/```\s*([^`]+?)\s*```/g, (match, codeContent) => {
         if (codeContent.includes('\n')) return match;
-        return '```\n' + codeContent.trim() + '\n```';
+        return `\`\`\`\n${codeContent.trim()}\n\`\`\``;
       });
 
       // 修复表格空行问题

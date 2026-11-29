@@ -9,7 +9,6 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { applyFilters } from '@/lib/aggregation';
 import { useAppStore } from '@/lib/store';
 import type { Widget, WidgetFilter } from '@/types/visualize';
-import { Info } from 'lucide-react';
 import React, { useMemo, useState, useEffect } from 'react';
 
 /**
@@ -20,7 +19,7 @@ function getPercentageColor(percentage: number, isDark: boolean): string {
   if (percentage <= 0) return 'transparent';
 
   const normalized = Math.min(percentage, 100) / 100;
-  const t = Math.pow(normalized, 0.6);
+  const t = normalized ** 0.6;
   const hue = 220 - t * 190; // 220° to 30°
 
   if (isDark) {
@@ -28,12 +27,11 @@ function getPercentageColor(percentage: number, isDark: boolean): string {
     const lightness = 30 + t * 10;
     const alpha = 0.25 + t * 0.45;
     return `hsla(${hue}, ${saturation}%, ${lightness}%, ${alpha})`;
-  } else {
-    const saturation = 75 + t * 20;
-    const lightness = 92 - t * 25;
-    const alpha = 0.5 + t * 0.4;
-    return `hsla(${hue}, ${saturation}%, ${lightness}%, ${alpha})`;
   }
+  const saturation = 75 + t * 20;
+  const lightness = 92 - t * 25;
+  const alpha = 0.5 + t * 0.4;
+  return `hsla(${hue}, ${saturation}%, ${lightness}%, ${alpha})`;
 }
 
 /**
@@ -187,7 +185,7 @@ export function ComparisonTableWidget({ widget, onDrillDown, externalFilters }: 
       // 尝试数值排序（降序）
       const na = Number.parseFloat(a);
       const nb = Number.parseFloat(b);
-      if (!isNaN(na) && !isNaN(nb)) return nb - na;
+      if (!Number.isNaN(na) && !Number.isNaN(nb)) return nb - na;
       return a.localeCompare(b);
     });
 
@@ -201,14 +199,14 @@ export function ComparisonTableWidget({ widget, onDrillDown, externalFilters }: 
   const referenceColumn = referenceColumnId ? columns.find((c) => c.fieldId === referenceColumnId) : columns[0];
 
   // 计算每行的平均值（仅对数值型枚举值有效）
-  const rowAverages = useMemo(() => {
+  const _rowAverages = useMemo(() => {
     if (!showRowAverage) return new Map<string, number | null>();
 
     const averages = new Map<string, number | null>();
     for (const enumValue of allEnumValues) {
       // 尝试将枚举值解析为数字
       const numValue = Number.parseFloat(enumValue);
-      if (isNaN(numValue)) {
+      if (Number.isNaN(numValue)) {
         averages.set(enumValue, null);
         continue;
       }
@@ -238,7 +236,7 @@ export function ComparisonTableWidget({ widget, onDrillDown, externalFilters }: 
 
       for (const [enumValue, count] of col.values) {
         const numValue = Number.parseFloat(enumValue);
-        if (!isNaN(numValue)) {
+        if (!Number.isNaN(numValue)) {
           totalCount += count;
           weightedSum += count * numValue;
         }
@@ -324,7 +322,7 @@ export function ComparisonTableWidget({ widget, onDrillDown, externalFilters }: 
           </tr>
           {/* 第二行：子标题（量级/占比/差值） */}
           <tr className="border-b border-gray-200 dark:border-gray-700">
-            <th className="text-left py-1 px-3 text-xs font-medium text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800 sticky left-0"></th>
+            <th className="text-left py-1 px-3 text-xs font-medium text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800 sticky left-0" />
             {columns.map((col) => (
               <React.Fragment key={col.fieldId}>
                 <th className="text-right py-1 px-3 text-xs font-medium text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800 border-l border-gray-200 dark:border-gray-700">
@@ -367,7 +365,7 @@ export function ComparisonTableWidget({ widget, onDrillDown, externalFilters }: 
                 return (
                   <React.Fragment key={`${col.fieldId}-${enumValue}`}>
                     <td
-                      className="py-2 px-3 text-right font-mono border-l border-gray-100 dark:border-gray-800 cursor-pointer hover:brightness-110 transition-all"
+                      className="py-2 px-3 text-right font-mono border-l border-gray-100 dark:border-gray-800 cursor-pointer hover:brightness-110 transition-[filter]"
                       style={{ backgroundColor: bgColor, color: textColor }}
                       onClick={() => handleRowClick(enumValue, col)}
                       title={`${count.toLocaleString()} (${percentage.toFixed(2)}%)`}

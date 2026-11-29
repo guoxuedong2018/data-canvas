@@ -9,24 +9,24 @@
     "src/lib/collaborationManager.ts"
   ],
   "files": {
-    "src/app/admin/page.tsx": 815,
-    "src/app/share/[token]/page.tsx": 746,
+    "src/app/admin/page.tsx": 813,
+    "src/app/share/[token]/page.tsx": 745,
     "src/components/BatchExecuteDialog.tsx": 796,
     "src/components/CanvasContainer.tsx": 899,
-    "src/components/CanvasView.tsx": 2861,
-    "src/components/FieldConfigPanel.tsx": 1583,
-    "src/components/LayoutGeneratorSheet.tsx": 957,
+    "src/components/CanvasView.tsx": 2812,
+    "src/components/FieldConfigPanel.tsx": 1550,
+    "src/components/LayoutGeneratorSheet.tsx": 950,
     "src/components/TableViewV2/index.tsx": 1151,
-    "src/components/python/AiChatPanel.tsx": 762,
-    "src/components/ui/select-core.tsx": 625,
-    "src/components/visualize/AggregationTableWidget.tsx": 753,
-    "src/components/visualize/TemplateLibraryDialog.tsx": 729,
-    "src/components/visualize/WidgetConfigPanel.tsx": 1671,
+    "src/components/python/AiChatPanel.tsx": 758,
+    "src/components/ui/select-core.tsx": 622,
+    "src/components/visualize/AggregationTableWidget.tsx": 752,
+    "src/components/visualize/TemplateLibraryDialog.tsx": 723,
+    "src/components/visualize/WidgetConfigPanel.tsx": 1669,
     "src/components/widgets/MarkdownWidget.tsx": 1244,
     "src/lib/api.ts": 872,
     "src/lib/collaborationManager.ts": 1241,
     "src/lib/dashboardTemplate.ts": 787,
-    "src/lib/store.ts": 2588
+    "src/lib/store.ts": 2582
   },
-  "updatedAt": "2026-11-27T14:54:37.845Z"
+  "updatedAt": "2026-11-28T09:49:14.550Z"
 }

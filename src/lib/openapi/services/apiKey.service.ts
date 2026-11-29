@@ -5,7 +5,7 @@
  * 明文格式：qj_<64 hex chars>（总长 67 字符）
  * 存储：仅存 SHA-256 hash，明文仅在创建时一次性返回。
  */
-import { createHash, randomBytes } from 'crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { OpenApiError } from '../errors';
 

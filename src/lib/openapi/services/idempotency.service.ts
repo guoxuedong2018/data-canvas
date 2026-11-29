@@ -12,7 +12,7 @@
  *
  * 该模式确保 (check, execute, record) 整体原子：唯一索引在并发场景下只放一个请求进入业务。
  */
-import { createHash } from 'crypto';
+import { createHash } from 'node:crypto';
 import { prisma } from '@/lib/prisma';
 import { Prisma } from '@prisma/client';
 import { OpenApiError } from '../errors';

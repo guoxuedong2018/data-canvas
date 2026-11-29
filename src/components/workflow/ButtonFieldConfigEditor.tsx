@@ -1,14 +1,4 @@
 'use client';
-
-/**
- * 按钮字段配置编辑器（嵌入 FieldConfigPanel，type='button' 时显示）。
- *
- * 职责：选择项目工作流 + 把工作流的输入/输出变量映射到字段 + 设置按钮文案。
- * 工作流的创建/代码编辑/AI 助手/调试在工具栏「工作流」管理面板里完成（职责分离）。
- * 产出 ButtonFieldConfig，由 FieldConfigPanel 存入 field.config.buttonConfig。
- */
-
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { workflowApi } from '@/lib/api';

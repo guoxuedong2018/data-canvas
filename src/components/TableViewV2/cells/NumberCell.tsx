@@ -26,7 +26,7 @@ export function NumberCell({ row, column }: NumberCellProps) {
   let displayValue: string;
   const numValue = Number(value);
 
-  if (isNaN(numValue)) {
+  if (Number.isNaN(numValue)) {
     displayValue = String(value);
   } else {
     // 保留最多 2 位小数，去掉尾部的 0

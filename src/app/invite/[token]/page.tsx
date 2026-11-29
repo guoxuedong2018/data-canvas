@@ -4,6 +4,7 @@ import { AuthDialog } from '@/components/AuthDialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { notify } from '@/lib/notify';
 import { useAppStore } from '@/lib/store';
 import { AlertCircle, CheckCircle2, Clock, FileText, LogIn, Users } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -49,7 +50,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
         } else {
           setError(data.error || '获取邀请信息失败');
         }
-      } catch (err) {
+      } catch (_err) {
         setError('网络错误，请重试');
       } finally {
         setLoading(false);
@@ -81,7 +82,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
 
       if (data.success) {
         if (data.data.alreadyMember) {
-          alert('你已经是该项目的成员了，即将跳转到项目页面');
+          notify.info('你已经是该项目的成员了，正在跳转到项目页面');
         }
         // 刷新项目列表后再跳转，确保新项目出现在列表中
         await loadProjects();
@@ -89,7 +90,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
       } else {
         setError(data.error || '加入项目失败');
       }
-    } catch (err) {
+    } catch (_err) {
       setError('网络错误，请重试');
     } finally {
       setAccepting(false);
@@ -139,7 +140,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4" />
           <p className="text-gray-500">加载中...</p>
         </div>
       </div>

@@ -11,14 +11,11 @@ import {
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
-  ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from '@/components/ui/context-menu';
 import { notify } from '@/lib/notify';
 import { useAppStore } from '@/lib/store';
-import { Columns3, Lock, Rows3, Unlock } from 'lucide-react';
+import { Lock, Unlock } from 'lucide-react';
 import { useCallback } from 'react';
 
 interface CellContextMenuProps {
@@ -36,7 +33,7 @@ interface CellContextMenuProps {
 
 export function CellContextMenu({ rowId, fieldId, fieldName, rowIndex, children }: CellContextMenuProps) {
   const isOwner = useAppStore((state) => state.isOwner);
-  const isCellLocked = useAppStore((state) => state.isCellLocked);
+  const _isCellLocked = useAppStore((state) => state.isCellLocked);
   const addCellLock = useAppStore((state) => state.addCellLock);
   const removeCellLock = useAppStore((state) => state.removeCellLock);
   const cellLocks = useAppStore((state) => state.cellLocks);
@@ -114,21 +111,18 @@ export function CellContextMenu({ rowId, fieldId, fieldName, rowIndex, children 
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
       <ContextMenuContent className="w-48">
         {/* 行锁定选项 */}
-        {rowId && (
-          <>
-            {isRowLocked ? (
-              <ContextMenuItem onClick={handleUnlockRow} className="gap-2">
-                <Unlock className="h-4 w-4 text-orange-500" />
-                <span>解锁此行</span>
-              </ContextMenuItem>
-            ) : (
-              <ContextMenuItem onClick={handleLockRow} className="gap-2">
-                <Lock className="h-4 w-4 text-orange-500" />
-                <span>锁定此行</span>
-              </ContextMenuItem>
-            )}
-          </>
-        )}
+        {rowId &&
+          (isRowLocked ? (
+            <ContextMenuItem onClick={handleUnlockRow} className="gap-2">
+              <Unlock className="h-4 w-4 text-orange-500" />
+              <span>解锁此行</span>
+            </ContextMenuItem>
+          ) : (
+            <ContextMenuItem onClick={handleLockRow} className="gap-2">
+              <Lock className="h-4 w-4 text-orange-500" />
+              <span>锁定此行</span>
+            </ContextMenuItem>
+          ))}
 
         {/* 列锁定选项 */}
         {fieldId && (

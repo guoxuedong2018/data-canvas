@@ -61,77 +61,71 @@ interface CellUndoEntry {
 
 const createCellUndoStack = () => {
   const MAX_UNDO_STEPS = 10;
-  // 按用户隔离的撤销栈
   const userStacks = new Map<string, CellUndoEntry[]>();
   const userRedoStacks = new Map<string, CellUndoEntry[]>();
+  const listeners = new Set<() => void>();
+  const emit = () => {
+    for (const fn of listeners) fn();
+  };
 
   const getStack = (userId: string): CellUndoEntry[] => {
-    if (!userStacks.has(userId)) {
-      userStacks.set(userId, []);
-    }
-    return userStacks.get(userId)!;
+    if (!userStacks.has(userId)) userStacks.set(userId, []);
+    return userStacks.get(userId) ?? [];
   };
 
   const getRedoStack = (userId: string): CellUndoEntry[] => {
-    if (!userRedoStacks.has(userId)) {
-      userRedoStacks.set(userId, []);
-    }
-    return userRedoStacks.get(userId)!;
+    if (!userRedoStacks.has(userId)) userRedoStacks.set(userId, []);
+    return userRedoStacks.get(userId) ?? [];
   };
 
   return {
-    // 记录单元格修改（需要传入 userId）
+    subscribe: (fn: () => void) => {
+      listeners.add(fn);
+      return () => {
+        listeners.delete(fn);
+      };
+    },
     push: (rowId: string, fieldId: string, oldValue: unknown, newValue: unknown, userId?: string) => {
-      if (!userId) return; // 必须有用户ID
-
+      if (!userId) return;
       const stack = getStack(userId);
       stack.push({ rowId, fieldId, oldValue, newValue, timestamp: Date.now(), userId });
-      // 限制栈大小
       if (stack.length > MAX_UNDO_STEPS) {
         userStacks.set(userId, stack.slice(-MAX_UNDO_STEPS));
       }
-      // 新操作清空该用户的 redo 栈
       userRedoStacks.set(userId, []);
+      emit();
     },
-    // 撤销：只撤销当前用户的操作
     undo: (userId?: string): CellUndoEntry | null => {
       if (!userId) return null;
-
-      const stack = getStack(userId);
-      const redoStack = getRedoStack(userId);
-      const entry = stack.pop();
+      const entry = getStack(userId).pop();
       if (entry) {
-        redoStack.push(entry);
+        getRedoStack(userId).push(entry);
+        emit();
       }
       return entry || null;
     },
-    // 重做：只重做当前用户的操作
     redo: (userId?: string): CellUndoEntry | null => {
       if (!userId) return null;
-
-      const stack = getStack(userId);
-      const redoStack = getRedoStack(userId);
-      const entry = redoStack.pop();
+      const entry = getRedoStack(userId).pop();
       if (entry) {
-        stack.push(entry);
+        getStack(userId).push(entry);
+        emit();
       }
       return entry || null;
     },
-    // 检查当前用户是否可撤销/重做
     canUndo: (userId?: string) => (userId ? getStack(userId).length > 0 : false),
     canRedo: (userId?: string) => (userId ? getRedoStack(userId).length > 0 : false),
-    // 获取当前用户的栈大小
     getUndoCount: (userId?: string) => (userId ? getStack(userId).length : 0),
     getRedoCount: (userId?: string) => (userId ? getRedoStack(userId).length : 0),
-    // 清空所有用户的栈（切换项目时）
     clear: () => {
       userStacks.clear();
       userRedoStacks.clear();
+      emit();
     },
-    // 清空特定用户的栈
     clearUser: (userId: string) => {
       userStacks.delete(userId);
       userRedoStacks.delete(userId);
+      emit();
     },
   };
 };
@@ -158,7 +152,7 @@ const createHistoryDebouncer = () => {
       timer = setTimeout(() => {
         if (currentCount === editCount && editCount > 0) {
           // 只有当没有新的编辑时才保存
-          const count = editCount;
+          const _count = editCount;
           editCount = 0;
           timer = null;
           saveFunc();
@@ -174,7 +168,7 @@ const createHistoryDebouncer = () => {
         timer = null;
       }
       if (editCount > 0) {
-        const count = editCount;
+        const _count = editCount;
         editCount = 0;
         saveFunc();
       }
@@ -182,10 +176,10 @@ const createHistoryDebouncer = () => {
   };
 };
 
-const historyDebouncer = createHistoryDebouncer();
+const _historyDebouncer = createHistoryDebouncer();
 
 // 兼容旧接口（已废弃，单元格编辑不再触发历史保存）
-const createDebouncedHistorySave = (_saveFunc: () => void) => {
+const _createDebouncedHistorySave = (_saveFunc: () => void) => {
   // 单元格编辑改用撤销栈，不再保存历史快照
   // historyDebouncer.recordEdit(saveFunc)
 };
@@ -1399,7 +1393,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     // 异步保存到数据库（带重试）
     const maxRetries = 2;
-    let lastError: Error | null = null;
+    let _lastError: Error | null = null;
 
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       try {
@@ -1418,7 +1412,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         // 单元格编辑不再触发历史快照保存（改用撤销栈）
         return; // 成功退出
       } catch (error: unknown) {
-        lastError = error as Error;
+        _lastError = error as Error;
         console.error('[Store] cellApi.update 失败', { rowId, fieldId, value, attempt, error });
         const errorMsg = (error as Error)?.message || '';
 

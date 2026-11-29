@@ -169,7 +169,7 @@ export const GET = withOpenApiRoute({
           const aNum = Number(av);
           const bNum = Number(bv);
           const cmp =
-            !isNaN(aNum) && !isNaN(bNum) && av !== '' && bv !== ''
+            !Number.isNaN(aNum) && !Number.isNaN(bNum) && av !== '' && bv !== ''
               ? aNum - bNum
               : String(av).localeCompare(String(bv), 'zh-CN');
           return rule.direction === 'desc' ? -cmp : cmp;

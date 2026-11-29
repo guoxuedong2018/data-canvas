@@ -10,7 +10,7 @@
  * - 事务提交后推入队列引擎（BullMQ / 内存）；调度（并发/重试/退避）由队列负责
  * - partial unique index `unique_active_job` 兜底极端竞态（P2002）
  */
-import { randomUUID } from 'node:crypto';
+import { markWorkflowButtonsQueuedTx } from '@/lib/operations';
 import prisma from '@/lib/prisma';
 import { getWorkflowQueue } from '@/lib/queue';
 import { broadcastViaWS, createCellBatchUpdatePayload, projectEventBus } from '@/lib/serverEvents';
@@ -163,15 +163,7 @@ export async function enqueueWorkflowJobs(params: EnqueueParams): Promise<Enqueu
         });
         enqueued = created.map((c) => ({ rowId: c.rowId, jobId: c.id }));
 
-        // cellData 批量 upsert — unnest 双数组一次写入，不依赖 PG 函数
-        const cellIds = targetRowIds.map(() => randomUUID());
-        await tx.$executeRaw`
-          INSERT INTO "CellData" ("id", "rowId", "fieldId", "value")
-          SELECT t.cell_id, t.row_id, ${buttonFieldId}, 'queued'
-          FROM unnest(${cellIds}::text[], ${targetRowIds}::text[]) AS t(cell_id, row_id)
-          ON CONFLICT ("rowId", "fieldId")
-          DO UPDATE SET "value" = 'queued', "updatedAt" = NOW()
-        `;
+        await markWorkflowButtonsQueuedTx(tx, { rowIds: targetRowIds, buttonFieldId });
 
         await tx.project.update({ where: { id: projectId }, data: { updatedAt: new Date() } });
       },
@@ -198,8 +190,7 @@ export async function enqueueWorkflowJobs(params: EnqueueParams): Promise<Enqueu
       // 事务已提交（DB 有 pending job），但队列未收到。
       // 不抛错：bootstrap.ts 的 reconcileJobs() 会在下次启动时自动补入。
       console.error(
-        `[enqueueWorkflowJobs] 队列 enqueue 失败（${enqueued.length} 个 job），` +
-          `DB 状态为 pending，将在 worker 重启时由 reconcileJobs 自动恢复。`,
+        `[enqueueWorkflowJobs] 队列 enqueue 失败（${enqueued.length} 个 job），DB 状态为 pending，将在 worker 重启时由 reconcileJobs 自动恢复。`,
         enqueueError,
       );
     }

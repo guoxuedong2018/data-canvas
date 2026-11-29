@@ -32,7 +32,7 @@ function getPercentageColor(percentage: number, isDark: boolean): string {
 
   // 将百分比映射到 0-1，使用开方缩放让小值差异更明显
   const normalized = Math.min(percentage, 100) / 100;
-  const t = Math.pow(normalized, 0.6);
+  const t = normalized ** 0.6;
 
   // 色相从蓝色(220°)渐变到橙色(30°)
   // 低值蓝色 -> 中值青/绿 -> 高值黄/橙
@@ -43,12 +43,11 @@ function getPercentageColor(percentage: number, isDark: boolean): string {
     const lightness = 30 + t * 10; // 30% to 40%
     const alpha = 0.25 + t * 0.45; // 0.25 to 0.7
     return `hsla(${hue}, ${saturation}%, ${lightness}%, ${alpha})`;
-  } else {
-    const saturation = 75 + t * 20; // 75% to 95%
-    const lightness = 92 - t * 25; // 92% to 67%
-    const alpha = 0.5 + t * 0.4; // 0.5 to 0.9
-    return `hsla(${hue}, ${saturation}%, ${lightness}%, ${alpha})`;
   }
+  const saturation = 75 + t * 20; // 75% to 95%
+  const lightness = 92 - t * 25; // 92% to 67%
+  const alpha = 0.5 + t * 0.4; // 0.5 to 0.9
+  return `hsla(${hue}, ${saturation}%, ${lightness}%, ${alpha})`;
 }
 
 /**
@@ -220,7 +219,7 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
       independentValues.sort((a, b) => {
         const na = Number.parseFloat(a.label);
         const nb = Number.parseFloat(b.label);
-        if (!isNaN(na) && !isNaN(nb)) return nb - na; // 数字降序
+        if (!Number.isNaN(na) && !Number.isNaN(nb)) return nb - na; // 数字降序
         return a.label.localeCompare(b.label);
       });
 
@@ -515,7 +514,7 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
           </tr>
           {/* 第二行：子标题 */}
           <tr className="border-b border-gray-200 dark:border-gray-700">
-            <th className="text-left py-1 px-3 text-xs font-medium text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800 sticky left-0"></th>
+            <th className="text-left py-1 px-3 text-xs font-medium text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800 sticky left-0" />
             {columns.map((col, colIdx) => (
               <React.Fragment key={`header-${colIdx}`}>
                 <th
@@ -591,7 +590,7 @@ export function AggregationTableWidget({ widget, onDrillDown, externalFilters }:
                 return (
                   <React.Fragment key={`${colIdx}-${aggRow.label}`}>
                     <td
-                      className="py-2 px-3 text-right font-mono border-l border-gray-100 dark:border-gray-800 cursor-pointer hover:brightness-110 transition-all"
+                      className="py-2 px-3 text-right font-mono border-l border-gray-100 dark:border-gray-800 cursor-pointer hover:brightness-110 transition-[filter]"
                       style={{ backgroundColor: bgColor, color: textColor }}
                       onClick={() => handleRowClick(aggRow, col)}
                       title={`${count.toLocaleString()} (${percentage.toFixed(2)}%)`}

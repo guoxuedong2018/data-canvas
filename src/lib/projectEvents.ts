@@ -35,7 +35,7 @@ export function openProjectEventStream(projectId: string, onEvent: (event: Proje
 
   const scheduleReconnect = () => {
     if (disposed || retryTimer) return;
-    const delay = Math.min(RECONNECT_BASE_DELAY * Math.pow(2, attempts), RECONNECT_MAX_DELAY);
+    const delay = Math.min(RECONNECT_BASE_DELAY * 2 ** attempts, RECONNECT_MAX_DELAY);
     attempts++;
     retryTimer = setTimeout(() => {
       retryTimer = null;

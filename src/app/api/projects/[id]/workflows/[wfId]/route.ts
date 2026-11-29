@@ -1,5 +1,6 @@
 import { checkEditPermission, checkProjectAccess, getAuthenticatedUserId } from '@/lib/auth';
 import { getLogger } from '@/lib/log/app-logger';
+import { resetWorkflowButtonsToIdle } from '@/lib/operations';
 import prisma from '@/lib/prisma';
 import { type NextRequest, NextResponse } from 'next/server';
 
@@ -134,16 +135,12 @@ export async function DELETE(request: NextRequest, { params }: Params) {
         where: { id: { in: activeJobIds } },
         data: { status: 'cancelled' },
       });
-      // 重置按钮 cell 为 idle（按 rowId+fieldId 去重）
-      const cellKeys = [...new Map(activeJobs.map((j) => [`${j.rowId}:${j.buttonFieldId}`, j])).values()];
-      await Promise.all(
-        cellKeys.map((j) =>
-          prisma.cellData.updateMany({
-            where: { rowId: j.rowId, fieldId: j.buttonFieldId },
-            data: { value: 'idle' },
-          }),
-        ),
-      );
+      const cellKeys = [
+        ...new Map(
+          activeJobs.map((j) => [`${j.rowId}:${j.buttonFieldId}`, { rowId: j.rowId, fieldId: j.buttonFieldId }]),
+        ).values(),
+      ];
+      await resetWorkflowButtonsToIdle(cellKeys);
     }
 
     await prisma.workflow.delete({ where: { id: wfId } });

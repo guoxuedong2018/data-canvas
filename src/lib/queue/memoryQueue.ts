@@ -73,7 +73,7 @@ export function createMemoryQueue(maxAttempts: number): WorkflowQueue {
     } catch {
       // 处理器已在最后一次尝试时落库终态；这里只负责重排
       if (attemptsMade < maxAttempts) {
-        const backoff = Math.min(JOB_BACKOFF_MS * Math.pow(2, attemptsMade - 1), 5 * 60_000);
+        const backoff = Math.min(JOB_BACKOFF_MS * 2 ** (attemptsMade - 1), 5 * 60_000);
         ready.push({ data: job.data, attemptsMade, runAt: Date.now() + backoff });
         schedulePump();
       }

@@ -95,7 +95,7 @@ export function CanvasContainerComponent({
   const [selectedFieldIds, setSelectedFieldIds] = useState<Set<string>>(new Set());
   const [containerWidth, setContainerWidth] = useState(0);
   const containerRef = useRef<HTMLDivElement>(null);
-  const contentRef = useRef<HTMLDivElement>(null);
+  const _contentRef = useRef<HTMLDivElement>(null);
   const childContainerRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const isSyncingScroll = useRef(false);
 
@@ -423,7 +423,7 @@ export function CanvasContainerComponent({
   return (
     <div
       ref={containerRef}
-      className={`h-full flex flex-col rounded-lg border transition-all ${isDragOver ? 'border-blue-400 bg-blue-50/50 dark:bg-blue-900/20' : 'border-dashed border-gray-200 dark:border-gray-700'}`}
+      className={`h-full flex flex-col rounded-lg border transition-colors ${isDragOver ? 'border-blue-400 bg-blue-50/50 dark:bg-blue-900/20' : 'border-dashed border-gray-200 dark:border-gray-700'}`}
       style={{
         backgroundColor: container.style?.backgroundColor || 'rgba(255, 255, 255, 0.9)',
         borderColor: isDragOver ? undefined : container.style?.borderColor,

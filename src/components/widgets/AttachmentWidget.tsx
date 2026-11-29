@@ -430,7 +430,13 @@ function UploadingItemCard({
             {file.status === 'pending' && <span className="text-xs text-gray-400">等待上传...</span>}
           </div>
         </div>
-        <Button variant="ghost" size="icon" className="h-6 w-6 flex-shrink-0" onClick={onRemove}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={`移除 ${file.name}`}
+          className="h-6 w-6 flex-shrink-0"
+          onClick={onRemove}
+        >
           <X className="w-3 h-3" />
         </Button>
       </div>

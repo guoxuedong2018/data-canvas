@@ -125,7 +125,9 @@ async function openSse(path: string, headers: Record<string, string> = {}): Prom
             const frame = buffer.slice(0, idx);
             buffer = buffer.slice(idx + 2);
             if (frame.startsWith('data: ')) {
-              try { events.push(JSON.parse(frame.slice(6))); } catch {}
+              try {
+                events.push(JSON.parse(frame.slice(6)));
+              } catch {}
             }
           }
         }
@@ -194,7 +196,7 @@ function openWs(accessToken: string): Promise<WsHandle> {
         send: (type, payload) => ws.send(JSON.stringify({ type, payload })),
         isOpen: () => ws.readyState === WebSocket.OPEN,
         close: () => ws.close(),
-      })
+      }),
     );
   });
 }
@@ -218,8 +220,14 @@ async function main() {
     createdProjects.push({ id: P, token: owner.token });
     const pField = p.json.fields[0].id as string;
     const pRow = `probe-row-p-${Date.now()}`;
-    await api('POST', `/api/projects/${P}/rows`, owner.token, { rowId: pRow, cells: [{ fieldId: pField, value: 'original' }] });
-    const added = await api('POST', `/api/projects/${P}/members`, owner.token, { userEmail: ACCOUNTS.editor, role: 'editor' });
+    await api('POST', `/api/projects/${P}/rows`, owner.token, {
+      rowId: pRow,
+      cells: [{ fieldId: pField, value: 'original' }],
+    });
+    const added = await api('POST', `/api/projects/${P}/members`, owner.token, {
+      userEmail: ACCOUNTS.editor,
+      role: 'editor',
+    });
     if (added.status >= 300) throw new Error(`add editor failed: ${added.status}`);
 
     const q = await api('POST', '/api/projects', outsider.token, { name: `authz-probe-Q-${Date.now()}` });
@@ -228,7 +236,10 @@ async function main() {
     createdProjects.push({ id: Q, token: outsider.token });
     const qField = q.json.fields[0].id as string;
     const qRow = `probe-row-q-${Date.now()}`;
-    await api('POST', `/api/projects/${Q}/rows`, outsider.token, { rowId: qRow, cells: [{ fieldId: qField, value: 'q-original' }] });
+    await api('POST', `/api/projects/${Q}/rows`, outsider.token, {
+      rowId: qRow,
+      cells: [{ fieldId: qField, value: 'q-original' }],
+    });
 
     const tokenFor = async (who: { token: string }, projectId: string) =>
       (await api('POST', `/api/projects/${projectId}/realtime-token`, who.token)).json?.token as string;
@@ -241,7 +252,11 @@ async function main() {
       const non = await api('POST', `/api/projects/${P}/realtime-token`, outsider.token);
       check('非成员 → 403', non.status === 403, `HTTP ${non.status} ${JSON.stringify(non.json)}`);
       const ok = await api('POST', `/api/projects/${P}/realtime-token`, editor.token);
-      check('editor → 200 且返回 token', ok.status === 200 && typeof ok.json?.token === 'string', `HTTP ${ok.status} expiresIn=${ok.json?.expiresIn}`);
+      check(
+        'editor → 200 且返回 token',
+        ok.status === 200 && typeof ok.json?.token === 'string',
+        `HTTP ${ok.status} expiresIn=${ok.json?.expiresIn}`,
+      );
       const asBearer = await api('GET', `/api/projects/${P}`, ok.json?.token);
       check('项目令牌不能当作 Bearer access token 使用 → 401', asBearer.status === 401, `HTTP ${asBearer.status}`);
     }
@@ -268,7 +283,11 @@ async function main() {
 
       const stream = await openSse(`/api/projects/${P}/events?token=${encodeURIComponent(await tokenFor(editor, P))}`);
       const connected = await stream.waitFor('connected', 3000);
-      check('editor 用项目令牌 → 200 并收到 connected', stream.status === 200 && !!connected, `HTTP ${stream.status} connected=${!!connected}`);
+      check(
+        'editor 用项目令牌 → 200 并收到 connected',
+        stream.status === 200 && !!connected,
+        `HTTP ${stream.status} connected=${!!connected}`,
+      );
       await api('PATCH', `/api/projects/${P}/cells`, owner.token, { rowId: pRow, fieldId: pField, value: 'sse-check' });
       const evt = await stream.waitFor('cell-updated', 3000);
       check('editor 的事件流收到项目事件 cell-updated', !!evt, `event=${JSON.stringify(evt)}`);
@@ -279,71 +298,200 @@ async function main() {
     section('缺陷 2：WebSocket join');
     {
       const ownerWs = await openWs(owner.token);
-      ownerWs.send('join', { userId: owner.id, userName: 'owner', projectId: P, projectToken: await tokenFor(owner, P) });
+      ownerWs.send('join', {
+        userId: owner.id,
+        userName: 'owner',
+        projectId: P,
+        projectToken: await tokenFor(owner, P),
+      });
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const inRoom = (userId: string) => (m: any) => m.type === 'users-update' && m.payload.users.some((u: any) => u.userId === userId);
-      check('owner 带项目令牌 join → 进入房间', !!(await ownerWs.waitFor(inRoom(owner.id), 3000)), 'users-update 含 owner');
+      const inRoom = (userId: string) => (m: any) =>
+        m.type === 'users-update' && m.payload.users.some((u: any) => u.userId === userId);
+      check(
+        'owner 带项目令牌 join → 进入房间',
+        !!(await ownerWs.waitFor(inRoom(owner.id), 3000)),
+        'users-update 含 owner',
+      );
 
       const outsiderWs = await openWs(outsider.token);
       outsiderWs.send('join', { userId: outsider.id, userName: 'outsider', projectId: P });
       const noToken = await outsiderWs.waitFor((m) => m.type === 'join-error', 3000);
-      check('非成员 join 不带令牌（原攻击方式）→ join-error', noToken?.payload?.code === 'PROJECT_TOKEN_REQUIRED', JSON.stringify(noToken?.payload));
+      check(
+        '非成员 join 不带令牌（原攻击方式）→ join-error',
+        noToken?.payload?.code === 'PROJECT_TOKEN_REQUIRED',
+        JSON.stringify(noToken?.payload),
+      );
 
-      outsiderWs.send('join', { userId: outsider.id, userName: 'outsider', projectId: P, projectToken: await tokenFor(outsider, Q), _messageId: 'wrong-project' });
-      const wrongProject = await outsiderWs.waitFor((m) => m.type === 'join-error' && m.payload._messageId === 'wrong-project', 3000);
-      check('非成员用项目 Q 的令牌 join P → join-error', wrongProject?.payload?.code === 'PROJECT_TOKEN_INVALID', JSON.stringify(wrongProject?.payload?.code));
+      outsiderWs.send('join', {
+        userId: outsider.id,
+        userName: 'outsider',
+        projectId: P,
+        projectToken: await tokenFor(outsider, Q),
+        _messageId: 'wrong-project',
+      });
+      const wrongProject = await outsiderWs.waitFor(
+        (m) => m.type === 'join-error' && m.payload._messageId === 'wrong-project',
+        3000,
+      );
+      check(
+        '非成员用项目 Q 的令牌 join P → join-error',
+        wrongProject?.payload?.code === 'PROJECT_TOKEN_INVALID',
+        JSON.stringify(wrongProject?.payload?.code),
+      );
 
-      outsiderWs.send('join', { userId: outsider.id, userName: 'outsider', projectId: P, projectToken: await tokenFor(editor, P), _messageId: 'stolen' });
-      const stolen = await outsiderWs.waitFor((m) => m.type === 'join-error' && m.payload._messageId === 'stolen', 3000);
-      check('非成员用 editor 的 P 令牌 join（令牌绑定用户）→ join-error', stolen?.payload?.code === 'PROJECT_TOKEN_INVALID', JSON.stringify(stolen?.payload?.code));
+      outsiderWs.send('join', {
+        userId: outsider.id,
+        userName: 'outsider',
+        projectId: P,
+        projectToken: await tokenFor(editor, P),
+        _messageId: 'stolen',
+      });
+      const stolen = await outsiderWs.waitFor(
+        (m) => m.type === 'join-error' && m.payload._messageId === 'stolen',
+        3000,
+      );
+      check(
+        '非成员用 editor 的 P 令牌 join（令牌绑定用户）→ join-error',
+        stolen?.payload?.code === 'PROJECT_TOKEN_INVALID',
+        JSON.stringify(stolen?.payload?.code),
+      );
 
-      outsiderWs.send('join', { userId: outsider.id, userName: 'outsider', projectId: P, projectToken: outsider.token, _messageId: 'access-token' });
-      const wrongType = await outsiderWs.waitFor((m) => m.type === 'join-error' && m.payload._messageId === 'access-token', 3000);
-      check('把 access token 当项目令牌 join → join-error', wrongType?.payload?.code === 'PROJECT_TOKEN_INVALID', JSON.stringify(wrongType?.payload?.code));
+      outsiderWs.send('join', {
+        userId: outsider.id,
+        userName: 'outsider',
+        projectId: P,
+        projectToken: outsider.token,
+        _messageId: 'access-token',
+      });
+      const wrongType = await outsiderWs.waitFor(
+        (m) => m.type === 'join-error' && m.payload._messageId === 'access-token',
+        3000,
+      );
+      check(
+        '把 access token 当项目令牌 join → join-error',
+        wrongType?.payload?.code === 'PROJECT_TOKEN_INVALID',
+        JSON.stringify(wrongType?.payload?.code),
+      );
 
       const editorWs = await openWs(editor.token);
-      editorWs.send('join', { userId: editor.id, userName: 'editor', projectId: P, projectToken: await tokenFor(editor, P) });
-      check('editor 带项目令牌 join → 进入房间', !!(await editorWs.waitFor(inRoom(editor.id), 3000)), 'users-update 含 editor');
+      editorWs.send('join', {
+        userId: editor.id,
+        userName: 'editor',
+        projectId: P,
+        projectToken: await tokenFor(editor, P),
+      });
+      check(
+        'editor 带项目令牌 join → 进入房间',
+        !!(await editorWs.waitFor(inRoom(editor.id), 3000)),
+        'users-update 含 editor',
+      );
 
       ownerWs.send('cell-update', { rowId: pRow, fieldId: pField, value: 'relay-check' });
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const isRelay = (m: any) => m.type === 'cell-update' && m.payload.value === 'relay-check';
-      check('editor 收到 owner 的 cell-update 转发', !!(await editorWs.waitFor(isRelay, 3000)), 'cell-update relay-check');
+      check(
+        'editor 收到 owner 的 cell-update 转发',
+        !!(await editorWs.waitFor(isRelay, 3000)),
+        'cell-update relay-check',
+      );
       const leaked = await outsiderWs.waitFor((m) => isRelay(m) || m.type === 'users-update', 1000);
-      check('被拒绝的非成员收不到 P 的任何房间消息', !leaked, leaked ? `泄漏: ${JSON.stringify(leaked)}` : '1s 内无消息');
+      check(
+        '被拒绝的非成员收不到 P 的任何房间消息',
+        !leaked,
+        leaked ? `泄漏: ${JSON.stringify(leaked)}` : '1s 内无消息',
+      );
 
-      outsiderWs.send('join', { userId: outsider.id, userName: 'outsider', projectId: Q, projectToken: await tokenFor(outsider, Q) });
+      outsiderWs.send('join', {
+        userId: outsider.id,
+        userName: 'outsider',
+        projectId: Q,
+        projectToken: await tokenFor(outsider, Q),
+      });
       const ownRoom = await outsiderWs.waitFor(inRoom(outsider.id), 3000);
-      check('join 被拒后连接未被关闭，仍可加入自己有权限的项目 Q', outsiderWs.isOpen() && !!ownRoom, `open=${outsiderWs.isOpen()} joinedQ=${!!ownRoom}`);
+      check(
+        'join 被拒后连接未被关闭，仍可加入自己有权限的项目 Q',
+        outsiderWs.isOpen() && !!ownRoom,
+        `open=${outsiderWs.isOpen()} joinedQ=${!!ownRoom}`,
+      );
 
-      ownerWs.close(); editorWs.close(); outsiderWs.close();
+      ownerWs.close();
+      editorWs.close();
+      outsiderWs.close();
     }
 
     // ------------------------------------------------------------------
     section('缺陷 3：PATCH /api/projects/{id}/cells');
     {
-      const non = await api('PATCH', `/api/projects/${P}/cells`, outsider.token, { rowId: pRow, fieldId: pField, value: 'by-non-member' });
+      const non = await api('PATCH', `/api/projects/${P}/cells`, outsider.token, {
+        rowId: pRow,
+        fieldId: pField,
+        value: 'by-non-member',
+      });
       check('非成员写入 → 403', non.status === 403, `HTTP ${non.status}`);
 
       await api('POST', `/api/projects/${P}/members`, owner.token, { userEmail: ACCOUNTS.outsider, role: 'viewer' });
       const before = await cellValue(owner.token, P, pRow, pField);
-      const viewer = await api('PATCH', `/api/projects/${P}/cells`, outsider.token, { rowId: pRow, fieldId: pField, value: 'by-viewer' });
+      const viewer = await api('PATCH', `/api/projects/${P}/cells`, outsider.token, {
+        rowId: pRow,
+        fieldId: pField,
+        value: 'by-viewer',
+      });
       const after = await cellValue(owner.token, P, pRow, pField);
-      check('viewer 写入 → 403 且值未变', viewer.status === 403 && typeof before === 'string' && after === before, `HTTP ${viewer.status} value=${JSON.stringify(after)}`);
+      check(
+        'viewer 写入 → 403 且值未变',
+        viewer.status === 403 && typeof before === 'string' && after === before,
+        `HTTP ${viewer.status} value=${JSON.stringify(after)}`,
+      );
 
-      const ed = await api('PATCH', `/api/projects/${P}/cells`, editor.token, { rowId: pRow, fieldId: pField, value: 'by-editor' });
+      const ed = await api('PATCH', `/api/projects/${P}/cells`, editor.token, {
+        rowId: pRow,
+        fieldId: pField,
+        value: 'by-editor',
+      });
       const edValue = await cellValue(owner.token, P, pRow, pField);
-      check('editor 写入 → 200 且已落库', ed.status === 200 && ed.json?.success === true && edValue === 'by-editor', `HTTP ${ed.status} ${JSON.stringify(ed.json)} value=${JSON.stringify(edValue)}`);
+      check(
+        'editor 写入 → 200 且已落库',
+        ed.status === 200 && ed.json?.success === true && edValue === 'by-editor',
+        `HTTP ${ed.status} ${JSON.stringify(ed.json)} value=${JSON.stringify(edValue)}`,
+      );
 
-      const crossRow = await api('PATCH', `/api/projects/${P}/cells`, editor.token, { rowId: qRow, fieldId: pField, value: 'cross-row' });
-      check('editor 经 P 写项目 Q 的 rowId → 403', crossRow.status === 403, `HTTP ${crossRow.status} ${JSON.stringify(crossRow.json)}`);
-      const crossBoth = await api('PATCH', `/api/projects/${P}/cells`, editor.token, { rowId: qRow, fieldId: qField, value: 'cross-both' });
+      const crossRow = await api('PATCH', `/api/projects/${P}/cells`, editor.token, {
+        rowId: qRow,
+        fieldId: pField,
+        value: 'cross-row',
+      });
+      check(
+        'editor 经 P 写项目 Q 的 rowId → 403',
+        crossRow.status === 403,
+        `HTTP ${crossRow.status} ${JSON.stringify(crossRow.json)}`,
+      );
+      const crossBoth = await api('PATCH', `/api/projects/${P}/cells`, editor.token, {
+        rowId: qRow,
+        fieldId: qField,
+        value: 'cross-both',
+      });
       const qValue = await cellValue(outsider.token, Q, qRow, qField);
-      check('editor 经 P 写项目 Q 的 rowId+fieldId → 403 且 Q 的值未变', crossBoth.status === 403 && qValue === 'q-original', `HTTP ${crossBoth.status} Q.value=${JSON.stringify(qValue)}`);
+      check(
+        'editor 经 P 写项目 Q 的 rowId+fieldId → 403 且 Q 的值未变',
+        crossBoth.status === 403 && qValue === 'q-original',
+        `HTTP ${crossBoth.status} Q.value=${JSON.stringify(qValue)}`,
+      );
 
-      const gone = await api('PATCH', `/api/projects/${P}/cells`, editor.token, { rowId: 'probe-row-does-not-exist', fieldId: pField, value: 'x' });
-      check('行已不存在（并发删除）→ 保持原有的 200 skipped', gone.status === 200 && gone.json?.skipped === true, `HTTP ${gone.status} ${JSON.stringify(gone.json)}`);
-      const objectId = await api('PATCH', `/api/projects/${P}/cells`, editor.token, { rowId: { not: '' }, fieldId: pField, value: 'x' });
+      const gone = await api('PATCH', `/api/projects/${P}/cells`, editor.token, {
+        rowId: 'probe-row-does-not-exist',
+        fieldId: pField,
+        value: 'x',
+      });
+      check(
+        '行已不存在（并发删除）→ 保持原有的 200 skipped',
+        gone.status === 200 && gone.json?.skipped === true,
+        `HTTP ${gone.status} ${JSON.stringify(gone.json)}`,
+      );
+      const objectId = await api('PATCH', `/api/projects/${P}/cells`, editor.token, {
+        rowId: { not: '' },
+        fieldId: pField,
+        value: 'x',
+      });
       check('rowId 不是字符串 → 400', objectId.status === 400, `HTTP ${objectId.status}`);
     }
 
@@ -355,7 +503,11 @@ async function main() {
       const foreignUp = await upload(editor.token, Q);
       check('非成员以 Q 为前缀上传 → 403', foreignUp.status === 403, `HTTP ${foreignUp.status}`);
       const editorUp = await upload(editor.token, P);
-      check('editor 以 P 为前缀上传 → 200，key 以项目 id 开头', editorUp.status === 200 && String(editorUp.json?.key).startsWith(`${P}/`), `HTTP ${editorUp.status} key=${editorUp.json?.key}`);
+      check(
+        'editor 以 P 为前缀上传 → 200，key 以项目 id 开头',
+        editorUp.status === 200 && String(editorUp.json?.key).startsWith(`${P}/`),
+        `HTTP ${editorUp.status} key=${editorUp.json?.key}`,
+      );
       const noPrefix = await upload(outsider.token);
       check('不带 projectId 的上传行为不变 → 200', noPrefix.status === 200, `HTTP ${noPrefix.status}`);
     }
@@ -368,9 +520,17 @@ async function main() {
       const connected = await stream.waitFor('connected', 3000);
       check('viewer 可以订阅 → 200', stream.status === 200 && !!connected, `HTTP ${stream.status}`);
 
-      const removed = await api('DELETE', `/api/projects/${P}/members?memberId=${encodeURIComponent(outsider.id)}`, owner.token);
+      const removed = await api(
+        'DELETE',
+        `/api/projects/${P}/members?memberId=${encodeURIComponent(outsider.id)}`,
+        owner.token,
+      );
       const ended = await stream.waitForEnd(5000);
-      check('被移出项目后，已打开的事件流被服务端关闭', removed.status === 200 && ended, `remove=HTTP ${removed.status} streamEnded=${ended}`);
+      check(
+        '被移出项目后，已打开的事件流被服务端关闭',
+        removed.status === 200 && ended,
+        `remove=HTTP ${removed.status} streamEnded=${ended}`,
+      );
       stream.close();
 
       const replay = await openSse(`/api/projects/${P}/events?token=${encodeURIComponent(viewerToken)}`);

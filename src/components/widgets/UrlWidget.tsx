@@ -98,6 +98,7 @@ export function UrlWidget({ fieldName, value, onChange, disabled = false }: UrlW
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (e.key === 'Enter' && !e.shiftKey) {
       handleSave();
     } else if (e.key === 'Escape') {

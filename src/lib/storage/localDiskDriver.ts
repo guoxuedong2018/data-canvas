@@ -9,8 +9,8 @@
  * 访问 URL：/api/files/<key>
  */
 
-import { promises as fs } from 'fs';
-import path from 'path';
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
 import { getExtension, getMimeType } from './mimeTypes';
 import type { PutInput, StorageDriver, StoredObject } from './types';
 

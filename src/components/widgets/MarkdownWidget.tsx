@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { MAX_CELL_LENGTH, formatCharCount, getLengthStatus, truncateToLimit } from '@/lib/cellLimits';
 import { notify } from '@/lib/notify';
 import DOMPurify from 'dompurify';
-import { Check, Copy, Edit3, Eye, Hash, Highlighter, Info, Scissors, Type, X } from 'lucide-react';
+import { Copy, Edit3, Eye, Hash, Highlighter, Info, Scissors, Type, X } from 'lucide-react';
 import React, { Suspense, lazy, useState, useMemo, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import type { MarkdownBlockRendererProps } from './markdown/MarkdownBlockRenderer';
@@ -609,8 +609,8 @@ function PreviewMode({ content, marks, onMarkClick, onTextSelect }: PreviewModeP
     if (!selectedText || selectedText.length > 500) return;
 
     // 获取选区位置（用于显示工具栏）
-    let x = 100,
-      y = 60;
+    let x = 100;
+    let y = 60;
     if (selection.rangeCount > 0) {
       const range = selection.getRangeAt(0);
       const rect = range.getBoundingClientRect();
@@ -958,7 +958,7 @@ export function MarkdownWidget({
       notify.success('已复制到剪贴板');
       setSelectedRange(null);
       window.getSelection()?.removeAllRanges();
-    } catch (err) {
+    } catch (_err) {
       notify.error('复制失败');
     }
   }, [selectedRange]);
@@ -974,7 +974,7 @@ export function MarkdownWidget({
       notify.success('已剪切到剪贴板');
       setSelectedRange(null);
       window.getSelection()?.removeAllRanges();
-    } catch (err) {
+    } catch (_err) {
       notify.error('剪切失败');
     }
   }, [selectedRange, isEditing, value, onChange]);
@@ -1140,7 +1140,7 @@ export function MarkdownWidget({
             {HIGHLIGHT_COLORS.map((c) => (
               <button
                 key={c.name}
-                className="w-6 h-6 rounded hover:scale-110 transition-all flex items-center justify-center border border-gray-200"
+                className="w-6 h-6 rounded hover:scale-110 transition-transform flex items-center justify-center border border-gray-200"
                 style={{ backgroundColor: c.color }}
                 title={c.name}
                 onClick={() => addMark(c)}
@@ -1229,7 +1229,7 @@ export function MarkdownPreview({ content, highlightsJson, className = '' }: Mar
   }, [highlightsJson, content]);
 
   // 空操作函数（只读模式不需要交互）
-  const noop = useCallback(() => {}, []);
+  const _noop = useCallback(() => {}, []);
   const noopMark = useCallback((_mark: TextMark, _e: React.MouseEvent) => {}, []);
   const noopSelect = useCallback((_start: number, _end: number, _text: string, _x: number, _y: number) => {}, []);
 

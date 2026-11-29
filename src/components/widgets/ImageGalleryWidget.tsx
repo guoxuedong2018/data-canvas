@@ -10,13 +10,6 @@ import { type UrlExpirationResult, checkUrlExpiration, formatExpireTime } from '
 import { AlertTriangle, FileWarning, Images, LayoutGrid, Rows, ZoomIn } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
-interface ImageGalleryWidgetProps {
-  fieldName: string;
-  value: string;
-  onChange: (value: string) => void;
-  layout?: 'horizontal' | 'vertical' | 'grid';
-}
-
 /**
  * 解析多图字符串，支持 Base64 格式
  */
@@ -217,16 +210,14 @@ export function ImageGalleryWidget({ fieldName, value, onChange, layout = 'grid'
               <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <div
-                      className={'flex items-center gap-1 ' + (expiredCount > 0 ? 'text-red-500' : 'text-yellow-500')}
-                    >
+                    <div className={`flex items-center gap-1 ${expiredCount > 0 ? 'text-red-500' : 'text-yellow-500'}`}>
                       <AlertTriangle className="w-4 h-4" />
                       <span className="text-xs">{expiredCount > 0 ? expiredCount : warningCount}</span>
                     </div>
                   </TooltipTrigger>
                   <TooltipContent>
                     <p>
-                      {expiredCount > 0 ? expiredCount + ' 张图片链接已过期' : warningCount + ' 张图片链接即将过期'}
+                      {expiredCount > 0 ? `${expiredCount} 张图片链接已过期` : `${warningCount} 张图片链接即将过期`}
                     </p>
                   </TooltipContent>
                 </Tooltip>
@@ -287,7 +278,7 @@ export function ImageGalleryWidget({ fieldName, value, onChange, layout = 'grid'
 
                     return (
                       <div
-                        key={originalUrl + '-' + index}
+                        key={`${originalUrl}-${index}`}
                         className={`flex-shrink-0 relative rounded-lg overflow-hidden border bg-white ${canPreview ? 'cursor-pointer' : ''} ${
                           !validation.isValid
                             ? 'border-red-300'
@@ -313,7 +304,7 @@ export function ImageGalleryWidget({ fieldName, value, onChange, layout = 'grid'
                         ) : (
                           <img
                             src={normalizedSrc}
-                            alt={fieldName + ' ' + (index + 1)}
+                            alt={`${fieldName} ${index + 1}`}
                             className="h-full w-auto object-contain"
                             onError={() => handleImageError(originalUrl)}
                           />
@@ -324,10 +315,7 @@ export function ImageGalleryWidget({ fieldName, value, onChange, layout = 'grid'
                             <Tooltip>
                               <TooltipTrigger asChild>
                                 <div
-                                  className={
-                                    'absolute top-1 right-1 p-0.5 rounded ' +
-                                    (expiration.isExpired ? 'bg-red-500' : 'bg-yellow-500')
-                                  }
+                                  className={`absolute top-1 right-1 p-0.5 rounded ${expiration.isExpired ? 'bg-red-500' : 'bg-yellow-500'}`}
                                 >
                                   <AlertTriangle className="h-3 w-3 text-white" />
                                 </div>
@@ -391,7 +379,7 @@ export function ImageGalleryWidget({ fieldName, value, onChange, layout = 'grid'
 
                     return (
                       <div
-                        key={originalUrl + '-' + index}
+                        key={`${originalUrl}-${index}`}
                         className={`relative rounded-lg overflow-hidden border bg-white ${canPreview ? 'cursor-pointer' : ''} ${
                           !validation.isValid
                             ? 'border-red-300'
@@ -417,7 +405,7 @@ export function ImageGalleryWidget({ fieldName, value, onChange, layout = 'grid'
                         ) : (
                           <img
                             src={normalizedSrc}
-                            alt={fieldName + ' ' + (index + 1)}
+                            alt={`${fieldName} ${index + 1}`}
                             className={getImageClass()}
                             onError={() => handleImageError(originalUrl)}
                           />
@@ -428,10 +416,7 @@ export function ImageGalleryWidget({ fieldName, value, onChange, layout = 'grid'
                             <Tooltip>
                               <TooltipTrigger asChild>
                                 <div
-                                  className={
-                                    'absolute top-1 right-1 p-0.5 rounded ' +
-                                    (expiration.isExpired ? 'bg-red-500' : 'bg-yellow-500')
-                                  }
+                                  className={`absolute top-1 right-1 p-0.5 rounded ${expiration.isExpired ? 'bg-red-500' : 'bg-yellow-500'}`}
                                 >
                                   <AlertTriangle className="h-3 w-3 text-white" />
                                 </div>

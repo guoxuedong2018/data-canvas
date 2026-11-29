@@ -4,7 +4,7 @@ import { withOpenApiRoute } from '@/lib/openapi/withOpenApiRoute';
 /**
  * GET /api/v1/projects/:id/data/export — 数据导出（CSV / JSON / JSONL / XLSX）
  */
-import { type NextRequest, NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
 import { z } from 'zod';
 
 export const GET = async (req: NextRequest, rc: { params: Promise<Record<string, string>> }) => {
