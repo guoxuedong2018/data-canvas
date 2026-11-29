@@ -29,6 +29,9 @@ export async function signIn(page: Page, account: (typeof ACCOUNTS)[keyof typeof
   await page.getByPlaceholder('输入密码').fill(account.password);
   await page.getByRole('button', { name: '登录', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeHidden({ timeout: 15_000 });
+  // Home redirects signed-in users with projects from / to /:projectId; wait for that
+  // navigation to settle so subsequent clicks are not detached mid-transition.
+  await page.waitForURL((url) => url.pathname !== '/', { timeout: 15_000 });
   await expect(page.getByRole('button', { name: '账号菜单' })).toBeVisible({ timeout: 15_000 });
 }
 

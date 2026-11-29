@@ -184,7 +184,7 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
         <div className="h-14 px-4 border-b border-gray-200 flex items-center">
           <div className="flex items-center gap-2.5">
             <BrandLogo />
-            {!collapsed && <span className="font-semibold text-slate-800">Coala</span>}
+            {!collapsed && <span className="font-semibold tracking-tight text-slate-900">DataCanvas</span>}
           </div>
         </div>
 
