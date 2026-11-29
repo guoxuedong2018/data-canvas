@@ -2,521 +2,340 @@
 
 import { AuthDialog } from '@/components/AuthDialog';
 import { BrandLogo } from '@/components/BrandLogo';
-import { Button } from '@/components/ui/button';
-import { ArrowRight, BarChart3, Globe, Layers, Lock, Sparkles, Table2, Users, Zap } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import type { LandingStage } from '@/components/landing/AgenticCanvasScene';
+import { BRAND_NAME } from '@/lib/brand';
+import { ArrowRight, BarChart3, Layers, RotateCcw, Table } from 'lucide-react';
+import dynamic from 'next/dynamic';
+import { useCallback, useEffect, useState } from 'react';
 
-// ============ Scroll Animation Hook ============
+const AgenticCanvasScene = dynamic(
+  () => import('@/components/landing/AgenticCanvasScene').then((m) => m.AgenticCanvasScene),
+  { ssr: false },
+);
 
-function useScrollAnimation(threshold = 0.15) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [isVisible, setIsVisible] = useState(false);
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setIsVisible(true);
-          observer.disconnect();
-        }
-      },
-      { threshold },
-    );
-    if (ref.current) observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, [threshold]);
-
-  return { ref, isVisible };
+interface SeedPreset {
+  id: string;
+  label: string;
+  stage: LandingStage;
+  readout: string;
 }
 
-// ============ Reusable Components ============
+const SCENARIO_SEEDS: SeedPreset[] = [
+  {
+    id: 'finance',
+    label: '财报附注',
+    stage: 'build',
+    readout: '128 ROWS · 16 TYPED FIELDS · CHANGESET #42',
+  },
+  {
+    id: 'eval',
+    label: '多模态评测',
+    stage: 'review',
+    readout: '3-PLANE DIFF · HUMAN-IN-THE-LOOP · 100% REVERTIBLE',
+  },
+  {
+    id: 'catalog',
+    label: '商品治理',
+    stage: 'analyze',
+    readout: 'LIVE AGGREGATION · 0 SCHEMA DRIFT · WS + SSE',
+  },
+];
 
-function FadeIn({
-  children,
-  className = '',
-  delay = 0,
-}: {
-  children: React.ReactNode;
-  className?: string;
-  delay?: number;
-}) {
-  const { ref, isVisible } = useScrollAnimation();
-  return (
-    <div
-      ref={ref}
-      className={`transition-all duration-700 ease-out ${className}`}
-      style={{
-        transitionDelay: `${delay}ms`,
-        opacity: isVisible ? 1 : 0,
-        transform: isVisible ? 'translateY(0)' : 'translateY(24px)',
-      }}
-    >
-      {children}
-    </div>
-  );
-}
-
-// ============ Main Component ============
+const ARCHITECTURE_ACTS: Array<{
+  num: string;
+  code: string;
+  stage: LandingStage;
+  icon: typeof Table;
+  title: string;
+  summary: string;
+  spec: string;
+}> = [
+  {
+    num: '01',
+    code: 'BUILD',
+    stage: 'build',
+    icon: Table,
+    title: '结构化构建',
+    summary: 'Agent 批量抽取、清洗与归一化，直接写入 16 种规范字段表；服务端行/列/格持久锁与乐观版本护航多人并发。',
+    spec: 'operations 唯一写入 · 持久锁并发',
+  },
+  {
+    num: '02',
+    code: 'REVIEW',
+    stage: 'review',
+    icon: Layers,
+    title: '单记录画布审阅',
+    summary: '把单条记录的原文、多模态附件与 Agent 产出平铺在同一聚焦画布，支持中途纠偏与整次 ChangeSet 一键回滚。',
+    spec: '多模态画布 · 整批可审计撤销',
+  },
+  {
+    num: '03',
+    code: 'INSIGHT',
+    stage: 'analyze',
+    icon: BarChart3,
+    title: '实时多维洞察',
+    summary: '表格、画布与聚合看板共享同一底层数据真源，任何字段修正与状态变更毫秒级同步，消除割裂的静态报表。',
+    spec: '唯一数据真源 · WS + SSE 同步',
+  },
+];
 
 export function LandingPage() {
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [authDialogTab, setAuthDialogTab] = useState<'login' | 'register'>('login');
+  const [ordered, setOrdered] = useState(false);
+  const [stage, setStage] = useState<LandingStage>('build');
+  const [activeSeed, setActiveSeed] = useState<SeedPreset>(SCENARIO_SEEDS[0]);
+  const [waveTrigger, setWaveTrigger] = useState(0);
 
-  const handleGetStarted = () => {
-    setAuthMode('register');
+  const openLogin = () => {
+    setAuthDialogTab('login');
     setAuthDialogOpen(true);
   };
 
-  const handleLogin = () => {
-    setAuthMode('login');
+  const openRegister = () => {
+    setAuthDialogTab('register');
     setAuthDialogOpen(true);
   };
+
+  const toggleCollapse = useCallback(() => {
+    setOrdered((prev) => !prev);
+    setWaveTrigger((n) => n + 1);
+  }, []);
+
+  const triggerSeed = useCallback((seed: SeedPreset) => {
+    setActiveSeed(seed);
+    setStage(seed.stage);
+    setOrdered(true);
+    setWaveTrigger((n) => n + 1);
+  }, []);
+
+  const focusAct = useCallback((nextStage: LandingStage) => {
+    setStage(nextStage);
+    setOrdered(true);
+  }, []);
+
+  // Spacebar shortcut for the signature Collapse-to-Order moment (disabled when dialog is open or typing)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (authDialogOpen || e.code !== 'Space' || e.repeat) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
+        return;
+      }
+      e.preventDefault();
+      toggleCollapse();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [authDialogOpen, toggleCollapse]);
 
   return (
-    <div className="min-h-screen bg-[#0a0a0f] text-white antialiased">
-      {/* ===== Global Grid + Particles ===== */}
-      <div className="fixed inset-0 pointer-events-none z-0">
-        <div
-          className="absolute inset-0 opacity-[0.2]"
-          style={{
-            backgroundImage:
-              'linear-gradient(rgba(255,255,255,0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.08) 1px, transparent 1px)',
-            backgroundSize: '120px 120px',
-          }}
-        />
-        <div className="absolute inset-0 overflow-hidden">
-          {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((slot) => (
-            <div
-              key={`particle-${slot}`}
-              className="absolute w-1 h-1 bg-cyan-400/50 rounded-full animate-particle-flow"
-              style={{
-                left: `${5 + slot * 9}%`,
-                animationDelay: `${slot * 0.4}s`,
-                animationDuration: `${3.5 + (slot % 4) * 0.6}s`,
-              }}
-            />
-          ))}
-        </div>
-      </div>
-      {/* ===== Navigation ===== */}
-      <nav className="fixed top-0 left-0 right-0 z-50 backdrop-blur-xl bg-[#0a0a0f]/80 border-b border-white/[0.06]">
-        <div className="max-w-6xl mx-auto flex items-center justify-between px-6 h-16">
-          <div className="flex items-center gap-2.5">
-            <BrandLogo />
-            <span className="text-lg font-semibold tracking-tight">Coala</span>
-          </div>
-          <div className="flex items-center gap-3">
-            <Button
-              variant="ghost"
-              className="text-sm text-zinc-400 hover:text-white hover:bg-white/[0.06] rounded-lg"
-              onClick={handleLogin}
+    <div className="relative min-h-screen bg-[#060608] text-[#F5F5F7] selection:bg-white selection:text-[#060608]">
+      {/* Persistent Full-Bleed GPU Three.js Order-from-Chaos Field */}
+      <AgenticCanvasScene stage={stage} ordered={ordered} waveTrigger={waveTrigger} onCanvasToggle={toggleCollapse} />
+      {/* Subtle left-edge archival scrim so editorial typography stays razor-legible over bright particles */}
+      <div
+        aria-hidden="true"
+        className="fixed inset-y-0 left-0 w-full md:w-[52%] z-[1] pointer-events-none bg-gradient-to-r from-[#060608]/85 via-[#060608]/40 to-transparent"
+      />
+
+      {/* Minimalist Architectural Navigation */}
+      <header className="fixed top-0 inset-x-0 z-40 h-14 border-b border-white/[0.07] bg-[#060608]/75 backdrop-blur-md">
+        <div className="max-w-7xl mx-auto h-full px-6 flex items-center justify-between">
+          <a href="#top" className="flex items-center gap-2.5 group">
+            <BrandLogo width={22} height={22} className="text-[#F5F5F7]" />
+            <span className="text-sm font-medium tracking-tight text-[#F5F5F7]">{BRAND_NAME}</span>
+          </a>
+
+          <div className="flex items-center gap-5">
+            <button
+              type="button"
+              onClick={openLogin}
+              className="text-xs font-medium text-zinc-400 hover:text-[#F5F5F7] transition-colors cursor-pointer"
             >
               Sign in
-            </Button>
-            <Button
-              className="text-sm bg-white text-zinc-900 hover:bg-zinc-200 font-medium rounded-lg px-4"
-              onClick={handleGetStarted}
+            </button>
+            <button
+              type="button"
+              onClick={openRegister}
+              className="px-3.5 py-1.5 rounded-md text-xs font-medium bg-[#F5F5F7] text-[#060608] hover:bg-white transition-colors cursor-pointer"
             >
-              Get started free
-            </Button>
+              开始构建
+            </button>
           </div>
         </div>
-      </nav>
+      </header>
 
-      {/* ===== Hero Section ===== */}
-      <section className="relative pt-32 pb-24 overflow-hidden">
-        {/* Ambient glow */}
-        <div className="absolute inset-0 pointer-events-none overflow-hidden">
-          <div className="absolute top-[-20%] left-1/2 -translate-x-1/2 w-[800px] h-[600px] bg-gradient-to-b from-blue-600/[0.08] via-violet-600/[0.05] to-transparent rounded-full blur-3xl" />
+      {/* ===== ACT 0: 100svh Signature Interactive Stage ===== */}
+      <section
+        id="top"
+        className="relative z-10 min-h-[100svh] flex flex-col justify-between pt-20 pb-8 px-6 max-w-7xl mx-auto pointer-events-none"
+      >
+        {/* Quiet Top Telemetry Strip */}
+        <div className="flex items-center justify-between text-[11px] font-mono tracking-wider text-zinc-500 pt-2">
+          <span>{'00 // AGENTIC DATA WORKBENCH'}</span>
+          <span className="flex items-center gap-2">
+            <span
+              className={`w-1.5 h-1.5 rounded-full transition-colors duration-300 ${
+                ordered ? 'bg-[#F5F5F7]' : 'bg-zinc-600'
+              }`}
+            />
+            {ordered ? `ORDERED · ${stage.toUpperCase()}` : 'CHAOS · 9,216 FRAGMENTS'}
+          </span>
         </div>
-        {/* Grid overlay */}
-        <div
-          className="absolute inset-0 pointer-events-none opacity-[0.16]"
-          style={{
-            backgroundImage:
-              'linear-gradient(rgba(255,255,255,0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.1) 1px, transparent 1px)',
-            backgroundSize: '120px 120px',
-          }}
-        />
 
-        <div className="relative z-10 max-w-4xl mx-auto px-6 text-center">
-          <FadeIn>
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] text-[13px] text-zinc-400 mb-8 backdrop-blur-sm">
-              <Zap className="w-3.5 h-3.5 text-blue-400" />
-              Real-time collaboration · AI-powered
-            </div>
-          </FadeIn>
+        {/* Left-Anchored Editorial Statement (leaves open stage for Three.js interaction) */}
+        <div className="my-auto py-12 max-w-xl">
+          <h1 className="text-4xl sm:text-5xl md:text-[58px] font-medium tracking-[-0.035em] leading-[1.08] text-[#F5F5F7]">
+            混沌归序，
+            <br />由 Agent 驱动。
+          </h1>
+          <p className="mt-5 text-sm md:text-[15px] text-zinc-400 leading-relaxed max-w-md font-normal">
+            面向多行业团队的结构化数据工作台。让 Agent 接管非结构化抽取与清洗，让人专注于规则定义、审阅与决策。
+          </p>
 
-          <FadeIn delay={80}>
-            <h1 className="text-5xl md:text-7xl font-bold leading-[1.08] tracking-tight mb-6">
-              The platform for
-              <br />
-              <span className="bg-gradient-to-r from-blue-400 via-cyan-400 to-emerald-400 bg-clip-text text-transparent">
-                agile data teams
-              </span>
-            </h1>
-          </FadeIn>
+          <div className="mt-8 flex flex-wrap items-center gap-3 pointer-events-auto">
+            <button
+              type="button"
+              onClick={openRegister}
+              className="group inline-flex items-center gap-2 px-5 py-2.5 rounded-md text-xs font-medium bg-[#F5F5F7] text-[#060608] hover:bg-white transition-colors cursor-pointer"
+            >
+              进入工作台
+              <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+            </button>
+            <button
+              type="button"
+              onClick={toggleCollapse}
+              className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-md text-xs font-medium text-zinc-300 border border-white/[0.12] bg-[#060608]/60 hover:border-white/30 hover:text-white transition-colors cursor-pointer"
+            >
+              {ordered && <RotateCcw className="w-3.5 h-3.5 text-zinc-400" />}
+              <span>{ordered ? '释放回混沌' : '执行结构化坍缩'}</span>
+              <kbd className="px-1.5 py-0.5 text-[10px] font-mono text-zinc-400 border border-white/[0.14] rounded">
+                SPACE
+              </kbd>
+            </button>
+          </div>
+        </div>
 
-          <FadeIn delay={160}>
-            <p className="text-lg md:text-xl text-zinc-400 max-w-2xl mx-auto mb-10 leading-relaxed">
-              Build, review, and visualize your data — all in one workspace.
-              <br className="hidden md:block" />
-              Coala combines spreadsheets, AI automation, and interactive dashboards.
-            </p>
-          </FadeIn>
+        {/* Bottom Hairline Command Rail: The Single Memorable Interaction Cue */}
+        <div className="pt-4 border-t border-white/[0.08] flex flex-col md:flex-row md:items-center justify-between gap-4 pointer-events-auto">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            <span className="font-mono text-[11px] text-zinc-500">
+              {ordered ? `→ ${activeSeed.readout}` : '移动光标校准局部数据 · 点击空白处或按 Space 触发全局坍缩'}
+            </span>
+          </div>
 
-          <FadeIn delay={240}>
-            <div className="flex items-center justify-center gap-3">
-              <Button
-                size="lg"
-                className="bg-white text-zinc-900 hover:bg-zinc-200 font-semibold px-7 py-5 text-[15px] rounded-xl shadow-lg shadow-white/[0.05] transition-all duration-200"
-                onClick={handleGetStarted}
-              >
-                Get started free
-                <ArrowRight className="w-4 h-4 ml-1.5" />
-              </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                className="border-zinc-700 text-zinc-300 hover:bg-white/[0.05] hover:text-white hover:border-zinc-500 px-7 py-5 text-[15px] rounded-xl transition-all duration-200"
-                onClick={handleLogin}
-              >
-                Live demo
-              </Button>
-            </div>
-          </FadeIn>
-
-          {/* Hero visual – frosted glass product preview */}
-          <FadeIn delay={400} className="mt-16">
-            <div className="relative mx-auto max-w-3xl">
-              {/* Outer glow ring */}
-              <div className="absolute -inset-px rounded-2xl bg-gradient-to-b from-white/[0.12] to-white/[0.02]" />
-              <div className="relative rounded-2xl bg-[#111118]/90 backdrop-blur-xl border border-white/[0.08] p-1">
-                {/* Mock product UI */}
-                <div className="rounded-xl bg-[#15151e] overflow-hidden">
-                  {/* Title bar */}
-                  <div className="flex items-center gap-2 px-4 py-3 border-b border-white/[0.06]">
-                    <div className="flex gap-1.5">
-                      <div className="w-2.5 h-2.5 rounded-full bg-red-500/70" />
-                      <div className="w-2.5 h-2.5 rounded-full bg-yellow-500/70" />
-                      <div className="w-2.5 h-2.5 rounded-full bg-green-500/70" />
-                    </div>
-                    <div className="flex-1 flex justify-center">
-                      <div className="px-4 py-1 bg-white/[0.04] rounded-md text-[11px] text-zinc-500">
-                        coala.app/project/data-pipeline
-                      </div>
-                    </div>
-                  </div>
-                  {/* Mock table content */}
-                  <div className="p-4 space-y-0">
-                    {/* Header row */}
-                    <div className="grid grid-cols-5 gap-3 pb-2.5 mb-2 border-b border-white/[0.06]">
-                      {['Name', 'Status', 'Priority', 'Assignee', 'Score'].map((h) => (
-                        <div key={h} className="text-[11px] font-medium text-zinc-500 uppercase tracking-wider">
-                          {h}
-                        </div>
-                      ))}
-                    </div>
-                    {/* Data rows */}
-                    {[
-                      {
-                        name: 'Data Pipeline',
-                        status: 'Active',
-                        statusColor: 'bg-emerald-500',
-                        priority: 'High',
-                        assignee: 'Alex',
-                        score: '94',
-                      },
-                      {
-                        name: 'ML Training',
-                        status: 'Review',
-                        statusColor: 'bg-blue-500',
-                        priority: 'Medium',
-                        assignee: 'Sarah',
-                        score: '87',
-                      },
-                      {
-                        name: 'API Gateway',
-                        status: 'Active',
-                        statusColor: 'bg-emerald-500',
-                        priority: 'High',
-                        assignee: 'James',
-                        score: '91',
-                      },
-                      {
-                        name: 'Dashboard v2',
-                        status: 'Draft',
-                        statusColor: 'bg-zinc-500',
-                        priority: 'Low',
-                        assignee: 'Emily',
-                        score: '76',
-                      },
-                    ].map((row, i) => (
-                      <div
-                        key={row.name}
-                        className="grid grid-cols-5 gap-3 py-2.5 border-b border-white/[0.03] last:border-0 group hover:bg-white/[0.02] rounded transition-colors"
-                        style={{ animationDelay: `${i * 100}ms` }}
-                      >
-                        <div className="text-sm text-zinc-200 font-medium">{row.name}</div>
-                        <div className="flex items-center gap-1.5">
-                          <div className={`w-1.5 h-1.5 rounded-full ${row.statusColor}`} />
-                          <span className="text-sm text-zinc-400">{row.status}</span>
-                        </div>
-                        <div className="text-sm text-zinc-400">{row.priority}</div>
-                        <div className="text-sm text-zinc-400">{row.assignee}</div>
-                        <div className="text-sm text-zinc-300 font-medium">{row.score}</div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-              {/* Floating collaboration avatars */}
-              <div className="absolute -right-4 top-8 flex flex-col gap-1.5">
-                {['bg-blue-500', 'bg-emerald-500', 'bg-violet-500'].map((bg, i) => (
-                  <div
-                    key={bg}
-                    className={`w-7 h-7 ${bg} rounded-full border-2 border-[#0a0a0f] flex items-center justify-center text-[10px] font-semibold shadow-lg`}
-                  >
-                    {String.fromCharCode(65 + i)}
-                  </div>
-                ))}
-              </div>
-            </div>
-          </FadeIn>
+          <div className="flex items-center gap-1.5">
+            <span className="text-[11px] font-mono text-zinc-600 mr-1 hidden sm:inline">TRY:</span>
+            {SCENARIO_SEEDS.map((seed) => {
+              const isSelected = ordered && activeSeed.id === seed.id;
+              return (
+                <button
+                  key={seed.id}
+                  type="button"
+                  onClick={() => triggerSeed(seed)}
+                  className={`px-2.5 py-1 rounded text-xs transition-colors cursor-pointer border ${
+                    isSelected
+                      ? 'border-white/30 bg-white/[0.08] text-[#F5F5F7]'
+                      : 'border-white/[0.08] text-zinc-400 hover:text-zinc-200 hover:border-white/20'
+                  }`}
+                >
+                  {seed.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </section>
 
-      {/* ===== Three Views Section – White Background ===== */}
-      <section className="relative bg-white text-zinc-900 py-28">
-        <div className="max-w-6xl mx-auto px-6">
-          <FadeIn className="text-center mb-16">
-            <p className="text-sm font-medium text-blue-600 tracking-wide uppercase mb-3">Three Views, One Platform</p>
-            <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-5">Everything your data needs</h2>
-            <p className="text-zinc-500 text-lg max-w-2xl mx-auto">
-              Seamlessly switch between building, reviewing, and analyzing — no context switching, no friction.
-            </p>
-          </FadeIn>
+      {/* ===== ACT 1-3: Ultra-Restrained Three-Act Architectural Blueprint ===== */}
+      <section className="relative z-10 border-t border-white/[0.08] bg-[#060608]/70 backdrop-blur-[2px]">
+        <div className="max-w-7xl mx-auto px-6 py-28">
+          <div className="grid lg:grid-cols-12 gap-8 pb-16 border-b border-white/[0.08]">
+            <div className="lg:col-span-4 font-mono text-[11px] tracking-[0.2em] text-zinc-500 pt-1">
+              {'ARCHITECTURE // 01 — 03'}
+            </div>
+            <div className="lg:col-span-8">
+              <h2 className="text-2xl md:text-4xl font-medium tracking-[-0.025em] text-[#F5F5F7]">
+                同一份数据真源，三种精密工作态。
+              </h2>
+            </div>
+          </div>
 
-          <div className="grid md:grid-cols-3 gap-5">
-            {/* Build */}
-            <FadeIn delay={0}>
-              <div className="group relative p-7 rounded-2xl border border-zinc-200 bg-zinc-50/50 hover:border-blue-300 hover:shadow-xl hover:shadow-blue-500/[0.04] transition-all duration-300 h-full">
-                <div className="w-11 h-11 bg-blue-100 rounded-xl flex items-center justify-center mb-5 group-hover:bg-blue-500 group-hover:text-white transition-all duration-300">
-                  <Table2 className="w-5 h-5 text-blue-600 group-hover:text-white transition-colors" />
-                </div>
-                <h3 className="text-lg font-semibold mb-2">Build</h3>
-                <p className="text-zinc-500 text-[15px] leading-relaxed mb-5">
-                  A powerful grid editor with real-time collaboration. Custom field types, smart imports, and advanced
-                  filtering — all at your fingertips.
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {['Custom Fields', 'AI Automation', 'Smart Filters'].map((tag) => (
-                    <span key={tag} className="px-2.5 py-1 text-xs bg-blue-50 text-blue-600 rounded-full font-medium">
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </FadeIn>
-
-            {/* Review */}
-            <FadeIn delay={120}>
-              <div className="group relative p-7 rounded-2xl border border-zinc-200 bg-zinc-50/50 hover:border-violet-300 hover:shadow-xl hover:shadow-violet-500/[0.04] transition-all duration-300 h-full">
-                <div className="w-11 h-11 bg-violet-100 rounded-xl flex items-center justify-center mb-5 group-hover:bg-violet-500 group-hover:text-white transition-all duration-300">
-                  <Layers className="w-5 h-5 text-violet-600 group-hover:text-white transition-colors" />
-                </div>
-                <h3 className="text-lg font-semibold mb-2">Review</h3>
-                <p className="text-zinc-500 text-[15px] leading-relaxed mb-5">
-                  An immersive detail view for deep record review. Rich Markdown rendering, auto layouts, and fluid
-                  navigation for every row.
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {['Rich Rendering', 'Auto Layout', 'Markdown'].map((tag) => (
+          <div className="divide-y divide-white/[0.08]">
+            {ARCHITECTURE_ACTS.map((act) => {
+              const Icon = act.icon;
+              const isActive = ordered && stage === act.stage;
+              return (
+                <button
+                  key={act.num}
+                  type="button"
+                  onMouseEnter={() => focusAct(act.stage)}
+                  onClick={() => focusAct(act.stage)}
+                  className="w-full text-left py-10 grid lg:grid-cols-12 gap-6 items-baseline group transition-colors cursor-pointer"
+                >
+                  <div className="lg:col-span-4 flex items-center gap-4">
                     <span
-                      key={tag}
-                      className="px-2.5 py-1 text-xs bg-violet-50 text-violet-600 rounded-full font-medium"
+                      className={`inline-flex items-center gap-2 font-mono text-xs transition-colors ${
+                        isActive ? 'text-[#F5F5F7]' : 'text-zinc-600 group-hover:text-zinc-400'
+                      }`}
                     >
-                      {tag}
+                      <Icon className="w-3.5 h-3.5 stroke-[1.6]" />
+                      {act.num} / {act.code}
                     </span>
-                  ))}
-                </div>
-              </div>
-            </FadeIn>
+                    <span
+                      className={`text-lg md:text-xl font-medium tracking-tight transition-colors ${
+                        isActive ? 'text-[#F5F5F7]' : 'text-zinc-300 group-hover:text-[#F5F5F7]'
+                      }`}
+                    >
+                      {act.title}
+                    </span>
+                  </div>
 
-            {/* Visualize */}
-            <FadeIn delay={240}>
-              <div className="group relative p-7 rounded-2xl border border-zinc-200 bg-zinc-50/50 hover:border-cyan-300 hover:shadow-xl hover:shadow-cyan-500/[0.04] transition-all duration-300 h-full">
-                <div className="w-11 h-11 bg-cyan-100 rounded-xl flex items-center justify-center mb-5 group-hover:bg-cyan-500 group-hover:text-white transition-all duration-300">
-                  <BarChart3 className="w-5 h-5 text-cyan-600 group-hover:text-white transition-colors" />
-                </div>
-                <h3 className="text-lg font-semibold mb-2">Visualize</h3>
-                <p className="text-zinc-500 text-[15px] leading-relaxed mb-5">
-                  Turn your data into actionable insights. Customizable dashboards, interactive charts, and real-time
-                  metrics — all live.
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {['Dashboards', 'Live Charts', 'AI Reports'].map((tag) => (
-                    <span key={tag} className="px-2.5 py-1 text-xs bg-cyan-50 text-cyan-600 rounded-full font-medium">
-                      {tag}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </FadeIn>
+                  <p className="lg:col-span-5 text-sm text-zinc-400 leading-relaxed group-hover:text-zinc-300 transition-colors">
+                    {act.summary}
+                  </p>
+
+                  <div className="lg:col-span-3 lg:text-right font-mono text-[11px] text-zinc-500">{act.spec}</div>
+                </button>
+              );
+            })}
           </div>
         </div>
       </section>
 
-      {/* ===== Capabilities Section – Dark ===== */}
-      <section className="relative py-28 bg-[#0a0a0f]">
-        {/* Subtle grid texture */}
-        <div
-          className="absolute inset-0 opacity-[0.03] pointer-events-none"
-          style={{
-            backgroundImage:
-              'linear-gradient(rgba(255,255,255,.1) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.1) 1px, transparent 1px)',
-            backgroundSize: '64px 64px',
-          }}
-        />
-
-        <div className="relative z-10 max-w-6xl mx-auto px-6">
-          <FadeIn className="text-center mb-16">
-            <p className="text-sm font-medium text-emerald-400 tracking-wide uppercase mb-3">Built for scale</p>
-            <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-5">Why teams choose Coala</h2>
-            <p className="text-zinc-400 text-lg max-w-2xl mx-auto">
-              From solo researchers to enterprise teams — the infrastructure you need without the complexity you
-              don&apos;t.
-            </p>
-          </FadeIn>
-
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {[
-              {
-                icon: Users,
-                title: 'Real-Time Collaboration',
-                desc: 'Multiple teammates editing simultaneously with live cursors, cell locking, and instant sync.',
-                color: 'text-blue-400',
-                bg: 'bg-blue-500/10',
-              },
-              {
-                icon: Sparkles,
-                title: 'AI Automation',
-                desc: 'Python and LLM-powered field types that auto-process your data with a single click.',
-                color: 'text-violet-400',
-                bg: 'bg-violet-500/10',
-              },
-              {
-                icon: Globe,
-                title: 'Public Sharing',
-                desc: 'Share live views publicly or via invite links. Granular permissions built in.',
-                color: 'text-cyan-400',
-                bg: 'bg-cyan-500/10',
-              },
-              {
-                icon: Lock,
-                title: 'Enterprise Ready',
-                desc: 'Self-hostable, SOC-ready architecture with role-based access and audit history.',
-                color: 'text-emerald-400',
-                bg: 'bg-emerald-500/10',
-              },
-            ].map((item, i) => (
-              <FadeIn key={item.title} delay={i * 80}>
-                <div className="group p-6 rounded-2xl bg-white/[0.02] border border-white/[0.06] hover:bg-white/[0.04] hover:border-white/[0.1] transition-all duration-300 h-full backdrop-blur-sm">
-                  <div className={`w-10 h-10 ${item.bg} rounded-xl flex items-center justify-center mb-4`}>
-                    <item.icon className={`w-5 h-5 ${item.color}`} />
-                  </div>
-                  <h3 className="text-[15px] font-semibold mb-2 text-zinc-100">{item.title}</h3>
-                  <p className="text-sm text-zinc-500 leading-relaxed">{item.desc}</p>
-                </div>
-              </FadeIn>
-            ))}
-          </div>
+      {/* ===== Minimalist Closing Statement & Single-Row Footer ===== */}
+      <section className="relative z-10 border-t border-white/[0.08] bg-[#060608]/85">
+        <div className="max-w-7xl mx-auto px-6 py-24 flex flex-col md:flex-row md:items-end justify-between gap-10">
+          <h2 className="text-2xl md:text-4xl font-medium tracking-[-0.025em] leading-snug text-[#F5F5F7] max-w-xl">
+            把重复的数据整理交给 Agent，
+            <br />
+            <span className="text-zinc-500">把判断与定义留给人。</span>
+          </h2>
+          <button
+            type="button"
+            onClick={openRegister}
+            className="group self-start md:self-auto inline-flex items-center gap-2 px-6 py-3 rounded-md text-xs font-medium bg-[#F5F5F7] text-[#060608] hover:bg-white transition-colors cursor-pointer"
+          >
+            免费开始使用
+            <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
+          </button>
         </div>
-      </section>
 
-      {/* ===== Social Proof Section – White ===== */}
-      <section className="bg-white text-zinc-900 py-24">
-        <div className="max-w-6xl mx-auto px-6">
-          <FadeIn className="text-center mb-14">
-            <h2 className="text-3xl md:text-4xl font-bold tracking-tight mb-4">Trusted by teams everywhere</h2>
-            <p className="text-zinc-500 text-lg">Researchers, engineers, and analysts use Coala to move faster.</p>
-          </FadeIn>
-
-          <FadeIn delay={100}>
-            <div className="grid md:grid-cols-3 gap-5">
-              {[
-                {
-                  quote:
-                    'Coala replaced 3 different tools for us. The real-time collaboration alone saved our team hours every week.',
-                  name: 'Alex Chen',
-                  role: 'Data Engineering Lead',
-                },
-                {
-                  quote:
-                    'The Canvas view is a game changer for reviewing LLM outputs. Markdown rendering plus custom layouts — exactly what we needed.',
-                  name: 'Sarah Kim',
-                  role: 'ML Research Scientist',
-                },
-                {
-                  quote:
-                    'We went from raw spreadsheets to interactive dashboards in minutes. The visualization layer is incredibly intuitive.',
-                  name: 'James Wu',
-                  role: 'Product Manager',
-                },
-              ].map((testimonial) => (
-                <div key={testimonial.name} className="p-6 rounded-2xl border border-zinc-200 bg-zinc-50/50">
-                  <p className="text-[15px] text-zinc-600 leading-relaxed mb-5">&ldquo;{testimonial.quote}&rdquo;</p>
-                  <div>
-                    <p className="font-semibold text-sm text-zinc-900">{testimonial.name}</p>
-                    <p className="text-sm text-zinc-400">{testimonial.role}</p>
-                  </div>
-                </div>
-              ))}
+        <footer className="border-t border-white/[0.07]">
+          <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between text-xs text-zinc-500">
+            <div className="flex items-center gap-2">
+              <BrandLogo width={16} height={16} className="text-zinc-400" />
+              <span className="text-zinc-300 font-medium">{BRAND_NAME}</span>
             </div>
-          </FadeIn>
-        </div>
-      </section>
-
-      {/* ===== CTA Section ===== */}
-      <section className="relative py-28 bg-[#0a0a0f] overflow-hidden">
-        {/* Ambient glow */}
-        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[600px] h-[300px] bg-gradient-to-t from-blue-600/[0.06] to-transparent rounded-full blur-3xl pointer-events-none" />
-
-        <div className="relative z-10 max-w-3xl mx-auto px-6 text-center">
-          <FadeIn>
-            <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-5">Start building with Coala today</h2>
-          </FadeIn>
-          <FadeIn delay={80}>
-            <p className="text-lg text-zinc-400 mb-10 max-w-xl mx-auto">
-              Free for individuals and small teams. No credit card required.
-            </p>
-          </FadeIn>
-          <FadeIn delay={160}>
-            <Button
-              size="lg"
-              className="bg-white text-zinc-900 hover:bg-zinc-200 font-semibold px-8 py-5 text-[15px] rounded-xl shadow-lg shadow-white/[0.05] transition-all duration-200"
-              onClick={handleGetStarted}
-            >
-              Get started free
-              <ArrowRight className="w-4 h-4 ml-1.5" />
-            </Button>
-          </FadeIn>
-        </div>
-      </section>
-
-      {/* ===== Footer ===== */}
-      <footer className="border-t border-white/[0.06] bg-[#0a0a0f]">
-        <div className="max-w-6xl mx-auto px-6 py-8 flex flex-col md:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <BrandLogo />
-            <span className="font-semibold text-sm">Coala</span>
+            <span className="font-mono text-[11px]">
+              © {new Date().getFullYear()} {BRAND_NAME}
+            </span>
           </div>
-          <p className="text-zinc-500 text-sm">© {new Date().getFullYear()} Coala QIANJI. All rights reserved.</p>
-        </div>
-      </footer>
+        </footer>
+      </section>
 
-      {/* ===== Auth Dialog ===== */}
-      <AuthDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} defaultMode={authMode} />
+      <AuthDialog open={authDialogOpen} onOpenChange={setAuthDialogOpen} defaultMode={authDialogTab} />
     </div>
   );
 }
