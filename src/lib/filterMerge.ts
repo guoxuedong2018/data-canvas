@@ -49,7 +49,7 @@ export function mergeFilters(
  */
 export function isWidgetInContainer(
   widgetId: string,
-  containerId: string,
+  _containerId: string,
   containerWidgetIds: string[] | undefined,
 ): boolean {
   return containerWidgetIds?.includes(widgetId) ?? false;

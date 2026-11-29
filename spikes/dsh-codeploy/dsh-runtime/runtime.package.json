@@ -1,8 +1,0 @@
-{
-  "name": "dsh-codeploy-spike-runtime",
-  "private": true,
-  "description": "Pinned deepseek-harness install for the DC_P2_00 co-deploy spike. Not referenced by product code.",
-  "dependencies": {
-    "@deepseek-ai/dsh": "0.1.5-rc.2"
-  }
-}

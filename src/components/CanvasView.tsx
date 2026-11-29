@@ -20,15 +20,13 @@ import { WidgetLockWrapper } from '@/components/widgets/WidgetLockWrapper';
 import { getFieldTypeSpec, getRecommendedCanvasSize } from '@/entities/field-types';
 import { renderCanvasFieldWidget } from '@/entities/field-types/canvas';
 import { publicShareApi, tokenManager } from '@/lib/api';
-import { collaborationManager } from '@/lib/collaborationManager';
 import { evaluateFilter } from '@/lib/filterRules';
 import { notify } from '@/lib/notify';
+import { realtimeClient } from '@/lib/realtimeClient';
 import { useAppStore } from '@/lib/store';
 import type { CanvasContainer, ContainerFieldLayout, FieldDefinition } from '@/types';
 import type { CanvasLayoutExport, FieldCategoryMap, LayoutMode } from '@/types/layout';
-import type { WidgetFilter } from '@/types/visualize';
 import {
-  AlertCircle,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -44,7 +42,6 @@ import {
   Lock,
   Plus,
   RefreshCw,
-  Save,
   Share2,
   Users,
 } from 'lucide-react';
@@ -85,7 +82,7 @@ const writeLayoutStorage = (key: string, snapshot: LayoutSnapshot) => {
   }
 };
 
-const deleteLayoutStorage = (key: string) => {
+const _deleteLayoutStorage = (key: string) => {
   if (typeof localStorage === 'undefined') return;
   localStorage.removeItem(key);
 };
@@ -210,7 +207,7 @@ const calculatePositionsInDirection = (
   direction: { dx: number; dy: number; name: string },
 ): Layout[] => {
   const positions: Layout[] = [];
-  const { x, y, w, h } = item;
+  const { x, y, w } = item;
   const { dx, dy } = direction;
 
   for (let step = 1; step <= Math.max(maxCols, 50); step++) {
@@ -280,48 +277,6 @@ const calculateOptimalPosition = (
   return candidates[0] || { position: item, direction: 'none', score: 0 };
 };
 
-// Smart positioning with context-aware direction priority
-const findNearestNonCollidingPosition = (
-  item: Layout,
-  allItems: Layout[],
-  maxCols: number,
-  context: 'resize' | 'drag' = 'drag',
-): Layout => {
-  const { x, y, w, h } = item;
-  const otherItems = allItems.filter((other) => other.i !== item.i);
-
-  const directions =
-    context === 'resize'
-      ? [
-          { dx: 1, dy: 0, name: 'right', priority: 1 },
-          { dx: -1, dy: 0, name: 'left', priority: 2 },
-          { dx: 0, dy: 1, name: 'down', priority: 3 },
-          { dx: 0, dy: -1, name: 'up', priority: 4 },
-        ]
-      : [
-          { dx: 1, dy: 0, name: 'right', priority: 1 },
-          { dx: 0, dy: 1, name: 'down', priority: 2 },
-          { dx: -1, dy: 0, name: 'left', priority: 3 },
-          { dx: 0, dy: -1, name: 'up', priority: 4 },
-        ];
-
-  let bestPosition = item;
-  let bestScore = Number.NEGATIVE_INFINITY;
-
-  for (const direction of directions) {
-    const positions = calculatePositionsInDirection(item, otherItems, maxCols, direction);
-    for (const pos of positions) {
-      const distance = Math.abs(pos.x - x) + Math.abs(pos.y - y);
-      const score = 1000 / (distance + 1) + (5 - direction.priority) * 100;
-      if (score > bestScore) {
-        bestScore = score;
-        bestPosition = pos;
-      }
-    }
-  }
-  return bestPosition;
-};
-
 // Enhanced position calculation with grid alignment and context
 const calculateGridAlignedPosition = (
   item: Layout,
@@ -338,7 +293,7 @@ const calculateGridAlignedPosition = (
 };
 
 // Calculate available width at a given position
-const calculateAvailableWidth = (item: Layout, allItems: Layout[]): number => {
+const _calculateAvailableWidth = (item: Layout, allItems: Layout[]): number => {
   let maxWidth = 24 - item.x;
   allItems.forEach((otherItem) => {
     if (otherItem.i === item.i) return;
@@ -351,7 +306,7 @@ const calculateAvailableWidth = (item: Layout, allItems: Layout[]): number => {
 };
 
 // Optimize layout after resize to allow components to move back to better positions
-const optimizeLayoutAfterResize = (layout: Layout[], changedItem: Layout, maxCols: number): Layout[] => {
+const _optimizeLayoutAfterResize = (layout: Layout[], changedItem: Layout, maxCols: number): Layout[] => {
   const optimizedLayout = [...layout];
   const itemsToOptimize = layout.filter((item) => {
     if (item.i === changedItem.i) return false;
@@ -657,11 +612,10 @@ export function CanvasView() {
         }
         // selectedRowId 不在筛选结果中，使用筛选后第一条
         return filteredRows[0]?.id;
-      } else {
-        // 无筛选条件时：只要 selectedRowId 在完整数据中存在就使用它
-        if (currentProject.data.some((r) => r.id === selectedRowId)) {
-          return selectedRowId;
-        }
+      }
+      // 无筛选条件时：只要 selectedRowId 在完整数据中存在就使用它
+      if (currentProject.data.some((r) => r.id === selectedRowId)) {
+        return selectedRowId;
       }
     }
 
@@ -1203,10 +1157,9 @@ export function CanvasView() {
           return { ...c, fieldIds: [...c.fieldIds, fieldId] };
         }
         return c;
-      } else {
-        // 从其他容器中移除
-        return { ...c, fieldIds: c.fieldIds.filter((id) => id !== fieldId) };
       }
+      // 从其他容器中移除
+      return { ...c, fieldIds: c.fieldIds.filter((id) => id !== fieldId) };
     });
     saveContainers(newContainers);
     notify.success('已添加到容器');
@@ -1225,10 +1178,9 @@ export function CanvasView() {
             }
           });
           return { ...c, fieldIds: newFieldIds };
-        } else {
-          // 从其他容器中移除这些字段
-          return { ...c, fieldIds: c.fieldIds.filter((id) => !fieldIds.includes(id)) };
         }
+        // 从其他容器中移除这些字段
+        return { ...c, fieldIds: c.fieldIds.filter((id) => !fieldIds.includes(id)) };
       });
       saveContainers(newContainers);
       notify.success(`已添加 ${fieldIds.length} 个字段到容器`);
@@ -1548,7 +1500,7 @@ export function CanvasView() {
   );
 
   // 智能布局算法：根据字段类型自适应排列
-  const calculateSmartLayout = useCallback(
+  const _calculateSmartLayout = useCallback(
     (fields: FieldDefinition[]): LayoutSnapshot => {
       const maxCols = 24;
       const snapshot: LayoutSnapshot = {};
@@ -1656,7 +1608,7 @@ export function CanvasView() {
     };
   }, [userLayoutSnapshot, layoutStorageKey, visibleFields]);
 
-  const handleSaveLayout = () => {
+  const _handleSaveLayout = () => {
     if (!layoutStorageKey) return;
 
     const snapshot: LayoutSnapshot = {};
@@ -1796,7 +1748,7 @@ export function CanvasView() {
   // Real-time collision detection and resolution during drag
   // 拖拽过程中的实时碰撞检测和解决
   const handleDrag = useCallback(
-    (layout: Layout[], oldItem: Layout, newItem: Layout, placeholder: Layout) => {
+    (layout: Layout[], _oldItem: Layout, newItem: Layout, _placeholder: Layout) => {
       // Review 模式下不同步布局改变 (千人千面)
       if (viewMode === 'review') {
         return;
@@ -1830,10 +1782,9 @@ export function CanvasView() {
             if (item.i === newItem.i) {
               // Apply grid alignment to the dragging item as well
               return alignToGrid(item);
-            } else {
-              // Apply grid alignment to collision-resolved items
-              return alignToGrid(item);
             }
+            // Apply grid alignment to collision-resolved items
+            return alignToGrid(item);
           });
 
           // Update field definitions immediately for real-time final effect
@@ -1881,7 +1832,7 @@ export function CanvasView() {
   // Real-time collision detection during resize
   // 调整大小过程中的实时碰撞检测和解决
   const handleResize = useCallback(
-    (layout: Layout[], oldItem: Layout, newItem: Layout, placeholder: Layout) => {
+    (layout: Layout[], _oldItem: Layout, newItem: Layout, _placeholder: Layout) => {
       // Review 模式下不同步布局改变 (千人千面)
       if (viewMode === 'review') {
         return;
@@ -1953,7 +1904,7 @@ export function CanvasView() {
   );
 
   // 拖拽开始
-  const handleDragStart = useCallback((layout: Layout[], oldItem: Layout, newItem: Layout) => {
+  const handleDragStart = useCallback((_layout: Layout[], _oldItem: Layout, newItem: Layout) => {
     isDragging.current = true;
     isRealTimeUpdating.current = false;
     setCollisionHighlight([]);
@@ -1964,7 +1915,7 @@ export function CanvasView() {
   }, []);
 
   // 拖拽/调整结束
-  const handleDragStop = useCallback((layout: Layout[], oldItem: Layout, newItem: Layout) => {
+  const handleDragStop = useCallback((_layout: Layout[], _oldItem: Layout, _newItem: Layout) => {
     // Clear all real-time states
     isDragging.current = false;
     isRealTimeUpdating.current = false;
@@ -1981,7 +1932,7 @@ export function CanvasView() {
   }, []);
 
   // 调整大小结束
-  const handleResizeStop = useCallback((layout: Layout[], oldItem: Layout, newItem: Layout) => {
+  const handleResizeStop = useCallback((_layout: Layout[], _oldItem: Layout, _newItem: Layout) => {
     // Clear all real-time states
     isRealTimeUpdating.current = false;
     setCollisionHighlight([]);
@@ -2066,7 +2017,7 @@ export function CanvasView() {
     const { canEditCell, isCellLocked, isLockedByMe } = useAppStore.getState();
     const isPersistentLocked = isCellLocked(activeRowId, field.id);
     const canEdit = canEditCell(activeRowId, field.id);
-    const lockedByMe = isLockedByMe(activeRowId, field.id);
+    const _lockedByMe = isLockedByMe(activeRowId, field.id);
 
     // 带锁保护的变更处理器
     const handleChange = async (newValue: string) => {
@@ -2078,7 +2029,7 @@ export function CanvasView() {
 
       try {
         // 尝试获取协作锁
-        const result = await collaborationManager.requestCellLock(activeRowId, field.id);
+        const result = await realtimeClient.requestCellLock(activeRowId, field.id);
         if (!result.success) {
           notify.warning(`此字段正被 ${result.holder?.name || '其他用户'} 编辑中`);
           return;
@@ -2089,7 +2040,7 @@ export function CanvasView() {
 
         // 延迟释放锁（允许快速连续编辑）
         setTimeout(() => {
-          collaborationManager.releaseCellLock(activeRowId, field.id);
+          realtimeClient.releaseCellLock(activeRowId, field.id);
         }, 2000);
       } catch (error) {
         // 锁服务不可用，降级处理
@@ -2718,7 +2669,7 @@ export function CanvasView() {
                     onContainerDrop={handleContainerDrop}
                     onRemoveChildContainer={handleRemoveChildContainer}
                     onFieldContextMenu={handleContainerFieldContextMenu}
-                    renderFieldCard={(field, inContainer) => <div className="h-full">{renderWidget(field)}</div>}
+                    renderFieldCard={(field, _inContainer) => <div className="h-full">{renderWidget(field)}</div>}
                   />
                 </div>
               </div>
@@ -2732,7 +2683,7 @@ export function CanvasView() {
                 <div
                   key={field.id}
                   data-field-id={field.id}
-                  className={`relative group transition-all duration-200 rounded-lg ${
+                  className={`relative group transition-shadow duration-200 rounded-lg ${
                     isColliding ? 'ring-1 ring-red-300' : ''
                   } ${isPreview ? 'ring-1 ring-blue-300' : ''}`}
                   onContextMenu={(e) => handleFieldContextMenu(e, field.id)}

@@ -15,6 +15,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { userApi } from '@/lib/api';
+import { notify } from '@/lib/notify';
 import { useAppStore } from '@/lib/store';
 import type { User } from '@/types';
 import { Edit3, Eye, Mail, Search, UserPlus } from 'lucide-react';
@@ -46,15 +47,15 @@ export function InviteUserDialog({ trigger }: InviteUserDialogProps) {
       if (user && user.id !== currentUser?.id) {
         setSearchResults([user]);
       } else if (user && user.id === currentUser?.id) {
-        alert('不能邀请自己');
+        notify.warning('不能邀请自己');
         setSearchResults([]);
       } else {
-        alert('未找到该邮箱的用户，请确认对方已注册');
+        notify.warning('未找到该邮箱的用户，请确认对方已注册');
         setSearchResults([]);
       }
     } catch (error) {
       console.error('Failed to search user:', error);
-      alert('搜索失败，请重试');
+      notify.error('搜索失败，请重试');
     }
   };
 
@@ -66,7 +67,7 @@ export function InviteUserDialog({ trigger }: InviteUserDialogProps) {
     // 检查用户是否已经在项目中
     const isMember = currentProject.members?.some((m) => m.userId === selectedUser.id);
     if (isMember) {
-      alert(`${selectedUser.name} 已经是项目成员`);
+      notify.warning(`${selectedUser.name} 已经是项目成员`);
       return;
     }
 
@@ -75,16 +76,9 @@ export function InviteUserDialog({ trigger }: InviteUserDialogProps) {
 
     if (success) {
       const roleLabel = selectedRole === 'editor' ? '编辑者' : '查看者';
-      alert(
-        `✅ 邀请成功！\n\n` +
-          `用户 "${selectedUser.name}" (${selectedUser.email}) 已被添加为 ${roleLabel}。\n\n` +
-          `💡 提示：\n` +
-          `1. 该用户需要在其他浏览器标签页或窗口中登录\n` +
-          `2. 登录后即可在项目列表中看到此项目\n` +
-          `3. 开始协作编辑！`,
-      );
+      notify.success(`已将 "${selectedUser.name}" (${selectedUser.email}) 添加为${roleLabel}`);
     } else {
-      alert('邀请失败，请重试');
+      notify.error('邀请失败，请重试');
     }
 
     setOpen(false);
@@ -126,9 +120,8 @@ export function InviteUserDialog({ trigger }: InviteUserDialogProps) {
                   value={searchEmail}
                   onChange={(e) => setSearchEmail(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      handleSearch();
-                    }
+                    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                    if (e.key === 'Enter') handleSearch();
                   }}
                   className="pl-10"
                 />

@@ -34,19 +34,9 @@ export function SelectCell({ row, column, field, onCellUpdate }: SelectCellProps
   // 订阅 cellLocks 数组确保锁定状态变化时重新渲染
   const cellLocks = useAppStore((state) => state.cellLocks);
   const canEditCell = useAppStore((state) => state.canEditCell);
-  const isCellLocked = useAppStore((state) => state.isCellLocked);
 
   // 使用 useMemo 依赖 cellLocks 确保锁定状态更新时重新计算
-  const { isLocked, canEdit, isDisabled } = useMemo(() => {
-    const locked = isCellLocked(rowId, fieldId);
-    const edit = canEditCell(rowId, fieldId);
-    return {
-      isLocked: locked,
-      canEdit: edit,
-      // 不可编辑就禁用（包括 viewer 角色和被他人锁定的情况）
-      isDisabled: !edit,
-    };
-  }, [cellLocks, rowId, fieldId, isCellLocked, canEditCell]);
+  const isDisabled = useMemo(() => !canEditCell(rowId, fieldId), [cellLocks, rowId, fieldId, canEditCell]);
 
   const displayValue = value != null && value !== '' ? String(value) : null;
   const optionIndex = displayValue ? options.indexOf(displayValue) : -1;
@@ -117,6 +107,7 @@ export function SelectCell({ row, column, field, onCellUpdate }: SelectCellProps
         <PopoverTrigger asChild>
           <button
             type="button"
+            aria-label="编辑单选选项"
             className={`ml-1 p-1 rounded flex-shrink-0 focus:outline-none ${isDisabled ? 'opacity-40 cursor-not-allowed' : 'hover:bg-gray-200'}`}
             onClick={(e) => {
               e.stopPropagation();
@@ -157,7 +148,7 @@ export function SelectCell({ row, column, field, onCellUpdate }: SelectCellProps
                 )}
               </div>
             ) : (
-              filteredOptions.map((option: string, idx: number) => {
+              filteredOptions.map((option: string, _idx: number) => {
                 const isChecked = option === displayValue;
                 const optColor = getOptionColor(option, options.indexOf(option));
                 return (

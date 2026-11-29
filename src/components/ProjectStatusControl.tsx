@@ -32,7 +32,7 @@ export function ProjectStatusControl() {
     setSwitching(true);
     try {
       await setProjectStatus(newStatus);
-    } catch (e) {
+    } catch (_e) {
       try {
         const { notify } = await import('@/lib/notify');
         notify.error('状态切换失败');

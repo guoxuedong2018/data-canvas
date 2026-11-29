@@ -2,7 +2,7 @@ import prisma from '@/lib/prisma';
 import { type NextRequest, NextResponse } from 'next/server';
 
 // 获取邀请信息（公开接口，无需登录）
-export async function GET(request: NextRequest, { params }: { params: Promise<{ token: string }> }) {
+export async function GET(_request: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   try {
     const { token } = await params;
 

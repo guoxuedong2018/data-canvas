@@ -7,7 +7,7 @@
  * 注意：使用 STORAGE_DRIVER=s3 等其他驱动时，url 直接指向对象存储，不会经过本路由。
  */
 
-import { promises as fs } from 'fs';
+import { promises as fs } from 'node:fs';
 import { getLogger } from '@/lib/log/app-logger';
 import { canReadFile } from '@/lib/storage/fileAccess';
 import { resolveKeyPath } from '@/lib/storage/localDiskDriver';

@@ -13,14 +13,20 @@ import { useUnsavedDraft } from '@/lib/unsavedDrafts';
 import type { DashboardConfig, DashboardTabType, MultiTabDashboardConfig, Widget } from '@/types/visualize';
 import { DEFAULT_MULTI_TAB_CONFIG } from '@/types/visualize';
 import { BookTemplate, Check, Cloud, LayoutDashboard, Loader2, RotateCcw } from 'lucide-react';
+import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ContainerConfigPanel } from './visualize/ContainerConfigPanel';
 import { DashboardCanvas } from './visualize/DashboardCanvas';
-import { DrillDownDrawer } from './visualize/DrillDownDrawer';
 import { GlobalFilterBar } from './visualize/GlobalFilterBar';
-import { TemplateLibraryDialog } from './visualize/TemplateLibraryDialog';
 import { WidgetConfigPanel } from './visualize/WidgetConfigPanel';
 import { WidgetToolbar } from './visualize/WidgetToolbar';
+
+const ContainerConfigPanel = dynamic(() =>
+  import('./visualize/ContainerConfigPanel').then((mod) => mod.ContainerConfigPanel),
+);
+const DrillDownDrawer = dynamic(() => import('./visualize/DrillDownDrawer').then((mod) => mod.DrillDownDrawer));
+const TemplateLibraryDialog = dynamic(() =>
+  import('./visualize/TemplateLibraryDialog').then((mod) => mod.TemplateLibraryDialog),
+);
 
 // Tab 配置
 const TABS: Array<{ id: DashboardTabType; label: string }> = [
@@ -415,25 +421,29 @@ export function VisualizeView() {
       )}
 
       {/* 钻取详情抽屉 */}
-      <DrillDownDrawer
-        isOpen={drillDownState.isOpen}
-        onClose={() => setDrillDownState((prev) => ({ ...prev, isOpen: false }))}
-        title={drillDownState.title}
-        rows={drillDownState.rows}
-        fields={currentProject?.fields || []}
-        projectId={currentProject?.id}
-      />
+      {drillDownState.isOpen && (
+        <DrillDownDrawer
+          isOpen={drillDownState.isOpen}
+          onClose={() => setDrillDownState((prev) => ({ ...prev, isOpen: false }))}
+          title={drillDownState.title}
+          rows={drillDownState.rows}
+          fields={currentProject?.fields || []}
+          projectId={currentProject?.id}
+        />
+      )}
 
       {/* 模板库对话框 */}
-      <TemplateLibraryDialog
-        open={templateLibraryOpen}
-        onOpenChange={setTemplateLibraryOpen}
-        config={multiTabConfig}
-        fields={currentProject?.fields || []}
-        onConfigChange={handleMultiTabConfigChange}
-        projectId={currentProject?.id}
-        projectName={currentProject?.name}
-      />
+      {templateLibraryOpen && (
+        <TemplateLibraryDialog
+          open={templateLibraryOpen}
+          onOpenChange={setTemplateLibraryOpen}
+          config={multiTabConfig}
+          fields={currentProject?.fields || []}
+          onConfigChange={handleMultiTabConfigChange}
+          projectId={currentProject?.id}
+          projectName={currentProject?.name}
+        />
+      )}
     </div>
   );
 }

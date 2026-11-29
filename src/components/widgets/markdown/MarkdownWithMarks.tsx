@@ -10,7 +10,7 @@
  * 4. 渲染为 React 组件
  */
 
-import type { Parent, Root, RootContent, Text } from 'mdast';
+import type { Parent, Root, Text } from 'mdast';
 import type React from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import * as prod from 'react/jsx-runtime';
@@ -95,7 +95,7 @@ function remarkInjectMarks(marks: TextMark[]) {
 
         // 将文本节点按标记位置切分
         const segments: Array<{ text: string; mark: TextMark | null }> = [];
-        const currentPos = nodeStart;
+        const _currentPos = nodeStart;
         const text = nodeText;
 
         // 收集所有切分点
@@ -144,9 +144,8 @@ function remarkInjectMarks(marks: TextMark[]) {
               children: [{ type: 'text', value: seg.text } as Text],
             };
             return markNode;
-          } else {
-            return { type: 'text', value: seg.text } as Text;
           }
+          return { type: 'text', value: seg.text } as Text;
         });
 
         return newNodes;
@@ -226,7 +225,7 @@ export function MarkdownWithMarks({ content, marks, onAddMark, onRemoveMark }: M
     const selection = window.getSelection();
     if (!selection || selection.isCollapsed) return;
 
-    const range = selection.getRangeAt(0);
+    const _range = selection.getRangeAt(0);
 
     // 计算选区在源文本中的位置
     // 这里需要一个从 DOM 位置映射回源文本 offset 的逻辑
@@ -247,7 +246,7 @@ export function MarkdownWithMarks({ content, marks, onAddMark, onRemoveMark }: M
   }, [content, onAddMark]);
 
   // 点击删除标记
-  const handleMarkClick = useCallback(
+  const _handleMarkClick = useCallback(
     (markId: string) => {
       if (onRemoveMark) {
         onRemoveMark(markId);
@@ -353,7 +352,7 @@ This is the second paragraph with \`inline code\`.`;
     ));
   };
 
-  const addMark = (startOffset: number, endOffset: number, color: string) => {
+  const _addMark = (startOffset: number, endOffset: number, color: string) => {
     const newMark: TextMark = {
       id: `mark-${Date.now()}`,
       startOffset,

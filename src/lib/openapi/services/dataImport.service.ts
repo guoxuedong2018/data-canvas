@@ -193,7 +193,7 @@ async function parseXlsx(buffer: Uint8Array): Promise<{ headers: string[]; rows:
 
   const allRows = worksheet.getSheetValues() as (string | null | undefined)[][];
   // First non-null row is header
-  const headerRow = allRows.find((r) => r && r.some(Boolean));
+  const headerRow = allRows.find((r) => r?.some(Boolean));
   if (!headerRow) return { headers: [], rows: [] };
 
   const headers: string[] = Array.from({ length: Math.max(0, headerRow.length - 1) }, (_, index) => {

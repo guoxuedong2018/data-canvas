@@ -54,10 +54,10 @@ const saveVisibleFields = (projectId: string | undefined, visibleIds: Set<string
   }
 };
 
-export function DrillDownDrawer({ isOpen, onClose, title, rows, fields, projectId }: DrillDownDrawerProps) {
+export function DrillDownDrawer({ isOpen, onClose, title: _title, rows, fields, projectId }: DrillDownDrawerProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [visibleFieldIds, setVisibleFieldIds] = useState<Set<string>>(new Set());
-  const [isInitialized, setIsInitialized] = useState(false);
+  const [_isInitialized, setIsInitialized] = useState(false);
 
   // 初始化可见字段（从 localStorage 加载或默认全选）
   useEffect(() => {
@@ -123,7 +123,13 @@ export function DrillDownDrawer({ isOpen, onClose, title, rows, fields, projectI
               {rows.length} 条记录
             </Badge>
           </div>
-          <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8 rounded-full">
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="关闭数据详情"
+            onClick={onClose}
+            className="h-8 w-8 rounded-full"
+          >
             <X className="h-4 w-4" />
           </Button>
         </div>

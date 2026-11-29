@@ -54,7 +54,7 @@ function JsonSyntaxHighlight({ json }: { json: string }) {
           if (/^"/.test(match)) {
             if (/:$/.test(match)) {
               cls = 'text-blue-600 font-medium'; // key
-              match = match.slice(0, -1) + '<span class="text-gray-600">:</span>';
+              match = `${match.slice(0, -1)}<span class="text-gray-600">:</span>`;
             } else {
               cls = 'text-green-600'; // string
             }

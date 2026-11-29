@@ -117,9 +117,8 @@ export function AddFieldDialog({ onAddField, trigger }: AddFieldDialogProps) {
               value={fieldName}
               onChange={(e) => setFieldName(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  handleSubmit();
-                }
+                if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                if (e.key === 'Enter') handleSubmit();
               }}
               autoFocus
             />

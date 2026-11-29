@@ -1,0 +1,11 @@
+{
+  "rules": [
+    "ime-unprotected-enter",
+    "icon-button-missing-label",
+    "radix-select-empty-value",
+    "window-blocking-dialog",
+    "transition-all"
+  ],
+  "violations": {},
+  "updatedAt": "2026-11-28T09:47:43.229Z"
+}

@@ -30,7 +30,6 @@ import {
   Search,
   Shield,
   Trash2,
-  Users,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
@@ -179,7 +178,7 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
   return (
     <TooltipProvider delayDuration={300}>
       <div
-        className={`${collapsed ? 'w-14' : 'w-52'} bg-gray-50 border-r border-gray-200 flex flex-col h-full transition-all duration-200`}
+        className={`${collapsed ? 'w-14' : 'w-52'} bg-gray-50 border-r border-gray-200 flex flex-col h-full transition-[width] duration-200`}
       >
         {/* Logo - 与 TopBar 高度对齐 */}
         <div className="h-14 px-4 border-b border-gray-200 flex items-center">
@@ -242,6 +241,7 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
                       <TooltipTrigger asChild>
                         <button
                           type="button"
+                          aria-label={project.name}
                           className={`w-full h-9 flex items-center justify-center rounded-md ${
                             currentProjectId === project.id ? 'bg-gray-200' : 'hover:bg-gray-100'
                           }`}
@@ -286,6 +286,7 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
                       <PopoverTrigger asChild>
                         <button
                           type="button"
+                          aria-label={`${project.name} 更多操作`}
                           className="p-1.5 mr-1 rounded opacity-0 group-hover:opacity-100 hover:bg-gray-300 transition-opacity"
                           onClick={(e) => e.stopPropagation()}
                         >
@@ -470,9 +471,8 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
                 value={newProjectName}
                 onChange={(e) => setNewProjectName(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    handleCreateProject();
-                  }
+                  if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                  if (e.key === 'Enter') handleCreateProject();
                 }}
                 autoFocus
               />
@@ -501,9 +501,8 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
                 value={renameValue}
                 onChange={(e) => setRenameValue(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    handleRenameProject();
-                  }
+                  if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                  if (e.key === 'Enter') handleRenameProject();
                 }}
                 autoFocus
               />
@@ -560,7 +559,7 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
                 value={duplicateName}
                 onChange={(e) => setDuplicateName(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleDuplicateProject();
+                  if (!e.nativeEvent.isComposing && e.keyCode !== 229 && e.key === 'Enter') handleDuplicateProject();
                 }}
                 autoFocus
               />

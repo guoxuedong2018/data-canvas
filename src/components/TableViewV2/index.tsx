@@ -18,7 +18,7 @@
 'use client';
 
 import { CellContextMenu } from '@/components/CellContextMenu';
-import { MAX_CELL_LENGTH, formatCharCount, truncateToLimit } from '@/lib/cellLimits';
+import { MAX_CELL_LENGTH, formatCharCount } from '@/lib/cellLimits';
 import { getClipboardUnavailableReason, isSecureContext, readFromClipboard, writeToClipboard } from '@/lib/clipboard';
 import { notify } from '@/lib/notify';
 import { useAppStore } from '@/lib/store';
@@ -26,7 +26,7 @@ import type { DataRow, FieldDefinition } from '@/types';
 import { Lock } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import DataGrid, { SelectColumn } from 'react-data-grid';
-import type { CellClickArgs, CellSelectArgs, Column, CopyEvent, FillEvent, PasteEvent } from 'react-data-grid';
+import type { CellClickArgs, Column, CopyEvent, FillEvent, PasteEvent } from 'react-data-grid';
 import { createIndexColumn, fieldsToColumns } from './columns';
 import { CollaborationProvider, useCollaboration } from './hooks';
 import 'react-data-grid/lib/styles.css';
@@ -400,7 +400,7 @@ function InnerGrid({
           if (value === null || value === undefined) return '';
           const str = String(value);
           if (str.includes('\t') || str.includes('\n') || str.includes('\r') || str.includes('"')) {
-            return '"' + str.replace(/"/g, '""') + '"';
+            return `"${str.replace(/"/g, '""')}"`;
           }
           return str;
         };
@@ -441,7 +441,7 @@ function InnerGrid({
 
   // 粘贴处理 - 从剪贴板粘贴值到目标单元格
   const handlePaste = useCallback(
-    ({ sourceColumnKey, sourceRow, targetColumnKey, targetRow }: PasteEvent<DataRow>): DataRow => {
+    ({ targetColumnKey, targetRow }: PasteEvent<DataRow>): DataRow => {
       // 忽略系统列
       if (targetColumnKey.startsWith('__')) return targetRow;
 
@@ -735,7 +735,7 @@ function InnerGrid({
           const str = String(value);
           // 如果包含特殊字符（制表符、换行、引号），需要用引号包裹并转义内部引号
           if (str.includes('\t') || str.includes('\n') || str.includes('\r') || str.includes('"')) {
-            return '"' + str.replace(/"/g, '""') + '"';
+            return `"${str.replace(/"/g, '""')}"`;
           }
           return str;
         };

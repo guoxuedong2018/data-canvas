@@ -26,6 +26,7 @@ import { Label } from '@/components/ui/label';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { Textarea } from '@/components/ui/textarea';
 import { pythonApi, workflowApi } from '@/lib/api';
+import { requestConfirm } from '@/lib/confirmDialog';
 import { notify } from '@/lib/notify';
 import { useAppStore } from '@/lib/store';
 import type { Workflow, WorkflowConfig } from '@/types';
@@ -268,7 +269,13 @@ export function WorkflowManagerButton() {
 
   async function remove() {
     if (!projectId || !editing) return;
-    if (!window.confirm(`确定删除工作流 "${editing.name}"？关联按钮字段将失效。`)) return;
+    const confirmed = await requestConfirm({
+      title: '删除工作流',
+      description: `确定删除工作流 "${editing.name}"？关联按钮字段将失效。`,
+      confirmText: '删除',
+      destructive: true,
+    });
+    if (!confirmed) return;
     try {
       await workflowApi.delete(projectId, editing.id);
       notify.success('已删除');

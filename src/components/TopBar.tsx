@@ -75,7 +75,7 @@ export function TopBar() {
             <span className="text-sm text-gray-600">客服</span>
           </Button>
           {/* Hover 浮窗 */}
-          <div className="absolute right-0 top-full mt-1 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-[9999]">
+          <div className="absolute right-0 top-full mt-1 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-[opacity,visibility] duration-200 z-[9999]">
             <div className="bg-white border rounded-lg shadow-lg p-1 w-36">
               <button
                 onClick={() => window.open('mailto:guo_xuedong@163.com', '_blank')}

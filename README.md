@@ -196,12 +196,11 @@ data-canvas/
 │   │   ├── api.ts              #   API client
 │   │   └── auth.ts             #   JWT auth utilities
 │   └── types/                  # TypeScript type definitions
-├── server/                     # WebSocket server
+├── server/                     # WebSocket & Python executor services
 ├── prisma/                     # Database schema & migrations
-├── docker/                     # Dockerfiles
-├── scripts/                    # Deployment & utility scripts
-├── docs/                       # Documentation
-└── ci-cd/                      # CI/CD templates
+├── APP-META/docker-config/     # Docker build configuration
+├── scripts/                    # Quality gates & deployment scripts
+└── docs/                       # Documentation & feature specs
 ```
 
 ---
@@ -217,8 +216,9 @@ data-canvas/
 | `npm run dev:all` | Start both Next.js + WebSocket |
 | `npm run build` | Production build |
 | `npm run start` | Start production server |
-| `npm run lint` | Run ESLint |
-| `npm run check` | Quick check (TypeScript + Lint + health) |
+| `npm run lint` | Run Biome check |
+| `npm run check` | Fast static & unit gates |
+| `npm run gates` | Full 12-gate verification suite |
 
 ### Database Operations
 
@@ -313,10 +313,10 @@ Use Node.js 20 LTS. Very new Node majors (e.g. 26) are outside its supported ran
 | Document | Description |
 |----------|-------------|
 | [CHANGELOG](./docs/CHANGELOG.md) | Version history and release notes |
+| [Testing & Gates](./docs/TESTING.md) | Quality gates, E2E, API contract & baselines |
 | [Docker Deployment](./docs/DOCKER_DEPLOYMENT.md) | Complete Docker deployment guide |
 | [WebSocket Deployment](./docs/WEBSOCKET_DEPLOYMENT.md) | WebSocket server setup and scaling |
-| [Scalability Analysis](./docs/SCALABILITY_ANALYSIS.md) | Architecture scalability considerations |
-| [CI/CD Guide](./ci-cd/README.md) | CI/CD pipeline configuration |
+| [Scalability Analysis](./docs/archive/SCALABILITY_ANALYSIS.md) | Architecture scalability considerations |
 
 ---
 
@@ -604,12 +604,11 @@ data-canvas/
 │   │   ├── api.ts              #   API 客户端封装
 │   │   └── auth.ts             #   JWT 认证工具
 │   └── types/                  # TypeScript 类型定义
-├── server/                     # WebSocket 服务端
+├── server/                     # WebSocket 与 Python 执行器服务
 ├── prisma/                     # 数据库 Schema & 迁移
-├── docker/                     # Docker 配置
-├── scripts/                    # 部署与工具脚本
-├── docs/                       # 文档
-└── ci-cd/                      # CI/CD 模板
+├── APP-META/docker-config/     # Docker 镜像构建配置
+├── scripts/                    # 质量门禁与部署工具脚本
+└── docs/                       # 架构、测试与功能包文档
 ```
 
 ---
@@ -625,8 +624,9 @@ data-canvas/
 | `npm run dev:all` | 同时启动 Next.js + WebSocket |
 | `npm run build` | 生产构建 |
 | `npm run start` | 启动生产服务器 |
-| `npm run lint` | ESLint 代码检查 |
-| `npm run check` | 快速检查（TypeScript + Lint + 服务状态） |
+| `npm run lint` | Biome 代码检查 |
+| `npm run check` | 快速静态与单元门禁检查 |
+| `npm run gates` | 完整 12 项质量门禁套件 |
 
 ### 数据库操作
 
@@ -721,10 +721,10 @@ npm install
 | 文档 | 说明 |
 |------|------|
 | [CHANGELOG](./docs/CHANGELOG.md) | 版本更新日志 |
+| [测试与质量门禁](./docs/TESTING.md) | 12 项自动化门禁、E2E、接口契约与基线说明 |
 | [Docker 部署](./docs/DOCKER_DEPLOYMENT.md) | Docker 完整部署指南 |
 | [WebSocket 部署](./docs/WEBSOCKET_DEPLOYMENT.md) | WebSocket 服务配置与扩展 |
-| [扩展性分析](./docs/SCALABILITY_ANALYSIS.md) | 架构扩展性评估 |
-| [CI/CD 指南](./ci-cd/README.md) | CI/CD 流水线配置 |
+| [扩展性分析](./docs/archive/SCALABILITY_ANALYSIS.md) | 架构扩展性评估（历史归档） |
 
 ---
 

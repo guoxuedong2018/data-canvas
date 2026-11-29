@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { userApi } from '@/lib/api';
-import { collaborationManager } from '@/lib/collaborationManager';
+import { realtimeClient } from '@/lib/realtimeClient';
 import { useAppStore } from '@/lib/store';
 import { CheckCircle, Eye, EyeOff, Key, KeyRound, Lock, User as UserIcon } from 'lucide-react';
 import { useState } from 'react';
@@ -108,7 +108,7 @@ export function UserSettingsDialog({ open, onOpenChange }: UserSettingsDialogPro
       setPwSuccess(true);
       setTimeout(() => {
         handleClose(false);
-        collaborationManager.endSession();
+        realtimeClient.endSession();
         logout();
         window.location.href = '/';
       }, 2000);

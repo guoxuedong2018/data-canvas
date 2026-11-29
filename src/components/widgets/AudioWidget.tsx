@@ -44,10 +44,10 @@ export function AudioWidget({ fieldName, value, onChange, autoPlay = false, onAu
   }, [value]);
 
   const formatTime = (seconds: number): string => {
-    if (!isFinite(seconds) || isNaN(seconds)) return '0:00';
+    if (!Number.isFinite(seconds) || Number.isNaN(seconds)) return '0:00';
     const mins = Math.floor(seconds / 60);
     const secs = Math.floor(seconds % 60);
-    return mins + ':' + secs.toString().padStart(2, '0');
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
   const loadAudio = useCallback(
@@ -220,7 +220,7 @@ export function AudioWidget({ fieldName, value, onChange, autoPlay = false, onAu
     setIsMuted(newMuted);
   };
 
-  const handleSeek = (value: number[]) => {
+  const _handleSeek = (value: number[]) => {
     if (!audioRef.current || !isReady) return;
     const newTime = value[0];
     audioRef.current.currentTime = newTime;
@@ -228,7 +228,7 @@ export function AudioWidget({ fieldName, value, onChange, autoPlay = false, onAu
   };
 
   // 计算进度百分比
-  const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
+  const _progress = duration > 0 ? (currentTime / duration) * 100 : 0;
 
   return (
     <Card className="h-full flex flex-col overflow-hidden">
@@ -241,9 +241,7 @@ export function AudioWidget({ fieldName, value, onChange, autoPlay = false, onAu
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <div
-                      className={
-                        'flex items-center gap-1 ' + (urlExpiration.isExpired ? 'text-red-500' : 'text-yellow-500')
-                      }
+                      className={`flex items-center gap-1 ${urlExpiration.isExpired ? 'text-red-500' : 'text-yellow-500'}`}
                     >
                       <AlertTriangle className="w-4 h-4" />
                     </div>
@@ -264,6 +262,7 @@ export function AudioWidget({ fieldName, value, onChange, autoPlay = false, onAu
                   <Button
                     variant={showSettings ? 'secondary' : 'ghost'}
                     size="icon"
+                    aria-label="播放设置"
                     className="h-6 w-6"
                     onClick={() => setShowSettings(!showSettings)}
                   >
@@ -325,20 +324,32 @@ export function AudioWidget({ fieldName, value, onChange, autoPlay = false, onAu
                 }}
               >
                 <div
-                  className="h-full bg-blue-500 rounded-full transition-all"
-                  style={{ width: (duration > 0 ? (currentTime / duration) * 100 : 0) + '%' }}
+                  className="h-full bg-blue-500 rounded-full transition-[width]"
+                  style={{ width: `${duration > 0 ? (currentTime / duration) * 100 : 0}%` }}
                 />
               </div>
 
               {/* 控制按钮 */}
               <div className="flex items-center justify-center gap-2">
-                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={restart}>
+                <Button variant="ghost" size="icon" aria-label="重新播放" className="h-8 w-8" onClick={restart}>
                   <RotateCcw className="h-4 w-4" />
                 </Button>
-                <Button variant="outline" size="icon" className="h-10 w-10" onClick={togglePlay}>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label={isPlaying ? '暂停' : '播放'}
+                  className="h-10 w-10"
+                  onClick={togglePlay}
+                >
                   {isPlaying ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5 ml-0.5" />}
                 </Button>
-                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={toggleMute}>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={isMuted ? '取消静音' : '静音'}
+                  className="h-8 w-8"
+                  onClick={toggleMute}
+                >
                   {isMuted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
                 </Button>
               </div>

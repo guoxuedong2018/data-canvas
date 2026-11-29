@@ -47,11 +47,11 @@ export function buildAiPrompt(context: AiContextPayload, userIntent: string): st
 
     // 同名旁路 metadata：建议 main(input, meta) 双参签名读取（如 highlights）
     sections.push(
-      `## 元数据通道（可选）\n` +
-        `若需读取上述变量的高亮等元数据，请将 main 签名写为 \`def main(input, meta)\`，` +
+      '## 元数据通道（可选）\n' +
+        '若需读取上述变量的高亮等元数据，请将 main 签名写为 `def main(input, meta)`，' +
         `通过 \`meta.get("变量名", {}).get("highlights", [])\` 取用；` +
-        `meta 的每个变量值是该字段 cell.metadata 的完整 dict。` +
-        `老签名 \`def main(input)\` 仍兼容（不消费 meta 即可）。`,
+        'meta 的每个变量值是该字段 cell.metadata 的完整 dict。' +
+        '老签名 `def main(input)` 仍兼容（不消费 meta 即可）。',
     );
   }
 

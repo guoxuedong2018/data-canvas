@@ -80,7 +80,7 @@ export function PieWidget({ widget, onDrillDown, externalFilters }: PieWidgetPro
                 ? ({ name, percent }: { name?: string; percent?: number }) => {
                     const displayName = name || '';
                     const displayPercent = percent ?? 0;
-                    return `${displayName.length > 8 ? displayName.slice(0, 8) + '..' : displayName} ${(displayPercent * 100).toFixed(0)}%`;
+                    return `${displayName.length > 8 ? `${displayName.slice(0, 8)}..` : displayName} ${(displayPercent * 100).toFixed(0)}%`;
                   }
                 : false
             }

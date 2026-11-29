@@ -14,7 +14,7 @@ interface RouteParams {
 }
 
 // 获取模板详情
-export async function GET(request: NextRequest, { params }: RouteParams) {
+export async function GET(_request: NextRequest, { params }: RouteParams) {
   try {
     const { id } = await params;
 

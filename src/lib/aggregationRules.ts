@@ -107,7 +107,7 @@ export function matchRule(value: string, rule: AggregationRule): boolean {
     case 'range':
       // 数值范围
       const num = Number.parseFloat(value);
-      if (isNaN(num)) return false;
+      if (Number.isNaN(num)) return false;
       const { min, max } = rule.range || {};
       if (min !== undefined && num < min) return false;
       if (max !== undefined && num > max) return false;

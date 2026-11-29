@@ -8,7 +8,7 @@
  */
 
 import type { LayoutMode } from '@/types/layout';
-import type { LayoutStrategy, StrategyRegistry } from '../types';
+import type { LayoutStrategy } from '../types';
 import { ThreeColumnStrategy } from './three-column';
 import { ThreeColumnVerticalStrategy } from './three-column-vertical';
 

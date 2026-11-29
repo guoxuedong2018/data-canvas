@@ -11,8 +11,8 @@
 
 'use client';
 
-import { type CellLockResult, collaborationManager } from '@/lib/collaborationManager';
 import { notify } from '@/lib/notify';
+import { realtimeClient } from '@/lib/realtimeClient';
 import { useAppStore } from '@/lib/store';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -90,7 +90,7 @@ export function useReviewLock({ rowId, fieldId, enabled = true }: UseReviewLockO
 
     setIsRequesting(true);
     try {
-      const result = await collaborationManager.requestCellLock(rowId, fieldId);
+      const result = await realtimeClient.requestCellLock(rowId, fieldId);
 
       if (result.success) {
         setHasLock(true);
@@ -100,16 +100,15 @@ export function useReviewLock({ rowId, fieldId, enabled = true }: UseReviewLockO
         lockTimeoutRef.current = setTimeout(() => {
           // 如果仍持有锁，请求续期
           if (hasLock) {
-            collaborationManager.requestCellLock(rowId, fieldId);
+            realtimeClient.requestCellLock(rowId, fieldId);
           }
         }, 25000);
 
         return true;
-      } else {
-        setLockedBy(result.holder?.name || '其他用户');
-        notify.warning(`此字段正被 ${result.holder?.name || '其他用户'} 编辑中`);
-        return false;
       }
+      setLockedBy(result.holder?.name || '其他用户');
+      notify.warning(`此字段正被 ${result.holder?.name || '其他用户'} 编辑中`);
+      return false;
     } catch (error) {
       console.warn('[ReviewLock] 锁请求失败，降级为无锁模式', error);
       return true; // 降级处理，允许编辑
@@ -128,7 +127,7 @@ export function useReviewLock({ rowId, fieldId, enabled = true }: UseReviewLockO
     }
 
     if (hasLock) {
-      collaborationManager.releaseCellLock(rowId, fieldId);
+      realtimeClient.releaseCellLock(rowId, fieldId);
       setHasLock(false);
     }
   }, [enabled, rowId, fieldId, hasLock]);
@@ -163,7 +162,7 @@ export function useReviewLock({ rowId, fieldId, enabled = true }: UseReviewLockO
         clearTimeout(lockTimeoutRef.current);
       }
       if (hasLock) {
-        collaborationManager.releaseCellLock(rowId, fieldId);
+        realtimeClient.releaseCellLock(rowId, fieldId);
       }
     };
   }, [rowId, fieldId]); // 注意：不依赖 hasLock 避免循环
@@ -172,12 +171,12 @@ export function useReviewLock({ rowId, fieldId, enabled = true }: UseReviewLockO
   useEffect(() => {
     if (!enabled) return;
 
-    const unsubscribe = collaborationManager.onMessage((type, payload) => {
+    const unsubscribe = realtimeClient.onMessage((type, payload) => {
       if (type === 'cell-lock-acquired') {
         const { lock } = payload as { lock: { rowId: string; fieldId: string; userId: string; userName: string } };
         if (lock && lock.rowId === rowId && lock.fieldId === fieldId) {
           // 检查是否是其他用户获取的锁
-          const currentUserId = collaborationManager.getCurrentUserId() || '';
+          const currentUserId = realtimeClient.getCurrentUserId() || '';
           if (lock.userId !== currentUserId) {
             setLockedBy(lock.userName);
           }

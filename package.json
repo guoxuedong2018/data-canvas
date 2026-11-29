@@ -1,5 +1,5 @@
 {
-  "name": "nextjs-shadcn",
+  "name": "data-canvas",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -12,15 +12,13 @@
     "start": "node scripts/start.js",
     "start:next": "next start",
     "start:ws": "npx tsx server/websocket-server.ts",
-    "start:ws:prod": "node --loader ts-node/esm server/websocket-server.ts",
+    "start:ws:prod": "node ./node_modules/tsx/dist/cli.mjs server/websocket-server.ts",
     "start:combined": "SERVICE_TYPE=combined node scripts/start.js",
     "lint": "./node_modules/.bin/biome check .",
     "format": "./node_modules/.bin/biome format --write .",
-    "check": "./scripts/quick-check.sh",
-    "check:full": "./scripts/deploy-check.sh",
+    "check": "node scripts/gates/run-all.mjs --only typecheck,base-hygiene,biome-ratchet,size-ratchet,arch-boundaries,ui-quality,unit-tests",
+    "check:full": "node scripts/gates/run-all.mjs",
     "clean": "rm -rf .next node_modules/.cache",
-    "audit:security": "npx tsx scripts/security-audit.ts",
-    "audit:security:verbose": "npx tsx scripts/security-audit.ts --verbose",
     "test": "./node_modules/.bin/vitest run",
     "test:watch": "./node_modules/.bin/vitest",
     "test:e2e": "./node_modules/.bin/playwright test --project=smoke",
@@ -30,7 +28,9 @@
     "db:seed": "./node_modules/.bin/tsx prisma/seed.ts",
     "test:e2e:repeat": "node scripts/gates/e2e-repeat.mjs 5",
     "test:api": "./node_modules/.bin/playwright test --project=api",
-    "test:visual": "./node_modules/.bin/playwright test --project=visual"
+    "test:visual": "./node_modules/.bin/playwright test --project=visual",
+    "context": "node scripts/gates/task-context.mjs",
+    "skills:sync": "node scripts/gates/sync-skills.mjs"
   },
   "install-node": "20",
   "config": {
@@ -113,7 +113,6 @@
     "unified": "^11.0.5",
     "wavesurfer.js": "^7.12.1",
     "ws": "^8.18.3",
-    "xlsx": "^0.18.5",
     "zod": "^4.4.3",
     "zustand": "^5.0.8"
   },

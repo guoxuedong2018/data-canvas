@@ -10,6 +10,7 @@
  *
  * 重试调度（次数 / 指数退避 / 延迟）由队列引擎负责，处理器只负责"执行一次 + 落库状态"。
  */
+import { setWorkflowButtonStatus, writeWorkflowJobOutputs } from '@/lib/operations';
 import prisma from '@/lib/prisma';
 import type { JobContext, QueueJobData } from '@/lib/queue';
 import { broadcastViaWS, createCellBatchUpdatePayload } from '@/lib/serverEvents';
@@ -88,11 +89,7 @@ export async function processWorkflowJob(data: QueueJobData, ctx: JobContext): P
       // job 已被取消或完成，放弃执行
       return;
     }
-    await prisma.cellData.upsert({
-      where: { rowId_fieldId: { rowId: job.rowId, fieldId: job.buttonFieldId } },
-      update: { value: 'running' },
-      create: { rowId: job.rowId, fieldId: job.buttonFieldId, value: 'running' },
-    });
+    await setWorkflowButtonStatus({ rowId: job.rowId, buttonFieldId: job.buttonFieldId, status: 'running' });
     touchProject(job.projectId);
     broadcastCell(job.projectId, job.rowId, job.buttonFieldId, 'running');
     if (ctx.attemptsMade === 1) {
@@ -156,7 +153,15 @@ export async function processWorkflowJob(data: QueueJobData, ctx: JobContext): P
 
     const duration = Date.now() - startTime;
 
-    // 先保证 job 状态落库，再写 cellData（字段可能已删除 → 容错跳过）
+    // 先经 operations 核心写回输出列与按钮 success（统一校验角色、持久锁并递增 version），再落库 job 终态
+    await writeWorkflowJobOutputs({
+      projectId: job.projectId,
+      triggeredBy: job.triggeredBy,
+      rowId: job.rowId,
+      buttonFieldId: job.buttonFieldId,
+      updates,
+    });
+
     await prisma.workflowJob.update({
       where: { id: job.id },
       data: {
@@ -167,23 +172,6 @@ export async function processWorkflowJob(data: QueueJobData, ctx: JobContext): P
         completedAt: new Date(),
       },
     });
-
-    for (const u of updates) {
-      await prisma.cellData
-        .upsert({
-          where: { rowId_fieldId: { rowId: job.rowId, fieldId: u.fieldId } },
-          update: { value: u.value },
-          create: { rowId: job.rowId, fieldId: u.fieldId, value: u.value },
-        })
-        .catch(() => {});
-    }
-    await prisma.cellData
-      .upsert({
-        where: { rowId_fieldId: { rowId: job.rowId, fieldId: job.buttonFieldId } },
-        update: { value: 'success' },
-        create: { rowId: job.rowId, fieldId: job.buttonFieldId, value: 'success' },
-      })
-      .catch(() => {});
 
     const successPayload = createCellBatchUpdatePayload([
       ...updates.map((u) => ({ rowId: job.rowId, fieldId: u.fieldId, value: u.value })),
@@ -213,13 +201,9 @@ export async function processWorkflowJob(data: QueueJobData, ctx: JobContext): P
           },
         })
         .catch((e) => console.error('[workflow-worker] 标记 job failed 失败:', e));
-      await prisma.cellData
-        .upsert({
-          where: { rowId_fieldId: { rowId: job.rowId, fieldId: job.buttonFieldId } },
-          update: { value: 'failed' },
-          create: { rowId: job.rowId, fieldId: job.buttonFieldId, value: 'failed' },
-        })
-        .catch(() => {});
+      await setWorkflowButtonStatus({ rowId: job.rowId, buttonFieldId: job.buttonFieldId, status: 'failed' }).catch(
+        () => {},
+      );
       touchProject(job.projectId);
       broadcastCell(job.projectId, job.rowId, job.buttonFieldId, 'failed');
       broadcastJobFinished(job.projectId, { batchId: job.batchId, rowId: job.rowId, status: 'failed' });

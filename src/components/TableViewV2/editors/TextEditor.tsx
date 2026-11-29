@@ -23,7 +23,6 @@ import {
   MAX_CELL_LENGTH,
   formatCharCount,
   getLengthStatus,
-  getNearLimitMessage,
   getTruncateMessage,
   truncateToLimit,
 } from '@/lib/cellLimits';
@@ -218,6 +217,7 @@ export function TextEditor({ row, column, onRowChange, onClose, onTyping, onTypi
   );
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     const isMac = navigator.platform.toUpperCase().indexOf('MAC') >= 0;
     const modKey = isMac ? e.metaKey : e.ctrlKey;
 
@@ -228,8 +228,7 @@ export function TextEditor({ row, column, onRowChange, onClose, onTyping, onTypi
       const textarea = textareaRef.current;
       if (textarea) {
         const { selectionStart, selectionEnd } = textarea;
-        const newValue =
-          latestValueRef.current.slice(0, selectionStart) + '\n' + latestValueRef.current.slice(selectionEnd);
+        const newValue = `${latestValueRef.current.slice(0, selectionStart)}\n${latestValueRef.current.slice(selectionEnd)}`;
         latestValueRef.current = newValue;
         setLocalValue(newValue);
         debouncedRowChange.cancel();
@@ -250,8 +249,7 @@ export function TextEditor({ row, column, onRowChange, onClose, onTyping, onTypi
       const textarea = textareaRef.current;
       if (textarea) {
         const { selectionStart, selectionEnd } = textarea;
-        const newValue =
-          latestValueRef.current.slice(0, selectionStart) + '\n' + latestValueRef.current.slice(selectionEnd);
+        const newValue = `${latestValueRef.current.slice(0, selectionStart)}\n${latestValueRef.current.slice(selectionEnd)}`;
         latestValueRef.current = newValue;
         setLocalValue(newValue);
         debouncedRowChange.cancel();

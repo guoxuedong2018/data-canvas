@@ -333,7 +333,7 @@ export function useFileUpload(options: UseFileUploadOptions = {}) {
 /** 检查文件是否匹配 accept 字符串 */
 function matchAccept(file: File, accept: string): boolean {
   const tokens = accept.split(',').map((t) => t.trim().toLowerCase());
-  const ext = '.' + (file.name.split('.').pop()?.toLowerCase() || '');
+  const ext = `.${file.name.split('.').pop()?.toLowerCase() || ''}`;
 
   return tokens.some((token) => {
     if (token.startsWith('.')) {

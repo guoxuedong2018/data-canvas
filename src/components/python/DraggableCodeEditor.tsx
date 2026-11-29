@@ -296,6 +296,8 @@ export function DraggableCodeEditor(props: DraggableCodeEditorProps) {
                             className="h-6 text-[11px] font-mono flex-1 min-w-0 rounded border border-gray-200 px-1.5 focus:outline-none focus:ring-1 focus:ring-purple-400"
                           />
                           <button
+                            type="button"
+                            aria-label={`移除变量 ${v.name || idx + 1}`}
                             className="w-5 h-5 flex items-center justify-center text-gray-300 hover:text-red-500 flex-shrink-0"
                             onClick={() => setPythonInputVars(pythonInputVars.filter((_, i) => i !== idx))}
                           >

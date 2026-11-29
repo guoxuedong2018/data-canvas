@@ -182,7 +182,7 @@ export function ShareLinkButton() {
       await navigator.clipboard.writeText(linkData.url);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
-    } catch (err) {
+    } catch (_err) {
       // 回退方案
       const textArea = document.createElement('textarea');
       textArea.value = linkData.url;
@@ -246,7 +246,7 @@ export function ShareLinkButton() {
 
           {loading ? (
             <div className="flex items-center justify-center py-4">
-              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary"></div>
+              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary" />
             </div>
           ) : linkData && isLinkValid() ? (
             // 有有效链接

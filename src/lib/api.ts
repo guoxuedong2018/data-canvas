@@ -105,7 +105,7 @@ async function executeRequest<T>(path: string, options: RequestInit, apiOptions:
   // 使用 JWT token 认证
   const token = tokenManager.getAccessToken();
   if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
+    headers.Authorization = `Bearer ${token}`;
   }
 
   const send = () => fetch(`${BASE_URL}${path}`, { ...options, headers });
@@ -125,7 +125,7 @@ async function executeRequest<T>(path: string, options: RequestInit, apiOptions:
 
     if (refreshed) {
       // 用新 token 重试请求
-      headers['Authorization'] = `Bearer ${tokenManager.getAccessToken()}`;
+      headers.Authorization = `Bearer ${tokenManager.getAccessToken()}`;
       response = await send();
     } else {
       tokenManager.clear();

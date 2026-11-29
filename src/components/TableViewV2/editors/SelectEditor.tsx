@@ -7,7 +7,7 @@
 
 import { getOptionColor } from '@/components/ui/select-core';
 import type { DataRow, FieldDefinition } from '@/types';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { RenderEditCellProps } from 'react-data-grid';
 import { createPortal } from 'react-dom';
 import { useEditorBase } from './useEditorBase';
