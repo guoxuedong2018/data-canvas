@@ -10,6 +10,10 @@
 export const BRAND_NAME = 'DataCanvas';
 export const BRAND_TITLE = 'DataCanvas — Agentic 数据操作工作台';
 export const BRAND_DESCRIPTION = '混沌归序，由 Agent 驱动。多人实时协作的结构化数据构建、审阅与分析工作台。';
+export const BRAND_REPO_URL = 'https://github.com/guoxuedong2018/data-canvas';
+export const BRAND_ISSUES_URL = `${BRAND_REPO_URL}/issues`;
+export const BRAND_DISCUSSIONS_URL = `${BRAND_REPO_URL}/discussions`;
+export const BRAND_DOCS_URL = `${BRAND_REPO_URL}#readme`;
 
 export const BRAND_MARK_LEFT_PATH =
   'M5 8.5Q5 5 8.5 5H18Q20 5 18.6 6.4L16 9Q15 10 13.6 10H12.8Q11 10 11 11.8V20.2Q11 22 12.8 22H13.6Q15 22 16 23L18.6 25.6Q20 27 18 27H8.5Q5 27 5 23.5V8.5Z';

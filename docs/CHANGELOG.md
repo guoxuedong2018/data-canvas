@@ -114,7 +114,7 @@
 **问题**：从 GitHub 全新克隆后按 README 执行，`npm install` 阶段报 `EALLOWREMOTE`，容易被忽略；随后执行 `npx prisma migrate deploy` 时本地无 prisma，`npx` 会下载**不兼容的预发布版** `prisma@8.0.0-rc`，并刷屏 `ERESOLVE` / peer dependency 警告。
 
 **根因**：
-1. 仓库提交的 `package-lock.json` 中 `resolved` 地址**混用了 3 个镜像域名**（`registry.npmmirror.com` 1124 条、`registry.anpm.alibaba-inc.com` 63 条、`registry.npmjs.org` 3 条）。npm 要求 tarball 域名与当前 registry 一致，且 `replace-registry-host` 默认值 `npmjs` **只替换官方源地址**，因此任何非 npmmirror 的 registry（公司源、官方源）都会触发 `EALLOWREMOTE`：`Fetching packages of type "remote" have been disabled`。
+1. 仓库提交的 `package-lock.json` 中 `resolved` 地址**混用了 3 个镜像域名**（`registry.npmmirror.com` 1124 条、内网私有镜像源 63 条、`registry.npmjs.org` 3 条）。npm 要求 tarball 域名与当前 registry 一致，且 `replace-registry-host` 默认值 `npmjs` **只替换官方源地址**，因此任何非 npmmirror 的 registry（私有源、官方源）都会触发 `EALLOWREMOTE`：`Fetching packages of type "remote" have been disabled`。
 2. npm 11+ 默认**拦截 `postinstall` 脚本**，`@prisma/client` / `@prisma/engines` 的脚本被阻止，导致 Prisma Client 不会生成。
 
 **修复**：

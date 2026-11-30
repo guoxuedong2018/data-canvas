@@ -2,21 +2,23 @@
 
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { BRAND_DISCUSSIONS_URL, BRAND_ISSUES_URL } from '@/lib/brand';
 import { FileText, Headphones, MessageCircle } from 'lucide-react';
 
 /**
- * 客服浮窗组件
- * 固定在页面右下角，点击展开菜单
+ * 帮助与反馈浮窗组件
+ * 固定在页面右下角，点击展开菜单（支持通过 NEXT_PUBLIC_SUPPORT_URL 覆盖）
  */
 export function CustomerServiceFloat() {
+  const supportUrl = process.env.NEXT_PUBLIC_SUPPORT_URL || BRAND_DISCUSSIONS_URL;
+  const feedbackUrl = process.env.NEXT_PUBLIC_FEEDBACK_URL || BRAND_ISSUES_URL;
+
   const handleContactService = () => {
-    // 打开钉钉客服对话
-    window.open('dingtalk://dingtalkclient/page/singleconversation?uid=5695241982', '_blank');
+    window.open(supportUrl, '_blank', 'noopener,noreferrer');
   };
 
   const handleFeedback = () => {
-    // 打开问题反馈表单
-    window.open('https://alidocs.dingtalk.com/notable/share/form/v01Pd6l2Z7yB7g4Vl7M_hERWDMS_yvAaXG1', '_blank');
+    window.open(feedbackUrl, '_blank', 'noopener,noreferrer');
   };
 
   return (
