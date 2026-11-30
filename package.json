@@ -1,6 +1,12 @@
 {
   "name": "data-canvas",
   "version": "0.1.0",
+  "description": "DataCanvas — Agentic collaborative structured data workbench (Build · Review · Visualize)",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/guoxuedong2018/data-canvas.git"
+  },
   "private": true,
   "scripts": {
     "dev": "next dev -H 0.0.0.0 -p 3000",

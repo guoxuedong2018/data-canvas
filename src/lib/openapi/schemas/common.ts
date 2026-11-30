@@ -23,7 +23,7 @@ export const ErrorSchema = z.object({
   error: z.object({
     code: z.string().openapi({ example: 'INVALID_PARAMS', description: '机器可读错误码（大写下划线）' }),
     message: z.string().openapi({ example: '请求参数无效', description: '人类可读错误描述' }),
-    doc_url: z.string().url().openapi({ example: 'https://qianji.example.com/api/v1/docs#err-invalid-params' }),
+    doc_url: z.string().url().openapi({ example: 'https://datacanvas.example.com/api/v1/docs#err-invalid-params' }),
     details: z.any().optional().openapi({ description: '可选的补充信息（如 Zod 校验明细）' }),
   }),
 });
