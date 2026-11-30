@@ -8,6 +8,7 @@ import { ProjectStatusControl } from '@/components/ProjectStatusControl';
 import { UserMenu } from '@/components/UserMenu';
 import { Button } from '@/components/ui/button';
 import { preloadView } from '@/components/views/LazyViews';
+import { BRAND_DISCUSSIONS_URL, BRAND_ISSUES_URL } from '@/lib/brand';
 import { useAppStore } from '@/lib/store';
 import type { ViewMode } from '@/types';
 import { ChevronRight, Circle, FileText, Headphones, MessageCircle } from 'lucide-react';
@@ -78,14 +79,24 @@ export function TopBar() {
           <div className="absolute right-0 top-full mt-1 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-[opacity,visibility] duration-200 z-[9999]">
             <div className="bg-white border rounded-lg shadow-lg p-1 w-36">
               <button
-                onClick={() => window.open('mailto:guo_xuedong@163.com', '_blank')}
+                type="button"
+                onClick={() =>
+                  window.open(
+                    process.env.NEXT_PUBLIC_SUPPORT_URL || BRAND_DISCUSSIONS_URL,
+                    '_blank',
+                    'noopener,noreferrer',
+                  )
+                }
                 className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md transition-colors text-left w-full"
               >
                 <MessageCircle className="w-4 h-4" />
                 联系客服
               </button>
               <button
-                onClick={() => window.open('mailto:guo_xuedong@163.com', '_blank')}
+                type="button"
+                onClick={() =>
+                  window.open(process.env.NEXT_PUBLIC_FEEDBACK_URL || BRAND_ISSUES_URL, '_blank', 'noopener,noreferrer')
+                }
                 className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md transition-colors text-left w-full"
               >
                 <FileText className="w-4 h-4" />

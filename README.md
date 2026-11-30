@@ -1,16 +1,16 @@
 <p align="center">
-  <h1 align="center">📊 Data Canvas</h1>
+  <h1 align="center">DataCanvas</h1>
   <p align="center">
-    <strong>An open-source, real-time collaborative data management and visualization platform.</strong><br/>
+    <strong>An open-source, Agentic collaborative workbench for structured data construction, review, and analysis.</strong><br/>
     Spreadsheet editing · Canvas review · Data dashboard — all in one workspace.
   </p>
   <p align="center">
     <a href="#quick-start"><img src="https://img.shields.io/badge/Quick_Start-↓-brightgreen?style=flat-square" alt="Quick Start"/></a>
-    <a href="https://github.com/your-org/data-canvas/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue?style=flat-square" alt="License"/></a>
-    <img src="https://img.shields.io/badge/Next.js-15-black?style=flat-square&logo=next.js" alt="Next.js"/>
+    <a href="https://github.com/guoxuedong2018/data-canvas/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue?style=flat-square" alt="License"/></a>
+    <img src="https://img.shields.io/badge/Next.js-16-black?style=flat-square&logo=next.js" alt="Next.js"/>
     <img src="https://img.shields.io/badge/TypeScript-5-blue?style=flat-square&logo=typescript" alt="TypeScript"/>
     <img src="https://img.shields.io/badge/PostgreSQL-16-336791?style=flat-square&logo=postgresql" alt="PostgreSQL"/>
-    <a href="https://github.com/your-org/data-canvas"><img src="https://img.shields.io/github/stars/your-org/data-canvas?style=flat-square" alt="Stars"/></a>
+    <a href="https://github.com/guoxuedong2018/data-canvas"><img src="https://img.shields.io/github/stars/guoxuedong2018/data-canvas?style=flat-square" alt="Stars"/></a>
   </p>
   <p align="center">
     <a href="#-快速开始">中文文档 ↓</a>
@@ -51,7 +51,7 @@ Most data tools force you to choose: a spreadsheet **or** a dashboard **or** a r
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/your-org/data-canvas.git
+git clone https://github.com/guoxuedong2018/data-canvas.git
 cd data-canvas
 
 # 2. Create environment file
@@ -374,7 +374,7 @@ Contributions are welcome! Here's how to get started:
 
 ### Reporting Issues
 
-Found a bug? Please [open an issue](https://github.com/your-org/data-canvas/issues) with:
+Found a bug? Please [open an issue](https://github.com/guoxuedong2018/data-canvas/issues) with:
 - Steps to reproduce
 - Expected vs actual behavior
 - Environment details (OS, Node.js version, browser)
@@ -389,7 +389,7 @@ Found a bug? Please [open an issue](https://github.com/your-org/data-canvas/issu
 - The legacy `x-user-id` header authentication is disabled by default; do **not** set `ENABLE_LEGACY_AUTH=true` in production
 - Rotate API keys regularly
 
-If you discover a security vulnerability, please email xuedong2020@gmail.com instead of opening a public issue.
+If you discover a security vulnerability, please follow [SECURITY.md](./SECURITY.md) and report it privately via GitHub Security Advisories instead of opening a public issue.
 
 ---
 
@@ -459,7 +459,7 @@ Built with these excellent open-source projects:
 
 ```bash
 # 1. 克隆仓库
-git clone https://github.com/your-org/data-canvas.git
+git clone https://github.com/guoxuedong2018/data-canvas.git
 cd data-canvas
 
 # 2. 创建环境变量文件
@@ -782,7 +782,7 @@ npm install
 
 ### 报告问题
 
-发现 Bug？请 [提交 Issue](https://github.com/your-org/data-canvas/issues) 并附上：
+发现 Bug？请 [提交 Issue](https://github.com/guoxuedong2018/data-canvas/issues) 并附上：
 - 复现步骤
 - 期望行为 vs 实际行为
 - 环境信息（操作系统、Node.js 版本、浏览器）
@@ -797,7 +797,7 @@ npm install
 - 旧版 `x-user-id` 请求头认证已默认禁用；生产环境**不要**设置 `ENABLE_LEGACY_AUTH=true`
 - 定期轮换 API 密钥
 
-如发现安全漏洞，请发送邮件至 xuedong2020@gmail.com，而非公开提交 Issue。
+如发现安全漏洞，请参考 [SECURITY.md](./SECURITY.md) 通过 GitHub 私有安全通告上报，而非公开提交 Issue。
 
 ---
 

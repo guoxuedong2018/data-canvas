@@ -432,10 +432,10 @@ export function LayoutGeneratorSheet({
                 {currentModeConfig.modelFieldHint}
                 <p>
                   <a
-                    href="https://alidocs.dingtalk.com/i/nodes/R1zknDm0WR6XzZ4LtBeln11BWBQEx5rG"
+                    href={process.env.NEXT_PUBLIC_DOCS_URL || 'https://github.com/guoxuedong2018/data-canvas#readme'}
                     target="_blank"
                     rel="noopener noreferrer"
-                    style={{ color: '#3b82f6' }}
+                    className="text-blue-500 hover:underline"
                   >
                     查看详细说明与示例
                   </a>

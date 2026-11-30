@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { BRAND_DOCS_URL } from '@/lib/brand';
 import { useAppStore } from '@/lib/store';
 import { flushUnsavedDrafts } from '@/lib/unsavedDrafts';
 import {
@@ -62,7 +63,7 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
   const { projects, currentProjectId, createProject, duplicateProject, deleteProject, renameProject, currentUser } =
     useAppStore();
 
-  const DOC_URL = '';
+  const DOC_URL = process.env.NEXT_PUBLIC_DOCS_URL || BRAND_DOCS_URL;
 
   useEffect(() => {
     const viewed = localStorage.getItem('data_canvas_docs_viewed');
@@ -70,7 +71,7 @@ export function Sidebar({ collapsed = false, onCollapsedChange }: SidebarProps) 
   }, []);
 
   const handleOpenDocs = () => {
-    window.open(DOC_URL, '_blank');
+    window.open(DOC_URL, '_blank', 'noopener,noreferrer');
     localStorage.setItem('data_canvas_docs_viewed', 'true');
     setHasViewedDocs(true);
   };
