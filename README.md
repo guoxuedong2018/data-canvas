@@ -6,7 +6,7 @@
   </p>
   <p align="center">
     <a href="#quick-start"><img src="https://img.shields.io/badge/Quick_Start-↓-brightgreen?style=flat-square" alt="Quick Start"/></a>
-    <a href="https://github.com/guoxuedong2018/data-canvas/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue?style=flat-square" alt="License"/></a>
+    <a href="https://github.com/guoxuedong2018/data-canvas/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-DataCanvas_(Apache_2.0_with_Commercial_Terms)-blue?style=flat-square" alt="License"/></a>
     <img src="https://img.shields.io/badge/Next.js-16-black?style=flat-square&logo=next.js" alt="Next.js"/>
     <img src="https://img.shields.io/badge/TypeScript-5-blue?style=flat-square&logo=typescript" alt="TypeScript"/>
     <img src="https://img.shields.io/badge/PostgreSQL-16-336791?style=flat-square&logo=postgresql" alt="PostgreSQL"/>
@@ -395,7 +395,15 @@ If you discover a security vulnerability, please follow [SECURITY.md](./SECURITY
 
 ## 📄 License
 
-This project is licensed under the [Apache License 2.0](./LICENSE).
+Copyright (c) 2026 Sheldon GUO (https://github.com/guoxuedong2018).
+
+DataCanvas is licensed under the **[DataCanvas Open Source License](./LICENSE)** (based on Apache License 2.0 with additional commercial & attribution conditions):
+
+- **Free for personal, academic, and internal single-tenant business self-hosting.**
+- **Commercial multi-tenant SaaS / PaaS hosting or paid redistribution** requires a separate prior written commercial license.
+- **DataCanvas logos, brand marks, and copyright notices** in the UI and source code must be preserved.
+- Provided strictly **"AS IS"** without warranty or liability of any kind.
+- External contributions are governed by the [Contributor License Agreement (CLA)](./CLA.md).
 
 ---
 
@@ -801,9 +809,17 @@ npm install
 
 ---
 
-## 📄 开源协议
+## 📄 开源与商业许可协议
 
-本项目基于 [Apache License 2.0](./LICENSE) 开源。
+Copyright (c) 2026 Sheldon GUO (https://github.com/guoxuedong2018).
+
+本项目基于 **[DataCanvas Open Source License](./LICENSE)**（以 Apache License 2.0 免责框架为基底，附加商业化与品牌保护条款）发布：
+
+- **免费使用**：允许个人、学术研究及企业**内部单租户自托管**免费使用与二次开发；
+- **商业托管限制**：未经权利人书面商业授权，禁止将本软件（含修改版）用于对外多租户 SaaS / PaaS 运营、云市场付费镜像、代搭建收费或商业化转售；
+- **标识保留**：未经商业授权，禁止移除或篡改产品界面及源码中的 `DataCanvas` 品牌标识与版权声明；
+- **免责声明**：本软件按“原样（AS IS）”提供，权利人不承担任何明示或默示担保及使用连带责任；
+- **外部贡献**：提交 PR 即适用 [贡献者许可协议（CLA）](./CLA.md)。
 
 ---
 
