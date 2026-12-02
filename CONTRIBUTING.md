@@ -43,4 +43,4 @@ npm run gates
 
 1. Branch off `main` (`feat/...`, `fix/...`, `docs/...`, `chore/...`).
 2. Keep PRs focused and include tests for behavior changes.
-3. Fill out the Pull Request template and make sure all CI checks pass.
+3. Read and accept the [Contributor License Agreement (CLA)](./CLA.md), fill out the Pull Request template, and make sure all CI checks pass.

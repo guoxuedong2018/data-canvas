@@ -1,3 +1,30 @@
+DataCanvas Open Source License
+==============================
+
+Copyright (c) 2026 Sheldon GUO (https://github.com/guoxuedong2018). All rights reserved.
+
+DataCanvas is licensed under the Apache License, Version 2.0 (the "Apache License") set forth below, SUBJECT TO THE FOLLOWING ADDITIONAL CONDITIONS AND RESTRICTIONS. In the event of any conflict between the Apache License and these Additional Conditions, these Additional Conditions shall prevail and govern. By downloading, copying, installing, modifying, or using the Work, You agree to be bound by all terms of this License.
+
+ADDITIONAL CONDITIONS AND RESTRICTIONS
+--------------------------------------
+
+1. Permitted Free Use & Commercial SaaS Restriction.
+   You may use, reproduce, and modify the Work free of charge for personal, non-commercial, academic, or internal business operations within Your own single Legal Entity (single-tenant internal self-hosting).
+   Without a separate, prior written commercial license from the Licensor (Sheldon GUO, https://github.com/guoxuedong2018, or designated legal successor), You may NOT, directly or indirectly:
+   (a) operate, host, provide, resell, lease, or monetize the Work or any Derivative Work for third parties as a multi-tenant service, hosted Software-as-a-Service (SaaS), Platform-as-a-Service (PaaS), cloud marketplace offering, paid deployment/hosting service, or competing commercial data workbench/platform; or
+   (b) embed or bundle the Work into a commercial software product distributed or licensed to third parties for a fee.
+
+2. Preservation of Brand Marks, Logos, and Notices.
+   You may NOT remove, obscure, hide, modify, or replace any "DataCanvas" logos, trademarks, wordmarks, copyright notices, attribution notices, or license links displayed in the user interface, documentation, or source code of the Work or any Derivative Work without a separate prior written commercial license from the Licensor.
+
+3. Strict No-Warranty, Risk Assumption & Automatic Termination.
+   THE WORK IS PROVIDED STRICTLY "AS IS" WITHOUT ANY EXPRESS OR IMPLIED WARRANTY OF ANY KIND (INCLUDING, WITHOUT LIMITATION, WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, DATA ACCURACY, OR NON-INFRINGEMENT OF THIRD-PARTY RIGHTS). YOU ASSUME ALL RISKS AND LIABILITIES ARISING FROM YOUR USE OR DISTRIBUTION OF THE WORK.
+   Any breach of these Additional Conditions, or the initiation of any copyright, trademark, trade secret, patent, or other intellectual property claim or litigation (including a cross-claim or counterclaim) against the Licensor or the Work, shall immediately and automatically terminate all rights and licenses granted to You under this License.
+
+For commercial licensing, multi-tenant SaaS authorization, or white-label inquiries, please contact the Licensor via https://github.com/guoxuedong2018/data-canvas.
+
+========================================================================
+
                                  Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/
@@ -7,7 +34,8 @@
    1. Definitions.
 
       "License" shall mean the terms and conditions for use, reproduction,
-      and distribution as defined by Sections 1 through 9 of this document.
+      and distribution as defined by Sections 1 through 9 of this document,
+      as modified and supplemented by the Additional Conditions above.
 
       "Licensor" shall mean the copyright owner or entity authorized by
       the copyright owner that is granting the License.
@@ -34,8 +62,7 @@
 
       "Work" shall mean the work of authorship, whether in Source or
       Object form, made available under the License, as indicated by a
-      copyright notice that is included in or attached to the work
-      (an example is provided in the Appendix below).
+      copyright notice that is included in or attached to the work.
 
       "Derivative Works" shall mean any work, whether in Source or Object
       form, that is based upon (or derived from) the Work and for which the
@@ -64,31 +91,33 @@
       subsequently incorporated within the Work.
 
    2. Grant of Copyright License. Subject to the terms and conditions of
-      this License, each Contributor hereby grants to You a perpetual,
-      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
-      copyright license to reproduce, prepare Derivative Works of,
-      publicly display, publicly perform, sublicense, and distribute the
-      Work and such Derivative Works in Source or Object form.
+      this License (including the Additional Conditions above), each
+      Contributor hereby grants to You a perpetual, worldwide, non-exclusive,
+      no-charge, royalty-free, irrevocable copyright license to reproduce,
+      prepare Derivative Works of, publicly display, publicly perform,
+      sublicense, and distribute the Work and such Derivative Works in Source
+      or Object form.
 
    3. Grant of Patent License. Subject to the terms and conditions of
-      this License, each Contributor hereby grants to You a perpetual,
-      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
-      (except as stated in this section) patent license to make, have made,
-      use, offer to sell, sell, import, and otherwise transfer the Work,
-      where such license applies only to those patent claims licensable
-      by such Contributor that are necessarily infringed by their
-      Contribution(s) alone or by combination of their Contribution(s)
-      with the Work to which such Contribution(s) was submitted. If You
-      institute patent litigation against any entity (including a
-      cross-claim or counterclaim in a lawsuit) alleging that the Work
-      or a Contribution incorporated within the Work constitutes direct
-      or contributory patent infringement, then any patent licenses
-      granted to You under this License for that Work shall terminate
-      as of the date such litigation is filed.
+      this License (including the Additional Conditions above), each
+      Contributor hereby grants to You a perpetual, worldwide, non-exclusive,
+      no-charge, royalty-free, irrevocable (except as stated in this section)
+      patent license to make, have made, use, offer to sell, sell, import,
+      and otherwise transfer the Work, where such license applies only to
+      those patent claims licensable by such Contributor that are necessarily
+      infringed by their Contribution(s) alone or by combination of their
+      Contribution(s) with the Work to which such Contribution(s) was
+      submitted. If You institute patent litigation against any entity
+      (including a cross-claim or counterclaim in a lawsuit) alleging that
+      the Work or a Contribution incorporated within the Work constitutes
+      direct or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate as of
+      the date such litigation is filed.
 
-   4. Redistribution. You may reproduce and distribute copies of the
-      Work or Derivative Works thereof in Source or Object form, with or
-      without modifications, provided that the following conditions are met:
+   4. Redistribution. Subject to the Additional Conditions above, You may
+      reproduce and distribute copies of the Work or Derivative Works thereof
+      in Source or Object form, with or without modifications, provided that
+      You meet the following conditions:
 
       (a) You must give any other recipients of the Work or
           Derivative Works a copy of this License; and
@@ -112,25 +141,12 @@
           the Work; or, within a display generated by the Work, if and
           wherever such third-party notices normally appear. The contents
           of the Notice file are for informational purposes only and
-          do not modify the License. You may add Your own attribution
-          notices within Derivative Works that You distribute, alongside
-          or as an addendum to the Notice file, provided that such additional
-          notices do not modify the License.
-
-      You may add Your own copyright notice to Your own modifications and
-      Your own permission notice to Your own distribution, and may provide
-      a additional or different license terms for use, reproduction, or
-      distribution of Your own Derivative Works, provided that Your use,
-      reproduction, and distribution of the Work otherwise comply with
-      the License.
+          do not modify the License.
 
    5. Submission of Contributions. Unless You explicitly state otherwise,
       any Contribution intentionally submitted for inclusion in the Work
-      by You to the Licensor shall be under the terms and conditions of
-      this License, without any additional terms or conditions.
-      Notwithstanding the above, nothing herein shall supersede or modify
-      the terms of any separate licensing agreement you may have directly
-      with Licensor.
+      by You to the Licensor shall be governed by the DataCanvas Contributor
+      License Agreement (CLA.md).
 
    6. Trademarks. This License does not grant permission to use the trade
       names, trademarks, service marks, or product names of the Licensor,
@@ -145,7 +161,7 @@
       of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
       PARTICULAR PURPOSE. You are solely responsible for determining the
       appropriateness of the Work and assuming any risks associated with
-      the Work.
+      Your exercise of permissions under this License.
 
    8. Limitation of Liability. In no event and under no condition, whether
       in tort (including negligence), contract, or otherwise, unless
@@ -155,34 +171,19 @@
       consequential damages of any character arising as a result of this
       License or out of the use or inability to use the Work (including
       but not limited to damages for loss of goodwill, work stoppage,
-      computer failure or malfunction, or any and all other damages or
-      losses), even if such Contributor has been advised of the possibility
-      of such damages.
+      computer failure or malfunction, data loss, or any and all other
+      commercial damages or losses), even if such Contributor has been
+      advised of the possibility of such damages.
 
    9. Accepting Warranty or Additional Liability. While redistributing
-      the Work or Derivative Works thereof, You may choose to offer,
-      and/or accept support, without charge, for a reasonable fee,
-      acceptance of support, warranty, indemnity, or other liability
-      obligations and/or rights consistent with this License. However,
-      in accepting such obligations, You may act only on Your own behalf
-      and on Your sole responsibility, and not on behalf of any other
-      Contributor, and only if You agree to indemnify, defend, and hold
-      each Contributor harmless for any other Contributor's liability
-      incurred by, or asserted against such Contributor by reason of
-      your accepting any such warranty or additional liability.
+      the Work or Derivative Works thereof (where permitted), You may choose
+      to offer, and charge a fee for, acceptance of support, warranty,
+      indemnity, or other liability obligations and/or rights consistent with
+      this License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
 
    END OF TERMS AND CONDITIONS
-
-   Copyright 2026 DataCanvas Contributors
-
-   Licensed under the Apache License, Version 2.0 (the "License");
-   you may not use this file except in compliance with the License.
-   You may obtain a copy of the License at
-
-       http://www.apache.org/licenses/LICENSE-2.0
-
-   Unless required by applicable law or agreed to in writing, software
-   distributed under the License is distributed on an "AS IS" BASIS,
-   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-   See the License for the specific language governing permissions and
-   limitations under the License.
