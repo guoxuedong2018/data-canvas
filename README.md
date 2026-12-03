@@ -223,6 +223,7 @@ data-canvas/
 | `npm run gates` | **Full 13-gate suite** (adds `production-build`, `bundle-budget`, `visual-regression`, `perf-baseline`, `e2e-smoke`, `api-contract`) |
 | `npm run db:migrate` | Apply versioned Prisma migrations (`prisma migrate deploy`) |
 | `npm run build` | Production build (`standalone` output) |
+| `npm run build:pages` | Build standalone static showcase site for Cloudflare Pages (`dist-pages/`) |
 | `npm run start:combined` | Run production HTTP + WebSocket on a single port |
 
 ### Database Migrations
@@ -287,6 +288,7 @@ rm -rf node_modules/@next/swc-* && npm install
 | [Testing & 13 Quality Gates](./docs/TESTING.md) | Gate architecture, E2E smoke, API contract & baseline management |
 | [Docker Deployment](./docs/DOCKER_DEPLOYMENT.md) | Docker Compose, reverse proxy, TLS & production operations |
 | [WebSocket Deployment](./docs/WEBSOCKET_DEPLOYMENT.md) | Split vs single-port WebSocket deployment & scaling |
+| [Cloudflare Pages Showcase](./docs/CLOUDFLARE_PAGES.md) | Standalone static landing page & edge GitHub Star cache deployment |
 | [Contributing Guide](./CONTRIBUTING.md) | Local workflow, architecture boundaries & PR checklist |
 | [Security Policy](./SECURITY.md) | Private vulnerability reporting & production hardening |
 | [CHANGELOG](./docs/CHANGELOG.md) | Release history and engineering notes |
@@ -418,8 +420,9 @@ npm run dev:all
 | `npm run check` | **日常 7 项快检门禁**（`typecheck`、`base-hygiene`、`biome-ratchet`、`size-ratchet`、`arch-boundaries`、`ui-quality`、`unit-tests`） |
 | `npm run gates` | **完整 13 项确定性门禁**（含生产构建、分包体积预算、视觉回归、性能基线、E2E 冒烟、API 契约） |
 | `npm run db:migrate` | 执行版本化数据库迁移（`prisma migrate deploy`，项目严禁使用 `prisma db push`） |
+| `npm run build:pages` | 构建 Cloudflare Pages 独立静态展示站产物（输出至 `dist-pages/`） |
 
-更多说明请参阅：[测试与 13 项门禁文档](./docs/TESTING.md) · [Docker 部署指南](./docs/DOCKER_DEPLOYMENT.md) · [WebSocket 部署指南](./docs/WEBSOCKET_DEPLOYMENT.md) · [贡献指南](./CONTRIBUTING.md) · [安全策略](./SECURITY.md)。
+更多说明请参阅：[测试与 13 项门禁文档](./docs/TESTING.md) · [Docker 部署指南](./docs/DOCKER_DEPLOYMENT.md) · [WebSocket 部署指南](./docs/WEBSOCKET_DEPLOYMENT.md) · [Cloudflare Pages 部署指南](./docs/CLOUDFLARE_PAGES.md) · [贡献指南](./CONTRIBUTING.md) · [安全策略](./SECURITY.md)。
 
 ---
 

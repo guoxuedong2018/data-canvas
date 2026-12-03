@@ -7,10 +7,13 @@
   },
   "files": {
     "ignoreUnknown": false,
-    "ignore": ["dist", ".next", "node_modules", "build", "src/generated/**"],
+    "ignore": ["dist", "dist-pages", ".next", "node_modules", "build", "src/generated/**"],
     "include": [
       "src/**/*.ts",
       "src/**/*.tsx",
+      "functions/**/*.ts",
+      "pages-site/**/*.ts",
+      "pages-site/**/*.tsx",
       "server/**/*.ts",
       "scripts/**/*.ts",
       "scripts/**/*.js",
