@@ -180,6 +180,11 @@ export function AgenticCanvasScene({ stage, ordered, waveTrigger, onCanvasToggle
     let prevTs = startTs;
 
     const animate = (now: number) => {
+      if (document.hidden) {
+        prevTs = now;
+        rafId = requestAnimationFrame(animate);
+        return;
+      }
       const dt = Math.min((now - prevTs) / 1000, 0.05);
       prevTs = now;
       const elapsed = (now - startTs) / 1000;

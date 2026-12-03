@@ -12,9 +12,12 @@
 # testing
 /coverage
 
-# next.js
+# next.js & cloudflare pages static output
 /.next/
 /out/
+/dist-pages/
+/.wrangler/
+.dev.vars
 
 # local-disk storage driver uploads
 /uploads/
